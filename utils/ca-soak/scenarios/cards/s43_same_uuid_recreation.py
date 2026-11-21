@@ -120,6 +120,11 @@ def _wipe_pool(s3, log_fn) -> int:
     return len(keys)
 
 
+def _end(ctx, result) -> None:
+    # w3_recreated is a plain MergeTree on node 1 only: SYNC REPLICA is rejected for it and node 2 has no such table.
+    _common.standard_end(ctx, result, [])
+
+
 from .s38_late_put_injection import _violation_counters  # fail-aware; see its docstring
 
 
@@ -165,7 +170,7 @@ class S43(Scenario):
                 "life 1 has one opaque stream",
                 "exactly one canonical 32-hex child under cas/ns/stream/",
                 "the single-table pool did not expose one unambiguous life-id child"))
-            _common.standard_end(ctx, result, [_TABLE])
+            _end(ctx, result)
             return
 
         log_prefix = f"{_POOL_PREFIX}/cas/ns/stream/{life_id}/_log/"
@@ -174,7 +179,7 @@ class S43(Scenario):
             result.add(Verdict.inconclusive(
                 "life 1 wrote a ref-log stream", ">0 objects under the namespace's _log/",
                 f"none under {log_prefix}"))
-            _common.standard_end(ctx, result, [_TABLE])
+            _end(ctx, result)
             return
         # A body the server itself wrote, kept for restamping — the survivor's queued write is a real
         # transaction of the previous life, not something this card invented.
@@ -216,7 +221,7 @@ class S43(Scenario):
             "" if all_vanished else "a mount still holds the pool, so emptying the prefix would be "
                                     "pulling bytes out from under it rather than recreating a pool"))
         if not all_vanished:
-            _common.standard_end(ctx, result, [_TABLE])
+            _end(ctx, result)
             return
 
         wiped = _wipe_pool(s3, ctx.log)
@@ -294,7 +299,7 @@ class S43(Scenario):
             "" if healthy_after else "the pool still refuses with an empty prefix, so the refusal "
                                      "above cannot be attributed to the planted object"))
         if not healthy_after:
-            _common.standard_end(ctx, result, [_TABLE])
+            _end(ctx, result)
             return
 
         # =====================================================================================
@@ -403,4 +408,4 @@ class S43(Scenario):
             not moved and not unmeasured,
             "" if not moved else f"counters moved: {moved}"))
 
-        _common.standard_end(ctx, result, [_TABLE])
+        _end(ctx, result)
