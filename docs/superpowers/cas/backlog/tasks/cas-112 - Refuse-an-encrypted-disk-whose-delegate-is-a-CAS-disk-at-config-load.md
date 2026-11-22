@@ -4,7 +4,7 @@ title: Refuse an encrypted disk whose delegate is a CAS disk at config load
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'complexity:small'
@@ -21,6 +21,7 @@ labels:
   - 'risk:medium'
   - 'estimate:1d'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:major'
 milestone: m-8
 dependencies: []
 references:
@@ -102,5 +103,16 @@ Consequences: The unsupported setup fails at write time instead of config load.
 Exposure: An unsupported disk configuration.
 Fix: 4-7 h.
 Effect on this task: 26.6 keeps the write-time failure; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М6, gate G7: documented limits and refused unsupported setups).
+What a user meets: Unsupported combinations are accepted and fail later: `encrypted` over CAS (issue #2213), `always_use_copy_instead_of_hardlinks` (the mutation repeats forever), persistent `Join`/`Set` tables (insert fails, rows vanish after restart), and the names `detached`/`moving`.
+Trigger and evidence: Issue #2213 for the `encrypted` case; the others come from the task study.
+Workaround today: None recorded.
+This task's part: Refuses an encrypted disk whose delegate is a CAS disk at config load (issue #2213); 1 d. Other tasks of the item: CAS-111, CAS-318, CAS-194, CAS-261.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

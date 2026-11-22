@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:write-path'
   - 'confidence:solid'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 dependencies: []
 references:
   - >-
@@ -84,5 +85,16 @@ Remaining work: Add a small MergeTree admission helper using the actual name-bas
 Links: CAS-242 overlaps the reserved constants but can land independently. CAS-112 shares the early-refusal principle and needs a different admission point. No strict dependency or unblocker.
 Owner questions: 1. Should this ticket also prevent a live config reload from adding CAS to an existing ambiguous table's policy, or should that receive separate work at policy installation? Recommend a separate ticket. 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-261
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М6, gate G7: documented limits and refused unsupported setups).
+What a user meets: Unsupported combinations are accepted and fail later: `encrypted` over CAS (issue #2213), `always_use_copy_instead_of_hardlinks` (the mutation repeats forever), persistent `Join`/`Set` tables (insert fails, rows vanish after restart), and the names `detached`/`moving`.
+Trigger and evidence: Issue #2213 for the `encrypted` case; the others come from the task study.
+Workaround today: None recorded.
+This task's part: Refuses a non-Atomic database or table named `detached` or `moving` on a CAS disk. Other tasks of the item: CAS-112, CAS-111, CAS-318, CAS-194.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

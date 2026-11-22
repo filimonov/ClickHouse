@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-04 11:34'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:moves'
   - 'area:upstream'
@@ -27,6 +27,7 @@ labels:
   - 'difficulty:high'
   - 'estimate:2w'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:major'
 dependencies: []
 priority: medium
 type: upstream
@@ -92,5 +93,16 @@ Consequences: A part move holds the table lock that inserts need (slow inserts).
 Exposure: Tiered tables moving parts to CAS.
 Fix: A design question; 5-8 days.
 Effect on this task: The 26.6 cherry-pick is dropped; the task continues upstream and for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М13, gate G6: writes survive storage stalls).
+What a user meets: Moves inside CAS hold the parts lock (on 26.8: 7 s of waiting instead of 150 s). After a hard restart the disks wait for their leases one after another, about 43 s per disk.
+Trigger and evidence: Issue #2772 for the moves.
+Workaround today: None recorded.
+This task's part: Moves the part rename and the zero-copy lock out of `DataPartsLock` in `MergeTreePartsMover::swapClonedPart` (issue #2772); 5-8 d. Other tasks of the item: CAS-155, CAS-355.
+Needs: The work.
 ---
 <!-- COMMENTS:END -->

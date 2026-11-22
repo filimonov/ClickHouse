@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 06:17'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:gcs'
   - 'complexity:small'
@@ -24,6 +24,8 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G5'
 dependencies: []
 priority: low
 type: task
@@ -69,5 +71,16 @@ Finding: Tagged generations fail the shared check on both releases and HEAD. The
 Remaining work: In `_opaque_generation_evidence`, require the full tagged form `generation:[1-9][0-9]*` with ASCII digits. Keep counting every selected token, retain stable digest equality across event kinds, and keep raw values inside the traceback-hidden helper. The intent identity codec has a 20-digit limit (CA/Backend/CasEtag.cpp:46–47,64–70), which can also be asserted in the intent fixture.
 Links: Unblocks CAS-172, especially CAS-172.1 and CAS-172.2. CAS-450 explicitly excludes the live gate. No product prerequisite. Suitable for a single stabilization commit.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-348
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б5, gate G5: supported storage and upgrade matrix).
+What a user meets: The storage matrix is wider than what is verified. Ceph RGW passes the mount check but does not keep the contract, so a body can be lost under a live reference. GCS has not passed its live gate. Azure is listed as "probably" in the platform table and CAS has no Azure dialect.
+Trigger and evidence: Ceph (issue #2868): since 19.2.7 and 20.2.1 the mount check passes, but conditional `DeleteObject` is not atomic in any release (23 of 3,200 races: both requests succeed), and an unconditional `PutObject` racing a delete returns 200 without writing (4 of 3,200). From reading the code: an exact GC delete that coincides with a re-publication of the same body deletes the new body and the reference dangles. `bucket-requirements.md` does not mention Ceph and says the check is the gate. GCS: "implementation complete; release gate pending", the live OAuth and HMAC groups were not run, and the live test is red on the token check (CAS-348).
+Workaround today: None recorded. What lifts the item: declare Ceph unsupported and remove Azure from "probably" (Ceph: 0.5 d of docs); for GCS either run the gate or leave it out of GA (2-8 d).
+This task's part: The live GCS test is red on a stale token assertion. Other tasks of the item: CAS-172, CAS-172.1, CAS-172.2, CAS-275.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

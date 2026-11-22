@@ -4,7 +4,7 @@ title: Teach `partFileMustStayBlob` the default compressed and skip-index file n
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:write-path'
   - 'risk:low'
@@ -20,6 +20,8 @@ labels:
   - 'complexity:small'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G6'
 dependencies: []
 references:
   - >-
@@ -81,5 +83,16 @@ Remaining work: Match both primary names on basename, add both mark suffixes, an
 Links: CAS-16 owns general size-based placement and read-cost measurement. CAS-257 owns aggregate-cap relief. No prerequisite to the narrow filename fix, which can land in one stabilization commit.
 Owner questions: 1. Include `skp_idx.packed` in this change, or measure its inline/read tradeoff under CAS-16 first? 2. Should “once per name” mean once per mount with bounded tracking, or exactly once per process with a set that grows with distinct basenames?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-80
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н4, gate G6: writes survive storage stalls).
+What a user meets: Inline files are limited to 16 MiB per part (files up to 1 MiB are inlined; Compact marks and skip indexes go inline), so a large merge of a wide table may fail every time.
+Trigger and evidence: Mechanism found by reading the code; the failure was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Teaches `partFileMustStayBlob` the default compressed and skip-index file names. Other task of the item: CAS-257.
+Needs: An experiment: count the inline bytes of the largest otel.demo parts; synthetic merge with 200 columns, 1e8 rows and skip indexes.
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: Earn the clean mount farewell only when no snapshot publish is in flight
 status: To Do
 assignee: []
 created_date: '2026-08-24'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:ref-ledger'
   - 'area:mounts'
@@ -25,6 +25,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2-3d'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies: []
 references:
@@ -96,5 +98,16 @@ Remaining work: Adapt off-line patch `f6caf30fde2` and its two `CASFarewellRules
 Links: `f6caf30fde2` is a reusable local-drain patch absent from HEAD and both release refs. CAS-52 overlaps teardown diagnostics, CAS-381 overlaps FORGET/remount admission, and CAS-454 owns late catalog mutation.
 Owner questions: 1. Should this release withhold the farewell for unresolved snapshot writes only, or put the broader plain-object/catalog/blob blocker into the same stabilization effort? Prefer the snapshot change first.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-179
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н3, gate G1: no silent wrong result or data loss).
+What a user meets: A clean farewell at shutdown while a snapshot write is in flight; `FORGET` against a remount; a build after a cancel.
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Earns the clean mount farewell only when no snapshot publish is in flight; it supplies the delayed-store tests. Other tasks of the item: CAS-389, CAS-381, CAS-379.
+Needs: An experiment: tests with a delayed store (from CAS-179) where the snapshot write arrives after the farewell.
 ---
 <!-- COMMENTS:END -->

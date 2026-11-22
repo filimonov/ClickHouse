@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 16:16'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:ref-ledger'
   - 'complexity:large'
@@ -23,6 +23,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:more'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 priority: low
 type: bug
@@ -83,5 +85,16 @@ Remaining work: First add a deterministic before/after control in `gtest_cas_ref
 Links: CAS-367 owns the in-mount guard and warning already present on HEAD. CAS-487 and CAS-488 removed the warm positive append's catalog read, leaving the terminal-first portion of the original design open.
 Owner questions: 1. Keep the documented availability residual, or schedule terminal-first removal with coordinated upgrade and fencing of legacy writers? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-454
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н2, gate G1: no silent wrong result or data loss).
+What a user meets: A request already sent can be applied by the store after the lease is lost and a successor has taken over (catalog on `DROP`, `_files/`, the access probe, exact deletes).
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Binds the `Live Removing` catalog write to the writer's mount generation so a late copy cannot land after a remount. Other tasks of the item: CAS-343, CAS-486, CAS-385, CAS-370, CAS-456, CAS-371.
+Needs: An experiment: a proxy delays a sent request beyond the lease, a successor takes over, the request is released, then `cas-fsck` must show no `dangling`. Owner decision: whether store-side protection is needed.
 ---
 <!-- COMMENTS:END -->

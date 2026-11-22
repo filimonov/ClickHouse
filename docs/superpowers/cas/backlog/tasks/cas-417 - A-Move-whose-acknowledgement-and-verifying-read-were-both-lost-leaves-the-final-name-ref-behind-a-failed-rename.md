@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-22 23:27'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:write-path'
   - 'area:ref-ledger'
@@ -25,6 +25,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:1w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies:
   - CAS-346
@@ -76,5 +78,16 @@ Remaining work: For AC1, first add a transaction-level `MoveLandedThenLostDuring
 Links: CAS-346 supplies Move. CAS-395 owns the broader operation matrix, CAS-411 the pre-Keeper kill cut, and CAS-393 the INSERT dedup contract. A characterization test fits stabilization. Compensation spans the ledger and caller contract.
 Owner questions: 1. Must a failed final rename abort its exact landed ref after recovery (current AC), or may the caller continue only after proving that same operation committed? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-417
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н7, gate G1: no silent wrong result or data loss).
+What a user meets: An operation reported an error but its reference is durable: a part comes back after a restart (a duplicate on MergeTree, a detached part on Replicated).
+Trigger and evidence: Mechanism found by reading the code; data loss or duplication was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: A Move whose acknowledgement and verifying read were both lost leaves the final-name ref behind a failed rename. Other tasks of the item: CAS-113, CAS-395, CAS-411.
+Needs: An experiment: the failure matrix of CAS-395 on 26.8.
 ---
 <!-- COMMENTS:END -->

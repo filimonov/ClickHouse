@@ -7,7 +7,7 @@ status: To Do
 assignee:
   - '@k-morozov'
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -28,6 +28,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1w'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies:
   - CAS-132
@@ -109,5 +110,16 @@ Remaining work: Under decision-4, define a new state header and capability/activ
 Links: CAS-132 supplies the follower outcome and can land independently first. CAS-291 consumes the mount-column semantics. Coordinate persisted activation with CAS-117 and keep the scheduler-health work in CAS-1 separate.
 Owner questions: 1. Should activation require an explicit offline pool upgrade, or a gated reader-first rolling rollout? 2. For unmatched mount rows with a known incumbent, should `is_leader` be NULL, or 0 for an observed different process?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-133
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М10, gate G4: pool is operable and verifiable).
+What a user meets: Errors are masked: `MEMORY_LIMIT_EXCEEDED` is retried until the end of the window and turned into code 210; `GC RUN` on a non-leader silently does nothing.
+Trigger and evidence: Issue #2211 for the `GC RUN` case; the rest from the task study.
+Workaround today: None recorded.
+This task's part: Records the GC leader's host identity so a follower's `GC RUN` row and `cas_mounts.is_leader` can name it (issue #2211). Other tasks of the item: CAS-341, CAS-132.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

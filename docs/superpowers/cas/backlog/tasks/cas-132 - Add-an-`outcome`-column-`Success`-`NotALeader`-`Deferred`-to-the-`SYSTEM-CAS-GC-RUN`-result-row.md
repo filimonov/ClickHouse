@@ -7,7 +7,7 @@ status: To Do
 assignee:
   - '@k-morozov'
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -27,6 +27,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies: []
 references:
@@ -100,5 +101,16 @@ Finding: The log already classifies all three outcomes. SQL still omits the fiel
 Remaining work: Append a named `outcome` field after the compatibility columns and share the normal-return classification and its spelling with the log. Preserve the old column positions and log enum values. Handle both SQL entry paths through the common row writer.
 Links: No prerequisite. Unblocks CAS-133's separate advisory leader identity work. CAS-296 tracks the command surface and CAS-213/S47 is the operational reproduction. Suitable for one stabilization commit.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-132
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М10, gate G4: pool is operable and verifiable).
+What a user meets: Errors are masked: `MEMORY_LIMIT_EXCEEDED` is retried until the end of the window and turned into code 210; `GC RUN` on a non-leader silently does nothing.
+Trigger and evidence: Issue #2211 for the `GC RUN` case; the rest from the task study.
+Workaround today: None recorded.
+This task's part: Adds an `outcome` column (`Success`, `NotALeader`, `Deferred`) to the `SYSTEM CAS GC RUN` result row (issue #2211); 1 d. Other tasks of the item: CAS-341, CAS-133.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

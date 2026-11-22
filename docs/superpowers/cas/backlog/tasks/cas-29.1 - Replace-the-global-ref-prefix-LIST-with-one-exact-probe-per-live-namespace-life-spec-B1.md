@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -26,6 +26,8 @@ labels:
   - 'risk:high'
   - 'estimate:2w'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G3'
 milestone: m-1
 dependencies: []
 references:
@@ -131,5 +133,16 @@ Consequences: GC discovery cost (performance).
 Exposure: Busy pools.
 Fix: 6-9 working days.
 Effect on this task: No 26.6 optimization; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б3, gate G3: space is reclaimed as fast as it accumulates).
+What a user meets: Space is not freed as fast as it accumulates. On 26.6 (issue #2429: 2 replicas, 94 tables, default settings) a GC round grew from 98 s to 2800 s in 10 days, deletes hit the 5000-per-round cap, and about 520k bodies waited for deletion. On 26.8 the budgets are removed, but the global LIST, the missing round deadline and a whole-catalog rewrite per dropped row remain, and nothing was measured at real volume.
+Trigger and evidence: Observed on 26.8: GCS 2026-11-19 after migration: 33 rounds in 73 min, 13,843 of 14,511 logs applied, 27,211 rows condemned, 0 bodies deleted (CAS-501). Round failures under frequent `CREATE`/`DROP` (CAS-463) reproduced earlier; current severity is unknown.
+Workaround today: None; a manual `GC RUN` hits the same phases.
+This task's part: Replaces the global ref-prefix LIST of `cas/ns/stream/` that each round does, the cause named in issue #2429 and still present on 26.8. Needed if the measurement fails. Other tasks of the item: CAS-29, CAS-29.10, CAS-321.3, CAS-463, CAS-501.
+Needs: An experiment: one long 26.8 run under otel.demo-level load with the debt shrinking cleanly (the CAS-29 gate); if it fails, CAS-29.1 and CAS-29.10 are needed. Owner decision: the target in CAS-501 (question 4).
 ---
 <!-- COMMENTS:END -->

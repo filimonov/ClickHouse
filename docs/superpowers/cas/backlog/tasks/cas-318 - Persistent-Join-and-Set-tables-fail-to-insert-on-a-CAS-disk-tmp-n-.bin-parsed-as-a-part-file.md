@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 22:02'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:read-path'
   - 'area:write-path'
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:medium'
   - 'estimate:2-3d'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:major'
 dependencies: []
 priority: high
 ordinal: 397000
@@ -85,5 +86,16 @@ Consequences: Persistent `Set`/`Join` data on a CAS disk is lost after restart.
 Exposure: Only `Set`/`Join` tables placed on a CAS disk.
 Fix: Not written; 2-3 days touching path routing and restore.
 Effect on this task: No 26.6 port; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М6, gate G7: documented limits and refused unsupported setups).
+What a user meets: Unsupported combinations are accepted and fail later: `encrypted` over CAS (issue #2213), `always_use_copy_instead_of_hardlinks` (the mutation repeats forever), persistent `Join`/`Set` tables (insert fails, rows vanish after restart), and the names `detached`/`moving`.
+Trigger and evidence: Issue #2213 for the `encrypted` case; the others come from the task study.
+Workaround today: None recorded.
+This task's part: Persistent `Join` and `Set` tables fail to insert on a CAS disk (`tmp_n.bin` parsed as a part file); 2-3 d. Other tasks of the item: CAS-112, CAS-111, CAS-194, CAS-261.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

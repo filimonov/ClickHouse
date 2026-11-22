@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
@@ -25,6 +25,8 @@ labels:
   - 'difficulty:high'
   - 'estimate:2-3d'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies: []
 references:
@@ -96,5 +98,16 @@ Consequences: An orphan catalog life or stray owner; committed-data loss is unpr
 Exposure: Needs a build to lose its namespace or writer incarnation mid-way (cancellation or remount).
 Fix: Not written; 2-3 working days, risk high.
 Effect on this task: No 26.6 port; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н3, gate G1: no silent wrong result or data loss).
+What a user meets: A clean farewell at shutdown while a snapshot write is in flight; `FORGET` against a remount; a build after a cancel.
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Re-checks build liveness when the ref-lane append captures its runtime, not only at `precommitAdd` entry. Other tasks of the item: CAS-179, CAS-389, CAS-381.
+Needs: An experiment: tests with a delayed store (from CAS-179) where the snapshot write arrives after the farewell.
 ---
 <!-- COMMENTS:END -->

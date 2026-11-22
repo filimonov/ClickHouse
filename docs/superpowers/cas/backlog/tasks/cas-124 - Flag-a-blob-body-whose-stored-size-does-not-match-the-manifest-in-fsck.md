@@ -4,7 +4,7 @@ title: Flag a blob body whose stored size does not match the manifest in fsck
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:fsck'
   - 'confidence:solid'
@@ -20,6 +20,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G4'
 milestone: m-8
 dependencies: []
 references:
@@ -84,5 +86,16 @@ Finding: Both FSCK modes accept a present wrong-length body. Confirm suspect LIS
 Remaining work: Retain expected logical sizes and typed original-life/ref ownership alongside unique reachable keys at the manifest walk. Compare with the persisted envelope using an underflow-safe subtraction and safely report the expected on-store byte count. Keep multiple owners and surface contradictory lengths when current owners actually disagree, including the case where the stored body matches one claim. Use LIST size for the healthy full-scan fast path.
 Links: No prerequisite. CAS-308 concerns how bad bodies arrive or are treated on publication; CAS-33 concerns bodies with no ref edge.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-124
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б4, gate G4: pool is operable and verifiable).
+What a user meets: `cas-fsck` on a real pool takes hours or does not reach a verdict, and a partial run exits with code 0.
+Trigger and evidence: Observed (GCS 2026-11-19, 43,227 bodies): the summary took 2 min 23 s before GC, hung for 8+ min after GC and was killed at 12 min 43 s; `--detail` takes 0.29 s per manifest, about 3.5 h for 43k, killed at 27 min; `--verify-intents` took 14 min 43 s for 4,393 intents. In July: a 29 GiB pool, code 159 with no result after 731 s (CAS-140). Progress reporting by phase is already fixed; the speed is not.
+Workaround today: Run `--namespace` and `--partial` in pieces; there is no overall verdict.
+This task's part: Flags a blob body whose size differs from the manifest (today truncated data counts as reachable and clean); 2 d. Other tasks of the item: CAS-502, CAS-140, CAS-9.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

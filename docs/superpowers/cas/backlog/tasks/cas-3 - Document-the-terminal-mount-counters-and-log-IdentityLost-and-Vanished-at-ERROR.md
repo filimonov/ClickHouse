@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-22 00:56'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:observability'
   - 'area:docs'
@@ -26,6 +26,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies: []
 references:
@@ -94,5 +95,16 @@ Remaining work: Use `LOG_ERROR` at the two transition emitters, retaining the on
 Links: No implementation prerequisite. Local 26.6 has #2517 at `9e540342644` and HEAD has the renewal implementation at `eec06c40971`.
 Owner questions: 1. Should a successful operator-requested `Vanished(forgotten)` log at error with a paging exclusion as written, or should it retain warning with AC2 explicitly limited to unexpected terminal states?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-3
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М1, gate G4: pool is operable and verifiable).
+What a user meets: Operators cannot tell a stopped, a disabled and a blocked GC apart; the debt is counted in process memory and resets on restart; it is not visible which table holds deletes back.
+Trigger and evidence: Reasoned from the study of the tasks; no observation is recorded for this item.
+Workaround today: None recorded.
+This task's part: Documents the terminal mount counters and logs `IdentityLost` and `Vanished` at ERROR; 5-7 h. Other tasks of the item: CAS-1, CAS-1.2, CAS-1.3, CAS-31, CAS-4.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

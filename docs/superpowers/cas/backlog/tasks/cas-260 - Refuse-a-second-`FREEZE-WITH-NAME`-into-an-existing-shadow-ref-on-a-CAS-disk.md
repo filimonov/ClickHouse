@@ -4,7 +4,7 @@ title: Refuse a second `FREEZE WITH NAME` into an existing shadow ref on a CAS d
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:write-path'
   - 'confidence:plausible'
@@ -20,6 +20,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 milestone: m-3
 dependencies: []
 references:
@@ -85,5 +86,16 @@ Finding: Full freezes can repoint an occupied shadow ref. Packed bypasses the Ba
 Remaining work: Carry create-only intent for SQL `FREEZE` to the CAS destination staging for Full and Packed, including the Packed direct hardlink path and projection paths sharing the parent ref. Prefer a narrow opt-in for this clone, keeping legitimate standalone part edits on the existing repoint path.
 Links: No hard prerequisite. CAS-251 shares the shadow ownership fixture and CAS-419 touches Packed clone paths. Land independently of the wider clone work. Full and Packed collision coverage make this larger than a small stabilization commit.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-260
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М7, gate G1: no silent wrong result or data loss).
+What a user meets: A second `FREEZE WITH NAME` with the same name overwrites the first snapshot with a mix of files.
+Trigger and evidence: Reasoned from the task study; no observation cited.
+Workaround today: None recorded.
+This task's part: Refuses a second `FREEZE WITH NAME` into an existing shadow ref on a CAS disk; medium, 1.5-2.5 d.
+Needs: Just the work: medium, 1.5-2.5 d.
 ---
 <!-- COMMENTS:END -->

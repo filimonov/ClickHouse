@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 19:14'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:gc'
   - 'risk:high'
@@ -25,6 +25,8 @@ labels:
   - 'difficulty:medium'
   - 'estimate:2-3d'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G5'
 dependencies: []
 priority: high
 ordinal: 481000
@@ -95,5 +97,16 @@ Consequences: GC can lose the adopted fold seal and stop loading its baseline.
 Exposure: Only pools that set GC retention to 1 (default is 3).
 Fix: Not written; 7-11 h.
 Effect on this task: No 26.6 port; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б6, gate G5: supported storage and upgrade matrix).
+What a user meets: With `gc_snapshot_generations_to_keep = 1` (an accepted value) cleanup before a round commits can delete the accepted fold seal; if the round did not commit (a kill, a storage error), `gc/state` points to a missing seal, rebuild refuses, and there is no repair. 2 and 3 are safe.
+Trigger and evidence: Confirmed in the code (`aee3f57053a`); on an idle pool the window opens in almost every round. Two local fixes were rejected in review (comment `stabilization-20261122` on CAS-386). Not reproduced in a run.
+Workaround today: Use a value of 2 or 3, which the report calls safe.
+This task's part: This task is the whole item: clamp `gc_snapshot_generations_to_keep` to at least 2 (one line) or redesign the interaction of cleanup and hand-over.
+Needs: Owner decision (question 8): clamp the minimum to 2 (one line) or design the interaction of cleanup and hand-over.
 ---
 <!-- COMMENTS:END -->

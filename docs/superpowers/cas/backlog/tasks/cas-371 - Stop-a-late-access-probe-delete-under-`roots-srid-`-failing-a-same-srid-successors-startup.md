@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:mounts'
   - 'confidence:plausible'
@@ -23,6 +23,8 @@ labels:
   - 'risk:medium'
   - 'estimate:2-3d'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies: []
 references:
@@ -96,5 +98,16 @@ Consequences: Server startup fails when a late delete from the previous process 
 Exposure: Same-UUID restart on a store whose ETag repeats, with a delayed delete landing after restart.
 Fix: Only diagnostics are proposed; prevention is unscoped.
 Effect on this task: No 26.6 port; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н2, gate G1: no silent wrong result or data loss).
+What a user meets: A request already sent can be applied by the store after the lease is lost and a successor has taken over (catalog on `DROP`, `_files/`, the access probe, exact deletes).
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Stops a late access-probe delete under `roots/<srid>/` from failing a same-srid successor's startup. Other tasks of the item: CAS-343, CAS-486, CAS-385, CAS-370, CAS-454, CAS-456.
+Needs: An experiment: a proxy delays a sent request beyond the lease, a successor takes over, the request is released, then `cas-fsck` must show no `dangling`. Owner decision: whether store-side protection is needed.
 ---
 <!-- COMMENTS:END -->

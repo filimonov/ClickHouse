@@ -4,7 +4,7 @@ title: Reject `always_use_copy_instead_of_hardlinks` on a content-addressed tabl
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:write-path'
   - 'complexity:small'
@@ -21,6 +21,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'ga-20261122:major'
 milestone: m-8
 dependencies: []
 references:
@@ -86,5 +87,16 @@ Finding: The unchanged Wide clone reaches NOT_IMPLEMENTED. Direct Wide file copi
 Remaining work: Prefer a clear `SUPPORT_IS_DISABLED` DDL error naming the setting and CAS disk. Reuse a predicate over all disks in the resolved effective policy, using the `disk` versus `storage_policy` selection in `MergeTreeData.cpp:930–942`.
 Links: No declared dependencies or downstream task. CAS-108 only affects the optional inline-disk test fixture. Small separate stabilization commit.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-111
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М6, gate G7: documented limits and refused unsupported setups).
+What a user meets: Unsupported combinations are accepted and fail later: `encrypted` over CAS (issue #2213), `always_use_copy_instead_of_hardlinks` (the mutation repeats forever), persistent `Join`/`Set` tables (insert fails, rows vanish after restart), and the names `detached`/`moving`.
+Trigger and evidence: Issue #2213 for the `encrypted` case; the others come from the task study.
+Workaround today: None recorded.
+This task's part: Rejects `always_use_copy_instead_of_hardlinks` on a CAS table; 1 d. Other tasks of the item: CAS-112, CAS-318, CAS-194, CAS-261.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

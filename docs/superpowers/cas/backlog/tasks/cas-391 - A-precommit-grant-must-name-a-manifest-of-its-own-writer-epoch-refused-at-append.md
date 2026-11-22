@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-14 17:25'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:writer'
   - 'origin:review'
@@ -25,6 +25,8 @@ labels:
   - 'risk:high'
   - 'estimate:1w'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 priority: high
 type: bug
@@ -100,5 +102,16 @@ Consequences: The orphan sweep can delete a body owned by a part (data loss).
 Exposure: Needs a self-remount between the build check and the append-runtime choice: a rare race.
 Fix: Not written; 3-4 working days including a history audit.
 Effect on this task: No 26.6 port; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н1, gate G1: no silent wrong result or data loss).
+What a user meets: A self-remount between the build check and the journal write: the grant refers to a manifest of an old epoch and the orphan sweeper deletes the body of a live part. Remounts under stalls are frequent (BLOCKER Б7).
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: A precommit grant must name a manifest of its own writer epoch, refused at append; the gtest and the fix are 3-4 d.
+Needs: An experiment: a gtest that stops the build after the check, triggers the remount and runs the orphan sweeper; the body must survive (3-4 d with the fix).
 ---
 <!-- COMMENTS:END -->

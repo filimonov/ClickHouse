@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-22 07:59'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'area:formats'
@@ -27,6 +27,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies:
   - CAS-346
@@ -93,5 +94,16 @@ Remaining work: AC1: record the shipped per-line decisions in the task and remov
 Links: CAS-346 delivered generation-2 `Move`. CAS-411 owns historical compatibility test changes. CAS-117 owns any future mixed-version activation contract. The documentation correction can be one stabilization commit.
 Owner questions: 1. Should migration audit be retained as structured CLI output, or must it be queryable through a separately designed durable handoff into `system.cas_log`? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-410
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М3, gate G5: supported storage and upgrade matrix).
+What a user meets: The move from 26.6 to 26.8 is offline-only and irreversible: after step M6 26.6 cannot open the pool. Downtime is about `(K + 2B) * L / C`; for 1 million bodies, about 63 min at minimum. There is no policy for future upgrades.
+Trigger and evidence: Reasoned and documented; the residual races are described. No observation cited.
+Workaround today: None recorded; the move is offline-only.
+This task's part: Decides opt-out and observability for the one-way `min_reader_generation` raise at the first 26.8 writable mount. Other tasks of the item: CAS-117, CAS-490.
+Needs: Owner decision.
 ---
 <!-- COMMENTS:END -->

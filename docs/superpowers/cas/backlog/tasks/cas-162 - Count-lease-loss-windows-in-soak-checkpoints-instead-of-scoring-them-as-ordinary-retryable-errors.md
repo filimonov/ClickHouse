@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-20'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:soak'
   - 'area:testing'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 milestone: m-8
 dependencies: []
 references:
@@ -88,5 +89,16 @@ Remaining work: Add a per-node, restart-aware loss baseline and checkpoint repor
 Links: CAS-150 overlaps exact begin/end measurement. CAS-298/CAS-344 establish the pause control, CAS-41 supplies a peer-fence scenario, and CAS-507 owns unified harness delivery. CAS-152 can supply a workload to characterize.
 Owner questions: 1. Does duration require exact `TransientNotLive` transition timing or an explicitly bounded sampling estimate? 2. For multiple disks on a node, should the total sum mount durations or report time with any mount lost? 3.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-162
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М9, gate G6: writes survive storage stalls).
+What a user meets: A parallel `SELECT ... FINAL` exhausts ports and the mount loses its lease for 35 s.
+Trigger and evidence: Issue #2332.
+Workaround today: Raise `http_keep_alive_timeout`.
+This task's part: Counts lease-loss windows in soak checkpoints instead of scoring them as ordinary retryable errors; issue #2332 context. Other task of the item: CAS-75.
+Needs: Just the work: medium, 1 week.
 ---
 <!-- COMMENTS:END -->

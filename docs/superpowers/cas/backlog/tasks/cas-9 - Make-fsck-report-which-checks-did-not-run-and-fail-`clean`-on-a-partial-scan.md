@@ -4,7 +4,7 @@ title: 'Make fsck report which checks did not run, and fail `clean` on a partial
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:fsck'
   - 'area:observability'
@@ -21,6 +21,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G4'
 milestone: m-7
 dependencies: []
 references:
@@ -93,5 +95,16 @@ Remaining work: Add the partial condition to `clean` and throw a typed timeout a
 Links: No prerequisite. CAS-9's verdict contract is needed by CAS-55 and CAS-140. CAS-502 shares snapshot instrumentation and CAS-10 shares report field plumbing.
 Owner questions: 1. For a completed scan with `unchecked>0`, should the CLI preserve success with explicit coverage flags or return a separate incomplete status? Recommend preserving status for this task and making consumers opt into full coverage.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-9
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б4, gate G4: pool is operable and verifiable).
+What a user meets: `cas-fsck` on a real pool takes hours or does not reach a verdict, and a partial run exits with code 0.
+Trigger and evidence: Observed (GCS 2026-11-19, 43,227 bodies): the summary took 2 min 23 s before GC, hung for 8+ min after GC and was killed at 12 min 43 s; `--detail` takes 0.29 s per manifest, about 3.5 h for 43k, killed at 27 min; `--verify-intents` took 14 min 43 s for 4,393 intents. In July: a 29 GiB pool, code 159 with no result after 731 s (CAS-140). Progress reporting by phase is already fixed; the speed is not.
+Workaround today: Run `--namespace` and `--partial` in pieces; there is no overall verdict.
+This task's part: Makes `cas-fsck` report which checks did not run and not call a partial scan clean (today an interrupted run exits 0 with no findings); 2-3 d. Other tasks of the item: CAS-502, CAS-140, CAS-124.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

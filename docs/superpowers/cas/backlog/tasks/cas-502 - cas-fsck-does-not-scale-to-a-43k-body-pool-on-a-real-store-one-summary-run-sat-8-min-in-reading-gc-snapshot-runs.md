@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - cas
   - fsck
@@ -27,6 +27,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2w'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G4'
 dependencies: []
 priority: high
 type: bug
@@ -74,5 +76,16 @@ Remaining work: First emit phase starts, ends and elapsed-time progress with cor
 Links: Reuse CAS-501's large migrated-pool fixture. Coordinate incomplete verdicts with CAS-9 and live stale-edge validation with `tmp/intents/wave6/WAVE6.md:3`. The progress-label fix can be a small stabilization commit.
 Owner questions: 1. Should a read cap initially be opt-in at one by default, or should the release select a bounded parallel default after GCS qualification?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-502
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б4, gate G4: pool is operable and verifiable).
+What a user meets: `cas-fsck` on a real pool takes hours or does not reach a verdict, and a partial run exits with code 0.
+Trigger and evidence: Observed (GCS 2026-11-19, 43,227 bodies): the summary took 2 min 23 s before GC, hung for 8+ min after GC and was killed at 12 min 43 s; `--detail` takes 0.29 s per manifest, about 3.5 h for 43k, killed at 27 min; `--verify-intents` took 14 min 43 s for 4,393 intents. In July: a 29 GiB pool, code 159 with no result after 731 s (CAS-140). Progress reporting by phase is already fixed; the speed is not.
+Workaround today: Run `--namespace` and `--partial` in pieces; there is no overall verdict.
+This task's part: Part 2 of the task: `cas-fsck` speed on a 43k-body pool, sized 2-3 d. Other tasks of the item: CAS-140, CAS-9, CAS-124.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

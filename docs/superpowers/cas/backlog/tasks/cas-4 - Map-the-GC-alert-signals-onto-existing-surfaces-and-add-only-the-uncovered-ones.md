@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -28,6 +28,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies:
   - CAS-1
@@ -99,5 +100,16 @@ Remaining work: Put the mapping in `operations/monitoring.md` with per-pool/disk
 Links: CAS-1 is the formal dependency, specifically 1.1 already present and 1.2/1.3 still relevant. Unblocks CAS-289.2 and helps CAS-289.5. CAS-3 owns terminal remediation and log severity; CAS-2 owns counter semantics and reader compatibility.
 Owner questions: 1. For the six rollout rules, is native-attempt ambiguity sufficient, or must the write rule measure final unsettled logical writes? 2. Can the rollout require provider/proxy status telemetry, or must strict 5xx be exported by the server? 3.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-4
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М1, gate G4: pool is operable and verifiable).
+What a user meets: Operators cannot tell a stopped, a disabled and a blocked GC apart; the debt is counted in process memory and resets on restart; it is not visible which table holds deletes back.
+Trigger and evidence: Reasoned from the study of the tasks; no observation is recorded for this item.
+Workaround today: None recorded.
+This task's part: Maps the GC alert signals onto existing surfaces and adds only the uncovered ones. Other tasks of the item: CAS-1, CAS-1.2, CAS-1.3, CAS-31, CAS-3.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

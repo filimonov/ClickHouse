@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:ref-ledger'
   - 'risk:high'
@@ -23,6 +23,8 @@ labels:
   - 'complexity:large'
   - 'difficulty:high'
   - 'estimate:more'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 priority: high
 type: bug
@@ -77,5 +79,16 @@ Remaining work: - Pin the 26.8 contract with a failing-first SQL integration fix
 Links: CAS-328 established unknown-key handling, not a safe writer activation policy. CAS-394/CAS-487 explain the retired checkpoint reproduction. Share the fault fixture and outcome semantics with CAS-395.
 Owner questions: 1. Should the first release support only CAS-only non-replicated tables, or also promise one dedup window across mixed CAS/non-CAS part placement? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-393
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н8, gate G1: no silent wrong result or data loss).
+What a user meets: A retried `INSERT` with `non_replicated_deduplication_window > 0` answers success but the part is absent.
+Trigger and evidence: Mechanism found by reading the code; not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Makes a CAS `INSERT` retry idempotent by recording the block id in the ref-log promote entry.
+Needs: An experiment: fail the reply after the id is written and before publication, retry, then `count()`.
 ---
 <!-- COMMENTS:END -->

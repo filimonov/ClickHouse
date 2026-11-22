@@ -4,7 +4,7 @@ title: Run or descope every unrun arm of the GCS live release gate
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:gcs'
   - 'area:testing'
@@ -21,6 +21,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G5'
 milestone: m-6
 dependencies: []
 references:
@@ -84,5 +86,16 @@ Remaining work: Fix the shared generation helper and extend its hidden-frame reg
 Links: CAS-172.1/.2/.3 close the parent, CAS-348 should precede the credentialed lanes, and DRAFT-33 needs explicit keep/drop decisions for discovery and signed extra headers. CAS-71.3/CAS-169 share live traffic diagnostics.
 Owner questions: 1. Which release build(s) must be certified, and is an authorized OAuth source available for the test bucket or should OAuth remain out of release scope? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-172
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б5, gate G5: supported storage and upgrade matrix).
+What a user meets: The storage matrix is wider than what is verified. Ceph RGW passes the mount check but does not keep the contract, so a body can be lost under a live reference. GCS has not passed its live gate. Azure is listed as "probably" in the platform table and CAS has no Azure dialect.
+Trigger and evidence: Ceph (issue #2868): since 19.2.7 and 20.2.1 the mount check passes, but conditional `DeleteObject` is not atomic in any release (23 of 3,200 races: both requests succeed), and an unconditional `PutObject` racing a delete returns 200 without writing (4 of 3,200). From reading the code: an exact GC delete that coincides with a re-publication of the same body deletes the new body and the reference dangles. `bucket-requirements.md` does not mention Ceph and says the check is the gate. GCS: "implementation complete; release gate pending", the live OAuth and HMAC groups were not run, and the live test is red on the token check (CAS-348).
+Workaround today: None recorded. What lifts the item: declare Ceph unsupported and remove Azure from "probably" (Ceph: 0.5 d of docs); for GCS either run the gate or leave it out of GA (2-8 d).
+This task's part: The GCS live gate: run or descope every unrun arm; the GA assessment sizes GCS at 2-8 d. Other tasks of the item: CAS-172.1, CAS-172.2, CAS-348, CAS-275, and the Ceph task created in this review.
+Needs: Owner decision: the composition of the GA storage matrix.
 ---
 <!-- COMMENTS:END -->

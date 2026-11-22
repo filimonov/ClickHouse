@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:gc'
   - 'area:tooling'
@@ -24,6 +24,8 @@ labels:
   - 'risk:high'
   - 'estimate:2w'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G2'
 milestone: m-8
 dependencies: []
 references:
@@ -108,5 +110,16 @@ Consequences: A damaged `gc/state` halts every regular round and blocks the rebu
 Exposure: Needs a damaged GC state object.
 Fix: Diagnostics only are small; the repair needs an owner decision on recovery evidence.
 Effect on this task: No 26.6 work; the task continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б2, gate G2: no GC state that cannot be repaired).
+What a user meets: GC stops on a damaged bookkeeping record and nothing repairs it: the docs say for 7 failure classes (`GC bookkeeping is corrupt`) "No repair for these refusals is available in this build", and the only advice is to recreate the pool. `cas-gc-rebuild` itself refuses with `another GC leader holds the lease` even when the leader is stopped, and on any pool where GC ever ran after `cas-migrate-pool`, that is on every pool upgraded from 26.6.
+Trigger and evidence: Observed: the rebuild refusal on a migrated pool (LEDGER 2026-11-19 17:24); issue #2659 twice on 26.6.4 (leak of `stale_edge` blobs, fixed only by rebuild). Corrupt bookkeeping has not been observed at users. In July one unreadable `_ckpt` stopped deletes pool-wide for 4.6 h with 764k unreachable objects (that cause is fixed).
+Workaround today: None; only recreate the pool and move the data.
+This task's part: Diagnostic for a damaged `gc/state`, which stops all rounds while rebuild trips over the same decoder; the GA assessment puts 0.5 d of this into the GA minimum. Other tasks of the item: CAS-506, CAS-498, CAS-32, CAS-31.
+Needs: Just the work (0.5 d).
 ---
 <!-- COMMENTS:END -->

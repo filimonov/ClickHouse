@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:docs'
   - 'area:backend'
@@ -23,6 +23,8 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G7'
 milestone: m-0
 dependencies: []
 references:
@@ -92,5 +94,16 @@ Finding: Both release lines omit the five policy restrictions. The scratch probe
 Remaining work: Add an anchored operator-preconditions subsection near the existing bucket policy material. Require one canonical bucket and exclusive, nonoverlapping prefix per pool, writable only through CAS's pool protocol and supported admin operations. Forbid expiration of completed objects, WORM/Object Lock and retention holds affecting the pool, storage-class transitions, and object-store replication into the prefix. Explain the consequence for each.
 Links: No prerequisite. Unblocks CAS-244 and DRAFT-42. CAS-245 overlaps outside writers and credential scope, and fits the same small docs commit if its full trust-boundary guidance is reviewed. Preserve CAS-119's multipart recommendation.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-243
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б8, gate G7: documented limits and refused unsupported setups).
+What a user meets: The docs do not forbid bucket rules that destroy a pool (expiration, Object Lock, storage-class transition, replication) and do not say that the bucket key is the whole trust boundary. An expiration rule deletes live bodies; Object Lock and class transitions break deletes and reads.
+Trigger and evidence: `bucket-requirements.md` lists only versioning, soft delete and incomplete multipart uploads; it has no rule that write access to the prefix gives power over the whole pool. Evidence is from reading the docs and code, not an observed loss.
+Workaround today: None; the user learns only after the loss. The fix is 3-5 h of text.
+This task's part: States in `bucket-requirements.md` what may not run on the bucket (expiration, Object Lock, storage-class moves, replication, other writers); small, 1 d. Other task of the item: CAS-245.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

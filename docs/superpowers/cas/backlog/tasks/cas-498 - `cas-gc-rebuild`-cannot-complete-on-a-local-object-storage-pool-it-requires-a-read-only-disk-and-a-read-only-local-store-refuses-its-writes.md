@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-18 11:02'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'origin:testing'
   - 'confidence:solid'
@@ -25,6 +25,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:high'
   - 'estimate:2-3d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G2'
 dependencies: []
 priority: medium
 type: bug
@@ -73,5 +75,16 @@ Remaining work: Reuse pre-start standalone dispatch for an explicit existing-poo
 Links: CAS-506 owns exclusive rebuild and the history case. CAS-499 overlaps local backend hardening without supplying multi-process authority. CAS-410 overlaps migration CLI admission and docs.
 Owner questions: 1. Should `cas-drop-member` gain exclusive local CLI support with this work, or document a native-only CLI and keep local decommission on the in-process SQL path?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-498
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б2, gate G2: no GC state that cannot be repaired).
+What a user meets: GC stops on a damaged bookkeeping record and nothing repairs it: the docs say for 7 failure classes (`GC bookkeeping is corrupt`) "No repair for these refusals is available in this build", and the only advice is to recreate the pool. `cas-gc-rebuild` itself refuses with `another GC leader holds the lease` even when the leader is stopped, and on any pool where GC ever ran after `cas-migrate-pool`, that is on every pool upgraded from 26.6.
+Trigger and evidence: Observed: the rebuild refusal on a migrated pool (LEDGER 2026-11-19 17:24); issue #2659 twice on 26.6.4 (leak of `stale_edge` blobs, fixed only by rebuild). Corrupt bookkeeping has not been observed at users. In July one unreadable `_ckpt` stopped deletes pool-wide for 4.6 h with 764k unreachable objects (that cause is fixed).
+Workaround today: None; only recreate the pool and move the data.
+This task's part: The report adds it to CAS-506 for pools on local object storage, where rebuild needs a read-only disk. Other tasks of the item: CAS-506, CAS-141, CAS-32, CAS-31.
+Needs: The work, together with CAS-506.
 ---
 <!-- COMMENTS:END -->

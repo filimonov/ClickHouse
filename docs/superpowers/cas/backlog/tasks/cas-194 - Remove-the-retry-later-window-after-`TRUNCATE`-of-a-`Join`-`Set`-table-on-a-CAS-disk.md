@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:ref-ledger'
   - 'confidence:solid'
@@ -24,6 +24,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 dependencies: []
 references:
   - src/Storages/StorageSet.cpp
@@ -85,5 +86,16 @@ Remaining work: For the literal AC, design an explicit persistent-table reset op
 Links: CAS-462 overlaps only if choosing a blocking drop/reset path. CAS-321.6 shares the terminal drop primitive and addresses SQL `DROP` cost independently. No confirmed prerequisite or direct unblock.
 Owner questions: 1. Must `TRUNCATE` followed by `INSERT` succeed with GC stopped, or may `TRUNCATE` block within a documented deadline until GC retires the old life?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-194
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М6, gate G7: documented limits and refused unsupported setups).
+What a user meets: Unsupported combinations are accepted and fail later: `encrypted` over CAS (issue #2213), `always_use_copy_instead_of_hardlinks` (the mutation repeats forever), persistent `Join`/`Set` tables (insert fails, rows vanish after restart), and the names `detached`/`moving`.
+Trigger and evidence: Issue #2213 for the `encrypted` case; the others come from the task study.
+Workaround today: None recorded.
+This task's part: Removes the retry-later window after `TRUNCATE` of a `Join`/`Set` table on a CAS disk. Other tasks of the item: CAS-112, CAS-111, CAS-318, CAS-261.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

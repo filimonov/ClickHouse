@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
@@ -22,6 +22,8 @@ labels:
   - 'difficulty:high'
   - 'risk:medium'
   - 'estimate:2w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 priority: medium
 type: research
@@ -64,5 +66,16 @@ Remaining work: Use exact namespace life, log key and operation as selectors. Re
 Links: Absorbs CAS-394's residual on 26.8; coordinate CAS-393's INSERT idempotency, CAS-411's pre-Keeper final-move fixture, CAS-186's release contract and CAS-485's promotion/move accounting. CAS-177 covers exception survival.
 Owner questions: 1. Qualify the old checkpoint failure on supported 26.6 too, or use it only as historical evidence and certify the residuals on 26.8? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-395
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н7, gate G1: no silent wrong result or data loss).
+What a user meets: An operation reported an error but its reference is durable: a part comes back after a restart (a duplicate on MergeTree, a detached part on Replicated).
+Trigger and evidence: Mechanism found by reading the code; data loss or duplication was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Checks what a merge, mutation, `REPLACE`, `ATTACH PARTITION` and fetch leave behind when their ref-log promote fails; its failure matrix is the experiment for the item. Other tasks of the item: CAS-417, CAS-113, CAS-411.
+Needs: An experiment: the failure matrix of CAS-395 on 26.8.
 ---
 <!-- COMMENTS:END -->

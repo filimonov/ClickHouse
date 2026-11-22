@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'area:write-path'
@@ -24,6 +24,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:half-day'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G6'
 milestone: m-8
 dependencies: []
 references:
@@ -88,5 +90,16 @@ Remaining work: Record the policy first. If approved, put a cancellable, deadlin
 Links: CAS-405.2 shares bounded admission and cancellation work but expressly wants no epoch change. CAS-177 covers a specific transaction metadata retry. CAS-181 shares caller cancellation considerations. No hard dependency for deciding policy.
 Owner questions: 1. Keep immediate refusal after actual lease loss, or allow a bounded wait for new writes before epoch capture? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-185
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б7, gate G6: writes survive storage stalls).
+What a user meets: During a 10-20 s storage stall `CREATE`/`INSERT` fail with code 210 ("gave up at the lease deadline", "no lease budget") although the store is alive. A write fails at once when less of the mount lease remains than the next request needs, even if renewal is in progress and the mount would survive. The default lease is 40 s and the request window 120 s, so a two-minute fault has no margin.
+Trigger and evidence: Observed: 12 h stand (b) 2026-11-21: 66 failed `CREATE`/`CLONE AS`, 28 of them with those messages, mostly without a single attempt; stand 2026-11-19, 30 min: 1,069 failed `CREATE` behind 10 s renewal delays; TSan CI: an 18 s process stall failed an `INSERT` (CAS-446); issue #2343: RustFS did not answer GET for 90-100 s, code 210. Plain MergeTree on S3 would wait such delays out with retries. Side effect: every aborted `CREATE` leaves a permanent catalog row (MAJOR М2).
+Workaround today: Retry on the client; a longer lease lowers failures at the cost of a slower takeover after a crash.
+This task's part: Decide whether a query that hits a transient lease fence waits for the remount instead of failing. Other tasks of the item: CAS-405, CAS-405.2, CAS-446.
+Needs: Owner decision (CAS-405 question 3; CAS-185).
 ---
 <!-- COMMENTS:END -->

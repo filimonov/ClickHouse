@@ -4,7 +4,7 @@ title: Reclaim blob bodies that GC never revisits because they have no edge
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:gc'
   - 'confidence:plausible'
@@ -20,6 +20,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:1w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G3'
 milestone: m-8
 dependencies: []
 references:
@@ -85,5 +87,16 @@ Remaining work: For CAS-33.1, make a same-source tmp-fetch/precommit-removal tes
 Links: CAS-33.1 and CAS-33.2 inform whether CAS-33.3 must cover their residuals. CAS-36/CAS-358 overlap manifest sweep authority, CAS-504 is the distinct touched-pending safety fix, and CAS-506 handles baseline recovery.
 Owner questions: 1. Should R4 cover historical manifest-less bodies with an exclusive repair procedure, or only guarantee discovery for bodies written after a new registry version? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-33
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н5, gate G3: space is reclaimed as fast as it accumulates).
+What a user meets: Leak of `stale_edge` blobs (issue #2659: 73 and 39 bodies after a replica pause on 26.6.4); it is not known whether it exists on 26.8.
+Trigger and evidence: Observed twice on 26.6.4 (issue #2659); not tried on 26.8. No task links to the issue.
+Workaround today: `cas-gc-rebuild` (which has its own problems, BLOCKER Б2).
+This task's part: Reclaims blob bodies that GC never revisits because they have no edge. The assessment notes it is not linked to issue #2659.
+Needs: An experiment: repeat the #2659 scenario on 26.8 and run `cas-fsck --detail`.
 ---
 <!-- COMMENTS:END -->

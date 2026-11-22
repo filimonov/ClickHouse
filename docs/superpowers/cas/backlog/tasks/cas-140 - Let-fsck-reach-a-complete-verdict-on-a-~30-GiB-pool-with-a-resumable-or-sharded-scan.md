@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:fsck'
   - 'area:soak'
@@ -24,6 +24,8 @@ labels:
   - 'difficulty:high'
   - 'risk:medium'
   - 'estimate:2w'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G4'
 milestone: m-7
 dependencies:
   - CAS-9
@@ -94,5 +96,16 @@ Remaining work: First record wall time/GiB and per object, inventory counts by k
 Links: CAS-9 first for coverage semantics. CAS-502 supplies phase profiling and bounded readers, CAS-63 owns helper timeouts, and CAS-55 owns SQL cancellation. Coordinate CAS-139's advisory rowless manifest scan.
 Owner questions: 1. May complete resumed verdicts require quiescence, or must the initial design support live writers and GC across process invocations? 2. Which store and phase-3 wall-clock cap define acceptance at 30 GiB?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-140
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б4, gate G4: pool is operable and verifiable).
+What a user meets: `cas-fsck` on a real pool takes hours or does not reach a verdict, and a partial run exits with code 0.
+Trigger and evidence: Observed (GCS 2026-11-19, 43,227 bodies): the summary took 2 min 23 s before GC, hung for 8+ min after GC and was killed at 12 min 43 s; `--detail` takes 0.29 s per manifest, about 3.5 h for 43k, killed at 27 min; `--verify-intents` took 14 min 43 s for 4,393 intents. In July: a 29 GiB pool, code 159 with no result after 731 s (CAS-140). Progress reporting by phase is already fixed; the speed is not.
+Workaround today: Run `--namespace` and `--partial` in pieces; there is no overall verdict.
+This task's part: A complete verdict on a ~30 GiB pool through a resumable or sharded scan; large, 7-10 d. Other tasks of the item: CAS-502, CAS-9, CAS-124.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

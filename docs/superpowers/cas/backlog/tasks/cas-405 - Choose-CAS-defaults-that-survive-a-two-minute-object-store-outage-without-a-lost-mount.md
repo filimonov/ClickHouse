@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-18 13:52'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'confidence:solid'
@@ -22,6 +22,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2-3d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G6'
 dependencies: []
 priority: high
 type: task
@@ -78,5 +80,16 @@ Remaining work: Baseline shipped defaults in `tmp/cas405/stand/exp.py` and run t
 Links: CAS-405.2 and .6 cover wait and request budget. CAS-405.3 and CAS-480 cover shipped lease tuning. CAS-405.4 is a potential prerequisite only if a longer lease and short hard-restart SLO are both required. CAS-475 covers mixed-build rollout safety.
 Owner questions: 1. Is 120 s without client errors required at defaults, at a documented optional profile, or deferred in favor of the 60 s hard-restart budget? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-405
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б7, gate G6: writes survive storage stalls).
+What a user meets: During a 10-20 s storage stall `CREATE`/`INSERT` fail with code 210 ("gave up at the lease deadline", "no lease budget") although the store is alive. A write fails at once when less of the mount lease remains than the next request needs, even if renewal is in progress and the mount would survive. The default lease is 40 s and the request window 120 s, so a two-minute fault has no margin.
+Trigger and evidence: Observed: 12 h stand (b) 2026-11-21: 66 failed `CREATE`/`CLONE AS`, 28 of them with those messages, mostly without a single attempt; stand 2026-11-19, 30 min: 1,069 failed `CREATE` behind 10 s renewal delays; TSan CI: an 18 s process stall failed an `INSERT` (CAS-446); issue #2343: RustFS did not answer GET for 90-100 s, code 210. Plain MergeTree on S3 would wait such delays out with retries. Side effect: every aborted `CREATE` leaves a permanent catalog row (MAJOR М2).
+Workaround today: Retry on the client; a longer lease lowers failures at the cost of a slower takeover after a crash.
+This task's part: Choose CAS defaults that survive a two-minute outage; qualification 1.5-2.5 d. Other tasks of the item: CAS-405.2, CAS-185, CAS-446. It is already In Progress.
+Needs: Owner decision (CAS-405 question 3; CAS-185).
 ---
 <!-- COMMENTS:END -->

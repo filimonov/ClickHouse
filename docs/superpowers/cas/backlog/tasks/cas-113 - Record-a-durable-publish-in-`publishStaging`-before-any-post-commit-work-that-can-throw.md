@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:write-path'
   - 'risk:medium'
@@ -22,6 +22,8 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies: []
 references:
@@ -87,5 +89,16 @@ Finding: Promotion can land before the rollback slot is filled. Repoint and stri
 Remaining work: Give `promoteBuild` a caller-owned outcome destination for `publishStaging`. Prepare all owned fields before append and install the exact outcome by a statically checked no-throw move when setting the handle's terminal bit. Preserve the original exception and exact-match rollback, including unknown append outcomes and concurrent repoints. A boolean alone loses `created`, and a readback can see another writer's binding.
 Links: Overlaps CAS-180 at cache invalidation and memory-safe rollback. Record the outcome before CAS-176.4 adds view seeding. Coordinate terminal-state semantics with CAS-186. No blocking dependency.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-113
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н7, gate G1: no silent wrong result or data loss).
+What a user meets: An operation reported an error but its reference is durable: a part comes back after a restart (a duplicate on MergeTree, a detached part on Replicated).
+Trigger and evidence: Mechanism found by reading the code; data loss or duplication was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Records a durable publish in `publishStaging` before any post-commit work that can throw. Other tasks of the item: CAS-417, CAS-395, CAS-411.
+Needs: An experiment: the failure matrix of CAS-395 on 26.8.
 ---
 <!-- COMMENTS:END -->

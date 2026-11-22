@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:lifecycle'
   - 'area:ci'
@@ -24,6 +24,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 dependencies: []
 priority: medium
 type: bug
@@ -93,5 +94,16 @@ Remaining work: AC1 is unproven at the new default. AC2 is covered at the custom
 Links: CAS-392 closed the custom-disk serialization on both lines. CAS-155 owns configured disks. CAS-322 changed the retry allowance, CAS-480 tracks the earlier default regression, and CAS-477 shares measurement and docs.
 Owner questions: 1. Should the 100 s gate cover table readiness with three configured and three table-defined disks in separate runs, or only the table-defined stress case with configured startup tracked in CAS-155?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-355
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М13, gate G6: writes survive storage stalls).
+What a user meets: Moves inside CAS hold the parts lock (on 26.8: 7 s of waiting instead of 150 s). After a hard restart the disks wait for their leases one after another, about 43 s per disk.
+Trigger and evidence: Issue #2772 for the moves.
+Workaround today: None recorded.
+This task's part: After a forceful shutdown each CAS disk's lease is reclaimed sequentially, about 40 s per disk. Other tasks of the item: CAS-429, CAS-155.
+Needs: The work.
 ---
 <!-- COMMENTS:END -->

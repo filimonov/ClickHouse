@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:backend'
   - 'area:observability'
@@ -26,6 +26,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1w'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies: []
 references:
@@ -98,5 +99,16 @@ Remaining work: Add the CAS metadata override with the factory's parsing context
 Links: No formal dependency. Share the operator-intent state with CAS-1.2 and avoid overlapping lifecycle-lock changes with CAS-54. CAS-297 owns defaults, independently of their reloadability. Too broad for a stabilization commit.
 Owner questions: 1. When config is disabled and re-enabled after an explicit STOP, should GC resume automatically or remain stopped until START? Keep explicit STOP across the reload unless the owner chooses otherwise.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-66
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М5, gate G4: pool is operable and verifiable).
+What a user meets: `SYSTEM RELOAD CONFIG` does not apply CAS settings; any GC setting needs a restart.
+Trigger and evidence: Reasoned from the code; no observation cited.
+Workaround today: Restart the server.
+This task's part: Applies the dynamic CAS disk settings on `SYSTEM RELOAD CONFIG` and warns about ignored ones; medium, 4-5 d. It also bounds credential rotation to a restart of every server.
+Needs: Just the work: medium, 4-5 d.
 ---
 <!-- COMMENTS:END -->

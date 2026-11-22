@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@k-morozov'
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'ga-20261122:major'
 milestone: m-3
 dependencies: []
 references:
@@ -93,5 +94,16 @@ Remaining work: Extend `operations/backup.md` with one reproducible Atomic-datab
 Links: CAS-300 supplies the copy path, with #2415/#2494 on 26.6 and #2508 on 26.8. CAS-301 supplies the wider policy and destination matrix (#2437 and #2540). CAS-254 shares the disk copy path; native snapshot and mirror work is outside this runbook.
 Owner questions: 1. Which `clickhouse-backup` version and remote backend define embedded-mode support for the target release: the deployment-pinned tool and backend, or one maintained release with the documented S3 backend? Prefer the deployment pin when available.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-115
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М12, gate G4: pool is operable and verifiable).
+What a user meets: Backup: the guide is not verified on the current build; `BACKUP` of a CAS database on RustFS fails on an empty object (upstream `copyS3File`).
+Trigger and evidence: Issue #2760.
+Workaround today: None recorded.
+This task's part: The operator runbook for `BACKUP` and `RESTORE` of CAS tables; 6-8 h. It is In Progress.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

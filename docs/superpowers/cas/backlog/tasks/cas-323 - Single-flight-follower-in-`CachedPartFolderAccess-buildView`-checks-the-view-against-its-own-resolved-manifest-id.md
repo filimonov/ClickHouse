@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 08:15'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:read-path'
   - 'complexity:small'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'ga-20261122:major'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2440#issuecomment-5867885153'
@@ -79,5 +80,16 @@ Finding: A cached follower can miss the sidecar ATTACH just wrote. Key the fligh
 Remaining work: In `PartFolderAccess.h/.cpp`, key insertion, lookup and scoped erasure by `PartRefKey::cacheKey` plus full `ManifestId` (`Primitives/CasTypes.h:152–168)). Checking after the wait would still propagate M1's exception or delay M2 behind M1. Preserve same-ID sharing, exception propagation, resolve-first retention and the fresh-mode bypasses.
 Links: CAS-182 is the duplicate. No prerequisite. CAS-176.4 and CAS-113 concern cache seeding and can proceed separately.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-323
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М15, gate G1: no silent wrong result or data loss).
+What a user meets: A cold read can get another part's manifest for one call, which looks like a file that was just written going missing.
+Trigger and evidence: Issue #2514.
+Workaround today: None recorded.
+This task's part: A single-flight follower in `CachedPartFolderAccess::buildView` checks the view against its own resolved manifest id (issue #2514); small, 6-8 h.
+Needs: Just the work: small, 6-8 h.
 ---
 <!-- COMMENTS:END -->

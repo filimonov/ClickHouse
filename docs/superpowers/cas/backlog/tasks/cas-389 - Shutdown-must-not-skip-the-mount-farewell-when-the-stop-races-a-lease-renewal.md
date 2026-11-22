@@ -4,7 +4,7 @@ title: Shutdown must not skip the mount farewell when the stop races a lease ren
 status: To Do
 assignee: []
 created_date: '2026-10-14 17:03'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:mounts'
   - groomed-20261121
@@ -18,6 +18,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:high'
   - 'estimate:1w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2567'
@@ -74,5 +76,16 @@ Remaining work: Separate stopping future renewals from settling an in-flight ren
 Links: CAS-388.1 shipped PR B. CAS-403 overlaps stop/remount driver state, CAS-179 owns independent ref-writer drain safety, CAS-147 covers SQL/watchdog shutdown, and CAS-296.1 needs a verified unmount outcome. No prerequisite for the narrow fix.
 Owner questions: 1. For an ambiguous in-flight renewal at stop, should shutdown spend the remaining lease-safe budget on exact settlement or leave the slot unclean promptly? The answered-success case can be fixed under either policy.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-389
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н3, gate G1: no silent wrong result or data loss).
+What a user meets: A clean farewell at shutdown while a snapshot write is in flight; `FORGET` against a remount; a build after a cancel.
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Shutdown must not skip the mount farewell when the stop races a lease renewal. Other tasks of the item: CAS-179, CAS-381, CAS-379.
+Needs: An experiment: tests with a delayed store (from CAS-179) where the snapshot write arrives after the farewell.
 ---
 <!-- COMMENTS:END -->

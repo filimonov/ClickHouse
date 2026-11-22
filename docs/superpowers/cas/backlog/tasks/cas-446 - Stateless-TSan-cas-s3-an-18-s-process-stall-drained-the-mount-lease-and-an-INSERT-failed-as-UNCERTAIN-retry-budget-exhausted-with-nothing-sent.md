@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-10 22:56'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:write-path'
   - 'area:mounts'
@@ -26,6 +26,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G6'
 dependencies: []
 references:
   - >-
@@ -105,5 +107,16 @@ Remaining work: Reuse the fact-based manifest wording for the owner tombstone wh
 Links: CAS-405.3 and CAS-480 set the restart/lease tradeoff. CAS-405.2 covers same-incarnation renewal waits, CAS-185 covers remount, CAS-353 overlaps refusal vocabulary, CAS-223 owns lane diagnosis.
 Owner questions: 1. At 40/10, accept a phase-dependent client retry after a short stall, or require a bounded wait for same-incarnation renewal and decide remount separately? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-446
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б7, gate G6: writes survive storage stalls).
+What a user meets: During a 10-20 s storage stall `CREATE`/`INSERT` fail with code 210 ("gave up at the lease deadline", "no lease budget") although the store is alive. A write fails at once when less of the mount lease remains than the next request needs, even if renewal is in progress and the mount would survive. The default lease is 40 s and the request window 120 s, so a two-minute fault has no margin.
+Trigger and evidence: Observed: 12 h stand (b) 2026-11-21: 66 failed `CREATE`/`CLONE AS`, 28 of them with those messages, mostly without a single attempt; stand 2026-11-19, 30 min: 1,069 failed `CREATE` behind 10 s renewal delays; TSan CI: an 18 s process stall failed an `INSERT` (CAS-446); issue #2343: RustFS did not answer GET for 90-100 s, code 210. Plain MergeTree on S3 would wait such delays out with retries. Side effect: every aborted `CREATE` leaves a permanent catalog row (MAJOR М2).
+Workaround today: Retry on the client; a longer lease lowers failures at the cost of a slower takeover after a crash.
+This task's part: Evidence for the item: an 18 s process stall in TSan CI drained the lease and an `INSERT` failed as UNCERTAIN. Other tasks of the item: CAS-405, CAS-405.2, CAS-185.
+Needs: Not recorded beyond being evidence.
 ---
 <!-- COMMENTS:END -->

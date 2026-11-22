@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:formats'
   - 'complexity:small'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - 'ga-20261122:major'
 dependencies:
   - CAS-487
 priority: medium
@@ -74,5 +75,16 @@ Remaining work: Record whether the generation-3 release line actually needs mixe
 Links: CAS-487 delivered the dependency that introduced the generation-3 transition. CAS-410 owns floor visibility and audit. CAS-117 owns a general rolling protocol. CAS-241 release notes need the target branch's actual activation sequence.
 Owner questions: 1. For the generation-3 26.8 base, retain the published stop-all-first procedure and close this card, or require a supported mixed-version staging mode and commission the CAS-117 design?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-490
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М3, gate G5: supported storage and upgrade matrix).
+What a user meets: The move from 26.6 to 26.8 is offline-only and irreversible: after step M6 26.6 cannot open the pool. Downtime is about `(K + 2B) * L / C`; for 1 million bodies, about 63 min at minimum. There is no policy for future upgrades.
+Trigger and evidence: Reasoned and documented; the residual races are described. No observation cited.
+Workaround today: None recorded; the move is offline-only.
+This task's part: Decides whether the reader-floor raise needs a staging switch for rolling upgrades. Other tasks of the item: CAS-117, CAS-410.
+Needs: Owner decision.
 ---
 <!-- COMMENTS:END -->

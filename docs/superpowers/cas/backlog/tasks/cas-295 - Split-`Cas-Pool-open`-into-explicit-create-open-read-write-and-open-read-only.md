@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'risk:medium'
@@ -23,6 +23,7 @@ labels:
   - 'complexity:large'
   - 'difficulty:medium'
   - 'estimate:2w'
+  - 'ga-20261122:major'
 milestone: m-4
 dependencies: []
 references:
@@ -94,5 +95,16 @@ Remaining work: Prefer a one-shot offline `clickhouse-disks cas-create-pool` wit
 Links: No backlog dependency. DRAFT-51 can build on the mode distinction after its own GC pin design. Coordinate the interface with offline migration and provisioning workflows.
 Owner questions: 1. Should creation require a one-shot `clickhouse-disks` command (recommended), a startup-only per-disk opt-in removed after first success, or a `SYSTEM CAS` command on an explicitly registered unmounted disk?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-295
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М11, gate G4: pool is operable and verifiable).
+What a user meets: A typo in the prefix silently creates a new pool, so the tables seem to vanish.
+Trigger and evidence: Reasoned from the code; no observation cited.
+Workaround today: None recorded.
+This task's part: Splits `Cas::Pool::open` into explicit create, open read-write and open read-only so a typo does not create a pool; large, 5-7 d.
+Needs: Just the work: large, 5-7 d.
 ---
 <!-- COMMENTS:END -->

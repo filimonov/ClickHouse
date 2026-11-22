@@ -4,7 +4,7 @@ title: Document that the bucket credential is the whole trust boundary of a CAS 
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -20,6 +20,8 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G7'
 milestone: m-0
 dependencies: []
 references:
@@ -85,5 +87,16 @@ Finding: Both release lines omit the pool write-credential boundary. SQL decommi
 Remaining work: Add an anchored “Pool trust boundary” section to `bucket-requirements.md`, with a link from the prefix guidance in `index.md`. Reserve writes and deletes within each pool prefix for mutually trusted principals, grant backup, log-shipping and analytics readers only the pool read/list rights they require, and protect pool mutation credentials like cluster administrator credentials.
 Links: No prerequisite or unblocked task. CAS-243 is a natural companion in the same page and stabilization commit. CAS-108 covers SQL admission separately.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-245
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б8, gate G7: documented limits and refused unsupported setups).
+What a user meets: The docs do not forbid bucket rules that destroy a pool (expiration, Object Lock, storage-class transition, replication) and do not say that the bucket key is the whole trust boundary. An expiration rule deletes live bodies; Object Lock and class transitions break deletes and reads.
+Trigger and evidence: `bucket-requirements.md` lists only versioning, soft delete and incomplete multipart uploads; it has no rule that write access to the prefix gives power over the whole pool. Evidence is from reading the docs and code, not an observed loss.
+Workaround today: None; the user learns only after the loss. The fix is 3-5 h of text.
+This task's part: Documents that the bucket credential is the whole trust boundary; half a day. Other task of the item: CAS-243.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

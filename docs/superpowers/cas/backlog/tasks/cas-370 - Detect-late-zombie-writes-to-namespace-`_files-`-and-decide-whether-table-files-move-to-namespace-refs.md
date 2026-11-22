@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:write-path'
   - 'area:fsck'
@@ -24,6 +24,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:1w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies: []
 references:
@@ -80,5 +82,16 @@ Remaining work: First prototype the advisory check on an exact takeover incarnat
 Links: No formal dependencies. Coordinate the versioned path with CAS-117. CAS-64 is adjacent parser classification work and does not settle provenance. Separate bounded diagnostics may qualify for stabilization after the evidence contract is agreed.
 Owner questions: 1. Is best-effort advisory coverage sufficient for this release, or should the next format revision prevent late writes through file refs? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-370
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н2, gate G1: no silent wrong result or data loss).
+What a user meets: A request already sent can be applied by the store after the lease is lost and a successor has taken over (catalog on `DROP`, `_files/`, the access probe, exact deletes).
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Detects late zombie writes to the namespace `_files/` and decides whether table files move to namespace refs. Other tasks of the item: CAS-343, CAS-486, CAS-385, CAS-454, CAS-456, CAS-371.
+Needs: An experiment: a proxy delays a sent request beyond the lease, a successor takes over, the request is released, then `cas-fsck` must show no `dangling`. Owner decision: whether store-side protection is needed.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -26,6 +26,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies: []
 references:
@@ -101,5 +102,16 @@ Remaining work: Publish a cheap non-gated background-control snapshot in `Conten
 Links: Child of CAS-1. Unblocks the GC state panel in CAS-289.3, overlaps CAS-289.4's aggregate lifecycle pattern, and informs CAS-1.4 and CAS-4. A single stabilization commit is feasible after settling the metric contract.
 Owner questions: 1. Does AC #2 require the per-disk alert series in addition to exact `CurrentMetrics` counts, or are node-wide counts plus SQL drilldown sufficient? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-1.2
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М1, gate G4: pool is operable and verifiable).
+What a user meets: Operators cannot tell a stopped, a disabled and a blocked GC apart; the debt is counted in process memory and resets on restart; it is not visible which table holds deletes back.
+Trigger and evidence: Reasoned from the study of the tasks; no observation is recorded for this item.
+Workaround today: None recorded.
+This task's part: Exposes whether this node's GC is running, stopped by an operator or disabled by config. Other tasks of the item: CAS-1, CAS-1.3, CAS-31, CAS-4, CAS-3.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

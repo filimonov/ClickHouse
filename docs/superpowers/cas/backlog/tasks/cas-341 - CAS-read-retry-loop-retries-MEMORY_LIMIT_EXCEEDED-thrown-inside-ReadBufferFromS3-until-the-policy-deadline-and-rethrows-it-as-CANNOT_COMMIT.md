@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:57'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - gc
   - bug
@@ -29,6 +29,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:1w'
+  - 'ga-20261122:major'
 dependencies: []
 priority: high
 ordinal: 434000
@@ -93,5 +94,16 @@ Remaining work: Classify local caller verdicts before credential/fuse/retry logi
 Links: Overlaps CAS-181 on query polling and CAS-55 on SQL FSCK cancellation semantics. CAS-405.6 lengthens exposure. CAS-440 shares misleading error text, with a separate transport cause. This unblocks the tracked failure in CAS-450.
 Owner questions: 1. For a sent, unresolved append, should SQL preserve the original code with duplicate-risk context, or preserve the entire original message and put that context in a separate diagnostic? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-341
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М10, gate G4: pool is operable and verifiable).
+What a user meets: Errors are masked: `MEMORY_LIMIT_EXCEEDED` is retried until the end of the window and turned into code 210; `GC RUN` on a non-leader silently does nothing.
+Trigger and evidence: Issue #2211 for the `GC RUN` case; the rest from the task study.
+Workaround today: None recorded.
+This task's part: The CAS read retry loop retries `MEMORY_LIMIT_EXCEEDED` until the deadline and rethrows it as code 210; 4-5 d. Other tasks of the item: CAS-132, CAS-133.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

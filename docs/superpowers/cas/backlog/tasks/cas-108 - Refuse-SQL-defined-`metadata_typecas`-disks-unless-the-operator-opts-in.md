@@ -4,7 +4,7 @@ title: Refuse SQL-defined `metadata_type=cas` disks unless the operator opts in
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'touches:settings'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:major'
 milestone: m-0
 dependencies: []
 references:
@@ -93,5 +94,16 @@ Remaining work: Add restart-bound `cas_allow_unsafe_dynamic_disks` in `src/Core/
 Links: No hard dependency or named downstream blocker. CAS-110 owns the static experimental policy, CAS-245 the pool credential trust docs, and CAS-392 supplies restart/single-flight fixtures.
 Owner questions: 1. Is the restart-bound server setting sufficient, as the plan assumes, or should opt-in also require a dedicated grant for interactive creation with an explicit policy for metadata loading?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-108
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М8, gate G7: documented limits and refused unsupported setups).
+What a user meets: A user with the `CREATE TABLE` privilege can create a CAS disk through `disk(...)`; it mounts the pool and starts GC. There is no operator opt-in.
+Trigger and evidence: Reasoned from the code; no observation cited.
+Workaround today: None recorded.
+This task's part: Refuses SQL-defined `metadata_type=cas` disks unless the operator opts in; medium, 2-3 d.
+Needs: Just the work: medium, 2-3 d.
 ---
 <!-- COMMENTS:END -->

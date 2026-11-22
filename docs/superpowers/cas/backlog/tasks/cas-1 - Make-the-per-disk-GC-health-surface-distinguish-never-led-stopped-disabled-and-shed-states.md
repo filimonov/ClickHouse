@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:56'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:1w'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies: []
 references:
@@ -103,5 +104,16 @@ Remaining work: For CAS-1.2, reuse the ungated per-disk metadata snapshot to pub
 Links: CAS-1.1 is delivered. CAS-1.2, CAS-1.3 and CAS-1.4 are independently actionable and precede umbrella closure. CAS-1.2 and CAS-1.3 unblock their CAS-289.3 dashboard panels. C5 in the GC-round design overlaps CAS-1.3.
 Owner questions: 1. Does “shed” in the title mean a deferred round, a round with destructive work suppressed, or wording to remove? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-1
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М1, gate G4: pool is operable and verifiable).
+What a user meets: Operators cannot tell a stopped, a disabled and a blocked GC apart; the debt is counted in process memory and resets on restart; it is not visible which table holds deletes back.
+Trigger and evidence: Reasoned from the study of the tasks; no observation is recorded for this item.
+Workaround today: None recorded.
+This task's part: Makes the per-disk GC health surface tell never-led, stopped, disabled and shed states apart; priority critical, 3.5-5 d. Other tasks of the item: CAS-1.2, CAS-1.3, CAS-31, CAS-4, CAS-3.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

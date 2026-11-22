@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-22 07:59'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:testing'
   - 'area:replication'
@@ -23,6 +23,8 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies:
   - CAS-346
@@ -94,5 +96,16 @@ Remaining work: Extend the restart suite with Keeper and a deterministic pause i
 Links: CAS-346 shipped the owner move; CAS-475 overlaps the retired mixed-version fixture; no downstream blocker found. The SQL-oracle patch can be a stabilization commit on its own.
 Owner questions: 1. Should the restart test require the stock startup path with acknowledged seed rows, or explicitly allow an empty baseline with a raised wrong-parts ratio? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-411
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н7, gate G1: no silent wrong result or data loss).
+What a user meets: An operation reported an error but its reference is durable: a part comes back after a restart (a duplicate on MergeTree, a detached part on Replicated).
+Trigger and evidence: Mechanism found by reading the code; data loss or duplication was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Strengthens the owner-Move tests: crash after `Move` before the Keeper multi, old-node GC in the compat test. Other tasks of the item: CAS-417, CAS-113, CAS-395.
+Needs: An experiment: the failure matrix of CAS-395 on 26.8.
 ---
 <!-- COMMENTS:END -->

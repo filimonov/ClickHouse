@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:upstream'
   - 'risk:medium'
@@ -27,6 +27,8 @@ labels:
   - 'difficulty:medium'
   - 'estimate:2-3d'
   - '26.6:owner-call'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G1'
 milestone: m-5
 dependencies: []
 references:
@@ -119,5 +121,16 @@ Consequences: A concurrent `ALTER UPDATE/DELETE` is skipped permanently while re
 Exposure: Plain `MergeTree` with concurrent mutations, default configuration; CAS metadata I/O widens the window.
 Fix: Upstream #124167 is merged and backported to upstream release branches, but 26.6 needs an adapted guard and test, 6-10 h, risk medium.
 Effect on this task: Owner decides whether the adapted port of #124167 is safe enough for 26.6; the 26.8 delivery continues either way.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б1, gate G1: no silent wrong result or data loss).
+What a user meets: Two parallel mutations or lightweight `DELETE`s: one is silently skipped, rows stay, and both are reported as done. The two mutations get versions 15 and 16, register in reverse order, and part of the data is cloned from 14 to 16.
+Trigger and evidence: Trigger is ordinary: parallel `ALTER ... UPDATE` or lightweight `DELETE`. Observed: CI 2026-11-20 (`tmp/intents/ci-20261120/job3/TRIAGE.md`); issue #2331 shows 5 failures in 322 runs, also without CAS. It is an upstream bug that CAS makes more likely.
+Workaround today: Serialize the mutations.
+This task's part: The fix (port of upstream #124167) exists only on the intent branch, not on `antalya-26.8`; the item lifts when it reaches the GA line. Related: issue #2331. Sized medium, 2-3 d.
+Needs: Owner decision: the delivery path into 26.8.
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: Let GC rebuild find the newest fold seal by point read instead of a LIST
 status: To Do
 assignee: []
 created_date: '2026-07-28'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:gc'
   - 'risk:high'
@@ -21,6 +21,8 @@ labels:
   - 'complexity:large'
   - 'difficulty:high'
   - 'estimate:more'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G2'
 milestone: m-8
 dependencies: []
 references:
@@ -87,5 +89,16 @@ Remaining work: Rewrite the success condition around the last *provably adopted*
 Links: Coordinate CAS-141's corrupt-state entry, CAS-142's unique attempt allocation, CAS-144's writer interlock, CAS-386's adopted seal retention and CAS-506's offline rebuild design.
 Owner questions: 1. For absent or unusable state with no trusted adoption evidence, is operator restore/recreation an acceptable recovery contract, or must upgraded pools support a versioned automatic recovery protocol?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-44
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н6, gate G2: no GC state that cannot be repaired).
+What a user meets: `gc/state` is lost and the LIST is incomplete: rebuild sets a baseline without holds and the next round deletes protected objects.
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Lets GC rebuild find the newest fold seal by point read instead of a LIST. Other task of the item: CAS-376.
+Needs: An experiment: a fixture with a truncated start of history and an open hold; delete `gc/state`, run rebuild, run a round.
 ---
 <!-- COMMENTS:END -->

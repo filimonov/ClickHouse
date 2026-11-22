@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-02 05:58'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'area:requests'
@@ -27,6 +27,8 @@ labels:
   - 'complexity:large'
   - 'difficulty:high'
   - 'estimate:2w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 milestone: m-8
 dependencies: []
 priority: high
@@ -104,5 +106,16 @@ Remaining work: Pass one absolute monotonic deadline per control attempt through
 Links: Merge CAS-486's multipart case into this task and share the region control with CAS-188. This is a prerequisite for reconsidering a smaller reserve, alongside the late-application proof.
 Owner questions: 1. Should the next increment guarantee both timely return and a last-send bound, or ship last-send enforcement first and track cancellable prerequisite waits separately? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-343
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н2, gate G1: no silent wrong result or data loss).
+What a user meets: A request already sent can be applied by the store after the lease is lost and a successor has taken over (catalog on `DROP`, `_files/`, the access probe, exact deletes).
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Bounds one control-plane attempt by a wall-clock deadline. Other tasks of the item: CAS-486, CAS-385, CAS-370, CAS-454, CAS-456, CAS-371.
+Needs: An experiment: a proxy delays a sent request beyond the lease, a successor takes over, the request is released, then `cas-fsck` must show no `dangling`. Owner decision: whether store-side protection is needed.
 ---
 <!-- COMMENTS:END -->

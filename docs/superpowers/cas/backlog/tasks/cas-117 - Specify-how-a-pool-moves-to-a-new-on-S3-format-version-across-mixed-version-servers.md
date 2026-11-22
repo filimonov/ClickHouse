@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:formats'
   - 'complexity:medium'
@@ -27,6 +27,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:high'
   - 'estimate:1w'
+  - 'ga-20261122:major'
 dependencies: []
 references:
   - >-
@@ -93,5 +94,16 @@ Remaining work: First reconcile decision-4 and the generation-4 runbook, includi
 Links: CAS-109 should describe the approved policy. CAS-272 is adjacent for relink across differing capabilities and cannot make pool-wide activation safe. DRAFT-44 needs a version plan if the manifest digest semantics change.
 Owner questions: 1. For future incompatible generations, is offline conversion acceptable, or must routine upgrades support rolling activation? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-117
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М3, gate G5: supported storage and upgrade matrix).
+What a user meets: The move from 26.6 to 26.8 is offline-only and irreversible: after step M6 26.6 cannot open the pool. Downtime is about `(K + 2B) * L / C`; for 1 million bodies, about 63 min at minimum. There is no policy for future upgrades.
+Trigger and evidence: Reasoned and documented; the residual races are described. No observation cited.
+Workaround today: None recorded; the move is offline-only.
+This task's part: Specifies how a pool moves to a new on-S3 format version across mixed-version servers; the GA assessment says it covers only future upgrades, not a rollback. Other tasks of the item: CAS-410, CAS-490.
+Needs: Owner decision; a design of 3-5 d.
 ---
 <!-- COMMENTS:END -->

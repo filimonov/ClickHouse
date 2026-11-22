@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:gc'
   - 'area:ref-ledger'
@@ -24,6 +24,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2-3d'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G2'
 milestone: m-8
 dependencies: []
 references:
@@ -74,5 +76,16 @@ Remaining work: Extend `DrainRaceBackend` in `gtest_cas_gc_frontier_gate.cpp` to
 Links: No prerequisite for the repro. CAS-321.3 shares the catalog mutation seam, CAS-463.1 changes what can advance with drain debt, and CAS-368 covers token ABA. Keep the research and any durable protocol change out of a small stabilization commit.
 Owner questions: 1. When all authoritative cleanup evidence is lost, should disaster rebuild refuse until consistent restore, or must it support recovery using an explicit store-enforced catalog fence?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-376
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н6, gate G2: no GC state that cannot be repaired).
+What a user meets: `gc/state` is lost and the LIST is incomplete: rebuild sets a baseline without holds and the next round deletes protected objects.
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Checks whether GC rebuild can adopt incompatible proof while an old catalog erase is still in flight. Other task of the item: CAS-44.
+Needs: An experiment: a fixture with a truncated start of history and an open hold; delete `gc/state`, run rebuild, run a round.
 ---
 <!-- COMMENTS:END -->

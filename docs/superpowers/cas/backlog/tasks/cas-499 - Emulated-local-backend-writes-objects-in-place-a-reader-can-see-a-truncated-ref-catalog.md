@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-18 17:13'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:34'
 labels:
   - cas
   - local-backend
@@ -25,6 +25,8 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 priority: medium
 type: bug
@@ -65,5 +67,16 @@ Finding: Emulated metadata writes truncate in place. Full catalog GET locks one 
 Remaining work: Factor a CAS-local staged-file publish seam for `emuWrite` and `emuPublishBlobAtomically`. Use exclusive temporary creation, the existing read-only and path checks, cancel/cleanup on any pre-rename failure, and same-filesystem publication. Reserve an unambiguous temporary name or subtree and keep it out of the logical list before token conversion, limit and cursor, including after an interrupted process.
 Links: No hard dependency. CAS-498 shares the local transport but still needs independent administrative exclusion. Keep deleted-token reclamation a separate change.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-499
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н9, gate G1: no silent wrong result or data loss).
+What a user meets: The local backend writes objects in place, so a reader can see a truncated catalog.
+Trigger and evidence: Mechanism found by reading the code; not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: The emulated local backend writes objects in place, so a reader can see a truncated ref catalog.
+Needs: An experiment: a gtest with a parallel read during a replace.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 22:02'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:lease'
   - 'area:backend'
@@ -25,6 +25,8 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2-3d'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 priority: high
 ordinal: 591000
@@ -71,5 +73,16 @@ Remaining work: In CAS-343, pass one absolute control-attempt deadline from pre-
 Links: CAS-343 unifies the fix and CAS-188 overlaps its region control. CAS-405.2/405.6 concern logical request windows, and CAS-341 concerns terminal stop propagation.
 Owner questions: 1. Under CAS-343, keep deadline-aware ETag multipart or qualify a separate single-PUT cap with explicit failure above it? 2. Require both a client return deadline and a last-send bound in the first patch, or deliver the last-send bound first?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-486
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н2, gate G1: no silent wrong result or data loss).
+What a user meets: A request already sent can be applied by the store after the lease is lost and a successor has taken over (catalog on `DROP`, `_files/`, the access probe, exact deletes).
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: The attempt envelope is not an end-to-end transport deadline (multipart on ETag stores, redirects). Other tasks of the item: CAS-343, CAS-385, CAS-370, CAS-454, CAS-456, CAS-371.
+Needs: An experiment: a proxy delays a sent request beyond the lease, a successor takes over, the request is released, then `cas-fsck` must show no `dangling`. Owner decision: whether store-side protection is needed.
 ---
 <!-- COMMENTS:END -->

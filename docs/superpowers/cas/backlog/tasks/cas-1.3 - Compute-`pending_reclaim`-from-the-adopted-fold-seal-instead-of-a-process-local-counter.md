@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -28,6 +28,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:1w'
+  - 'ga-20261122:major'
 milestone: m-7
 dependencies: []
 references:
@@ -106,5 +107,16 @@ Remaining work: Update AC1 and C5 to use the sum of `condemned_total` for the en
 Links: Implements CAS-29 C5's gauge item and CAS-1's child requirement, and unblocks the backlog panel in CAS-289.3. Coordinate scope and docs with CAS-1.2 and schema work in CAS-291. No dependency blocks implementation.
 Owner questions: 1. Confirm that `pending_reclaim` should count the whole sealed pipeline including standing intent cleanup, or should it count bodies still awaiting deletion only (which needs a separate source)? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-1.3
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М1, gate G4: pool is operable and verifiable).
+What a user meets: Operators cannot tell a stopped, a disabled and a blocked GC apart; the debt is counted in process memory and resets on restart; it is not visible which table holds deletes back.
+Trigger and evidence: Reasoned from the study of the tasks; no observation is recorded for this item.
+Workaround today: None recorded.
+This task's part: Computes `pending_reclaim` from the adopted fold seal instead of a process-local counter. Other tasks of the item: CAS-1, CAS-1.2, CAS-31, CAS-4, CAS-3.
+Needs: Just the work.
 ---
 <!-- COMMENTS:END -->

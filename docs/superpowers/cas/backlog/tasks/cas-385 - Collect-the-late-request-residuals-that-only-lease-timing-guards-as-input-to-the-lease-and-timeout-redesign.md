@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 10:25'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'origin:noclock-audit'
   - 'area:mounts'
@@ -25,6 +25,8 @@ labels:
   - 'difficulty:medium'
   - 'risk:high'
   - 'estimate:2-3d'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G1'
 dependencies: []
 priority: medium
 type: design
@@ -84,5 +86,16 @@ Remaining work: Update the October residual matrix with separate columns for pre
 Links: Inputs to CAS-343 and CAS-405.2/405.3/405.4. Coordinate CAS-370, CAS-367, CAS-454 and CAS-487. CAS-366's old checkpoint refusal was superseded on 26.8. No code stabilization commit until a single closure is selected.
 Owner questions: 1. For each roots, tombstone, two-key rejoin, mixed-version, raw-file, catalog and reclaimed-seal entry, retain the documented envelope/operator assumption or commission a separate protocol closure? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-385
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н2, gate G1: no silent wrong result or data loss).
+What a user meets: A request already sent can be applied by the store after the lease is lost and a successor has taken over (catalog on `DROP`, `_files/`, the access probe, exact deletes).
+Trigger and evidence: Mechanism found by reading the code; data loss was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Collects the late-request residuals that only lease timing guards, as input to the lease and timeout redesign. Other tasks of the item: CAS-343, CAS-486, CAS-370, CAS-454, CAS-456, CAS-371.
+Needs: An experiment: a proxy delays a sent request beyond the lease, a successor takes over, the request is released, then `cas-fsck` must show no `dangling`. Owner decision: whether store-side protection is needed.
 ---
 <!-- COMMENTS:END -->

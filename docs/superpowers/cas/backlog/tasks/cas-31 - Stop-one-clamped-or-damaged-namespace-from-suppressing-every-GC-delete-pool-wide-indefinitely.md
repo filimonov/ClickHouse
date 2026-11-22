@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-03'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -27,6 +27,8 @@ labels:
   - 'difficulty:high'
   - 'estimate:more'
   - '26.6:out-by-freeze'
+  - 'ga-20261122:blocker'
+  - 'ga-gate:G2'
 milestone: m-8
 dependencies: []
 references:
@@ -118,5 +120,16 @@ Consequences: One unprovable ref history can keep GC from deleting anything pool
 Exposure: Needs corruption or holds on one life.
 Fix: A design task with no fix yet; L effort, risk high.
 Effect on this task: No 26.6 work; the design continues for 26.8.
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: BLOCKER for moving CAS from Experimental to GA (item Б2, gate G2: no GC state that cannot be repaired).
+What a user meets: GC stops on a damaged bookkeeping record and nothing repairs it: the docs say for 7 failure classes (`GC bookkeeping is corrupt`) "No repair for these refusals is available in this build", and the only advice is to recreate the pool. `cas-gc-rebuild` itself refuses with `another GC leader holds the lease` even when the leader is stopped, and on any pool where GC ever ran after `cas-migrate-pool`, that is on every pool upgraded from 26.6.
+Trigger and evidence: Observed: the rebuild refusal on a migrated pool (LEDGER 2026-11-19 17:24); issue #2659 twice on 26.6.4 (leak of `stale_edge` blobs, fixed only by rebuild). Corrupt bookkeeping has not been observed at users. In July one unreadable `_ckpt` stopped deletes pool-wide for 4.6 h with 764k unreachable objects (that cause is fixed).
+Workaround today: None; only recreate the pool and move the data.
+This task's part: Stops one clamped or damaged namespace from suppressing every GC delete pool-wide (the July episode: 4.6 h without deletes). It also carries the diagnostic part of MAJOR М1. Other tasks of the item: CAS-506, CAS-498, CAS-141, CAS-32.
+Needs: Owner decision: restore from a verified copy offline, or reconstruct.
 ---
 <!-- COMMENTS:END -->

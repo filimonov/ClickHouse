@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:33'
 labels:
   - 'area:mounts'
   - 'area:upstream'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:high'
   - 'estimate:2w'
+  - 'ga-20261122:major'
 milestone: m-8
 dependencies: []
 references:
@@ -89,5 +90,16 @@ Remaining work: Write the startup design around bounded, joined work for configu
 Links: CAS-392 shipped parallel custom opens and supplies a fixture pattern. CAS-437 supplies the shared access probe guard on 26.8. CAS-355 uses this change for configured restart qualification. CAS-483 addresses a separate way to reduce a single wait.
 Owner questions: 1. Where should the startup scheduling change live: a minimal CAS-only hook in the fork, or a generic dependency-aware scheduling proposal upstream? Prefer the former for this scoped change.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-155
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М13, gate G6: writes survive storage stalls).
+What a user meets: Moves inside CAS hold the parts lock (on 26.8: 7 s of waiting instead of 150 s). After a hard restart the disks wait for their leases one after another, about 43 s per disk.
+Trigger and evidence: Issue #2772 for the moves.
+Workaround today: None recorded.
+This task's part: Opens the pools of several CAS disks in parallel at startup so one disk's wait does not age the others' leases; 4-6 d. Other tasks of the item: CAS-429, CAS-355.
+Needs: The work.
 ---
 <!-- COMMENTS:END -->

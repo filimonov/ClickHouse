@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:34'
 labels:
   - 'area:write-path'
   - 'area:formats'
@@ -23,6 +23,8 @@ labels:
   - 'difficulty:high'
   - 'risk:medium'
   - 'estimate:2w'
+  - 'ga-20261122:unproven'
+  - 'ga-gate:G6'
 milestone: m-8
 dependencies: []
 references:
@@ -91,5 +93,16 @@ Remaining work: Calculate inline bytes on the effective final entry set, after r
 Links: CAS-15 is the preferred shared repoint change and needs owner approval for its one-build design. CAS-177 overlaps the scratch-abandon failure. CAS-80 narrows candidate types but is optional. CAS-16 needs this cap handling before wider inlining.
 Owner questions: 1. Ship the one-build repoint seam with this fix under CAS-15, or retain the scratch build and land the cap fix first?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-257
+---
+
+author: ga-review-20261122
+created: 2026-11-22 10:34
+---
+GA review 2026-11-22: UNPROVEN for moving CAS from Experimental to GA (item Н4, gate G6: writes survive storage stalls).
+What a user meets: Inline files are limited to 16 MiB per part (files up to 1 MiB are inlined; Compact marks and skip indexes go inline), so a large merge of a wide table may fail every time.
+Trigger and evidence: Mechanism found by reading the code; the failure was not reproduced and not excluded.
+Workaround today: None recorded.
+This task's part: Demotes inline candidates to blobs when a part's inline total would pass 16 MiB, instead of failing the write. Other task of the item: CAS-80.
+Needs: An experiment: count the inline bytes of the largest otel.demo parts; synthetic merge with 200 columns, 1e8 rows and skip indexes.
 ---
 <!-- COMMENTS:END -->

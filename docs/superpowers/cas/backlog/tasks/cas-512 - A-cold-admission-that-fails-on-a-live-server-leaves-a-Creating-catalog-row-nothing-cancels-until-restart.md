@@ -6,11 +6,13 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-21 22:02'
+updated_date: '2026-11-22 10:33'
 labels:
   - bug
   - gc
   - catalog
   - 'impact:operability'
+  - 'ga-20261122:major'
 dependencies: []
 priority: medium
 ordinal: 617000
@@ -39,3 +41,18 @@ Reviews: `tmp/intents/codex/review-cas511-rework.out`, `tmp/intents/wave6/creati
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: ga-review-20261122
+created: 2026-11-22 10:33
+---
+GA review 2026-11-22: MAJOR for moving CAS from Experimental to GA (item М2, gate G3: space is reclaimed as fast as it accumulates).
+What a user meets: Every aborted `CREATE` (a kill, a soft restart, a failing constructor) leaves a `Live` catalog row for good; the operator cannot see such rows or remove them. A `Creating` row on a live server stays until a restart.
+Trigger and evidence: Observed: 23 such rows in 12 h under faults. The leak is cheap but has no repair. It is a side effect of the storage-stall failures (BLOCKER Б7).
+Workaround today: None recorded.
+This task's part: A cold admission that fails on a live server leaves a `Creating` row nothing cancels until restart. The report names it with the missing task for `Live` rows. A first fix was reviewed twice and withdrawn.
+Needs: Owner decision, then the work (estimated 2-5 d).
+---
+<!-- COMMENTS:END -->
