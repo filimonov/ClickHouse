@@ -9,6 +9,9 @@ Both functions return a dict that is safe to assert on in integration tests.
 """
 import subprocess
 
+#: Cap on the stderr excerpt quoted in a failure message.
+STDERR_TAIL_CHARS = 600
+
 
 #: How far INSIDE the subprocess budget the scan's own deadline is placed when `partial=True`.
 #: `cas-fsck --timeout N --partial` prints the counts it accumulated before N; that printing only happens
@@ -26,6 +29,22 @@ class FsckUnavailable(RuntimeError):
     running, no such container, applet missing). Distinct from a nonzero exit WITH a summary line, which is
     the applet reporting findings, and from `FsckTimeout`. A caller must not read durability verdicts out of
     an unavailable probe."""
+
+
+def stderr_tail(stderr: str, limit: int = STDERR_TAIL_CHARS) -> str:
+    """The last lines of `stderr`, at most `limit` characters, cut at a line boundary.
+
+    The error is printed last; progress lines come first, so the head is the wrong end to quote. A
+    leading `...` marks a cut.
+    """
+    text = stderr.strip()
+    if len(text) <= limit:
+        return text
+    tail = text[-limit:]
+    newline = tail.find("\n")
+    if newline != -1:
+        tail = tail[newline + 1:]
+    return "..." + tail
 
 
 # ---------------------------------------------------------------------------
@@ -231,7 +250,7 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     if not summary_line:
         raise FsckUnavailable(
             f"cas-fsck (detail={detail}) produced no summary on {container}: exit={p.returncode} "
-            f"stderr={p.stderr.strip()[:300]!r}")
+            f"stderr={stderr_tail(p.stderr)!r}")
     res = parse_fsck_summary(summary_line) if summary_line else {}
     res["exit_code"] = p.returncode
     res["stdout"] = p.stdout
@@ -304,7 +323,7 @@ def run_dryrun(container: str, disk: str = "ca_ro", timeout_s: float = 600.0) ->
         raise FsckTimeout(f"cas-gc-dryrun exceeded {timeout_s}s on {container}")
     if p.returncode != 0 and not p.stdout.strip():
         raise FsckUnavailable(
-            f"cas-gc-dryrun did not run on {container}: exit={p.returncode} stderr={p.stderr.strip()[:300]!r}")
+            f"cas-gc-dryrun did not run on {container}: exit={p.returncode} stderr={stderr_tail(p.stderr)!r}")
     result = parse_dryrun(p.stdout)
     result["exit_code"] = p.returncode
     result["stdout"] = p.stdout
