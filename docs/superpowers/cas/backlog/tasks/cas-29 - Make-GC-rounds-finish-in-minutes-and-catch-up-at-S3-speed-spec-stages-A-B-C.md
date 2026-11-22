@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-25'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-22 21:19'
 labels:
   - 'area:gc'
   - 'complexity:epic'
@@ -120,5 +120,17 @@ Trigger and evidence: Observed on 26.8: GCS 2026-11-19 after migration: 33 round
 Workaround today: None; a manual `GC RUN` hits the same phases.
 This task's part: The epic (GC rounds in minutes) and its gate: one long run under load; epic, 3-5 weeks. Other tasks of the item: CAS-29.1, CAS-29.10, CAS-321.3, CAS-463, CAS-501.
 Needs: An experiment: one long 26.8 run under otel.demo-level load with the debt shrinking cleanly (the CAS-29 gate); if it fails, CAS-29.1 and CAS-29.10 are needed. Owner decision: the target in CAS-501 (question 4).
+---
+
+author: measurement-20261122
+created: 2026-11-22 20:02
+---
+Measurement 2026-11-22 on the antalya-26.8 stabilization series head (binary of 06a7be5aa58; local two-server stand, RustFS at about 1 ms, no faults, stand-default GC settings; report tmp/intents/measure/l4/RESULT.md). Load: 94 ReplicatedMergeTree tables, one 2,000-row insert per table every 10 s (564 inserts per minute, 18.8k rows per second), TTL 30 min, 2 tables dropped and recreated every 10 min. VERDICT: FAIL, early: GC does not keep up. Pool objects 77k / 208k / 364k / 487k at 15 / 45 / 75 / 101 min, about 4 GiB per 10 min with no plateau; unreferenced objects 143 / 44,023 / 81,898 / 105,791; GC round time 1.7 s median in the first 15 min, then single rounds of 1,137 s and 2,165 s, and a round unfinished after 33 min at the stop. The run was ended at 101 min by its own 40 GiB disk guard, so the 3-hour criterion and the drain were not measured. What grows is serial per-object deletion: ref_object_cleanup 1,110 s for 46.6k ref logs (42 per second), manifest_deletes 751 s for 27k manifests (36 per second), pending_deletes 362 s for 13.7k bodies (38 per second); the pool gains about 80 objects per second and these paths delete about 40 per second; fold_ref_intake stays small. That is about 25 ms per deleted object on a store that answers in 1 ms, so the rate is not bound by the wire here. Write side unaffected: 0 failed statements of 56,955 inserts, insert p50 0.18 s rising to 0.6-1.5 s; 0 of 60 rounds aborted; fsck 0 dangling. Not shown: a lower rate at which GC keeps up; real-store latency; the drain.
+---
+
+author: measurement-20261122
+created: 2026-11-22 21:19
+---
+Follow-up 2026-11-22 to the measurement above (report tmp/intents/measure/delrate/RESULT.md): the FAIL verdict of that run is largely a property of the LOCAL STORE, not of GC. Attribution of the ~25 ms per deleted object: HEAD and GET stay at 1 ms, but writes on this RustFS (one node on a shared, 87-98 % busy host disk) cost 10-60 ms: PUT 11 ms alone and 30 ms under load, a conditional DELETE 30 ms alone and 60-89 ms under load, DeleteObjects 6.7 ms per key alone and 15-18 ms under load; the store completes about 110-150 write operations per second in total, the inserts take about 104 PUT per second, which leaves about 40 deletes per second. The same code deletes 2-3 times faster once the load stops (ref_object_cleanup 41 -> 95-133 per second, manifest_deletes 31 -> 67-71, pending_deletes 34 -> 107). No throttle, sleep, Keeper call or per-object fsync in the three phases; pending_deletes is one conditional DELETE per body on the GC I/O pool (cas_gc_io_concurrency, default 16); manifest_deletes and ref_object_cleanup are batch DeleteObjects sent serially. Raising cas_gc_io_concurrency to 64 does not raise the rate (100 vs 107 per second; latency per DELETE 151 -> 632 ms): the store is the cap. So this stand cannot answer whether GC keeps up: that needs a store whose write capacity exceeds the load (a real S3 / GCS run). ONE PRODUCT-SIDE FINDING remains: under load 128 of 309 batch-delete attempts of ref_object_cleanup were aborted at the 5 s cas_attempt_timeout_ms and re-sent with the same keys (640 s of the 1,125 s phase), while the store kept deleting after the abort: a per-attempt timeout sized for single-object requests is applied to a bulk request of up to 1000 keys.
 ---
 <!-- COMMENTS:END -->

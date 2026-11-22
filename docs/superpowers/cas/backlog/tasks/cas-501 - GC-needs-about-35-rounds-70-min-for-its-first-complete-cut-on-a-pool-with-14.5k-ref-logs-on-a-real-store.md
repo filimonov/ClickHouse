@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-22 18:03'
 labels:
   - cas
   - gc
@@ -81,5 +81,11 @@ Trigger and evidence: Observed on 26.8: GCS 2026-11-19 after migration: 33 round
 Workaround today: None; a manual `GC RUN` hits the same phases.
 This task's part: Records the 26.8 GCS observation (33 rounds, 0 bodies deleted) and sets the target of the long run. Other tasks of the item: CAS-29, CAS-29.1, CAS-29.10, CAS-321.3, CAS-463.
 Needs: Owner decision: the target (CAS-501 question 4).
+---
+
+author: measurement-20261122
+created: 2026-11-22 18:03
+---
+Measurement 2026-11-22 (local stand, binary of 06a7be5aa58, constant store delay by netem; pool built on 26.6.4 and migrated with cas-migrate-pool so GC starts cold: 14,524 ref logs, 33,285 bodies, 35 of 50 tables dropped; report tmp/intents/measure/l3/RESULT.md). Rounds to the first complete cut: 5 rounds / 38.8 min at 80 ms round trip, 4 rounds / 18.8 min at 20 ms; first body delete in round 6 (47.7 min) and round 4. Intake rate: 17.6 ref logs per second at 80 ms, 75.7 at 20 ms: rate x round trip is constant, so the intake is bound by the wire. Inside fold_ref_intake (the new per-source metrics): waiting on MANIFEST reads is 97 % at both delays, ref-log waits about 2 %, checkpoints 0.2 %, apply under 0.6 %, cursor resolution negligible: this confirms the suspect (a serial manifest wait per record; manifests get no read-ahead in rounds 1-4: not examined why). BUT the intake is only 36 % (80 ms) and 17 % (20 ms) of the time to the first cut: fold_reduce is 55-62 %: the confirmation of intents for the 33k condemned rows, which has no per-request breakdown. The round count barely scales with the delay because the first intake pass reads one window (64 logs) per namespace and is never cut by the 60 s slice (160-195 s at 80 ms). The cloud's 7 logs per second is not explained by round-trip time alone (the local rate predicts 10-12 at 140 ms).
 ---
 <!-- COMMENTS:END -->
