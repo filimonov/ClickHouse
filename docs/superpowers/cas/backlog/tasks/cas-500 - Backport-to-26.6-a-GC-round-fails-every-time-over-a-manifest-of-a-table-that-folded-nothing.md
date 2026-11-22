@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-18 21:27'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - cas
   - gc
@@ -26,6 +26,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:critical-candidate'
 dependencies: []
 priority: high
 type: task
@@ -66,5 +67,17 @@ Finding: The zero-cursor diagnostic still aborts GC rounds on 26.6. HEAD has the
 Remaining work: Port the sentinel-aware message and the three HEAD tests at `src/Disks/tests/gtest_cas_sweep_deletion_premise.cpp:218–268`: predicate class/message, cursor-page plus explicit namespace sweep, and repeated reclaiming rounds. On 26.6 the helpers `runRegularRoundReclaiming` and `seedFoldCursorForTest` already exist (`src/Disks/tests/cas_test_helpers.h:865,1255`).
 Links: No task prerequisite or named successor. Scope is 26.6 only. Keep the orphan-sweep accounting fix separate.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-500
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: qualifies.
+Workaround: None: writes, DROP TABLE and GC REBUILD do not clear it.
+Consequences: Every GC round that reaches the manifest aborts before committing, so on a pool with few such manifests GC stops pool-wide and storage grows (debug and sanitizer builds abort).
+Exposure: Any pool in the default configuration where a server dies (crash, OOM kill, restart) between a table's first manifest staging and its first precommit.
+Fix: One-line message fix `fa56fc5e67c` on 26.8 plus three existing gtests, 1-2 h, diagnostic-only.
+Effect on this task: Port `fa56fc5e67c` and its three regressions to 26.6 in one commit.
 ---
 <!-- COMMENTS:END -->

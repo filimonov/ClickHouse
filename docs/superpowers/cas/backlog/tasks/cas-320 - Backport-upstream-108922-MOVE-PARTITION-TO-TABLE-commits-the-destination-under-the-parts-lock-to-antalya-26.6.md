@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-28 15:50'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:upstream'
   - 'touches:upstream-code'
@@ -25,6 +25,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:owner-call'
 milestone: m-5
 dependencies: []
 references:
@@ -73,5 +74,17 @@ Finding: 26.6 still unlocks before destination commit. Port the final PR diff an
 Remaining work: Backport the net diff of #108922 to `StorageMergeTree::movePartitionToTable`, including the final destruction order. Keep the transactions outside the parts-lock scope so unwinding releases locks before destructor rollback (`MergeTreeData.cpp:10727–10743`). Keep source and destination operation locking, cleanup outside the parts locks, and failure propagation. Preserve the shared merge predicate and replication behavior.
 Links: No hard dependency. Porting this removes the temporary 26.6-only `MovedPart` writer from the older CAS-252 pending-version design. CAS-504 shares the SQL entry point and concerns a separate GC cut.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-320
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: owner call (open: understood and safe fix).
+Workaround: None in normal operation (stopping destination merges during every move is not a normal workaround).
+Consequences: `MOVE PARTITION TO TABLE` reports success while the moved rows end up in neither table (silent data loss).
+Exposure: Plain `MergeTree` on any disk, default configuration, when a destination merge covers the moved block before commit.
+Fix: Upstream #108922 is merged upstream but not on 26.6; the port is 10-15 h with lock-order adaptation and a new regression, rated high risk (loss or deadlock in partition DDL).
+Effect on this task: Owner decides whether the adapted port of #108922 is safe enough for 26.6; if not, the task has no remaining scope and is a candidate to close.
 ---
 <!-- COMMENTS:END -->

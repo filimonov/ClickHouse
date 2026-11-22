@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 04:38'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: research
@@ -70,5 +71,17 @@ Remaining work: Extend the two-Pool fixture near `ColdWriterCannotWriteIntoALife
 Links: CAS-378 owns local retirement and the 26.6 port assessment. CAS-478 covers a previously recovered warm handle. The focused 26.8 regression fits a standalone stabilization commit.
 Owner questions: 1. Should the remaining card cover only the 26.8 partial-sweep regression, or also require a coordinated 26.6 backport with CAS-378?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-479
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: The partial-sweep write that motivated the card is not established on 26.6.
+Exposure: Not established on 26.6.
+Fix: 1-3 days for a 26.6 audit and port.
+Effect on this task: The 26.6 port is dropped; the 26.8 regression continues.
 ---
 <!-- COMMENTS:END -->

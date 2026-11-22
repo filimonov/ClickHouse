@@ -4,7 +4,7 @@ title: 'Find why CA-S3 lanes hold over 10,000 concurrent Disk-group HTTP session
 status: To Do
 assignee: []
 created_date: '2026-07-27'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:backend'
   - 'area:ci'
@@ -25,6 +25,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies: []
 references:
   - src/Common/HTTPConnectionPool.cpp
@@ -100,5 +101,17 @@ Remaining work: In `ReadBufferFromS3::nextImpl`, release a completed unbounded r
 Links: CAS-450 depends on the lane resolution. CAS-432 overlaps CI qualification. CAS-74 and CAS-283 concern keep-alive churn and need separate conclusions.
 Owner questions: 1. Which receiving lines should get the generic fix after qualification: 26.8 and upstream, or also 26.6?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-127
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: Wide merges hold thousands of S3 sessions and print warnings.
+Exposure: CAS-S3 CI lanes and wide merges.
+Fix: 3-5 h code plus qualification, shared S3 reader, risk medium.
+Effect on this task: The 26.6 port is dropped; the task continues for 26.8 and upstream.
 ---
 <!-- COMMENTS:END -->

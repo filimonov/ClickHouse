@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-05 13:00'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'origin:ci'
@@ -21,6 +21,7 @@ labels:
   - 'difficulty:low'
   - 'risk:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -90,5 +91,17 @@ Finding: #2806 landed on 26.6 with green unit evidence. Its CI skipped TSan, so 
 Remaining work: Run those two selectors under TSan on 26.6, followed by the full relink suite if the targeted cases pass. Archive node2 logs and match the table, part and disk for each zero-byte completion, preserving the projection, attach and row checks. Repeat the original paths with GC active.
 Links: CAS-36 overlaps the shipped floor and second-cut behavior. CAS-358's proposed order differs and is independent of this verification. CAS-436 is the opposite release port. No new stabilization commit is needed for the delivered fix.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-435
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (nothing left to port).
+Workaround: Not needed: the fix is already on 26.6.
+Consequences: The orphan sweep could remove a receiver's fresh relink manifest (fixed).
+Exposure: Replicated relink under GC; already fixed on 26.6.
+Fix: Landed on 26.6 on 2026-11-10 before the freeze (#2806, merge `4237a188e5f`).
+Effect on this task: Nothing left to port; the open TSan verification adds no code, so the task is a candidate to close; a defect found by that run would be judged again.
 ---
 <!-- COMMENTS:END -->

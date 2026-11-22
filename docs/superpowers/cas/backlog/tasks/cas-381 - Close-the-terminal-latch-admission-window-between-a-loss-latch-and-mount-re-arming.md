@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:mounts'
   - 'confidence:solid'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -81,5 +82,17 @@ Finding: FORGET can admit writes after trip 1. The legacy model already witnesse
 Remaining work: Guard final re-arm and the remount's `Live` publication with the mutex used for terminal publication. Check the one-way intent and terminal lifecycle there, keep the generation-before-open ordering, and propagate a refused arm to the remount result. Keep the critical section short and outside I/O, joins and test hooks that can publish the latch.
 Links: Model work overlaps CAS-375. CAS-380 deals with fault publication ordering in the ref lane. CAS-427 adds other terminal remount outcomes. No hard dependency or established unblock. Keep the model and production regression with the fix.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-381
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure).
+Workaround: Do not run `SYSTEM CAS FORGET` while a self-remount is in flight.
+Consequences: Foreground writes can use a newly claimed lease after FORGET trips the fence; data-loss impact unproven.
+Exposure: Only the operator command `SYSTEM CAS FORGET` racing a self-remount.
+Fix: Not written; 1.5-2 working days.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

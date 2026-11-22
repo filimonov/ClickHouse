@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:mounts'
   - 'confidence:plausible'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -83,5 +84,17 @@ Remaining work: Keep `IDisk`'s read integrity and offset checks. Add a narrow CA
 Links: CAS-388.3 delivered rejoin cleanup. CAS-385 owns the cross-life late-apply residual. CAS-357 overlaps nested-member attribution, CAS-437 covers process-local probe serialization, and CAS-279 overlaps narrow mountpoint read classification.
 Owner questions: 1. Ship detection now and keep the accepted late-apply residual, or schedule probe identity isolation as well? 2. Should root advisories appear in detailed CLI output only, or also in the SQL summary?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-371
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: no normal workaround, broad exposure, understood and safe fix).
+Workaround: Restart again.
+Consequences: Server startup fails when a late delete from the previous process removes the access probe.
+Exposure: Same-UUID restart on a store whose ETag repeats, with a delayed delete landing after restart.
+Fix: Only diagnostics are proposed; prevention is unscoped.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

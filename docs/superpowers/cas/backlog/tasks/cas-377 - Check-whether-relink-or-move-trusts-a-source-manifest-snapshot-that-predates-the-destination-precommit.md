@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:replication'
   - 'area:gc'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -73,5 +74,17 @@ Remaining work: AC1 has a current implementation verdict. Both release refs stil
 Links: CAS-504 owns skewed folds after overlapping ownership. CAS-170 covers relink-confirm liveness. Preserve this ordering in CAS-273. The HEAD closure alone is a backlog edit; a release port needs its own scope.
 Owner questions: 1. Which release refs still need a separate local-copy audit and fix: 26.6, 26.8 base, both, or neither?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-377
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: None.
+Consequences: A local no-bytes copy can publish a part whose file GC already reclaimed (unreadable part).
+Exposure: Needs a local copy racing a source drop and a GC reclaim of the same body.
+Fix: No 26.6 fix is scoped; the study asks for a caller audit first.
+Effect on this task: The 26.6 half is dropped; the release-line audit continues for the 26.8 base only.
 ---
 <!-- COMMENTS:END -->

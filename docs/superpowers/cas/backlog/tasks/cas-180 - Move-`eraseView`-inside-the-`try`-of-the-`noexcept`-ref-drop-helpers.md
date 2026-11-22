@@ -4,7 +4,7 @@ title: Move `eraseView` inside the `try` of the `noexcept` ref-drop helpers
 status: To Do
 assignee: []
 created_date: '2026-08-24'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:read-path'
   - 'risk:low'
@@ -21,6 +21,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -84,5 +85,17 @@ Remaining work: Remove the unused unconditional method and its two test calls, m
 Links: CAS-408 already delivered the conditional consolidation on 26.8. CAS-113 shares `eraseView` but owns durable publish outcome recording. No blocking prerequisite or downstream dependency found.
 Owner questions: 1. Include a focused 26.6 conditional rollback backport, or close the rewritten task after 26.8 cleanup?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-180
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure).
+Workaround: None needed.
+Consequences: An allocation failure inside a `noexcept` rollback helper terminates the server.
+Exposure: An out-of-memory throw exactly during rollback of a failed publish.
+Fix: Small guard, 2-4 h for 26.6, not written.
+Effect on this task: The 26.6 backport is dropped; the 26.8 cleanup continues.
 ---
 <!-- COMMENTS:END -->

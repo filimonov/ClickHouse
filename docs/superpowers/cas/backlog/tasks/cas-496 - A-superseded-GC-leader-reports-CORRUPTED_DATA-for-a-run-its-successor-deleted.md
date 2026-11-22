@@ -4,7 +4,7 @@ title: A superseded GC leader reports CORRUPTED_DATA for a run its successor del
 status: To Do
 assignee: []
 created_date: '2026-11-16 14:29'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'origin:soak'
@@ -21,6 +21,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: bug
@@ -62,5 +63,17 @@ Remaining work: If the original Error-level complaint remains in scope, have the
 Links: Overlaps the deposition part of CAS-372, whose missing-adopted-seal cut also has a guard on intent HEAD (`CA/Gc/CasGc.cpp:2163`, :5620). CAS-372's below-cursor inventory remains separate.
 Owner questions: 1. Should the scheduler severity change ship in stabilization or be tracked separately from the delivered classification? 2. Which release lines need the classification port, 26.8, 26.6, or both?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-496
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A superseded GC leader logs `CORRUPTED_DATA` after an ordinary leader change (misleading diagnosis).
+Exposure: GC leader changes.
+Fix: 0.5-1 day per release port.
+Effect on this task: The 26.6 port is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:tooling'
   - 'area:upstream'
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:low'
   - 'risk:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-5
 dependencies: []
 references:
@@ -90,5 +91,17 @@ Remaining work: On 26.6 preserve the currently supported command scope, continua
 Links: No prerequisite for the 26.6 fix. CAS-60 can document today's 26.8 contract independently and needs to list six verbs. CAS-61/CAS-232 own any upstream change to ordinary-command behavior.
 Owner questions: 1. Keep the 26.8 CAS-only batch contract, or pursue strict status for ordinary and unknown commands via CAS-61? 2. Preserve the current startup-code convention on both lines, or normalize escaping out-of-range codes to 1 in this tool?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-59
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, broad exposure).
+Workaround: Check stderr.
+Consequences: A batch of tool commands can exit 0 on an error code that is a multiple of 256.
+Exposure: Operator tool scripting only.
+Fix: 4-7 h.
+Effect on this task: This task's remaining bug is 26.6-only: candidate to close; any 26.8 exit-code contract is a separate decision.
 ---
 <!-- COMMENTS:END -->

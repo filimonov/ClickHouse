@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-17 23:48'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'origin:benchmark'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: bug
@@ -77,5 +78,17 @@ Remaining work: For AC1, reproduce remove-then-lose-reply and retry-as-`Mismatch
 Links: CAS-410 and CAS-490 concern reaching generation 4. Cleanup is already implemented once the floor is raised. CAS-439 is a separate legacy marker PUT incident. A focused legacy regression can stand alone.
 Owner questions: 1. Should supported pre-intent pools receive a cleanup fix on 26.6, the 26.8 marker line, both, or use the existing advisory and migration cleanup?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-497
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: The existing fsck advisory and migration cleanup.
+Consequences: Legacy GC can leave a small marker object behind a reclaimed body.
+Exposure: Marker-era pools.
+Fix: Unscoped release fix, 1.5-3 days.
+Effect on this task: The 26.6 fix option is dropped; the decision remains for the 26.8 marker line.
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: Swap back the two doc blocks above `chainLinkFor` and `classifyRefLogOccu
 status: To Do
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'complexity:trivial'
@@ -20,6 +20,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1h'
+  - '26.6:out-by-freeze'
 dependencies: []
 references:
   - R/Pool/CasRefLedger.cpp
@@ -78,5 +79,17 @@ Remaining work: On 26.6, reword and place the comments over their actual functio
 Links: No prerequisite or unblock. CAS-350 is related to the deposed-lane precheck. Suitable for a small 26.6-only stabilization commit if the owner wants it.
 Owner questions: 1. Should 26.6 take this comment-only cleanup, or close the task as obsolete for the active delivery line?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-189
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Two code comments are swapped.
+Exposure: Maintainers.
+Fix: 20-40 min.
+Effect on this task: This task is a 26.6-only comment fix with no remaining scope: candidate to close.
 ---
 <!-- COMMENTS:END -->

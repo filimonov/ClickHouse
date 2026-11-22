@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-25'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:upstream'
   - 'area:testing'
@@ -26,6 +26,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-5
 dependencies: []
 references:
@@ -91,5 +92,17 @@ Remaining work: Port the single `applyFilters` hunk and its test using the targe
 Links: No technical prerequisite. Unblocks the last `04286` exclusion in CAS-210. CAS-279 shares the test but concerns directory handling, whose HEAD-based traversal checks are already at `ContentAddressedMetadataStorage.cpp:1573,2047–2054`.
 Owner questions: 1. Which release lines should get the backport, 26.8 only or 26.8 and 26.6?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-209
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A path query on one disk scans other remote disks (slow query, CI timeout).
+Exposure: Path queries on busy CAS disks.
+Fix: Upstream pruning commit, small.
+Effect on this task: The 26.6 backport is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

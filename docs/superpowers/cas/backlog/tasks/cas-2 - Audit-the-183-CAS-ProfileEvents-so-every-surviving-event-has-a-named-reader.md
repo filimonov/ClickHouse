@@ -4,7 +4,7 @@ title: Audit the 183 CAS ProfileEvents so every surviving event has a named read
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:observability'
   - 'complexity:large'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -95,5 +96,17 @@ Remaining work: Build a per-ref inventory from `ProfileEvents.cpp` with producer
 Links: CAS-2.1 and CAS-2.2 are acceptance dependencies.
 Owner questions: 1. Should deletions target 26.8 and forward only, or must 26.6 also change? 2. For names already used outside this tree, retain them through an announced migration window or remove them in the next agreed schema cut?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-2
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Unused or unexplained profile events.
+Exposure: Operators reading `ProfileEvents`.
+Fix: 5-7 days of audit and removals.
+Effect on this task: 26.6 does not change; the audit continues for 26.8 and forward.
 ---
 <!-- COMMENTS:END -->

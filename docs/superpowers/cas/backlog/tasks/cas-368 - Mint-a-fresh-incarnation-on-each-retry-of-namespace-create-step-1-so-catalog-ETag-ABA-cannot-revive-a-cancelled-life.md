@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'confidence:plausible'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:low'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -89,5 +90,17 @@ Finding: 26.8 remints after a potentially landed send. The catalog model still a
 Remaining work: Extend `CaRefCatalogCore.tla` with a bounded explicit catalog value/token and messages that carry expected token, target row and application history. Split step 1 into send and store apply. Capture independent schedules for unresolved same-body resend, erase then redecision, a late first apply and duplicate delivery, preserving the distinction between an unused reservation and reappearance of an erased ID.
 Links: CAS-449 is the same delivered code with the second runtime regression. CAS-29.8 relies on monotonic life retirement for the per-life cleanup license. CAS-456 owns the late-first and duplicate-delivery disposition.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-368
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure).
+Workaround: None.
+Consequences: A retired physical prefix can become reachable again after GC was allowed to reclaim it.
+Exposure: Needs a content-ETag backend and duplicate delivery of one catalog request: a rare race; the owner already excluded 26.6 on 2026-11-11.
+Fix: The retry fixes exist on 26.8 only, by owner decision.
+Effect on this task: No change: 26.6 stays excluded; the model work continues for 26.8.
 ---
 <!-- COMMENTS:END -->

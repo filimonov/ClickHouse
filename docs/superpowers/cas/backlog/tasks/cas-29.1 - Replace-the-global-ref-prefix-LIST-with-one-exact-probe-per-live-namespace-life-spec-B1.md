@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -25,6 +25,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 milestone: m-1
 dependencies: []
 references:
@@ -118,5 +119,17 @@ Remaining work: Split catalog/seal capture from listing and preserve the pre-fol
 Links: CAS-29 parent; coordinate CAS-29.6 first or land one B1/B2 series with independently reviewed commits. CAS-487's first-absent walk is the baseline; CAS-359's final decision rejects the old PR and references the backlink option.
 Owner questions: 1. After hot scan removal, should unexpected off-chain/malformed extra keys be diagnosed only by janitor/fsck, or must regular GC still suppress on observed malformed debris? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.1
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: GC discovery cost (performance).
+Exposure: Busy pools.
+Fix: 6-9 working days.
+Effect on this task: No 26.6 optimization; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

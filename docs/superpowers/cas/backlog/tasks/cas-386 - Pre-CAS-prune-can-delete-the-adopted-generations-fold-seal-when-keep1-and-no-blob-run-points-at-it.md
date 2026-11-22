@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 19:14'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'risk:high'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 ordinal: 481000
@@ -82,5 +83,17 @@ author: stabilization-20261122
 created: 2026-11-22 01:01
 ---
 Spec attempt 2026-11-22 (two revisions, two reviews; material in tmp/intents/stab/s06-cas386-prune-adopted-seal/). Confirmed at aee3f57053a: with gc_snapshot_generations_to_keep = 1 the pre-commit prune can delete the adopted seal's generation before the round's own gc/state commit; a round that then does not commit (lost or refused commit, kill, backend error) leaves gc/state naming a seal that is gone; first failure is the pre-fold drain (CORRUPTED_DATA 'adopted parent seal ... is missing'); rebuild refuses; there is no repair. keep 2 and 3 cannot reach it. On an idle keep-1 pool the window opens on almost every round. Two fixes were specified and both rejected in review for the same reason: each protects the seal but breaks reclamation under a small prune budget. (1) Capping the prune floor at parent_generation - 1: the hand-off skips a run-pinned parent; with a 1-object prune budget and one shard rewritten per round the backlog grows without bound. (2) Breaking the prune loop at an unpinned parent generation: one abandoned idle fold followed by sustained single-shard rewrites misses the one-shot hand-off of the next generation and the backlog again grows without bound. Conclusion: the fix needs a design of the prune / hand-off interplay (the cursor, the one-shot hand-off and the budgets together), not a local guard. Cheapest alternative, an owner decision: stop accepting keep = 1 (clamp to 2), since 2 and 3 are provably safe.
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: no normal workaround, broad exposure).
+Workaround: Keep the default retention of 3.
+Consequences: GC can lose the adopted fold seal and stop loading its baseline.
+Exposure: Only pools that set GC retention to 1 (default is 3).
+Fix: Not written; 7-11 h.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

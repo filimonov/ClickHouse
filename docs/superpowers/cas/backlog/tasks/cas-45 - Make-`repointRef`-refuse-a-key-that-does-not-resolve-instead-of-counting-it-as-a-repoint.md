@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:write-path'
   - 'risk:low'
@@ -21,6 +21,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-4
 dependencies: []
 references:
@@ -83,5 +84,17 @@ Remaining work: 26.6 still falls through after an absent resolve, calls `publish
 Links: CAS-409 delivered the exact API under CAS-346 on 26.8. CAS-83 already bypasses ordinary removal rename on both lines, so the historical F2 `delete_tmp_*` measurement is no longer the baseline for this task. CAS-15 overlaps the staged rewrite path.
 Owner questions: 1. For 26.6, should this be closed with the newer lines, fixed as accounting only, or changed to require exact-owner refusal as on 26.8?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-45
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A repoint is counted and logged as a create (accounting only).
+Exposure: Standalone edits to committed parts.
+Fix: 2-4 h.
+Effect on this task: This task's remaining scope is the 26.6 accounting fix only: candidate to close.
 ---
 <!-- COMMENTS:END -->

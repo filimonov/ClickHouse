@@ -6,7 +6,7 @@ title: >-
 status: Done
 assignee: []
 created_date: '2026-11-19 11:06'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - cas
   - gc
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:low'
   - 'risk:low'
   - 'estimate:1h'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: critical
 type: bug
@@ -67,6 +68,18 @@ Remaining work: No remaining implementation for the reproduced intent-path defec
 Links: PR 2917 carries the fix. CAS-505 owns the broader interleave coverage and model work. CAS-506 owns replacing an old undercounted baseline in a stopped pool. CAS-508 is deferred provenance hardening, separate from the shipped copy-source confirmation.
 Owner questions: 1. Should the modeled 26.6 relay be tested and triaged for a release-line fix, or recorded as an unverified legacy exposure pending retirement of the marker path?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-504
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: None established.
+Consequences: On 26.8 the bug deleted a blob body that a no-bytes copy in another namespace still named (data loss); fixed there by PR 2917.
+Exposure: Not established on 26.6: its marker protocol uses a different per-life checkpoint ceiling, and no 26.6 repro exists.
+Fix: No 26.6 fix exists; a marker-specific change would be new design after a 1-2 day reproduction.
+Effect on this task: Nothing is ported to 26.6; the 26.6 reproduction is an investigation, not a port, and any fix it finds is judged again against these criteria.
 ---
 <!-- COMMENTS:END -->
 

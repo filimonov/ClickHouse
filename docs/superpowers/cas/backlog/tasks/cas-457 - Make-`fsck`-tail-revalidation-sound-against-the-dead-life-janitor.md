@@ -4,7 +4,7 @@ title: Make `fsck` tail revalidation sound against the dead-life janitor
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:fsck'
   - 'area:gc'
@@ -20,6 +20,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies:
   - CAS-448
 priority: low
@@ -75,5 +76,17 @@ Remaining work: Add the literal AC3 regression in `gtest_cas_fsck.cpp` using the
 Links: CAS-448 delivered checkpoint-token revalidation on 26.8. The shared walk and post-walk confirmation came with the CAS-487/488 work. The 26.8 fixture and docs fit one stabilization commit.
 Owner questions: 1. Keep this as 26.8 regression coverage only, or schedule a 26.6 backport of the catalog confirmation?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-457
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, broad exposure).
+Workaround: Rerun fsck.
+Consequences: A live fsck can report false corruption racing the dead-life janitor.
+Exposure: Operator tool (fsck) during GC.
+Fix: 1-2 days for a 26.6 port.
+Effect on this task: The 26.6 backport is dropped; the 26.8 regression continues.
 ---
 <!-- COMMENTS:END -->

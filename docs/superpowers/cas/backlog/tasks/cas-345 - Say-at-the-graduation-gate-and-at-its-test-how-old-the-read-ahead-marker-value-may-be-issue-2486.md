@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-07 20:29'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:08'
 labels:
   - cas
   - gc
@@ -25,6 +25,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1h'
+  - '26.6:out-by-freeze'
 dependencies:
   - CAS-30
 priority: low
@@ -76,5 +77,17 @@ Remaining work: Edit only the legacy gate and fetched-value test comments. State
 Links: CAS-30 shipped the legacy gate, CAS-29.4 covers its read-ahead, and CAS-334 owns the residuals. No need to wait for CAS-334 to explain present behavior. One comment-only commit if the legacy branch is in stabilization scope.
 Owner questions: 1. Should the comments target 26.6 only, both marker-based branches if the 26.8 base remains supported independently, or neither if the remaining legacy change is out of scope?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-345
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Legacy GC comments lack the read-window explanation.
+Exposure: Maintainers.
+Fix: Under 1 h.
+Effect on this task: The 26.6 comment edit is dropped; the decision remains for the 26.8 marker line.
 ---
 <!-- COMMENTS:END -->

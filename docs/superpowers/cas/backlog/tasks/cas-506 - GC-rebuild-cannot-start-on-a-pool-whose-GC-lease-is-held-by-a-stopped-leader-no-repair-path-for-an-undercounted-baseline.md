@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 16:24'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - cas
   - gc
@@ -28,6 +28,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:high'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 type: feature
@@ -94,5 +95,17 @@ Remaining work: - Generalize the deferred single-command startup for `cas-gc-reb
 Links: Follow PR 2917 and its CAS-504 live-owner fix and CAS-505 interleaving coverage. Takes the rebuild half of CAS-498, leaving `cas-drop-member` separate. Reframe CAS-141's corrupt-state work around the surviving CLI. Dedicated follow-up PR.
 Owner questions: 1. Is a documented operator-controlled stop/interlock with fenced slots and exact rechecks sufficient, or must the tool enforce a pool-wide restart block during repair? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-506
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: Audit the pool and restore lost bodies.
+Consequences: A historical rebuild could undercount live edges; the repair tool cannot take over the old GC lease.
+Exposure: Only stopped pools with an old rebuild in their history; an operator tool.
+Fix: A new repair feature, 7-10 working days.
+Effect on this task: No 26.6 work (the owner already closed the 26.6 compatibility question); the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

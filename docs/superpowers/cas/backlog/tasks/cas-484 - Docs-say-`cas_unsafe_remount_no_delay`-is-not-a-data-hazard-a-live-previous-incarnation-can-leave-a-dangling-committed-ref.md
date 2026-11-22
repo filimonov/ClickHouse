@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 17:27'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:lease'
   - 'area:docs'
@@ -24,6 +24,7 @@ labels:
   - 'difficulty:low'
   - 'risk:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: docs
@@ -65,5 +66,17 @@ Remaining work: Update the configuration row, setting description and availabili
 Links: CAS-36 owns orphan sweep ordering. CAS-379 and CAS-391 overlap exact build/life/epoch binding. CAS-377 tracks source-confirmation release coverage and CAS-370 owns raw namespace-file writes. CAS-482 is the shelved death-witness design.
 Owner questions: 1. Once the warning ships, retain the knob for environments that enforce exclusive ownership, or restrict it further? 2. Should stabilization include a separate live-twin repro and the R2 release port, or track those after the wording fix?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-484
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: A setting's description overstates its safety.
+Exposure: Readers of the setting docs.
+Fix: 3-5 h.
+Effect on this task: The 26.6 wording port is dropped; the task continues for 26.8 and the intent branch.
 ---
 <!-- COMMENTS:END -->

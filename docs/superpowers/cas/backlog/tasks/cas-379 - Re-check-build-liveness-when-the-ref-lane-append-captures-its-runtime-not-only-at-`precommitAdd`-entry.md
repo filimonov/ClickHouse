@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:high'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -83,5 +84,17 @@ Finding: Name-based capture can birth a successor after cancellation. An old bui
 Remaining work: For AC2, capture an exact life and the original generation at the build's first authorized target admission, including legitimate first birth. Pass those expectations and a lifetime-safe cancellation check into a build-specific ledger entry. Prevent a cancelled or previously bound build from entering the absent-row creation path.
 Links: CAS-378 overlaps on retirement but has its HEAD guard already. CAS-15 intersects cleanup outcome handling. No hard prerequisite or known unblock. Too much lifecycle surface for a small stabilization commit.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-379
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, broad exposure, understood and safe fix).
+Workaround: None needed so far.
+Consequences: An orphan catalog life or stray owner; committed-data loss is unproven.
+Exposure: Needs a build to lose its namespace or writer incarnation mid-way (cancellation or remount).
+Fix: Not written; 2-3 working days, risk high.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

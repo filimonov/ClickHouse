@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-31'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-4
 dependencies: []
 references:
@@ -84,5 +85,17 @@ Remaining work: Keep the current file-local scope on 26.8. If implementing on 26
 Links: No prerequisite, unblock or same-fix task identified. CAS-294.3 concerns production test accessors and is separate. This could be a small 26.6 stabilization commit if that line still takes test cleanup.
 Owner questions: 1. Should 26.6 take the fixture extraction, or should this close with the deletion of the duplicate on 26.8?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-205
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Duplicated test fixtures.
+Exposure: Maintainers.
+Fix: 1-2 h.
+Effect on this task: This task is 26.6-only test maintenance with no remaining scope: candidate to close.
 ---
 <!-- COMMENTS:END -->

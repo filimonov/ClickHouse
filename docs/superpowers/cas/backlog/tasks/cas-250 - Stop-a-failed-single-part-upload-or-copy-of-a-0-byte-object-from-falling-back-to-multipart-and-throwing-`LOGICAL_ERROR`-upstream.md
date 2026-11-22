@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:upstream'
   - 'area:backend'
@@ -25,6 +25,7 @@ labels:
   - 'difficulty:low'
   - 'risk:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-5
 dependencies: []
 references:
@@ -92,5 +93,17 @@ Remaining work: Port the S3 nonzero PUT guard and Azure inclusive threshold. In 
 Links: No task dependency or prerequisite. Shares S3 copy plumbing with CAS-308, whose short-upload and declared-size issues need a separate fix. Separate upstream backports fit better than a CAS stabilization commit.
 Owner questions: 1. Which release branches should receive the ports, both 26.6 and 26.8 or 26.8 only?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-250
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed in release builds.
+Consequences: An empty-object write refusal can turn into a multipart sizing exception (abort in debug builds).
+Exposure: Endpoints that refuse single empty PUTs.
+Fix: Upstream zero-byte fixes, 4-7 h.
+Effect on this task: The 26.6 port is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:ref-ledger'
   - 'complexity:epic'
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:high'
   - 'estimate:more'
+  - '26.6:out-by-freeze'
 dependencies:
   - CAS-70.3
 references:
@@ -91,5 +92,17 @@ Remaining work: - CAS-71.1/.2: Gate combining on CAS-70.3's paired tail timings.
 Links: CAS-70.3 gates combining, CAS-69 is shipped, and CAS-343 covers in-flight transport. CAS-321.3 and CAS-71.4 are one change, with CAS-463 covering the drain symptom and CAS-463.1 the independent fold-with-debt policy. Use CAS-172 for the GCS gate.
 Owner questions: 1. Should CAS-70.3 now be scheduled to decide combining, or should combining and its general clamp stay deferred? 2. May CAS-321.3 / CAS-71.4 proceed with a frozen policy passed explicitly through the authority path, or must it wait for CAS-71.1? 3.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Catalog and checkpoint write contention (performance).
+Exposure: Busy pools.
+Fix: 14-22 working days.
+Effect on this task: The legacy 26.6 checkpoint scope is dropped; the umbrella continues for 26.8.
 ---
 <!-- COMMENTS:END -->

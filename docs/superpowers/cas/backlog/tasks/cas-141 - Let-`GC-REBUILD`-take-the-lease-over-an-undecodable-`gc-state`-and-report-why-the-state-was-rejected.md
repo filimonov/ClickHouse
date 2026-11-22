@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'area:tooling'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -95,5 +96,17 @@ Remaining work: First log the object key and typed decoder error and carry a bou
 Links: CAS-44 owns seal discovery, CAS-144 owns live-writer exclusion, CAS-343 is relevant to outstanding-request bounds, and CAS-142 overlaps refusal diagnostics and attempt identity. CAS-145 depends on recovery for its garbage-state soak variant.
 Owner questions: 1. Should corrupt-state repair require a fenced cold/offline recovery workflow, or must online SQL repair be supported with a provable interlock? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-141
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: None supported today.
+Consequences: A damaged `gc/state` halts every regular round and blocks the rebuild command.
+Exposure: Needs a damaged GC state object.
+Fix: Diagnostics only are small; the repair needs an owner decision on recovery evidence.
+Effect on this task: No 26.6 work; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

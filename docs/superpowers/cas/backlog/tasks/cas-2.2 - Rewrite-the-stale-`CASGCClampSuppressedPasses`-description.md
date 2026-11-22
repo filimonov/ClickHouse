@@ -4,7 +4,7 @@ title: Rewrite the stale `CASGCClampSuppressedPasses` description
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:observability'
   - 'risk:low'
@@ -20,6 +20,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -85,5 +86,17 @@ Finding: Intent HEAD has the four causes but omits hold pointers. Both Antalya r
 Remaining work: In `src/Common/ProfileEvents.cpp` and the matching metrics table, retain the four HEAD terms and add one sentence pointing to `fold_ref_intake` / `tables_held` for the tally and the fold seal for each held namespace's cause. On each release line use the three terms its producer actually evaluates and preserve the existing hold pointers. Describe a count delta as folds that withheld work.
 Links: Child of CAS-2 and required for its child-task criterion. CAS-236 already assigned its ProfileEvents fragment here. CAS-511 overlaps only in one cause of incomplete frontier. No prerequisite for the wording corrections.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-2.2
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: A stale event description.
+Exposure: Operators reading event docs.
+Fix: 1-1.5 h wording.
+Effect on this task: The 26.6 description correction is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

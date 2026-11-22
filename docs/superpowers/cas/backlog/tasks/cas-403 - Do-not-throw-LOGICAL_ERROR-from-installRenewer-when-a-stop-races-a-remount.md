@@ -4,7 +4,7 @@ title: Do not throw LOGICAL_ERROR from installRenewer when a stop races a remoun
 status: To Do
 assignee: []
 created_date: '2026-10-16 00:29'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:mounts'
   - 'complexity:small'
@@ -21,6 +21,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: bug
@@ -76,5 +77,17 @@ Finding: Both refs still throw at install, start or redo. Local 84c1b5f also mak
 Remaining work: Port the stop check under `driver_mutex` at install, start and remount-only redo. Use `ABORTED` for stop and preserve the invariant assertions for genuine invalid ownership. Route only the remount observation poll through a condition-variable wait that checks the sticky stop flag. Preserve the existing startup wait and do not shorten the observation threshold for a claimant that continues.
 Links: Historical patch was based on the old 26.6 review branch after #2555 and task notes name #2517 and PR B. The relevant driver states, stop flag and CV already exist on the checked refs. CAS-406 refactors the same renewal paths.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-403
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed in release builds.
+Consequences: A stop racing a remount throws `LOGICAL_ERROR` (an exception in release, an abort in debug and sanitizer builds) and can delay worker join.
+Exposure: Shutdown during a self-remount.
+Fix: Reviewed local patch, 5-8 h.
+Effect on this task: The 26.6 backport is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

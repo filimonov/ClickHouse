@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:gc'
   - 'area:observability'
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1h'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -92,5 +93,17 @@ Remaining work: Change the event and reference together. Describe a parent ref-l
 Links: CAS-2 overlaps the event and reader audit. No prerequisite or unblock. The wording correction fits one stabilization commit.
 Owner questions: 1. Do maintained release lines get the wording correction only, or should the test-only fields be removed there as well?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-137
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: An event description points to a missing log message.
+Exposure: Operators.
+Fix: Under 1 h.
+Effect on this task: The release-line wording cleanup is dropped for 26.6; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

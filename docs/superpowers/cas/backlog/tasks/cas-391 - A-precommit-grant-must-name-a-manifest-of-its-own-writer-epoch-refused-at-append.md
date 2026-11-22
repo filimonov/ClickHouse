@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-14 17:25'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:writer'
   - 'origin:review'
@@ -24,6 +24,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:high'
   - 'estimate:1w'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 type: bug
@@ -87,5 +88,17 @@ Finding: Fresh append capture can grant an old manifest. Fsck must audit generat
 Remaining work: For AC1 validate only actual `AddPrecommit` shapes in the append lane's per-item validation before accepting ops into the batch (`Pool/CasRefLedger.cpp:3699–3769`). Compare against the next slot's `writer_epoch`, from the same chain rule as real allocation (`Pool/CasRefProtocol.cpp:157–163`, `Pool/CasRefLedger.h:1117–1120`). Refuse that item retryably.
 Links: Share the remount test and pre-birth validation with CAS-379. CAS-391 unblocks CAS-358 stage 2 alongside the CAS-36 floor ordering and CAS-362/363 epoch prerequisites. Those two epoch fixes are recorded delivered by PR 2567 in their tasks.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-391
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: None.
+Consequences: The orphan sweep can delete a body owned by a part (data loss).
+Exposure: Needs a self-remount between the build check and the append-runtime choice: a rare race.
+Fix: Not written; 3-4 working days including a history audit.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

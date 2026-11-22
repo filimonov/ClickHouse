@@ -4,7 +4,7 @@ title: Port the CAS S3 keep-alive recommendation to altinity/antalya-26.6
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:backend'
   - 'area:docs'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-0
 dependencies: []
 references:
@@ -88,5 +89,17 @@ Finding: The port and stateless lane shipped. Seven 26.6 CAS S3 XML disk blocks 
 Remaining work: Add the pair on the seven CAS S3 disk blocks in six 26.6 XML files and the corresponding blocks on 26.8, including its extra database-backup fixture. Recheck effective includes, then run the edited integration modules and existing `test_cas_s3` acceptance case in the applicable release/ASan lanes. No new behavioral test or operator doc is needed.
 Links: CAS-74 follows issue #2243 with an effective-config and non-loopback A/B study. CAS-297 tracks operator defaults. No blocking dependency. Config-only stabilization commit candidate, with a separately applicable 26.6 backport.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-283
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: Set the keep-alive pair in the disk config.
+Consequences: A config recommendation is missing from 26.6 test configs and docs.
+Exposure: S3-backed CAS disks.
+Fix: Config-only, 2-4 h.
+Effect on this task: The 26.6 half is dropped; the remaining test-config work continues for 26.8.
 ---
 <!-- COMMENTS:END -->

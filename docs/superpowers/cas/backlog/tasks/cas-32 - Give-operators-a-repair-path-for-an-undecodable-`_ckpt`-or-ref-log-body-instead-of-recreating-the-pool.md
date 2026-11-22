@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:fsck'
   - 'area:gc'
@@ -25,6 +25,7 @@ labels:
   - 'complexity:large'
   - 'difficulty:high'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -99,5 +100,17 @@ Remaining work: Rewrite ACs #2 and #4 around an explicit offline restore if the 
 Links: Unblocks CAS-56 and CAS-56.4. Coordinate diagnosis with CAS-56.1 and keep CAS-31's pool-wide liveness design independent. No stabilization-commit candidate.
 Owner questions: 1. Is the first supported mechanism offline restore of a proven same-life checkpoint, or must it reconstruct without any trusted checkpoint backup? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-32
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: Restore from a consistent backup.
+Consequences: A corrupt checkpoint blocks recovery and can suppress destructive GC.
+Exposure: Needs checkpoint corruption.
+Fix: A new offline restore feature, 5-8 working days.
+Effect on this task: No 26.6 work; the feature continues for 26.8.
 ---
 <!-- COMMENTS:END -->

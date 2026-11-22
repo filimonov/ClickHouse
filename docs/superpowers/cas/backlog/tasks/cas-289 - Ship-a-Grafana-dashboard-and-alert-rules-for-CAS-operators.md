@@ -4,7 +4,7 @@ title: Ship a Grafana dashboard and alert rules for CAS operators
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:observability'
   - 'complexity:epic'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:high'
   - 'risk:medium'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 milestone: m-0
 dependencies: []
 references:
@@ -91,5 +92,17 @@ Remaining work: Ship the CAS-289.1 query and documentation updates with a versio
 Links: CAS-289.1 and CAS-289.2 deliver boards and alert rules, with CAS-4 and CAS-1.1/.3 feeding the rules. CAS-289.5 should qualify the v1 assets and can share fault runs with CAS-289.2. CAS-289.3 consumes CAS-1.2/.3, CAS-134/135/299/11 and CAS-289.4/.6.
 Owner questions: 1. Which product target should the published assets support: 26.8 intent release first (recommended), or release-specific bundles for both 26.6 and 26.8? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-289
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: No published Grafana boards and alerts (feature).
+Exposure: Operators.
+Fix: 5-8 days per target.
+Effect on this task: No 26.6 bundle; the boards target 26.8.
 ---
 <!-- COMMENTS:END -->

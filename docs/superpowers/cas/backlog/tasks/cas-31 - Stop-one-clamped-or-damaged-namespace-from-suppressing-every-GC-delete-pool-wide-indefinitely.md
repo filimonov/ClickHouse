@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-03'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -26,6 +26,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:high'
   - 'estimate:more'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -105,5 +106,17 @@ Remaining work: Start with a reviewed family matrix in the GC spec. Keep shared 
 Links: CAS-32 and CAS-56 address repair and runbook, CAS-35 covers lost suppressed hand-off, CAS-29.6 and CAS-29.8 supply cleanup enumeration and licensing, CAS-29.10 influences recurring slice starvation, CAS-504 is the shared-body skew regression and ...
 Owner questions: 1. Is the first milestone per-life diagnosis plus independent metadata progress, or must shared blob reclamation also continue while a life remains unprovable? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-31
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: Repair or restore the unprovable ref history.
+Consequences: One unprovable ref history can keep GC from deleting anything pool-wide.
+Exposure: Needs corruption or holds on one life.
+Fix: A design task with no fix yet; L effort, risk high.
+Effect on this task: No 26.6 work; the design continues for 26.8.
 ---
 <!-- COMMENTS:END -->

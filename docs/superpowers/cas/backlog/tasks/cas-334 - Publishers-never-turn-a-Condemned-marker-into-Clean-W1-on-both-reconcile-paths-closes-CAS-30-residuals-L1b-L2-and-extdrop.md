@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 21:59'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - cas
   - gc
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:high'
   - 'estimate:1w'
+  - '26.6:out-by-freeze'
 dependencies:
   - CAS-30
 priority: high
@@ -85,5 +86,17 @@ Remaining work: On intent HEAD, close this marker-specific implementation scope 
 Links: Depends on shipped CAS-30 and the marker-branch CAS-360 behavior. CAS-331 compares marker variants; CAS-345 remains relevant only on marker branches and should avoid promising unproved closure.
 Owner questions: 1. Which marker-protocol deployments should receive a fix before intent migration (26.6 only / both 26.6 and the 26.8 marker line / neither, track the residuals until migration)?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-334
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: None.
+Consequences: A later part can adopt a body that legacy marker GC deletes (data loss).
+Exposure: Marker-protocol releases only, and only when a delayed or retried publisher overlaps a same-round marker rewrite or a namespace removal: a rare race.
+Fix: No fix written; the legacy protocol change is 3-5 days per line and the study rates it too risky for a stabilization commit.
+Effect on this task: The 26.6 half is dropped; the task continues for the 26.8 marker line only, or until intent migration.
 ---
 <!-- COMMENTS:END -->

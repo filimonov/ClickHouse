@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:fsck'
   - 'area:observability'
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -96,5 +97,17 @@ Remaining work: Generation 4 needs no change for this task. If keeping the legac
 Links: CAS-360 fixed the marker-adoption race and marker-delete round bound on the old protocol. It did not remove or render these counters there. Generation-4 removal is in `f18db8f4008`. No task prerequisite or unblocker identified.
 Owner questions: 1. On the marker-protocol release refs, should operators get both advisory counts and keyed CLI detail, or should the counters and their documented promise be retired?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-10
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Fsck marker counters are not shown with key detail.
+Exposure: Operators of marker-era pools.
+Fix: 5-8 h patch and second-line port.
+Effect on this task: 26.6 does not change; the decision remains for the 26.8 marker line.
 ---
 <!-- COMMENTS:END -->

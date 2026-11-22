@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-25'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'area:fsck'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -88,5 +89,17 @@ Remaining work: Add a production-path deterministic fixture using the prepare/co
 Links: Child of CAS-33. Related to CAS-33.2 only if a late request crosses a terminal cut. CAS-504 addresses a different source under cross-life skew. No code prerequisite found.
 Owner questions: 1. If this reproduces only on 26.6, should the fix target that release or should the task close with a release-scoped finding?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-33.1
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: Fsck calls some bodies unreferenced while GC retains edges (retention, no loss).
+Exposure: Not reproduced yet.
+Fix: Research; no fix.
+Effect on this task: A 26.6-only result would close as a release-scoped finding; the research continues.
 ---
 <!-- COMMENTS:END -->

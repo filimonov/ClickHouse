@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:testing'
   - 'area:ci'
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -92,5 +93,17 @@ Remaining work: Recast AC1 as explicit per-fixture disposition. Record the five 
 Links: CAS-209 gates `04286`; CAS-279 covers related mountpoint-directory handling. CAS-277 owns emulation atomic publication, if reproduced. CAS-434 and CAS-450 cover export sanitizer history, CAS-115 documents backup coverage.
 Owner questions: 1. Should closure require CAS-native equivalents of the seven migrated filesystem cases or record those as separate coverage work?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-210
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Tests excluded from CAS lanes lose coverage (test coverage).
+Exposure: CI only.
+Fix: 12-18 h of triage.
+Effect on this task: The 26.6 reconciliation is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

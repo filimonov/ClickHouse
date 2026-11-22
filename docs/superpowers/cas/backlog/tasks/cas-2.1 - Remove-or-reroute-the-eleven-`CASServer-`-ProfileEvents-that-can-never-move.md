@@ -4,7 +4,7 @@ title: Remove or reroute the eleven `CASServer*` ProfileEvents that can never mo
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:observability'
   - 'complexity:small'
@@ -23,6 +23,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -95,5 +96,17 @@ Remaining work: Choose A. Remove the `CasNs::Server` enumerator, decrement `CAS_
 Links: Child and acceptance dependency of CAS-2. CAS-289.1/CAS-289.5 consume existing class totals. CAS-3/CAS-4 own mount and GC incident signals. A is an independent stabilization commit after the schema decision.
 Owner questions: 1. Approve A, dropping the eleven unused names and retaining GC attribution, or B, assigning the server-root subtree its own budget and migrating the dashboard? 2. If A, apply it on 26.8 and forward or both release lines?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-2.1
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Eleven profile events that never move.
+Exposure: Operators reading `ProfileEvents`.
+Fix: 3-5 h removal.
+Effect on this task: 26.6 does not change; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

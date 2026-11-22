@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:observability'
   - 'area:docs'
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:1w'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -97,5 +98,17 @@ Remaining work: Write the keep/rename/drop matrix against today's SQL schema, in
 Links: CAS-1 and CAS-1.3 define health semantics, CAS-1.1 already fixes the missing-age distinction, CAS-159 overlaps listing diagnostics, and CAS-388.3 owns the retired-slot meaning.
 Owner questions: 1. After reviewing the per-column matrix, should approved renames retain legacy query aliases for one release or be a clean cut? 2. Ship on generation-4 26.8 only, or preserve a common SQL surface with 26.6 as well?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-291
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: System table schemas expose implementation vocabulary (feature).
+Exposure: Operators and dashboards.
+Fix: 3-5 days.
+Effect on this task: No common SQL surface with 26.6; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

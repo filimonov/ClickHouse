@@ -4,7 +4,7 @@ title: Refuse an encrypted disk whose delegate is a CAS disk at config load
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:mounts'
   - 'complexity:small'
@@ -20,6 +20,7 @@ labels:
   - 'difficulty:low'
   - 'risk:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -89,5 +90,17 @@ Remaining work: After resolving the delegate in `parseDiskEncryptedSettings`, re
 Links: No prerequisite. CAS-129 depends on this task in the backlog, although its design can proceed independently. CAS-129.1 owns the positive encrypted CAS lifecycle and removing the guard.
 Owner questions: 1. Which lines should gain config-time rejection: 26.8/intent only, or also the maintained 26.6 line that currently fails at write time?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-112
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: Do not wrap a CAS disk in an `encrypted` disk.
+Consequences: The unsupported setup fails at write time instead of config load.
+Exposure: An unsupported disk configuration.
+Fix: 4-7 h.
+Effect on this task: 26.6 keeps the write-time failure; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:ref-ledger'
   - 'confidence:solid'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:more'
+  - '26.6:out-by-freeze'
 milestone: m-4
 dependencies: []
 references:
@@ -89,5 +90,17 @@ Remaining work: First run and record the above fixtures on the pinned baseline. 
 Links: CAS-294 owns broader test seams. CAS-235 already moved mount runtime ownership but Pool still owns the ordering.
 Owner questions: 1. Should AC2 accept a facade backed by separately compiled phases sharing its private runtime, or require separate component objects after the mechanical moves? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-234
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: The ref ledger is one large file (refactoring).
+Exposure: Maintainers.
+Fix: 12-18 working days.
+Effect on this task: No 26.6 port; the extraction targets 26.8 forward.
 ---
 <!-- COMMENTS:END -->

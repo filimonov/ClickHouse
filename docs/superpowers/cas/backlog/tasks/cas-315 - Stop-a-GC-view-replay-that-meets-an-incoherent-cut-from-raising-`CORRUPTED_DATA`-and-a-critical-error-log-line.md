@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'area:observability'
@@ -27,6 +27,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -95,5 +96,17 @@ Remaining work: Extend `gtest_cas_ref_protocol.cpp` with a real consecutive add/
 Links: CAS-358 stage 2 removes the sweep's owner replay. The current design drops the old fold-owned-set seed, so that proposed seed is no longer a prerequisite. Fsck and rebuild still share the reader. CAS-36's floor/cut ordering stays independent.
 Owner questions: 1. If the live 26.6 line reproduces the false alarm, should it get a reader-only port or should this qualify 26.8 first?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-315
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A corruption counter and critical log fire for a benign race.
+Exposure: Fetch-relink under GC.
+Fix: 1.5-2.5 days.
+Effect on this task: The 26.6 reader-only port option is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

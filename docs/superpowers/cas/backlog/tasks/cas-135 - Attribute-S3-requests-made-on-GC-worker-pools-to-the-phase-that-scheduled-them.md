@@ -4,7 +4,7 @@ title: Attribute S3 requests made on GC worker pools to the phase that scheduled
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:high'
   - 'risk:medium'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies:
   - CAS-29.2
@@ -119,5 +120,17 @@ Remaining work: Establish isolated per-round accounting at `runRoundLogged` and 
 Links: CAS-29.2's I/O-pool prerequisite is present. Unblocks CAS-289.3 phase and round costs; coordinate phase-lifetime changes with CAS-134. CAS-336's marker classification is obsolete on the intent line, and its worker-attribution remainder belongs here.
 Owner questions: 1. Should the work also port to the marker-based release lines with `meta_pool_wait` job attribution, or ship only on the intent line?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-135
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: GC request accounting misses worker-pool requests (observability).
+Exposure: Operators.
+Fix: 4-6 working days.
+Effect on this task: No port to marker-era lines; the task continues for the intent line.
 ---
 <!-- COMMENTS:END -->

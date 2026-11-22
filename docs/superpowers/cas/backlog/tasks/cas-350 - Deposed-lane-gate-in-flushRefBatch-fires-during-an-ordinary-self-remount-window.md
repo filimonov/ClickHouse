@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:33'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'area:remount'
@@ -23,6 +23,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: bug
@@ -77,5 +78,17 @@ Remaining work: AC1: 26.8's code addresses the cut, and `CASRefWriterTombstone.D
 Links: CAS-487 delivered the 26.8 change. CAS-488 can reuse the park/remount fixture, but its catalog/chunk gate is later and needs its own cut. No hard prerequisite for the 26.6 fix. Small release-stabilization candidate if that line is in scope.
 Owner questions: 1. Should the small ordering fix ship on 26.6, or should the remaining work be limited to a 26.8 regression and a note for the paused lease series?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-350
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A retryable remount handover is reported as a permanent seal rejection (misleading signal).
+Exposure: Self-remount with a queued ref mutation.
+Fix: 5-8 h, not written for 26.6.
+Effect on this task: The 26.6 ordering fix is dropped; the 26.8 regression continues.
 ---
 <!-- COMMENTS:END -->

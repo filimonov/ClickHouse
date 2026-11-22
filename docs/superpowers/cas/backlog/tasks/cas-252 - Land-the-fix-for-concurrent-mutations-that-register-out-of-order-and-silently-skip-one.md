@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:upstream'
   - 'risk:medium'
@@ -26,6 +26,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:owner-call'
 milestone: m-5
 dependencies: []
 references:
@@ -106,5 +107,17 @@ Remaining work: Use #124167 and its existing test as the release baseline. On 26
 Links: CAS-333 is the owner-confirmed duplicate. CAS-450 tracks the 26.8 CI lane. #124167 supersedes the original implementation as the delivery source. Candidate for a separate stabilization PR on each needed release line.
 Owner questions: 1. Should the 26.8 fix ship through the already prepared intent series or through its own release PR before that series?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-252
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: owner call (open: understood and safe fix).
+Workaround: None: the skipped mutation reports done, so the user cannot see it.
+Consequences: A concurrent `ALTER UPDATE/DELETE` is skipped permanently while reported done, so rows that should change survive.
+Exposure: Plain `MergeTree` with concurrent mutations, default configuration; CAS metadata I/O widens the window.
+Fix: Upstream #124167 is merged and backported to upstream release branches, but 26.6 needs an adapted guard and test, 6-10 h, risk medium.
+Effect on this task: Owner decides whether the adapted port of #124167 is safe enough for 26.6; the 26.8 delivery continues either way.
 ---
 <!-- COMMENTS:END -->

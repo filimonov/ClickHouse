@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:49'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'risk:medium'
@@ -23,6 +23,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 priority: medium
@@ -79,5 +80,17 @@ Finding: 26.8 already closes later chains before append. It still does not latch
 Remaining work: Adapt the local final port's recovery guard to the exact checkpoint and linked replay. For an owned namespace on the admitted nonzero writer epoch, use `getOpenTransition().seal_id` for a final seal at or above live and `getGreatestApplied` for a record or validated snapshot above live.
 Links: CAS-178 and CAS-364 shipped the mount epoch prerequisites. PR 10 v2's local latch/report-order commits supply the relevant implementation.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-351
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, understood and safe fix).
+Workaround: None needed.
+Consequences: Recovery that sees a successor's takeover does not latch the mount at once; no data effect established.
+Exposure: A deposed mount recovering a namespace.
+Fix: 1.5-2.5 days; the 26.6 legacy guard is not written.
+Effect on this task: The 26.6 legacy fix is dropped; the current-chain port continues for 26.8.
 ---
 <!-- COMMENTS:END -->

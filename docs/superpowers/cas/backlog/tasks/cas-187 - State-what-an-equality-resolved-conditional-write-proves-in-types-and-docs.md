@@ -4,7 +4,7 @@ title: 'State what an equality-resolved conditional write proves, in types and d
 status: To Do
 assignee: []
 created_date: '2026-08-20'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:backend'
   - 'area:docs'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/issues/2207'
@@ -92,5 +93,17 @@ Remaining work: Make the successful outcome carry explicit provenance, with dist
 Links: CAS-173 inventories the affected calls. CAS-81 covers the catalog lane using these results. CAS-497 covers historical marker cleanup evidence.
 Owner questions: 1. Should the type/docs change ship on generation 4 only, or be backported to a marker-protocol release? 2. Should `CASGCIntentCreated` count confirmed establishment, or should acknowledged and equality-settled successes have distinct accounting?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-187
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Outcome provenance of equality-resolved writes is not typed (code clarity).
+Exposure: Maintainers.
+Fix: 2-3 days.
+Effect on this task: No backport to a marker-protocol release; the task continues for generation 4.
 ---
 <!-- COMMENTS:END -->

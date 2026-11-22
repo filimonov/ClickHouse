@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'complexity:small'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-1
 dependencies:
   - CAS-358
@@ -89,5 +90,17 @@ Remaining work: On 26.6, reuse the tail walk's epoch-scoped discard pattern in `
 Links: CAS-358 stage 2 would remove the page's ref replay and hence this symptom, but it is open and is no prerequisite for the release backport. CAS-87 is the adjacent double-walk issue, with a different fix.
 Owner questions: 1. Is 26.6 still accepting throughput-only fixes of this class (backport the guard and regression, or defer until the sweep no longer replays owners)?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-86
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A corrupt namespace wastes read-ahead slots of the orphan sweep (throughput only).
+Exposure: Pools with a corrupt namespace.
+Fix: 4-7 h, not written.
+Effect on this task: The 26.6 code fix is dropped; the same-page regression continues for 26.8.
 ---
 <!-- COMMENTS:END -->

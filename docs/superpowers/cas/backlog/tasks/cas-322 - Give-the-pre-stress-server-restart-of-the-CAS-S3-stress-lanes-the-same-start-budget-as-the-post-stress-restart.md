@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 07:43'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:ci'
   - 'risk:low'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -98,5 +99,17 @@ Finding: 26.8 enlarged the budget but lacks the CAS-S3 jobs. The 26.6 jobs still
 Remaining work: Change 26.6 `tests/docker_scripts/stress_runner.sh:307` to `start_server 10` with a comment about synchronous loading. Keep the draw, existing readiness failure and shared helper behavior. AC1 is still unfulfilled on the named jobs.
 Links: CAS-95.1 addresses the LIST load. CAS-355 covers forceful-shutdown lease waits, which can exhaust even the larger budget. No blocking dependency or task unblocked.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-322
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: The stress job restart can time out before the workload (CI).
+Exposure: CI only.
+Fix: 1-2 h.
+Effect on this task: This task is a 26.6-only CI port with no remaining scope: candidate to close.
 ---
 <!-- COMMENTS:END -->

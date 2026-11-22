@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 19:20'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'area:ref-ledger'
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies: []
 references:
   - docs/superpowers/reports/2026-11-11-cas-defaults-review.md
@@ -118,5 +119,17 @@ Remaining work: Run the saved two-writer workload against current HEAD with fres
 Links: CAS-321.3 and CAS-71.4 share the batch fix. CAS-463.1 owns continuing with known remaining debt.
 Owner questions: 1. If the batched drain passes the sustained two-writer qualification, is that sufficient for this release, or is continuing a fold with unresolved drain debt a release requirement?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-463
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, understood and safe fix).
+Workaround: None needed while severity is unknown.
+Consequences: The completed-removal drain can stop a round under busy DDL; current severity unknown.
+Exposure: DDL-heavy pools.
+Fix: Not written; depends on CAS-321.3.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

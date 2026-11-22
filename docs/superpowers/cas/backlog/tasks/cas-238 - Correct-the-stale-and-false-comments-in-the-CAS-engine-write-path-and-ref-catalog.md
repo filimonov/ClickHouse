@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:write-path'
   - 'area:ref-ledger'
@@ -23,6 +23,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-4
 dependencies: []
 references:
@@ -102,5 +103,17 @@ Remaining work: On intent HEAD, rewrite the request header and inner-write reset
 Links: CAS-130 can absorb overlapping provenance cleanup in the wiring test. CAS-236 also removes a dead `CasRequestControl.cpp` citation in shared S3 code. Coordinate the GC page-hook wording with CAS-237. No code prerequisite or unblocker found.
 Owner questions: 1. Which release refs should receive the comment ports, intent only, intent plus 26.8 base, or both maintained releases and intent?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-238
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Inaccurate protocol comments.
+Exposure: Maintainers.
+Fix: 3-5 h plus 2-3 h for release ports.
+Effect on this task: The 26.6 comment port is dropped; the task continues for the intent line.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -87,5 +88,17 @@ Remaining work: Inventory `PoolConfig` fields and projected mount/request settin
 Links: No prerequisite. CAS-294 overlaps seam ownership and is a broader API move. A bounded fixture-only correction after the inventory is a stabilization candidate. Audit or port the same risky fixture on 26.6 if both lines are in scope.
 Owner questions: 1. Should the corrected task cover the release-bound 26.8 code only, or include a separate 26.6 test-only backport?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-224
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Test fixtures can outlive their callbacks (test-only lifetime bugs).
+Exposure: CI only.
+Fix: 8-12 h.
+Effect on this task: The 26.6 test-only backport is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

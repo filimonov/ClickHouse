@@ -4,7 +4,7 @@ title: Report one size unit in `previewDeletes` and `cas-gc-dryrun`
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'area:tooling'
@@ -21,6 +21,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -84,5 +85,17 @@ Finding: Zero rows use raw HEAD size, candidate and pending use payload size, an
 Remaining work: For candidate/pending add the persisted pool header length to `rec.size` at `Gc/CasGc.cpp:5350`, checking overflow from a corrupt persisted value. Keep the current zero-row and intent sizes. Document `PreviewEntry::size` at `Gc/CasGc.h:481–489` and the dry-run entry at `docs/en/antalya/cas/operations/debugging.md:363` as stored object bytes, with the condemned size tied to the stored incarnation.
 Links: No prerequisite. Shares stored-byte terminology and the pool envelope conversion with CAS-11, with independent implementation. Good single-commit stabilization candidate.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-12
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Dry-run sizes mix two units.
+Exposure: Operators reading `cas-gc-dryrun`.
+Fix: 2-4 h.
+Effect on this task: The 26.6 backport is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

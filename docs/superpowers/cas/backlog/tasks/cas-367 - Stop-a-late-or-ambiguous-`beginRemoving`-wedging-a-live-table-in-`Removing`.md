@@ -4,7 +4,7 @@ title: Stop a late or ambiguous `beginRemoving` wedging a live table in `Removin
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'confidence:plausible'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -93,5 +94,17 @@ Remaining work: Reconcile AC1/2 as delivered for 26.8 and record the AC3 deferra
 Links: CAS-455 supplies the send boundary. CAS-454 owns post-remount fencing, CAS-183 owns absent-looking reads, CAS-462 owns local wait bounds, and CAS-343 is the outstanding request-lifetime work.
 Owner questions: 1. Is 26.6 still eligible for a stabilization port of the ambiguous-send guard, or should CAS-367 close with 26.8 delivery? 2. For CAS-454, keep the documented post-remount residual or fund terminal-first/same-object fencing design and rollout?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-367
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: no normal workaround).
+Workaround: Retry the `DROP TABLE`.
+Consequences: An ambiguous `DROP TABLE` failure can leave the table wedged in `Removing`.
+Exposure: A `DROP TABLE` that returns an ambiguous store failure.
+Fix: 26.8 fix delivered; the 26.6 port is 1-1.5 days from a draft.
+Effect on this task: The 26.8 scope is delivered and the 26.6 port is dropped; the post-remount residual lives in CAS-454: candidate to close.
 ---
 <!-- COMMENTS:END -->

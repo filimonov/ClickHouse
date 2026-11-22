@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-10 22:23'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:ci'
   - 'origin:ci'
@@ -26,6 +26,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 type: bug
@@ -87,5 +88,17 @@ Remaining work: If the 26.6 cleanup goes ahead, port the four-file setup documen
 Links: CAS-450 AC6 can cite the archived green 26.8 base TSan job. CAS-430, CAS-440 and CAS-340 are independent reds mentioned in PR 2801 triage. The remaining 26.6 cleanup fits one commit.
 Owner questions: 1. Should 26.6 take the documented setup contract and helper reuse, or should the already-safe adapter be retained with a recorded reason to close the task?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-444
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: A test setup contract is undocumented (the race is already fixed).
+Exposure: CI only.
+Fix: 1-2 h.
+Effect on this task: The 26.6 cleanup is dropped; with no other scope the task is a candidate to close.
 ---
 <!-- COMMENTS:END -->

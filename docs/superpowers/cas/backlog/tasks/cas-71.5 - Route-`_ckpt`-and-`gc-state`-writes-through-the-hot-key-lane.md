@@ -4,7 +4,7 @@ title: Route `_ckpt` and `gc/state` writes through the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:low'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies:
   - CAS-176
 references:
@@ -95,5 +96,17 @@ Remaining work: Replace the old checkpoint criteria with a measurement and a dec
 Links: Parent CAS-71 and its CAS-70.3 evidence gate; the catalog benchmark alone cannot qualify this key. Remove the historical CAS-176 dependency for the lease-only rewrite since CAS-487 has removed the per-append checkpoint.
 Owner questions: 1. Should a release-line checkpoint study remain open for 26.6 under CAS-167, or is the decision scoped to 26.8? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71.5
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Checkpoint and lease write contention (performance study).
+Exposure: Busy pools.
+Fix: 1-2 days of measurement.
+Effect on this task: The 26.6 checkpoint study is dropped; the decision is scoped to 26.8.
 ---
 <!-- COMMENTS:END -->

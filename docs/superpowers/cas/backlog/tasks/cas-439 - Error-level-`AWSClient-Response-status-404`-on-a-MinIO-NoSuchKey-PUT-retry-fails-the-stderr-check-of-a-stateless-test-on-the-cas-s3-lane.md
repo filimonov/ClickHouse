@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - cas
   - ci
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: bug
@@ -71,5 +72,17 @@ Remaining work: AC1 needs RustFS request-level evidence. Recreate the old marker
 Links: CAS-354 is the same fix only if the failing request was `If-Match`. CAS-168 concerns different retryable HTTP statuses, and CAS-450 tracks the lane result. A confirmed scope-only port can be one stabilization commit.
 Owner questions: 1. Should qualification cover the affected 26.6 marker writer as well as 26.8 with legacy markers, or only the generation-4 rollout?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-439
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: An insert that recovered from a failed marker write still surfaced an HTTP error to its client.
+Exposure: Marker-era writes on RustFS.
+Fix: Unknown until the request is traced.
+Effect on this task: The 26.6 qualification is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

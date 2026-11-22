@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-25'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:gc'
   - 'complexity:epic'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:more'
+  - '26.6:out-by-freeze'
 milestone: m-1
 dependencies: []
 references:
@@ -94,5 +95,17 @@ Remaining work: Record A0/A1 as superseded on intent HEAD, A2 as rejected, A3 li
 Links: B1/B2 CAS-29.1 and CAS-29.6 should land together or remove the cleanup dependency first. CAS-29.2–29.5 and 29.12 cover A; CAS-29.7–29.9.1 cover B; CAS-29.10/29.11/29.14 and CAS-1.3 cover C and reporting.
 Owner questions: 1. Is this gate for intent-based 26.8 and forward only, or does 26.6 need a separately scored plan? 2. Should the tooling/pool lifetime criterion of A3 stay mandatory, or can it be deferred with A4 pending the new measurements? 3.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: GC throughput under sustained ingest (performance).
+Exposure: Busy pools.
+Fix: 3-5 developer weeks.
+Effect on this task: No separate 26.6 plan; the umbrella continues for 26.8.
 ---
 <!-- COMMENTS:END -->

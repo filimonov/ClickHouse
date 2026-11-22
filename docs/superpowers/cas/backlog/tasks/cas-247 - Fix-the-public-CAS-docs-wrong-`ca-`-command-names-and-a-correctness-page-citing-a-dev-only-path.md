@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -86,5 +87,17 @@ Finding: Command names are fixed. Two absent harness paths survive at HEAD, and 
 Remaining work: Edit `architecture/correctness.md` to describe the harness by name, keep the S30 history and its regression name, and make the caveat about model drift intelligible on the page. Apply the same narrow edit on each maintained docs line and replace the two 26.6 model path references with a local table introduction and heading. Link to the shipped debugging page if adding operator follow-through.
 Links: CAS-109 shares the roadmap page but addresses format policy. CAS-60 owns the command and exit-code reference. Neither blocks this fix.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-247
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Docs command examples and wording.
+Exposure: Readers of the CAS docs.
+Fix: Under 1 h per line.
+Effect on this task: The 26.6 docs variant is dropped; the task continues for the current docs.
 ---
 <!-- COMMENTS:END -->

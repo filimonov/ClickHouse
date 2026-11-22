@@ -4,7 +4,7 @@ title: Stage one merged manifest for a single-file write on a committed part
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:write-path'
   - 'complexity:medium'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:1w'
+  - '26.6:out-by-freeze'
 dependencies: []
 references:
   - >-
@@ -89,5 +90,17 @@ Remaining work: In `publishStaging`, form a canonical merged candidate from the 
 Links: Owner protocol approval first. CAS-177 overlaps on the post-repoint scratch-abandon window and still owns its separate callback retry and release-line mitigation. Coordinate CAS-176.4 on outcome/cache hooks and CAS-379 on append admission.
 Owner questions: 1. Approve the same-build merged precommit and exact-base promotion on the intent line, or keep the existing protocol and ship only the narrow CAS-177 cleanup? 2. If approved, target the intent line first or also require a separate 26.6 port?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-15
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, understood and safe fix).
+Workaround: None needed.
+Consequences: An extra manifest and append per single-file write on a committed part (cost).
+Exposure: Single-file writes on committed parts.
+Fix: A protocol change awaiting owner approval, 3-4 days.
+Effect on this task: A separate 26.6 port is ruled out; the decision remains for 26.8.
 ---
 <!-- COMMENTS:END -->

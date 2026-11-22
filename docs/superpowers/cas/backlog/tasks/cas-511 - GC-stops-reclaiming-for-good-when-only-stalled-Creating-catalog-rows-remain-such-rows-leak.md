@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-21 03:33'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - cas
   - gc
@@ -27,6 +27,7 @@ labels:
   - 'complexity:large'
   - 'difficulty:high'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 type: bug
@@ -101,5 +102,17 @@ Remaining work: At the creator's failure site, cancel only the exact still-`Crea
 Links: CAS-463 / CAS-321.3 overlap pre-fold catalog cost. Keep the certificate/leader path, self-cancellation, observability and cost work as reviewable commits in the owner-directed separate PR.
 Owner questions: 1. If a slot GET still fails after the shared budget, should the round fail as today, or keep that row untouched, emit a diagnostic and continue bounded work on other rows? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-511
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: Decommission or fence the root of a killed creator.
+Consequences: An unresolved `Creating` row keeps GC from proving the pool empty, so bodies stay.
+Exposure: Only after the last walkable namespace is gone (pool drained).
+Fix: An L change the owner put in a separate 26.8 PR.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

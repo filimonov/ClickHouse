@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'risk:low'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 dependencies: []
 references:
   - R/Pool/CasRefProtocol.cpp
@@ -80,5 +81,17 @@ Remaining work: On 26.6, check max before same-epoch addition and raise `CORRUPT
 Links: The task already incorporates 2031 cluster C-0514. No prerequisite or unblock. A narrowly scoped allocator guard is a 26.6 stabilization candidate.
 Owner questions: 1. Should this remain open for 26.6 hardening, or close with the covered 26.8 replacement?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-190
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure).
+Workaround: None needed.
+Consequences: The ref sequence wraps at 2^64 in one epoch.
+Exposure: Unreachable in ordinary traffic; only malformed metadata.
+Fix: 2-4 h guard, not written.
+Effect on this task: This task is 26.6-only hardening with no remaining scope: candidate to close.
 ---
 <!-- COMMENTS:END -->

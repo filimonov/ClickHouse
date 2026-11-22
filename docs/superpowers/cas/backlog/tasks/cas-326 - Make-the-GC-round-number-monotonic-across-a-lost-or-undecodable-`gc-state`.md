@@ -4,7 +4,7 @@ title: Make the GC round number monotonic across a lost or undecodable `gc/state
 status: To Do
 assignee: []
 created_date: '2026-09-30 14:20'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'confidence:solid'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies:
   - CAS-30
 references:
@@ -83,5 +84,17 @@ Remaining work: For a release backport, first reproduce absent-state recovery wi
 Links: CAS-30 shipped on the release lines. CAS-141 owns corrupt-state entry, CAS-44 owns adoption evidence, CAS-506 owns exclusive repair, and CAS-145 can exercise the resulting operator contract. Dedicated protocol or release work if approved.
 Owner questions: 1. Should the guarantee be pursued on the marker-era 26.6 and 26.8 release refs, or should those releases retain the operational rule and the remaining work move to exclusive generation-4 recovery? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-326
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: Follow the operational rule after state loss.
+Consequences: A recovered GC may issue round numbers below earlier marker stamps.
+Exposure: Needs loss or corruption of `gc/state` on a marker-era pool.
+Fix: Unscoped; a durable-authority backport is 7-10 days.
+Effect on this task: The 26.6 half is dropped; the question remains for the 26.8 marker line and generation 4.
 ---
 <!-- COMMENTS:END -->

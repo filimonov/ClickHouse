@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:gc'
   - 'confidence:plausible'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -75,5 +76,17 @@ Remaining work: Use one validated adopted seal within `fold` for its summary, pr
 Links: CAS-496 shares the shipped reducer fix. CAS-34 owns the advisory count, CAS-35 the future reclaimer, and CAS-386 the adopted-seal retention invariant. CAS-40 is the separate adopted carried-run reproduction.
 Owner questions: 1. Port the shipped S8 state-version check and focused tests to 26.6 and the marker-based 26.8 line as needed, or limit this task to the intent branch?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-372
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A stale collector reports false corruption for evidence its successor pruned.
+Exposure: GC leader changes.
+Fix: 6-9 h on 26.8.
+Effect on this task: The 26.6 port is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

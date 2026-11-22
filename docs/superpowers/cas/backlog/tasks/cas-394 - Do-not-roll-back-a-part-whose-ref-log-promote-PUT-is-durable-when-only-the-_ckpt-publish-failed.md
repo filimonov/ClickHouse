@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'impact:wrong-result'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 ordinal: 492000
@@ -73,5 +74,17 @@ Remaining work: For 26.8 the targeted fix already exists. In CAS-395 replace the
 Links: CAS-487 delivered the protocol change. CAS-395 absorbs remaining promote outcomes, CAS-393 the retry contract, and CAS-177 covers a separate rename callback failure. This is not a stabilization-sized runtime change for 26.6.
 Owner questions: 1. Should 26.6 carry the documented legacy checkpoint outcome until upgrade, or receive a separate compatibility-preserving correctness fix?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-394
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: understood and safe fix).
+Workaround: None.
+Consequences: A failed checkpoint advance after a durable promote can bring a part back at startup (duplicate rows after retry, or a detached part).
+Exposure: Needs a store failure exactly between the log PUT and the checkpoint advance.
+Fix: No 26.6 fix exists; it needs design and modelling of the engine/ledger handoff, an L effort the study calls not stabilization-sized.
+Effect on this task: 26.6 keeps the documented legacy outcome until upgrade; the 26.8 scope is closed and the rest lives in CAS-395 and CAS-393: candidate to close.
 ---
 <!-- COMMENTS:END -->

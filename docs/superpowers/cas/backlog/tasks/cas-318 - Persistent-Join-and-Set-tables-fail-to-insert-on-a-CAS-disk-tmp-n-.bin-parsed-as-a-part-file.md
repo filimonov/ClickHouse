@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 22:02'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:read-path'
   - 'area:write-path'
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 ordinal: 397000
@@ -72,5 +73,17 @@ Remaining work: Reserve the exact table-root `tmp` component for verbatim stagin
 Links: No blocking task found. CAS-95.2 and the closed table-files-as-refs study share the namespace-file path and mention CAS-318. The parser and restore fix can ship independently of either proposal.
 Owner questions: 1. Should the supported regression matrix cover Atomic only, or also include Ordinary database paths for these engines?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-318
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: no normal workaround, understood and safe fix).
+Workaround: Keep `Set` and `Join` tables on a non-CAS disk.
+Consequences: Persistent `Set`/`Join` data on a CAS disk is lost after restart.
+Exposure: Only `Set`/`Join` tables placed on a CAS disk.
+Fix: Not written; 2-3 days touching path routing and restore.
+Effect on this task: No 26.6 port; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

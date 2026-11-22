@@ -4,7 +4,7 @@ title: CAS as fast as plain S3 on the same workload (parity umbrella)
 status: To Do
 assignee: []
 created_date: '2026-09-28 16:46'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'theme:parity'
   - 'area:write-path'
@@ -23,6 +23,7 @@ labels:
   - 'difficulty:high'
   - 'risk:high'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 dependencies:
   - CAS-77
   - CAS-85
@@ -100,5 +101,17 @@ Remaining work: Start with CAS-321.1's harness on current 26.8 intent, its base 
 Links: Stage 0 CAS-321.1, CAS-77, CAS-85/CAS-321.2. Stage 1 CAS-321.3/.4/.8, CAS-29.1/.9, CAS-72 and CAS-463. Stage 2 CAS-321.5 and CAS-95.3. Stages 3–4 CAS-83, CAS-286/287, CAS-487/488, CAS-176.1/.3, CAS-321.6/.9/.10, CAS-13 and CAS-79.
 Owner questions: 1. Is the release gate for 26.8 intent only, or must 26.6 also reach parity? 2. Does the 1.2× CI gate mean time on a common test set under matched conditions, aggregate normalized test work, or wall time of production lane configurations?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-321
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: CAS is slower than plain S3 (performance umbrella).
+Exposure: All CAS users.
+Fix: 6-9 working days for baselines.
+Effect on this task: 26.6 is not held to parity; the umbrella continues for 26.8.
 ---
 <!-- COMMENTS:END -->

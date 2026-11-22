@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:upstream'
   - 'complexity:small'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-4
 dependencies: []
 references:
@@ -93,5 +94,17 @@ Finding: MergeTask is fixed on 26.8. S3 comments and default guard, private name
 Remaining work: Update the two S3 comment blocks, add the default assertion by the constant, and rename the three private fields and their uses to match the internal keys. Scope both test user names to `CLICKHOUSE_DATABASE` consistently and remove the tag, retaining the existing error-code assertions and reference. Run `05011_cas_gc_rebuild_access` in the parallel stateless lane and the existing CAS gtest and touched ASan gates.
 Links: No prerequisite or unblocker found. Coordinate the shared header with CAS-231, which changes classification behavior. CAS-2.2 owns the separate event text.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-236
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Misleading comments and a missing compile-time guard.
+Exposure: Maintainers.
+Fix: 3-5 h.
+Effect on this task: The 26.6 change is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

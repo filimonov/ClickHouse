@@ -4,7 +4,7 @@ title: Rewrite the CAS status text that still says the on-S3 format can change f
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:docs'
   - 'risk:low'
@@ -20,6 +20,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-0
 dependencies: []
 references:
@@ -83,5 +84,17 @@ Finding: Four pages on both lines contradict the freeze. Intent HEAD already doc
 Remaining work: Make the existing Status section authoritative: CAS is experimental, the persistent format was fixed at `26.6.4.20001.altinityantalya`, and subsequent format changes require a new version and documented upgrade/compatibility path. Carry the version and policy into the roadmap introduction and replace its contradictory limitation. Link architecture overview to Status and qualify the storage-layout parsing paragraph with the same policy.
 Links: Decision-4 is accepted and fully read. No prerequisite. Unblocks CAS-110. CAS-117 owns any general mixed-version rollout design. CAS-247 shares `roadmap.md` but addresses command naming and evidence paths.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-109
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Public docs misstate the format-compatibility policy.
+Exposure: Readers of the CAS docs.
+Fix: 1-1.5 h docs edit.
+Effect on this task: The 26.6 docs port is dropped; the task continues for the current docs.
 ---
 <!-- COMMENTS:END -->

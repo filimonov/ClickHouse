@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:gc'
   - 'area:testing'
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-4
 dependencies: []
 references:
@@ -91,5 +92,17 @@ Remaining work: Delete `manifestCleanupShard`, its implementation-only translati
 Links: No blockers. CAS-337 covers scheduling the real no-batch delete path on the existing I/O pool if parallelism is needed. CAS-36 governs the independent orphan sweep's eligibility. The intent-only cleanup fits one stabilization commit.
 Owner questions: 1. Carry this cleanup only on the intent branch, or also port both dead-API removals to the maintained release refs?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-202
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Unused test-only APIs.
+Exposure: Maintainers.
+Fix: 1-2 h.
+Effect on this task: No port to the release refs; the task continues for the intent branch.
 ---
 <!-- COMMENTS:END -->

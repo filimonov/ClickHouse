@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -26,6 +26,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-1
 dependencies: []
 references:
@@ -98,5 +99,17 @@ Remaining work: Have CAS-29.10 supply the outcome-aware deadline and actionable 
 Links: Parent CAS-29. CAS-29.10 supplies the fields, CAS-1.3 supplies durable outstanding blob counts, and CAS-29.1 changes the source of ref discovery counts. CAS-134 overlaps phase accounting. No independent stabilization commit for the carry fields.
 Owner questions: 1. Keep routine `Deferred` and `NotALeader` ticks in the system table only, log them for manual runs only, or include every scheduled tick at Info? Pick manual-only if operator feedback specifically needs a text response for those invocations. 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.14
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: GC attempts are hard to read from the text log (observability).
+Exposure: Operators.
+Fix: Small formatter change.
+Effect on this task: No 26.6 support requirement; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

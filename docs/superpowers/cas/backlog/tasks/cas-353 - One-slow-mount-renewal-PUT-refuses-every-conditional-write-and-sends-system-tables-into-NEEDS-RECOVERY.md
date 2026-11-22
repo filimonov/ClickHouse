@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:lease'
   - 'area:ux'
@@ -25,6 +25,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:low'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 type: bug
@@ -92,5 +93,17 @@ Remaining work: Use wording such as “insufficient lease time for the write or 
 Links: CAS-405.3 and CAS-480 delivered the 40/10 default choice. CAS-405.2 owns bounded waiting, CAS-343 owns the attempt landing argument before any reserve reduction, and CAS-407 covers renewal plumbing. Message/test updates fit one stabilization commit.
 Owner questions: 1. Is AC1 limited to a timely, successfully confirmed sub-period renewal under 26.8 defaults, or should it cover scheduler lateness and ambiguous outcomes via CAS-405.2? 2. Should 26.6 receive diagnostics alone, or also a reviewed default change?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-353
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: None needed.
+Consequences: A delayed lease renewal surfaces as a generic error; the task changes diagnostics and possibly a default.
+Exposure: Store stalls.
+Fix: Message and test change; a 26.6 default change needs its own release decision.
+Effect on this task: The 26.6 diagnostics and default change are dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:mounts'
   - 'touches:settings'
@@ -22,6 +22,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-0
 dependencies: []
 references:
@@ -99,5 +100,17 @@ Remaining work: Resolve the raw S3 limit and configured attempt once in `openPoo
 Links: The #2517 prerequisite shipped on both local lines. CAS-297 owns defaults, CAS-353 the budget log contract, CAS-405.3/CAS-480 the renewal cadence, and CAS-343/CAS-486 the physical transport bound.
 Owner questions: 1. Preserve 5000 as the default with opt-in auto, or make auto the release default? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-154
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Connect and request timeouts are resolved separately (configuration policy).
+Exposure: S3-backed CAS disks.
+Fix: 2-2.5 days.
+Effect on this task: The 26.6 clamp policy is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

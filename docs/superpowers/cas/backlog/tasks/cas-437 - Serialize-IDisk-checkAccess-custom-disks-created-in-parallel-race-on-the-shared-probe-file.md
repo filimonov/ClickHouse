@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-06 15:26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - cas
   - ci
@@ -27,6 +27,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: high
 ordinal: 540000
@@ -82,5 +83,17 @@ Finding: 26.8 has the mutex and green cache restart coverage. The checked 26.6 r
 Remaining work: Land the existing two-file patch on 26.6, checking any delta from saved PR 2812 head against 26.8 before closure. Run the existing `DiskAccessCheck.ProbesOfDisksOverOneDirectoryDoNotOverlap` in release and ASan, `CAS*`, and the 26.6 `test_parallel_cache_loading_on_startup`; use the 26.8 cache restart cases as the fuller coverage. Keep the shared-code change at the probe boundary and preserve strict write/read/remove failures.
 Links: CAS-436 delivered the 26.8 port in PR 2805. CAS-450 AC6 tracks the linked green 26.8 result. PR 2812 is the 26.6 delivery vehicle. One stabilization commit is appropriate on 26.6.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-437
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: no normal workaround, broad exposure).
+Workaround: Restart: the probe collision is a timing race.
+Consequences: Tables fail to attach at startup with a probe-file error.
+Exposure: Only several differently named cache disks over one backing disk attached in parallel (seen in `test_filesystem_cache`).
+Fix: Two-file patch exists (PR 2812, already on 26.8), 1-2 h.
+Effect on this task: This task is only the 26.6 backport and has no remaining scope: candidate to close.
 ---
 <!-- COMMENTS:END -->

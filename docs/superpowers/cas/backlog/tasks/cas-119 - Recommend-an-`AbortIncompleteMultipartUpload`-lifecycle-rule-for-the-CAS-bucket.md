@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:docs'
   - 'risk:low'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 milestone: m-7
 dependencies: []
 references:
@@ -83,5 +84,17 @@ Finding: All refs recommend the rule but lack a concrete example and fsck byte s
 Remaining work: In `bucket-requirements.md`, add an S3 Lifecycle JSON example with an enabled rule, a `Filter.Prefix` using the actual physical pool key prefix, and `AbortIncompleteMultipartUpload.DaysAfterInitiation`. Keep it an abort-only rule. Relate the interval to the longest legitimate upload and retain one day as an example.
 Links: Coordinate the rule example with CAS-243, which edits the same bucket page and explicitly allows this rule. CAS-11 owns future per-class accounting and can update the definition when that changes. CAS-369.1 is a separate mount-time alternative.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-119
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: Docs omit unfinished multipart costs from the fsck total.
+Exposure: Readers of the CAS docs.
+Fix: 1-2 h docs.
+Effect on this task: The 26.6 docs backport is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: Fire the anomaly policy when a ref-log append finds an unreadable occupan
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'confidence:solid'
@@ -21,6 +21,7 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -87,5 +88,17 @@ Remaining work: Rewrite the criterion by evidence class. In `CasRefLedger::commi
 Links: CAS-68 can expose per-namespace wedge state for persistent failures. CAS-380 owns mount-fault latch ordering on proven anomalies.
 Owner questions: 1. For persistent unreadability, keep the lane blocked with an operator signal, or define a distinct recovery policy with a positive trigger? 2. If transient classification failure becomes recoverable on 26.8, also port that targeted fix to 26.6?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-184
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, understood and safe fix).
+Workaround: Restart or remount the disk.
+Consequences: A transient read failure while classifying a ref-log conflict leaves the namespace lane terminal.
+Exposure: Read failures during an append conflict.
+Fix: Not written; the 26.6 prototype `b9a51702188` is unsuitable as a port.
+Effect on this task: The 26.6 port question is answered no; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

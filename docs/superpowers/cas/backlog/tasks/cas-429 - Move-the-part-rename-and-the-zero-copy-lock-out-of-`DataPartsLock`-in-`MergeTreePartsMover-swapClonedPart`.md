@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-04 11:34'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:moves'
   - 'area:upstream'
@@ -26,6 +26,7 @@ labels:
   - 'complexity:large'
   - 'difficulty:high'
   - 'estimate:2w'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: medium
 type: upstream
@@ -79,5 +80,17 @@ Remaining work: Start with a deterministic three-cut regression: clone ready bef
 Links: CAS-346 delivered exact Move, CAS-417 owns landed-rename ambiguity, CAS-253 owns the S37 restart oracle, and CAS-116 needs a throughput baseline. CAS-414 is a separate generic merge reorder the owner declined.
 Owner questions: 1. If an exact source claim needs changes across upstream removal paths, should this card expand to that shared design or narrow to moving only the remote preparation that is safe to move? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-429
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, understood and safe fix).
+Workaround: None needed.
+Consequences: A part move holds the table lock that inserts need (slow inserts).
+Exposure: Tiered tables moving parts to CAS.
+Fix: A design question; 5-8 days.
+Effect on this task: The 26.6 cherry-pick is dropped; the task continues upstream and for 26.8.
 ---
 <!-- COMMENTS:END -->

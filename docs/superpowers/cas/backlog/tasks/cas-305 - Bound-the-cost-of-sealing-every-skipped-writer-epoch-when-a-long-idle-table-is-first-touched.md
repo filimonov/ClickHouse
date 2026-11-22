@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:54'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:ref-ledger'
   - 'touches:protocol'
@@ -24,6 +24,7 @@ labels:
   - 'difficulty:low'
   - 'risk:low'
   - 'estimate:1h'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -101,5 +102,17 @@ Remaining work: Close the 26.8 item. AC1's multi-seal report loses its original 
 Links: CAS-487 delivered the generation-3 mechanism, which relies on the clean-farewell contract associated with CAS-179. CAS-387 is the separate single-sequence format proposal and already treats its skipped-epoch criterion as delivered.
 Owner questions: 1. Is the old cost worth qualifying for 26.6 (open a measurement-only follow-up, or close across supported scope)?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-305
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: A cold access to an idle table closed old writer epochs (performance).
+Exposure: Idle tables after remount.
+Fix: Closure only.
+Effect on this task: The 26.6 measurement and patch are dropped; with no other scope the task is a candidate to close.
 ---
 <!-- COMMENTS:END -->

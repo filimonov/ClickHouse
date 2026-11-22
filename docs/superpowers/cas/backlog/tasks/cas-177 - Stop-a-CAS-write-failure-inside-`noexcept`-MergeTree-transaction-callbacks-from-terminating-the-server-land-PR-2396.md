@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-11-22 00:56'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:write-path'
   - 'area:upstream'
@@ -27,6 +27,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -101,5 +102,17 @@ Remaining work: Port the narrow post-repoint behavior if both lines remain in sc
 Links: #2396 delivered the callback retry. CAS-15 overlaps and would remove the scratch cleanup for the single-file case, but does not replace the callback retry. No hard prerequisite.
 Owner questions: 1. Should the targeted cleanup fix ship on both 26.6 and 26.8, or should 26.8 get its coverage and cleanup through CAS-15 while 26.6 gets the point fix?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-177
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences, understood and safe fix).
+Workaround: None needed: the server-terminating part is already fixed on 26.6 by #2396.
+Consequences: A cleanup refusal after a durable repoint reports a failed commit that actually succeeded.
+Exposure: Needs a transient append refusal during post-repoint cleanup.
+Fix: No 26.6 patch exists (the historical helper `fb035142262` is in neither line), 14-18 h.
+Effect on this task: The 26.6 half (AC2) is dropped; the task continues for 26.8 (cleanup and the CAS-disk regression).
 ---
 <!-- COMMENTS:END -->

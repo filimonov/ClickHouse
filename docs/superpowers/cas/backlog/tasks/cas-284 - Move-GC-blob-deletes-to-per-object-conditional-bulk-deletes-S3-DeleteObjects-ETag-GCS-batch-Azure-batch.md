@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:gc'
   - 'area:backend'
@@ -25,6 +25,7 @@ labels:
   - 'complexity:epic'
   - 'difficulty:high'
   - 'estimate:more'
+  - '26.6:out-by-freeze'
 milestone: m-1
 dependencies: []
 references:
@@ -97,5 +98,17 @@ Remaining work: Build the per-key result and dispatch contract in CAS-284.1, qua
 Links: CAS-284.1 and CAS-284.4 precede the CAS-284.5 GC consumer. CAS-29.2 fan-out is already present at this call site. CAS-284.2 and CAS-284.3 extend the contract later, with CAS-275 required for Azure.
 Owner questions: 1. Should the cost gate measure current S3 wire requests per reclaimed blob across the intent lifecycle, with a separate pending-phase metric (recommended), or keep the legacy six-to-three target exclusively for 26.6? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-284
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: GC sends one delete request per body (cost).
+Exposure: Large reclaim rounds.
+Fix: 8-12 working days for S3.
+Effect on this task: No 26.6 delivery; the feature starts on the intent line.
 ---
 <!-- COMMENTS:END -->

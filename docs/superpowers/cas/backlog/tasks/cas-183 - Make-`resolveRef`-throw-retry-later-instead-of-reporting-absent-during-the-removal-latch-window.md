@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'area:read-path'
@@ -25,6 +25,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -90,5 +91,17 @@ Remaining work: Give the shared point-resolution path a way to distinguish trans
 Links: CAS-455 delivered sent-write tracking. CAS-367 owns the ambiguous-removal model and operational handling; CAS-454 owns the remaining across-remount late landing. Neither blocks this change, and it does not resolve the late write.
 Owner questions: 1. Preserve confirmed `Removing` as absent for point reads, or require a retryable error until terminal evidence, including cold admissions? 2. Deliver to 26.8 first or include a narrow 26.6 backport?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-183
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: Retry the read.
+Consequences: A point lookup during an unresolved `DROP` returns `FILE_DOESNT_EXIST` instead of a retryable error.
+Exposure: Reads racing a `DROP`.
+Fix: 5-8 h on 26.8, no 26.6 patch.
+Effect on this task: The 26.6 backport option is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

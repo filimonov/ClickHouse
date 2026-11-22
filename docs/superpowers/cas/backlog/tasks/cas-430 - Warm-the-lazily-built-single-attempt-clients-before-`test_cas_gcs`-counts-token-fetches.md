@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-04 16:13'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:08'
 labels:
   - 'area:gcs'
   - 'origin:ci'
@@ -24,6 +24,7 @@ labels:
   - 'difficulty:low'
   - 'risk:low'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 dependencies: []
 ordinal: 533000
 ---
@@ -82,5 +83,17 @@ Remaining work: On 26.8, record an ASan run of the named integration case with a
 Links: No prerequisites. CAS-450 tracks this CI red and should reference the green ASan shard plus the restart result. A 26.6 test-only port fits one stabilization commit if requested.
 Owner questions: 1. Should 26.6 receive the test-only port, or is qualification limited to 26.8?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-430
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: An integration test miscounts OAuth clients after restart (test-only).
+Exposure: CI only.
+Fix: About 1-2 h.
+Effect on this task: The 26.6 test-only port is dropped; the task continues for 26.8.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 20:54'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-22 10:08'
 labels:
   - ci
   - mergetree
@@ -26,6 +26,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:medium'
   - 'estimate:half-day'
+  - '26.6:out-by-freeze'
 dependencies: []
 priority: low
 type: research
@@ -74,5 +75,17 @@ Remaining work: For AC1, record the delivered mitigation and fetch an archived o
 Links: CAS-450 tracks disposition. CAS-322 and CAS-355 cover different stress failures. A release backport is a candidate for a single generic stabilization commit if 26.6 is in scope.
 Owner questions: 1. Backport the fuzzer limits to 26.6, or close the CAS tracker after confirming the 26.8 stress result and leave generic in-task cancellation upstream?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-332
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:08
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: severe consequences).
+Workaround: No defect that users hit.
+Consequences: A fuzzed insert can tie up a stress worker (CI).
+Exposure: CI only.
+Fix: 5-8 h for 26.6.
+Effect on this task: The 26.6 fuzzer-limit port is dropped; candidate to close once the 26.8 stress result is confirmed.
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-22 10:07'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:medium'
   - 'difficulty:high'
   - 'estimate:2-3d'
+  - '26.6:out-by-freeze'
 milestone: m-8
 dependencies: []
 references:
@@ -86,5 +87,17 @@ Remaining work: Land or refresh PR 2570 on 26.6. Port the retirement check and t
 Links: CAS-436 still lists a 2570 port to 26.8. Replace that item with the equivalent commits already present. CAS-379 concerns stale build admission around the same runtime calls and has a separate ownership check.
 Owner questions: 1. Which 26.6 patch release should take the backport, or has that line stopped accepting CAS correctness fixes?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-378
+---
+
+author: freeze-26.6-20261122
+created: 2026-11-22 10:07
+---
+26.6 feature freeze (2026-11-22): only critical bugfixes are ported to 26.6 (no normal workaround, severe consequences, a broad group of users, an understood and safe fix).
+Verdict: does not qualify (fails: broad exposure, understood and safe fix).
+Workaround: None.
+Consequences: A file acknowledged under a retired namespace incarnation can be deleted by the dead-life janitor (data loss).
+Exposure: A narrow race between a cold lookup and namespace removal plus drain, found by a model audit with no field occurrence.
+Fix: PR 2570 exists, but the backport range is undecided, 1-2 days, complexity and risk rated high.
+Effect on this task: This task is only the 26.6 backport and has no remaining scope: candidate to close (26.8 is covered by CAS-436).
 ---
 <!-- COMMENTS:END -->
