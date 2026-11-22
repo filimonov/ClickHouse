@@ -13,6 +13,7 @@ import time
 
 from . import assertions, gc as gc_mod, lifecycle, observe
 from .report import Verdict
+from soak.fsck import DryRunFailed
 
 
 def end_checkpoint(ctx, cluster, result, tables, *, table_filter=None, abandons=False,
@@ -93,6 +94,10 @@ def end_checkpoint(ctx, cluster, result, tables, *, table_filter=None, abandons=
         ctx.log(f"final fsck_detail raised: {e}")
     try:
         dry = lifecycle.dryrun(fsck_container)
+    except DryRunFailed as e:
+        ctx.log(f"dryrun failed: {e}")
+        result.add(Verdict.check("cas-gc-dryrun runs at the end checkpoint", "exit 0", f"exit {e.exit_code}",
+                                 False, e.stderr_tail))
     except Exception as e:
         ctx.log(f"dryrun raised: {e}")
 

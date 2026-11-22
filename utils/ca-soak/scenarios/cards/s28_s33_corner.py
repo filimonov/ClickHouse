@@ -29,6 +29,7 @@ import time
 from ..framework import assertions as assertions_mod, gc as gc_mod, lifecycle, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak.fsck import DryRunFailed
 from . import _common
 
 MIB = 1024 * 1024
@@ -560,6 +561,10 @@ class S31(Scenario):
             dry_keys = {e.get("key") for e in dry.get("entries", []) if e.get("key")}
             result.observations["dryrun_preview_count"] = dry_count
             result.observations["dryrun_preview_sample"] = sorted(dry_keys)[:32]
+        except DryRunFailed as e:
+            dry_count = None
+            dry_keys = set()
+            result.add(Verdict.check("cas-gc-dryrun runs", "exit 0", f"exit {e.exit_code}", False, e.stderr_tail))
         except Exception as e:
             dry_count = None
             dry_keys = set()

@@ -47,6 +47,29 @@ def stderr_tail(stderr: str, limit: int = STDERR_TAIL_CHARS) -> str:
     return "..." + tail
 
 
+class DryRunFailed(RuntimeError):
+    """`cas-gc-dryrun` ran and exited nonzero: the product reported a problem (for example a GC snapshot it
+    could not read or refused as corrupt). Unlike `FsckUnavailable` this is a failure of the run, not a
+    skipped gate."""
+
+    def __init__(self, message: str, exit_code: int, stderr_tail: str):
+        super().__init__(message)
+        self.exit_code = exit_code
+        self.stderr_tail = stderr_tail
+
+
+_DOCKER_EXEC_FAILURE_CODES = (125, 126, 127)
+_DOCKER_EXEC_FAILURE_TEXTS = (
+    "Error response from daemon", "No such container", "is not running", "executable file not found",
+    "OCI runtime",
+)
+
+
+def _docker_exec_failed(returncode: int, stderr: str) -> bool:
+    """True when `docker exec` itself failed, so the applet never ran."""
+    return returncode in _DOCKER_EXEC_FAILURE_CODES or any(m in stderr for m in _DOCKER_EXEC_FAILURE_TEXTS)
+
+
 # ---------------------------------------------------------------------------
 # Pure parsers (unit-tested)
 # ---------------------------------------------------------------------------
@@ -307,8 +330,9 @@ def run_dryrun(container: str, disk: str = "ca_ro", timeout_s: float = 600.0) ->
 
     Returns the parsed output of `parse_dryrun`.
 
-    Raises ``FsckUnavailable`` if the applet produced no result (``docker exec`` refused, container not
-    running, applet missing) and ``FsckTimeout`` if the subprocess does not complete within ``timeout_s`` seconds
+    Raises ``FsckUnavailable`` if the applet never ran (``docker exec`` refused, container not running,
+    applet missing), ``DryRunFailed`` if it ran and exited nonzero (even after printing a preview), and
+    ``FsckTimeout`` if the subprocess does not complete within ``timeout_s`` seconds
     (an O(pool) scan can take 40+ minutes under load — B146/B154).
     """
     cmd = [
@@ -321,9 +345,12 @@ def run_dryrun(container: str, disk: str = "ca_ro", timeout_s: float = 600.0) ->
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
     except subprocess.TimeoutExpired:
         raise FsckTimeout(f"cas-gc-dryrun exceeded {timeout_s}s on {container}")
-    if p.returncode != 0 and not p.stdout.strip():
-        raise FsckUnavailable(
-            f"cas-gc-dryrun did not run on {container}: exit={p.returncode} stderr={stderr_tail(p.stderr)!r}")
+    if p.returncode != 0:
+        tail = stderr_tail(p.stderr)
+        if _docker_exec_failed(p.returncode, p.stderr):
+            raise FsckUnavailable(f"cas-gc-dryrun did not run on {container}: exit={p.returncode} stderr={tail!r}")
+        raise DryRunFailed(f"cas-gc-dryrun failed on {container}: exit={p.returncode} stderr={tail!r}",
+                           exit_code=p.returncode, stderr_tail=tail)
     result = parse_dryrun(p.stdout)
     result["exit_code"] = p.returncode
     result["stdout"] = p.stdout

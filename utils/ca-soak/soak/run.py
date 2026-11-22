@@ -71,7 +71,7 @@ from soak.checker import (
     compare_aggregates,
     drive_gc_to_fixpoint,
 )
-from soak.fsck import run_fsck, run_dryrun, FsckTimeout, FsckUnavailable, stale_edge_verdict
+from soak.fsck import run_fsck, run_dryrun, DryRunFailed, FsckTimeout, FsckUnavailable, stale_edge_verdict
 from soak.signals import (
     CAS_SIGNAL_EVENTS,
     LatePutFencing,
@@ -832,6 +832,8 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     else:
         try:
             dr = run_dryrun(fsck_container(), timeout_s=600)
+        except DryRunFailed as _e:
+            raise CheckpointFailure(f"cas-gc-dryrun ran and failed: {_e}") from _e
         except (FsckTimeout, FsckUnavailable) as _e:
             note_skipped_fsck_gate("dryrun-subset assert", _e)
             log(f"WARNING [B146/B154] dryrun did not complete ({_e}); SKIPPING dryrun-subset assert")
