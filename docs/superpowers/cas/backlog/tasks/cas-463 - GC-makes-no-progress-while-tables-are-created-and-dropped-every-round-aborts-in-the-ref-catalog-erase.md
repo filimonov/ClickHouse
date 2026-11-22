@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 19:20'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-22 13:53'
 labels:
   - 'area:gc'
   - 'area:ref-ledger'
@@ -144,5 +144,11 @@ Trigger and evidence: Observed on 26.8: GCS 2026-11-19 after migration: 33 round
 Workaround today: None; a manual `GC RUN` hits the same phases.
 This task's part: Rounds fail while tables are created and dropped; reproduced earlier, current severity unknown. Other tasks of the item: CAS-29, CAS-29.1, CAS-29.10, CAS-321.3, CAS-501.
 Needs: An experiment: re-measure the current severity on 26.8.
+---
+
+author: measurement-20261122
+created: 2026-11-22 13:53
+---
+Measurement 2026-11-22 on the head of the stabilization series (binary of 633c8b3bb1d; local two-server stand on a local S3-compatible store, no faults, no added latency; report and driver in tmp/intents/c463/). Load: 16 threads looping CREATE TABLE / INSERT 100 rows / DROP TABLE SYNC for 36 minutes: 12,897 cycles, about 12 CREATE+DROP statements per second (far above the archive's rate and above any ordinary workload); GC interval 10 s. Result: the stall REPRODUCES, in a different shape from the archive's '12 of 13 rounds aborted'. During the churn only 3 GC rounds finished (about 215 expected): one deleted 105 bodies in 80 s; one ran 1,927 s, erased 411 catalog rows and then aborted with code 210 'CAS ref catalog erase ... gave up at the policy deadline after zero attempt(s)' after losing 1,370 of its 1,783 catalog writes (77 %) to compare-and-swap conflicts. The pool grew by about 48 objects per second with no reclaim (10 -> 102,338 objects). After the churn stopped, two rounds (13 minutes) reclaimed all blob garbage; fsck: unreachable 0, dangling 0, catalog 0 rows; namespace-janitor debris (62,672 keys) was still pending after 20 minutes. No DDL failed, but DROP slowed: p50 0.78 s, p99 25 s, max 112 s. Not shown: a realistic DDL rate (a low-rate control run is needed before sizing this: at 12 statements per second the leader's one-row-per-swap erase cannot win), real store latency, faults, steady tables beside the churn. Reading: the retry ordering removed the quick abort but the leader still erases catalog rows one swap at a time against writers that rewrite the same object: related to the per-row catalog rewrite task (CAS-321.3).
 ---
 <!-- COMMENTS:END -->
