@@ -16,7 +16,7 @@ import subprocess
 
 import pytest
 
-from soak.fsck import run_fsck, stale_edge_verdict, PARTIAL_MARGIN_S
+from soak.fsck import FsckPartialScan, run_fsck, stale_edge_verdict, PARTIAL_MARGIN_S
 
 
 class _FakeCompleted:
@@ -90,7 +90,9 @@ def test_partial_result_is_parsed_with_its_flag_and_reason(monkeypatch):
             "physical_bytes=1 referenced_logical_bytes=1 distinct_blobs=1 total_blob_refs=1 "
             "dedup_ratio=1.0 partial=1 reason='fsck: exceeded the deadline during listing'")
     _capture_cmd(monkeypatch, stdout=line + "\n")
-    got = run_fsck("c", detail=False, timeout_s=180, partial=True)
+    with pytest.raises(FsckPartialScan) as ei:
+        run_fsck("c", detail=False, timeout_s=180, partial=True)
+    got = ei.value.result
     assert got["partial"] == 1
     assert got["reason"].startswith("fsck: exceeded the deadline")
     assert got["reachable"] == 10

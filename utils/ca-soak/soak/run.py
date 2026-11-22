@@ -71,7 +71,7 @@ from soak.checker import (
     compare_aggregates,
     drive_gc_to_fixpoint,
 )
-from soak.fsck import run_fsck, run_dryrun, DryRunFailed, FsckTimeout, FsckUnavailable, stale_edge_verdict
+from soak.fsck import run_fsck, run_dryrun, DryRunFailed, FsckTimeout, FsckPartialScan, FsckUnavailable, stale_edge_verdict
 from soak.signals import (
     CAS_SIGNAL_EVENTS,
     LatePutFencing,
@@ -583,6 +583,14 @@ def _decide_stale_edges(first, cluster):
     return second, "clean", why
 
 
+def _poll_unreachable():
+    """The fixpoint poll only needs a count that stops decreasing, so a partial scan's lower bound serves."""
+    try:
+        return run_fsck(fsck_container(), detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S, partial=True)["unreachable"]
+    except FsckPartialScan as e:
+        return e.result["unreachable"]
+
+
 def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     """Pause workers (drain), quiesce, assert both replicas == model, drive GC to fixpoint, assert a
     clean CA pool. Raises CheckpointFailure on any divergence.
@@ -678,7 +686,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     try:
         residual = drive_gc_to_fixpoint(
             cluster,
-            lambda: run_fsck(fsck_container(), detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S, partial=True)["unreachable"],
+            _poll_unreachable,
             pool_bytes_fn=lambda: pool_size()[1],
             drain_interval_s=METRICS_INTERVAL_S,
             log_fn=log,

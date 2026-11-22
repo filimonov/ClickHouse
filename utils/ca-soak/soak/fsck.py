@@ -24,11 +24,26 @@ class FsckTimeout(RuntimeError):
     """The fsck/dryrun subprocess exceeded its timeout (an O(pool) scan crawling under load — B146/B154)."""
 
 
+class FsckPartialScan(FsckTimeout):
+    """A `--partial` scan stopped at its deadline and found nothing wrong in what it walked. Its counts are
+    a lower bound, so it proves nothing: callers handle it as a timed-out scan (a skipped gate), never as
+    a pass. `result` holds the parsed summary for a caller that only needs the lower bound."""
+
+    def __init__(self, message: str, result: dict):
+        super().__init__(message)
+        self.result = result
+
+
 class FsckUnavailable(RuntimeError):
     """The fsck/dryrun applet never ran: `docker exec` failed before producing a result (container not
     running, no such container, applet missing). Distinct from a nonzero exit WITH a summary line, which is
     the applet reporting findings, and from `FsckTimeout`. A caller must not read durability verdicts out of
     an unavailable probe."""
+
+
+#: Summary counts for which `cas-fsck` itself exits nonzero (`stale_edge` included: it is a hard finding
+#: whenever it is seen). A partial scan with any of these set is a failure, not a skip.
+_FINDING_COUNTS = ("dangling", "chain_broken", "corrupted_runs", "lifeless_keys", "stale_edge")
 
 
 def stderr_tail(stderr: str, limit: int = STDERR_TAIL_CHARS) -> str:
@@ -242,6 +257,9 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     - ``detail`` (when ``detail=True``) — list of per-object dicts
       ``{"class": …, "key": …, "size": …}``
 
+    Raises ``FsckPartialScan`` (a ``FsckTimeout``) if a ``partial`` scan stopped at its deadline without
+    findings, whatever its exit code; a partial scan WITH findings is returned like a complete one.
+
     Raises ``FsckUnavailable`` if the applet produced no result (``docker exec`` refused, container not
     running, applet missing) and ``FsckTimeout`` if the subprocess does not complete within ``timeout_s`` seconds
     (an O(pool) scan can take 40+ minutes under load — B146/B154).  ``subprocess.run``
@@ -278,6 +296,13 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     res["exit_code"] = p.returncode
     res["stdout"] = p.stdout
     res["stderr"] = p.stderr
+
+    # Exit 0 and exit != 0 (`TIMEOUT_EXCEEDED`) both reach here for a truncated scan; either way the
+    # counts say nothing about the unwalked part of the pool.
+    if res.get("partial") and not any(res.get(k, 0) for k in _FINDING_COUNTS):
+        raise FsckPartialScan(
+            f"cas-fsck (detail={detail}) scan was cut short on {container} (partial=1 reason="
+            f"{res.get('reason', 'unstated')!r}): exit={p.returncode} stderr={stderr_tail(p.stderr)!r}", res)
 
     if detail:
         # Detail rows: TSV with the object class in column 0. pending-gc / awaiting-gc are the
