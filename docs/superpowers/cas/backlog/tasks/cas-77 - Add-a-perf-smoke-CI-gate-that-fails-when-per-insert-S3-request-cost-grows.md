@@ -4,7 +4,7 @@ title: Add a perf-smoke CI gate that fails when per-insert S3 request cost grows
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ci'
   - 'area:testing'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-17
 references:
@@ -62,5 +68,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1: grep for a request-count perf gate in ci/, tests/integration/test_cas_* and utils/ca-soak finds only unrelated retry-budget fixtures; no per-insert request-cost job. Changes: removed non-label 'CAS-17'; label 'ci/defs/job_configs.py' moved to references; impact:cost. Would settle it: a check of ci/defs/job_configs.py for a job that records S3 requests per operation (not read).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 14–22 h.
+Assessment: size M, estimate 14–22 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Add three isolated request budgets to required S3 integration coverage once the workload and counting unit are calibrated.
+Finding: S41 reports insert budgets; CI lacks a comparator. Round-thread counters omit worker requests, and warm appends no longer write checkpoints.
+Remaining work: Add a focused RustFS integration test on one isolated node and prefix in the existing required CI lane. Reuse S41's deterministic data pattern at smoke scale. Pin rows, streams, part count, staging mode, and warm namespace state. Use content fresh to the test pool. Stop background merges and scheduled GC, precondition the GC round to a completed quiet steady state, and require a successful round with the expected fixture shape.
+Links: CAS-17 supplies the wide workload and fresh calibration. The harness can be drafted before the full staging/concurrency experiment finishes. CAS-18 can reuse the observed baseline.
+Owner questions: 1. Should the gate use native RustFS with local staging as its only required baseline, or must remote staging have a separate required budget?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-77
 ---
 <!-- COMMENTS:END -->

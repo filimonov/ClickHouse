@@ -4,13 +4,12 @@ title: cas-migrate-pool prints two different marker totals after retried deletes
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:01'
 labels:
   - cas
   - migration
   - tooling
   - 'area:tooling'
-  - 'complexity:trivial'
   - 'impact:operability'
   - groomed-20261121
   - grooming-20261121-changed
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:certainty-medium'
   - 'risk:low'
   - 'confidence:solid'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 type: bug
@@ -51,5 +57,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21 (addendum): added risk:low, confidence:solid.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 3.5–5.5 h.
+Assessment: size XS -> S, estimate 3.5–5.5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Give the M9 meter a work-progress label and report proved absence separately from successful deletes.
+Finding: M9 progress counts page candidates, final counts Removed. Report tested absence separately without changing deletion.
+Remaining work: Rename the meter unit to marker candidates processed, or count only canonical candidates and label them processed. Keep `legacy_markers_deleted` as acknowledged `Removed`, and add an M9 absent total for missing HEAD or `Removal::Gone` to `LegacyMarkerRemoval`, `MigratePoolReport`, and both final outputs. Retain current fsck deleted-count semantics.
+Links: No prerequisite. CAS-410 concerns the generation switch and CAS-497 covers legacy GC markers left by body deletion; both are adjacent context. This is a self-contained stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-503
 ---
 <!-- COMMENTS:END -->

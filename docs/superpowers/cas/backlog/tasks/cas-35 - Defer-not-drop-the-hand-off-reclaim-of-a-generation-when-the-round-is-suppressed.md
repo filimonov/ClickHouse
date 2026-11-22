@@ -6,15 +6,21 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 milestone: m-8
 dependencies:
   - CAS-34
@@ -66,5 +72,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGc.cpp:1423-1424 handoff_candidates = suppress_destructive ? kNoRuns : parent_seal_runs; the comment at :1418-1421 accepts the permanent cost; inertness test still at gtest_cas_gc_frontier_gate.cpp:1842. Changes: none. Links: depends on CAS-34 (already stated). Pointers stale: CasGc.cpp:1057-1059 moved to :1423-1424.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 5–7 days.
+Assessment: size M -> L, estimate 5–7 days (bucket 2w), complexity high, risk medium -> high, certainty high.
+Recommendation: schedule: Define durable retry and fencing with the retention work after CAS-34 makes the debt visible.
+Finding: Suppressed adoption drops the last hand-off reference. The existing test explicitly expects the prefix to survive the next fold.
+Remaining work: In `Gc::runRegularRound`, compute the released set once, independent of suppression, and adopt deferred generation IDs in the same CAS as the successor seal. Prefer versioned `GcState` debt so it survives process loss, leader changes and ordinary rebuild, which copies state before publishing its baseline (:5261–5279). Design explicit handling for damaged-state repair and bound queue growth without dropping entries.
+Links: Depends on CAS-34 for advisory inventory. Coordinate the adopted-generation guard and cursor contract with CAS-386, CAS-40 and CAS-372, and update CAS-29.10's deadline treatment once the hand-off is resumable.
+Owner questions: 1. Should the next format schedule include restart-safe online reclamation, or should bounded fsck diagnostics remain the operational remedy until that format is available?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-35
 ---
 <!-- COMMENTS:END -->

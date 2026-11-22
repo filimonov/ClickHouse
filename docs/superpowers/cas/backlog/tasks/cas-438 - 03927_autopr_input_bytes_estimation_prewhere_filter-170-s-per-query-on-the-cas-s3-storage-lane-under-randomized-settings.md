@@ -6,13 +6,12 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-06 15:26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - ci
   - 'theme:ci-stabilization'
   - 'area:ci'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'impact:operability'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 priority: low
 type: bug
@@ -55,5 +61,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 tests/queries/0_stateless/03927_autopr_input_bytes_estimation_prewhere_filter.sql line 1 carries no-random-settings (fix 8c26e8792eb merged with PR 2805). Changes: area set to ci; size unset -> small (S): A/B of plain s3 vs cas disk if the open question is pursued; risk set to low; confidence set to plausible; impact:operability; type unset -> bug: CI slowness under randomized settings; priority unset -> low: no priority set; test is tagged out of randomized settings. Size: S. Would settle it: The open question (does the CAS read path add cost over a plain S3 disk under those settings) was never A/B tested; the tag only hides it. A green antalya-26.8 lane run is also not recorded.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the mitigation shipped, the observed scan used Web storage, and the stated base-run sign-off is unverified.
+Size: S -> XS (label updated). Estimate: 30–45 min sign-off.
+Assessment: size S -> XS, estimate 30–45 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Keep the landed mitigation and reduce the remaining scope to branch CI sign-off.
+Finding: The timed-out scan was on the Web disk. The tag shipped and PR lanes passed. First green AMD base sign-off is unverified.
+Remaining work: Find the first post-merge `antalya-26.8` AMD binary CAS S3 CI record with the named test OK, elapsed time and whole-job status, and link it under CAS-450 AC6. No new test or code for that sign-off. If the owner wants a separate cold-read benchmark, start by reproducing the Web case with just cache state varied. Then materialize identical parts on real plain S3 and CAS S3 disks on the same store.
+Links: CAS-436 delivered the tag through PR #2805. The remaining evidence unblocks CAS-450 AC6 for this case. CAS-432 tracks separate ASan lane qualification. No new stabilization commit needed.
+Owner questions: 1. Should the cold-read comparison be a separate performance task, or should this stop at the named base-lane pass?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-438
 ---
 <!-- COMMENTS:END -->

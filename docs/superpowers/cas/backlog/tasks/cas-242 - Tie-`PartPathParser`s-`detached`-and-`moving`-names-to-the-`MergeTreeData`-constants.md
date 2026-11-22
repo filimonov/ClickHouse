@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:read-path'
   - 'complexity:trivial'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-4
 dependencies: []
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Parts/PartPathParser.h:25 still hardcodes kDetachedDirName = "detached"; no DETACHED_DIR_NAME/MOVING_DIR_NAME use or static_assert under ContentAddressed/. Changes: none. Pointers stale: PartPathParser.h:41 kMovingDirName now near :34-40.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: Both pairs currently match, but builds have no equality guard.
+Size: XS (unchanged). Estimate: 35–55 min + gates.
+Assessment: size XS, estimate 35–55 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add two compile-time equality checks on the MergeTree side, keeping the parser and ref names intact.
+Finding: Both names match today. The parser fixtures never compare them with MergeTree; add a production static assertion.
+Remaining work: Add the lightweight parser include directly to `src/Storages/MergeTree/MergeTreeData.cpp`, which already includes `MergeTreeData.h` at :9 and uses both directory constants for cleanup. Put namespace-scope `static_assert` comparisons there using `std::string_view` value equality. This compiles in a normal MergeTree build, keeps the disk-side header free of the larger storage header, and avoids a new translation unit or link dependency.
+Links: No prerequisite or unblock. CAS-261 covers a separate reserved-name ambiguity in the same parser and may reuse the names. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-242
 ---
 <!-- COMMENTS:END -->

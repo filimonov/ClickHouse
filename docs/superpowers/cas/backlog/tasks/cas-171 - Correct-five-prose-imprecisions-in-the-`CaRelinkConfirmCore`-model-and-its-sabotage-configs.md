@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:docs'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 references:
   - docs/superpowers/models/CaRelinkConfirmCore.tla
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: docs/superpowers/models/CaRelinkConfirmCore_sab_touchblind.cfg still contains "With only two admitted shapes". Changes: none. Would settle it: other four texts not individually checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.25–2 h.
+Assessment: size XS -> S, estimate 1.25–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Fix the inherited model explanations in one comments-only commit and compare the named TLC outcomes against the recorded battery.
+Finding: All five prose findings remain. Removing the noop admission guard would let an old durable record close a new tenure.
+Remaining work: Edit comments in the TLA module and the named configs, and align the two Results passages about touch-blind and no-poison. Apply the shared predicate and admission explanations in the inherited header and operators of `CaRelinkConfirmCoreIntent.tla:54–66,263–293` if touching the companion copy. Preserve its own two-round `GSettle` at :598–610 and keep the original historical holey-LIST witness. Review the diff for comments-only changes.
+Links: No formal dependency. CAS-170 uses this model's bounded evidence. CAS-365 added the three later slot sabotages to the same battery. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-171
 ---
 <!-- COMMENTS:END -->

@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 10:25'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'origin:noclock-audit'
   - 'area:mounts'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:plausible'
   - 'impact:data-loss'
   - 'needs:decision'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: design
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Task text and notes only: a collection task whose listed residuals are accepted-and-documented races; the 2026-11-15 note adds a further accepted residual. Changes: area set to mounts; size unset -> medium (M): decide per entry: accept or close by design; risk set to medium; confidence set to plausible; impact:data-loss; label needs:decision; type unset -> design: decisions per residual, no code. Size: M. Would settle it: Whether the paused mount-lease series (docs/superpowers/cas/2026-10-12-mount-lease-series-state/README.md) has resumed; the task is input to it. Owner question: For each listed late-request residual, accept and document it, or close it by design in the lease redesign?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 13–20 h register.
+Assessment: size M, estimate 13–20 h (bucket 2-3d), complexity medium, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Refresh the inventory on the generation-4 branch and ratify the remaining timing and operator assumptions before changing the lease contract.
+Finding: Exact-life catalog drain is pinned. Epochless roots and multi-key rejoin still have distinct send, apply and rerun residuals.
+Remaining work: Update the October residual matrix with separate columns for pre-send admission, conditional apply, post-response acknowledgement, and manual rerun. Record the release bounds and the owner decision for each. Start from the existing docs and fixture evidence.
+Links: Inputs to CAS-343 and CAS-405.2/405.3/405.4. Coordinate CAS-370, CAS-367, CAS-454 and CAS-487. CAS-366's old checkpoint refusal was superseded on 26.8. No code stabilization commit until a single closure is selected.
+Owner questions: 1. For each roots, tombstone, two-key rejoin, mixed-version, raw-file, catalog and reclaimed-seal entry, retain the documented envelope/operator assumption or commission a separate protocol closure? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-385
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:44'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:observability'
   - 'area:gc'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:spec'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Gc/: CasOrphanManifestSweep.cpp:316 still reads getPrecommits() only to keep manifests active; grep for stale_precommit / dead_epoch / precommit_bindings in Gc/*.cpp finds no GC-side count of dead-epoch bindings. Changes: impact:operability. Pointers stale: CasOrphanManifestSweep.cpp:217-218 (precommit handling now at :316 and :657). Would settle it: Not checked whether the blob-intent rework changed the precommit model (the task's premise that bindings keep a manifest active at CasOrphanManifestSweep.cpp:217-218) or whether a counter exists outs….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: an epoch comparison misses the never-remounted writer, and the paged sweep can report only a sample.
+Size: S -> M (label updated). Estimate: 2–3 d for bounded sample.
+Assessment: size S -> M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Specify a bounded leader sample and distinguish superseded epochs, positively fenced epochs, and missing evidence.
+Finding: Killing a writer does not advance its mount epoch. Existing sweep recovery is a page sample, not a pool census.
+Remaining work: Prefer a bounded sample in `planManifestCursorPage` from successful catalog-authoritative owner recoveries and the page's existing lease observations. Carry counts of bindings inspected, strict-older bindings, and unclassified bindings through `ManifestSweepResult` into `system.cas_gc_log.phase_metrics`, with coverage indicating a page sample, incomplete work, or no sample. Count exact binding pairs once per recovered life within a round.
+Links: CAS-52 covers undrained current-epoch cleanup duties and the shared build floor, a distinct writer-side problem. CAS-358 changes the source of sweep owner views. No code prerequisite for a sample, though its meaning must survive CAS-358.
+Owner questions: 1. Is the requirement a bounded routine sample, or an explicit pool-wide diagnostic that also finds bindings without manifest bodies? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-311
 ---
 <!-- COMMENTS:END -->

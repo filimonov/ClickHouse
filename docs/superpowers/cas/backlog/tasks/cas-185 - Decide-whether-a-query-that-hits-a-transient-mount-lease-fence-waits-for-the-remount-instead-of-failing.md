@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:mounts'
   - 'area:write-path'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'needs:decision'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:half-day'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no wait-for-remount path in ContentAddressed headers (only writesPausedSinceBootMs at CasMountRuntime.h:344); decision deferred 2026-10-08. Changes: none. Links: Overlaps CAS-405.2 (write pause as a wait); related txn-metadata-store-noexcept-class-fix. Would settle it: whether CAS-405.2 (write pause becomes a wait) decides this question for writes, leaving only waitForMutation. Owner question: Where, if anywhere, does a query wait for a remount: ref-lane append, waitForMutation, or a disk-level retry?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 2–4 h decision or 4–6 d with both waits.
+Assessment: size M -> L, estimate 2–4 h (bucket half-day), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Keep fail-fast after possible publication and decide separately whether fresh write admission and synchronous mutation observation may wait.
+Finding: Fresh admission can wait safely. A durable unacknowledged promotion may duplicate on replay. ALTER observes a separate status.
+Remaining work: Record the policy first. If approved, put a cancellable, deadline-bounded wait at fresh CAS write admission, before the build captures an epoch and outside parts, ref-lane and remount locks. Wake on completed remount, terminal decommission or identity loss, and shutdown. Recheck lifecycle, generation and request budget on entry. Preserve all sent/ambiguous append outcomes and old-generation refusals.
+Links: CAS-405.2 shares bounded admission and cancellation work but expressly wants no epoch change. CAS-177 covers a specific transaction metadata retry. CAS-181 shares caller cancellation considerations. No hard dependency for deciding policy.
+Owner questions: 1. Keep immediate refusal after actual lease loss, or allow a bounded wait for new writes before epoch capture? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-185
 ---
 <!-- COMMENTS:END -->

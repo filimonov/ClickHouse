@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:observability'
   - 'complexity:small'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -73,5 +79,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 ContentAddressedMetadataStorage.cpp:597-614: sink lambda sets event_time from now() and thread_id/query_id from getThreadId()/CurrentThread::getQueryId() at delivery; Pool/CasEventDispatcher.cpp:20-29 enqueues and lets an already-draining thread deliver. Changes: impact:operability; label quick-win. Pointers stale: ContentAddressedMetadataStorage.cpp:591 and :606-607 are now :599 and :613-614; CasEventDispatcher.cpp:17-50 not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–7 h + CI.
+Assessment: size S, estimate 5–7 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Stamp the event before enqueueing and test a forced transfer between two emitters.
+Finding: Both release lines and HEAD stamp identity at delivery. A parked drain gives a deterministic wrong-query regression.
+Remaining work: Add a wall-clock time point, OS thread ID and owning query ID to the existing event payload. Capture all three in `EventDispatcher::emit` before taking its queue mutex. Use one sample for both SQL time columns and move the query ID in `makeCasEventSink`. Keep the pure-data payload and the null-sink fast path, and preserve delivery serialization, reentrancy and the scope that contains per-event sink exceptions.
+Links: No hard dependency. CAS-51 fixes the disabled-log sink setup at the same factory and avoids paying the new stamp cost when the log is disabled. It can follow separately. CAS-6 shares the payload header and CAS-7 shares the delivery path.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-8
 ---
 <!-- COMMENTS:END -->

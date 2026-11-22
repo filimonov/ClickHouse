@@ -4,17 +4,23 @@ title: Fire the anomaly policy when a ref-log append finds an unreadable occupan
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Pool/CasRefLedger.cpp:3208-3213 and :4306-4311: the unreadable-occupant arm now wedges the lane (not Faulted), counts CASRefAppendOccupantUnreadable and fails the chunk as outcome-unknown; the comment at :4300-4305 calls the arm quiet by construction and does not call on_impossible_interference. Changes: description: Update paragraph appended. Pointers stale: the premise 'sets the lane Faulted' is gone: the arm wedges; CasRefLedger.cpp:3814-3818 moved to :3208-3213 / :4306. Would settle it: whether a later settling read still escalates a persistently unreadable occupant to on_impossible_interference.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S -> M (label updated). Estimate: 10–15 h + CI.
+Assessment: size S -> M, estimate 10–15 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Keep unnamed occupants wedged, preserve automatic remount for proven foreign bytes, and fix the terminal lane left by transient classification failure.
+Finding: Malformed bytes already schedule remount. Missing reads stay wedged, while a transient classification error still faults the lane.
+Remaining work: Rewrite the criterion by evidence class. In `CasRefLedger::commitRefChunk`, preserve the exact attempt as a wedge on transient classification errors and report the error as an unresolved outcome, preserving its cause. Build on the existing same-key resolver and the tombstone deferral rule. Keep mount-wide anomaly handling for fetched bytes that prove interference.
+Links: CAS-68 can expose per-namespace wedge state for persistent failures. CAS-380 owns mount-fault latch ordering on proven anomalies.
+Owner questions: 1. For persistent unreadability, keep the lane blocked with an operator signal, or define a distinct recovery policy with a positive trigger? 2. If transient classification failure becomes recoverable on 26.8, also port that targeted fix to 26.6?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-184
 ---
 <!-- COMMENTS:END -->

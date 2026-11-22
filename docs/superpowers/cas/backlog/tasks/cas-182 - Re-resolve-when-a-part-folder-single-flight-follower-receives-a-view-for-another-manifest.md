@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:read-path'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:duplicate'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - R/Parts/PartFolderAccess.cpp
@@ -62,5 +68,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: duplicate (high). Evidence: Parts/PartFolderAccess.cpp:252-263 follower returns future.get() keyed by cacheKey only, no manifestId check: the same defect and the same fix as CAS-323, which also asks for the read-your-writes audit and the gtest. Changes: none. Links: Duplicate of CAS-323 (newer, superset: adds the repoint-then-CachedForLoad audit). Defect itself still present..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: duplicate -> duplicate (high), unchanged.
+Size: S (unchanged). Estimate: 4–7 h within CAS-323.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: merge into CAS-323: Carry the deterministic concurrent-repoint acceptance criterion into the task that also audits MergeTree read-after-write callers. (merge target: CAS-323; no status or dependency changed, the merge is for the owner)
+Finding: Cold followers share the path-only future and its errors. Full manifest identity belongs in the in-flight key.
+Remaining work: In CAS-323, key the in-flight futures by the path and full resolved `ManifestId` (`Primitives/CasTypes.h:152–168`). Use that key for insertion and scoped erasure, retaining same-manifest sharing and error propagation. A post-wait ID check is smaller but still shares the old future's exception and delays M2 behind M1. Keep the retained view's resolve-first validation and existing freshness modes.
+Links: Same fix as CAS-323, which adds the caller audit. No blocking delivery dependency. Candidate for one stabilization commit under CAS-323. Keep cache seeding work in CAS-176.4 and CAS-113 separate.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-182
 ---
 <!-- COMMENTS:END -->

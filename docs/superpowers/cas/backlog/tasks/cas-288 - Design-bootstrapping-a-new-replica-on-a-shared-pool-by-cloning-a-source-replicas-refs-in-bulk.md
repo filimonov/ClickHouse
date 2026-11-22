@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:replication'
   - 'complexity:large'
@@ -19,6 +19,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-medium'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies: []
 references:
   - src/Storages/StorageReplicatedMergeTree.cpp
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text only; the roadmap marks it maybe and the task records no measurement or design. Changes: none. Links: upstream: cloneReplica. Would settle it: AC1 bootstrap measurement with 10,000 parts. Owner question: Build bulk ref cloning for replica bootstrap, or drop it after the 10,000-part measurement?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (medium), unchanged.
+Size: L (unchanged). Estimate: 5–7 d for measurement and design.
+Assessment: size L, estimate 5–7 d (bucket 2w), complexity high, risk high, certainty medium.
+Recommendation: schedule: Measure the 10,000-part path before choosing whether to build a bulk protocol.
+Finding: Keeper already batches queue creation. Each fetch reselects a peer and relinks per part. The 10,000-part cost split is open.
+Remaining work: Time a controlled 10,000-active-part same-pool add and lost-replica repair with merges held for the baseline. Record queue creation, active-set/checksum convergence, normal worker parallelism, offer/confirm counts, retry and slot-refusal counts, per-mount wire requests, ref-lane and part-load time. Include a churn run and count actual relinks and any byte transfers.
+Links: No declared blocker. CAS-365 supplies the mount-slot proof, CAS-123 overlaps receiver accounting, and CAS-504 covers the cut-skew hazard for no-bytes copies. CAS-103 is steady-state merge behavior and can share measurements.
+Owner questions: 1. What 10,000-part recovery objective warrants implementation after measurement: a target wall time, a minimum speedup, or no bulk path for this release?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-288
 ---
 <!-- COMMENTS:END -->

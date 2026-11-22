@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:fsck'
   - 'area:gc'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -72,5 +78,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasGc.cpp:1397,1417 still say fsck is the backstop; Tools/CasFsck.cpp has no gc/gen listing. Changes: none. Pointers stale: CasGc.cpp comment lines moved (1031-1072 -> about 1397-1417).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2 days + CI.
+Assessment: size S -> M, estimate 1.5–2 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Add a bounded, read-only advisory inventory and correct the hand-off comments, leaving deferred reclamation to CAS-35.
+Finding: Fsck never lists gc/gen. Count only observed bytes past the cursor after excluding adopted pins.
+Remaining work: Add a bounded pool-wide inventory to CLI fsck, for example an explicit `--scan-gc-generations` with a capped page budget and existing `ToolDeadline`. Reuse the exact compatible state/seal cut from the snapshot reader, retain the state token, cursor and referenced generation IDs, and confirm the token after staging the advisory counts. Exclude the adopted generation and every generation pinned by its runs.
+Links: CAS-35 depends on this diagnostic and owns deferred reclamation. CAS-139 is a sibling physical inventory gap and can share paging or reporting conventions. CAS-386/CAS-40/CAS-372 concern seal retention, which this task need not change.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-34
 ---
 <!-- COMMENTS:END -->

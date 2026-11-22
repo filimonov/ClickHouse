@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:soak'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - 'impact:operability'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/soak/chaos.py:16 PAUSE still 5..60 s; soak/signals.py:94-95 keeps CASRefNeedsRecovery in LATE_PUT_VIOLATION_NOTES; soak/run.py:941 still aborts with 'LATE-PUT FENCING VIOLATION' when it moves; no remount exemption found.. Changes: impact:operability; label quick-win. Pointers stale: signals.py:94 is now the tuple start at 94-95; run.py gate moved from :871 to ~:941. worktree has no utils/ca-soak; checked master tree..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 14–24 h.
+Assessment: size S -> M, estimate 14–24 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Preserve hard integrity gates and give the recovery counter an exact lane-recovery oracle before changing its verdict.
+Finding: A cumulative counter survives successful replay. Mount Live and the pause label alone cannot prove lane recovery.
+Remaining work: For AC1, score the executed ClickHouse pause using its effective mount TTL minus 1 s and preserve target, actual duration and injected action in evidence. Keep RustFS pauses separate and preserve the single-replica targeting contract of the existing freeze action.
+Links: CAS-162 can share lifecycle/fault telemetry and owns availability-window reporting. CAS-56 shares the lane replay oracle. Coordinate harness delivery with CAS-507.
+Owner questions: 1. Should proven same-epoch replay qualify alongside proven new-epoch remount, or must it retain a separate failing verdict for this scenario?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-214
 ---
 <!-- COMMENTS:END -->

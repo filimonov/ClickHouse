@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'area:formats'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-8
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasPartWriteTxn.cpp:59,637-639 still throws when inline_total exceeds kMaxManifestInlineBytesTotal; no demotion path found by grep. Changes: none. Links: related CAS-80 (allowlist shrinks exposure). Pointers stale: CasPartWriteTxn.cpp:57,:612-614 now :59,:637-639.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–6 d.
+Assessment: size M, estimate 4–6 d (bucket 2w), complexity high, risk low -> medium, certainty high.
+Recommendation: schedule: Ship deterministic aggregate placement for both fresh writes and committed-part repoints, using the ordinary blob publication protocol.
+Finding: The 16 MiB cap still throws. Repoints must account for retained inline entries and publish real bodies for demotions.
+Remaining work: Calculate inline bytes on the effective final entry set, after removals and replacements. If over budget, select descending payload size with an ascending path tie-break, stopping at or below the cap. Keep each selected entry's full algorithm/hash, set its logical size, and retain an owned repeatable payload source for upload. Use the existing staging/fan-out contract for new writes.
+Links: CAS-15 is the preferred shared repoint change and needs owner approval for its one-build design. CAS-177 overlaps the scratch-abandon failure. CAS-80 narrows candidate types but is optional. CAS-16 needs this cap handling before wider inlining.
+Owner questions: 1. Ship the one-build repoint seam with this fix under CAS-15, or retain the scratch build and land the cap fix first?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-257
 ---
 <!-- COMMENTS:END -->

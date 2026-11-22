@@ -4,7 +4,7 @@ title: Move the CAS test API out of production classes
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:testing'
   - 'area:tooling'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-4
 dependencies: []
 references:
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/CasPool.h has 131 and Pool/CasRefLedger.h 103 ForTest/_for_test mentions (task: 99 and 88); the test API is still inside the production headers.. Changes: none. Pointers stale: counts have grown since the task was written; 556 total is now higher..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL (unchanged). Estimate: 12–18 d in slices.
+Assessment: size XL, estimate 12–18 d (bucket more), complexity high, risk medium, certainty high.
+Recommendation: schedule: Split accessors, injected dependencies and component configuration into independently verifiable migrations.
+Finding: Test access spans 41 CAS files. Existing typed projections and GC friend access are usable starting points.
+Remaining work: First inventory each callable and accessor by component, production consumers, ownership and exact call boundary. Move read-only and fixture setup access to per-component test friends under `src/Disks/tests`, following the GC precedent. Then give clock, retry/observation waits, worker launch and phase faults explicit injection points, with separately owned fixture state where work can outlive the initiating frame.
+Links: CAS-224 owns the escaping-capture audit and should go first. Coordinate ledger work with CAS-234, GC with CAS-233 and remaining pool extraction with CAS-235. CAS-131 can move the fake backend independently.
+Owner questions: 1. Should the acceptance rule allow named private injection seams in production code with test-only configuration and access, or require compiling all fault injection out of production targets?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-294
 ---
 <!-- COMMENTS:END -->

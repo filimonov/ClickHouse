@@ -4,12 +4,11 @@ title: 'State what an equality-resolved conditional write proves, in types and d
 status: To Do
 assignee: []
 created_date: '2026-08-20'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:backend'
   - 'area:docs'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:issue'
   - 'impact:ux'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/issues/2207'
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1: resolved_by_read still exists as a flag (CasRequests.h:463, CasServerRoot.h:58); backend.md has no equality-resolved trust-model paragraph; no owner decision reverses the task. Changes: impact:ux. Pointers stale: R/Backend/CasWriteResult.h:42 and CasRequests.cpp:1069 not re-checked; resolved_by_read now also appears in Pool/CasServerRoot.*. Would settle it: whether the type-level split (AC1) or the ladder doc block exists in CasRequests.cpp.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: authorship typing and documentation remain open, but the marker work is legacy-only and the claimed owner nonce never shipped in this representation.
+Size: M (unchanged). Estimate: 2–3 d.
+Assessment: size M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Specify outcome provenance and key-class guarantees for generation 4, and keep any legacy marker observability as an explicit release-line decision.
+Finding: Public success token hides provenance. Owner life is not a per-attempt nonce, and marker work is legacy-only.
+Remaining work: Make the successful outcome carry explicit provenance, with distinct access to an acknowledged token and to the incarnation known to contain the intended bytes. Preserve the common success representation if it keeps the existing visitors simple, but remove unrestricted field access and name the provenance-erasing helper for its actual observation contract or make it return success only.
+Links: CAS-173 inventories the affected calls. CAS-81 covers the catalog lane using these results. CAS-497 covers historical marker cleanup evidence.
+Owner questions: 1. Should the type/docs change ship on generation 4 only, or be backported to a marker-protocol release? 2. Should `CASGCIntentCreated` count confirmed establishment, or should acknowledged and equality-settled successes have distinct accounting?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-187
 ---
 <!-- COMMENTS:END -->

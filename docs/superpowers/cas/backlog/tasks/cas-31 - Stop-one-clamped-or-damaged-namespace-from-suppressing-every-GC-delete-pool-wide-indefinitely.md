@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-03'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-8
 dependencies: []
 references:
@@ -85,5 +91,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGc.cpp:3658 suppressed_by_intake = anomalies || carried_holds || frontier_incomplete; :3697 result.suppress_destructive still pool-wide; no per-namespace blocking field found. Changes: label needs:decision. Pointers stale: CasGc.cpp:3203-3204 now :3658/:3697; CasGc.h:62-64 not re-checked. Owner question: Which delete families may proceed while one namespace is held (design needed, needs:spec)?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 7.5–10.5 days.
+Assessment: size L, estimate 7.5–10.5 days (bucket more), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Ship per-life blocker visibility first and review independent metadata cleanup while preserving the pool-wide body proof.
+Finding: Shared bodies still require the full proof. Some maintenance has separate authority and hold age is only partly exposed.
+Remaining work: Start with a reviewed family matrix in the GC spec. Keep shared blob body deletes, absence-driven intent decisions and any manifest work that would consume unseen edges behind their existing proof until an independent invariant is demonstrated. A held life can add an unseen edge to any hash shard, including a no-bytes copy. A repeated hold, exact body token, elapsed grace or hot LIST gives no negative reachability proof.
+Links: CAS-32 and CAS-56 address repair and runbook, CAS-35 covers lost suppressed hand-off, CAS-29.6 and CAS-29.8 supply cleanup enumeration and licensing, CAS-29.10 influences recurring slice starvation, CAS-504 is the shared-body skew regression and ...
+Owner questions: 1. Is the first milestone per-life diagnosis plus independent metadata progress, or must shared blob reclamation also continue while a life remains unprovable? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-31
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: Name the errno and operation in the soak driver's `TRANSPORT FAILURE` ver
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
   - 'complexity:small'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - utils/ca-soak/soak/run.py
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: soak/run.py:1813 and :2154 still set kind = "TRANSPORT FAILURE". Changes: none. Pointers stale: run.py:1720-1729 and :2026-2035 moved to :1813 and :2154. Would settle it: whether the verdict text now names errno, replica and operation; the phase-1 health wait not re-read.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4.5–7 h.
+Assessment: size S, estimate 4.5–7 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Attach request context where replica HTTP errors originate and name that context consistently in the terminal verdict and reproducer.
+Finding: The HTTP edge knows the actual replica. The verdict uses bare OSError and last_op can refer to a different worker.
+Remaining work: Attach the actual endpoint, bounded SQL operation label and original cause at `Node.query` around open/read, preserving exception classification and reroute behavior. Resolve symbolic and numeric errno from the actual cause, including `URLError.reason`; render missing errno explicitly and avoid emitting entire INSERT values. Use one renderer for both catches in `soak/run.py` and give bare infrastructure `OSError` its own verdict.
+Links: CAS-121 complements this at the container level. CAS-123 covers server-side confirmation outcomes from the same incident. CAS-118 and CAS-120 touch nearby fsck handling but are independent.
+Owner questions: 1. Should phase 1 keep immediate failure for an unplanned listener outage, or allow a dedicated short readiness wait before the checkpoint?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-122
 ---
 <!-- COMMENTS:END -->

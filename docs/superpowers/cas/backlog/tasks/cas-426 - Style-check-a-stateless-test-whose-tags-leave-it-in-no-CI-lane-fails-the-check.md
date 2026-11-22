@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-03 22:08'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ci'
   - 'area:testing'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'theme:ci-stabilization'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: chore
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: no check_test_lanes.py under ci/jobs/scripts/check_style/ and no reference in ci/jobs/check_style.py. Changes: impact:operability. Pointers stale: clickhouse-test:3240 and :4620 and various_checks.sh:199-218 not re-checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the motivating test was repaired and the general check is absent.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Add a server-free eligibility check for a defined set of scheduled workflows and resolve the initial findings in the same PR.
+Finding: The gate is absent. Model scheduled lanes, preserve batching, and reuse CAS-on-S3 normalization and runner eligibility.
+Remaining work: For AC3–4, take enabled full-suite lanes from the chosen workflow job lists and share functional runner option composition with the real job, including CAS/S3 normalization, shard, Keeper and hash-batch presence. Represent Fast Test if the claim covers it. Exclude selector-only, flaky, targeted and bugfix-validation modes, and retain any differences in build flags or full-suite variant flags when collapsing shards.
+Links: CAS-210 overlaps CAS tag cleanup and CAS-450 tracks lane stabilization. No code prerequisite. The check, self-tests and initial fixes can ship together in stabilization if the baseline scan is small.
+Owner questions: 1. Is the guarantee one full-suite lane in any active branch workflow, or one full-suite lane in PR CI specifically? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-426
 ---
 <!-- COMMENTS:END -->

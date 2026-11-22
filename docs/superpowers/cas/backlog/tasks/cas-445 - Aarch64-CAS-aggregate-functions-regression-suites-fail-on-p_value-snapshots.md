@@ -4,7 +4,7 @@ title: Aarch64 CAS aggregate-functions regression suites fail on p_value snapsho
 status: To Do
 assignee: []
 created_date: '2026-11-10 22:23'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ci'
   - 'origin:ci'
@@ -14,6 +14,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: bug
@@ -53,5 +61,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task notes: red on PRs 2805 and 2831 and on base runs (MasterCI 39839856866, 43246617309); non-CAS aarch64 AggregateFunctions jobs red on the same base run, snapshots live in the regression repo. Changes: label area:tests -> area:testing. Links: cause is outside CAS (aarch64 floating-point last digit vs x86 snapshot); fix belongs in the regression repo snapshots or test tolerance. Would settle it: a run newer than 2026-11-13 showing the six aarch64 jobs still red, or a regression-repo snapshot change.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> S (label updated). Estimate: 4–7 h + CI.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: schedule: Fix the Aarch64 expectations in `Altinity/clickhouse-regression` and verify the exact regression revision consumed by Antalya CI.
+Finding: Nov 15 still failed on regression release 4eb8a9490, which left the affected 26.8 ARM p-value snapshots intact.
+Remaining work: Pin both SHAs for the investigation and compare the direct, Merge and finalize cases in the three plain Aarch64 shards against the archived diff. Regenerate just the affected `>=26.8.aarch64` expectations if repeat runs are stable.
+Links: Contributes to CAS-450’s regression gate and public tracking. CAS-339 shares the floating-ref mechanism but concerns 26.6 function availability. No prerequisite CAS patch.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-445
 ---
 <!-- COMMENTS:END -->

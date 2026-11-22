@@ -3,10 +3,10 @@ id: CAS-485
 title: >-
   A part is published twice on a CAS disk since `MergeTreeSink` commits the disk
   transaction before the rename
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-13 21:17'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'area:ci'
@@ -16,6 +16,14 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:done'
+  - 'deep-20261122:close-done'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 dependencies: []
 priority: medium
 type: task
@@ -68,4 +76,23 @@ created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: task notes: owner correction 2026-11-13 (not a defect, 'published twice' is a misnomer), the extra Move is measured (2026-11-14 local A/B: +4 requests, +1.9 ms store time, 21 -> 25 requests per INSERT), and the promote+Move one-append variant and variant W were declined by the owner on 2026-11-14 in favour of CAS-487; there are no acceptance criteria. Changes: type unset -> task: reframed by the owner into a measurement; no type was set. Links: direction chosen: CAS-487; related CAS-414. Would settle it: whether the one prose defect noted (comment of 05396_cas_root_put_per_insert and the message of ee662a8d383 naming the root PUTs 'manifest, publish, move' instead of precommit, promote, Move) was fix….
 ---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: done -> done (high), unchanged: The owner scoped this to measuring the extra transaction, and the archived wire trace and event counts establish it.
+Size: unset -> XS (label updated). Estimate: 25–40 min closure.
+Assessment: size XS, estimate 25–40 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as done: Record the historical measurement and the decision to keep writer ordering, and track current-head append performance in CAS-487. (status set to Done)
+Finding: Archived A/B priced the extra Move at four requests. HEAD keeps the Move but cuts its ordinary append to one create.
+Remaining work: Close the measurement with the archived result and the owner’s November 14 decision in `docs/superpowers/reports/2026-11-14-cas-promote-move-one-append-feasibility.md:10,202–209`. Correct the `05396` comment with the next append-oracle edit and retain its reference plus `05388`. Current S3 timing, queue versus service, and parts-lock measurements belong to CAS-487.
+Links: CAS-487 is the chosen follow-up. CAS-414 overlaps on plain merge and mutation writer ordering. The archived decision covers the plain-merge variant specifically, so carry that scope into CAS-414. No product prerequisite for closure.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-485
+---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by deep grooming 2026-11-22: Record the historical measurement and the decision to keep writer ordering, and track current-head append performance in CAS-487. Archived A/B priced the extra Move at four requests. HEAD keeps the Move but cuts its ordinary append to one create.
+<!-- SECTION:FINAL_SUMMARY:END -->

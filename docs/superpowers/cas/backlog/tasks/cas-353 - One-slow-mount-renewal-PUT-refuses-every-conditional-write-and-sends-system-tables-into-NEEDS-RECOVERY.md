@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:lease'
   - 'area:ux'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:ci'
   - 'theme:ci-stabilization'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: high
 type: bug
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 commit feb86da1f4a 'Default the CAS mount lease to 40 s'; ContentAddressedSettings.cpp:80-81,:94 now ttl 40000, period 10000, margin 2000, so the default slack is about 14 s, not 4 s; grep for a printed write-reserve line at mount finds none. Changes: description: Update paragraph appended. Pointers stale: TTL 30 s and 4 s slack in the description (default is now 40 s). Would settle it: whether the 'lease deadline' refusal message was reworded and whether the reserve/slack relation is printed at mount (AC#2) on current code.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: M -> S (label updated). Estimate: 5–8 h + CI.
+Assessment: size M -> S, estimate 5–8 h (bucket 1d), complexity medium, risk medium -> low, certainty high.
+Recommendation: rewrite the task: Count the mount log and docs as delivered on 26.8, verify the nominal short-stall guarantee, and scope the error text and any 26.6 port explicitly.
+Finding: Mount reserve/slack log and docs shipped. Lease refusal wording and a current 40/10 short-stall regression remain open.
+Remaining work: Use wording such as “insufficient lease time for the write or its settlement” for `Deadline/Lease` without changing the retryable error type, policy-deadline wording, or reported sent status. If distinct expiry telemetry is required, carry a typed reason from admission and the lease-bound checks instead of inferring it from the attempt count.
+Links: CAS-405.3 and CAS-480 delivered the 40/10 default choice. CAS-405.2 owns bounded waiting, CAS-343 owns the attempt landing argument before any reserve reduction, and CAS-407 covers renewal plumbing. Message/test updates fit one stabilization commit.
+Owner questions: 1. Is AC1 limited to a timely, successfully confirmed sub-period renewal under 26.8 defaults, or should it cover scheduler lateness and ambiguous outcomes via CAS-405.2? 2. Should 26.6 receive diagnostics alone, or also a reviewed default change?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-353
 ---
 <!-- COMMENTS:END -->

@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:write-path'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1d'
 dependencies: []
 references:
   - src/Storages/MergeTree/DataPartStorageOnDiskBase.cpp
@@ -65,5 +71,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: DataPartStorageOnDiskBase.cpp:776-790 clonePart to a CA disk still runs copyDirectoryContentIntoTransaction (read+write per file); no same-pool reference carry exists. Changes: none. Pointers stale: DataPartStorageOnDiskBase.cpp:790-813,:637-661 now ~:770-800,~:725+. Would settle it: the S37 CA-to-CA leg result on ca_local3 (AC1: does the target ref collide with the source ref), not recorded in the task.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: streaming remains, but S37 exercises only one CAS disk and the collision depends on the two disks' namespace identities.
+Size: M (unchanged). Estimate: 1 d baseline + 3–4 d if kept.
+Assessment: size M, estimate 1 d (bucket 1d), complexity medium, risk low -> high, certainty high.
+Recommendation: rewrite the task: Replace the S37 criterion with a dedicated distinct-root fixture and get an explicit decision on whether this placement is supported and worth optimizing.
+Finding: S37 has one CAS disk. Staging is distinct. Final refs collide for shared-root aliases and differ across roots.
+Remaining work: Qualify a dedicated explicit `MOVE PART` with two writable disks on the same object prefix and different server roots. Record the exact source, moving and final refs, destination placement and checksums. Add an alias case that refuses a same-route move before staging. If supported, add a scoped CAS whole-part clone at the mover's staging seam.
+Links: CAS-273 covers peer relink into the same mover and can share staging coverage. CAS-116 can qualify local-to-CAS and back independently. No declared dependency. The optimization is larger than a stabilization commit.
+Owner questions: 1. Is moving between distinct server roots in one physical pool a supported placement policy worth optimizing, or should this task stop at documenting or refusing same-pool moves?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-274
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:soak'
   - 'complexity:large'
-  - 'risk:low'
   - 'confidence:solid'
   - 'needs:measurement'
   - 'origin:soak'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-0
 dependencies:
   - CAS-140
@@ -79,5 +85,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/scenarios/RUN_HISTORY.md: the only SOAK-4h-chaos rows are 2026-06-27/28 (lines 67-70, last one failed at ~106 min); no later 4 h run recorded.. Changes: impact:availability; impact:operability.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 5–7 days excluding major fsck work.
+Assessment: size L, estimate 5–7 days (bucket 2w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Qualify one reproducible four-hour phase-3 run after proving the stand capacity, final fsck gate and actual fault coverage.
+Finding: July reached 187 GB with one of 81 faults and lost complete fsck. Current phase 3 can still finish without a verdict.
+Remaining work: Pin the binary, harness revision, backend, fresh prefix, seed, worker/TTL scale, disk and memory limits and expected fault classes. Pick a smaller representative workload with measured capacity first. If that cannot sustain the minimum churn, use a verified larger or compacting store, or add an insert-admission stop that still allows reclamation and explicitly fails a run with too little workload.
+Links: CAS-93 and CAS-215 share the convergence budget work. CAS-214 should precede a near-TTL fault schedule. CAS-140 is required if the chosen pool cannot deliver a complete scan within budget. CAS-29.9's code is present.
+Owner questions: 1. Does the gate mean four hours of phase 3 with its current two-hour nominal fault window, or four hours of fault exposure plus warm-up and final drain? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-221
 ---
 <!-- COMMENTS:END -->

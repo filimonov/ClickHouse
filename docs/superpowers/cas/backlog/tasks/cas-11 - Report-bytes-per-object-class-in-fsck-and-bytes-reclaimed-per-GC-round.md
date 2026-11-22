@@ -4,18 +4,24 @@ title: Report bytes per object class in fsck and bytes reclaimed per GC round
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:fsck'
   - 'area:observability'
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 ContentAddressedGarbageCollectionLog.h has no bytes field; fsck bytes not rechecked beyond that. Changes: none. Would settle it: whether FsckReport now has per-class bytes; the kFsckFields list was not read in full.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 20–30 h.
+Assessment: size M, estimate 20–30 h (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Add a covered-class fsck inventory and count acknowledged blob body bytes at the exact-delete settlement point.
+Finding: HEAD already counts intent bytes. Marker bytes and typed inventory are absent; exact delete HEAD already carries body size.
+Remaining work: Define stable numeric fields for observed bodies, legacy markers, intents, manifests, and each parsed namespace family, with an explicit coverage contract from CAS-9. Sum at existing LIST/HEAD observation points once per key and count the marker inventory before any fix removes it. Keep the current `physical_bytes` definition for each supported line and keep the janitor subset out of additive totals.
+Links: Coordinate inventory coverage with CAS-9 and terminology with CAS-12. CAS-73 is absorbed. CAS-289.3 and CAS-289.6 consume the signals. CAS-120 covers probe debris and CAS-119 covers incomplete multipart parts.
+Owner questions: 1. Should the first inventory release cover existing scan observations only or include an explicit deeper scan of GC and staging prefixes? Recommend the existing observations with coverage labels; the estimate assumes that choice.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-11
 ---
 <!-- COMMENTS:END -->

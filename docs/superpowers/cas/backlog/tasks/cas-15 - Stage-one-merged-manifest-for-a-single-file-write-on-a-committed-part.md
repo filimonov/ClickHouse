@@ -4,11 +4,10 @@ title: Stage one merged manifest for a single-file write on a committed part
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'touches:protocol'
   - 'confidence:solid'
   - 'needs:decision'
@@ -16,6 +15,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:unclear'
   - 'groom-20261121:certainty-low'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 dependencies: []
 references:
   - >-
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: unclear (low). Evidence: ContentAddressedTransaction.cpp no longer matches the task's description at the cited places: comments at :390 and :542 say single-file writes republish once via the repoint path; abandon at :154 concerns uncommitted transactions. Changes: none. Pointers stale: ContentAddressedTransaction.cpp:390-398 and :436 no longer describe the scratch/merged-manifest sequence. Would settle it: read the current single-file write/unlink path in ContentAddressedTransaction.cpp (formerly :390-436) to see whether a scratch manifest is still staged and abandoned.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: unclear -> valid (high), CHANGED: the current committed-ref branch still stages a delta-only scratch manifest before the merged repoint.
+Size: M (unchanged). Estimate: 3–4 days.
+Assessment: size M, estimate 3–4 days (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Approve a single merged build for an effective rewrite, with one durable precommit and one exact-base promoting append.
+Finding: Effective writes still stage two manifests. A merged build needs exact-base and source proofs before promotion.
+Remaining work: In `publishStaging`, form a canonical merged candidate from the validated base before any manifest PUT. Reuse the existing canonical equality rule and keep exact current-ref validation for no-op results. Protect carried leaves while the expected base is still live through the merged precommit. Check exact pinned continuity after the edge is durable before treating carried leaves as trusted, or give the precommit append an exact base guard.
+Links: Owner protocol approval first. CAS-177 overlaps on the post-repoint scratch-abandon window and still owns its separate callback retry and release-line mitigation. Coordinate CAS-176.4 on outcome/cache hooks and CAS-379 on append admission.
+Owner questions: 1. Approve the same-build merged precommit and exact-base promotion on the intent line, or keep the existing protocol and ship only the narrow CAS-177 cleanup? 2. If approved, target the intent line first or also require a separate 26.6 port?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-15
 ---
 <!-- COMMENTS:END -->

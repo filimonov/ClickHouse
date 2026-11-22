@@ -4,7 +4,7 @@ title: 'Correct the token-contract spec: only the catalog key is on the hot-key 
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:docs'
   - 'area:ref-ledger'
@@ -15,6 +15,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 references:
   - docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md
@@ -60,5 +66,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: spec 2026-09-02-cas-backend-token-contract-design.md:634-635 still says 'A key several writers of one pool share is written through the hot-key lane ... never conflicts with itself'. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS (unchanged). Estimate: 0.75 h.
+Assessment: size XS, estimate 0.75 h (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Correct the sentence and the contradicting catalog example in the token-contract spec.
+Finding: The spec overclaims and its example contradicts the table. Only catalog updates queue, and GC erase can still race them.
+Remaining work: Name the ref catalog as the sole lane key and scope serialization to submissions on that instance of the lane. List the five requested raw sites, with the current checkpoint name alongside the historic spelling, and note the explicit completed-removal bypass. Align the before/after example and the inventory, then reread the full spec's lane references for universal claims.
+Links: No prerequisite. CAS-321.3 would move completed erasure into the lane and should then revise that exception. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-81
 ---
 <!-- COMMENTS:END -->

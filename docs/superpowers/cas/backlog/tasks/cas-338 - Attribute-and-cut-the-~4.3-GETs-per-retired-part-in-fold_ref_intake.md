@@ -4,7 +4,7 @@ title: Attribute and cut the ~4.3 GETs per retired part in fold_ref_intake
 status: To Do
 assignee: []
 created_date: '2026-10-01 12:20'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - gc
   - performance
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 ordinal: 431000
@@ -50,5 +56,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: No report on the 86k-GET attribution found under docs/superpowers/reports (searched fold/intake names); task has no later note saying work started. Changes: area set to gc; size unset -> medium (M): attribution run on the stand plus a proposal; risk set to low; confidence set to plausible; impact:cost. Size: M. Links: Related to CAS-337 (same 20k-part DROP round). Would settle it: Whether the blob-intents GC changed the fold_ref_intake read pattern enough that the 4.3 GETs/part figure is stale.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the cited totals span two stand configurations, and bounded intake read-ahead already exists.
+Size: M (unchanged). Estimate: 2–3 d spike.
+Assessment: size M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Keep the attribution and prediction spike, and use a fresh matched DROP trace to choose whether to cut repeated manifest reads.
+Finding: The 86k totals mix stand cells. Intake already overlaps reads. A historical memo saved ~30k GETs on a different binary.
+Remaining work: Replay the stand first on a fresh current-format pool. Count exact retired parts, admitted records and manifest edges. Match one leader's phase windows by round UID and collect server-process deltas plus provider-side GETs by key kind, status and retry. Report logs (including absent frontier and cursor resume), checkpoints, manifests (unique and repeated takes), pool meta, catalog, seals/runs, intents/blobs, and unattributed traffic.
+Links: CAS-29.9 supplied the archived stand. CAS-337 shares the no-batch case and cuts separate delete work. CAS-321.6 changes the DROP input stream, and CAS-321.8 can supply a repeatable stand.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-338
 ---
 <!-- COMMENTS:END -->

@@ -4,16 +4,22 @@ title: Move `CasInMemoryBackend` out of the production `dbms` target
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:tooling'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-4
 dependencies: []
 references:
@@ -63,5 +69,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Backend/CasInMemoryBackend.{h,cpp} still sit under ContentAddressed/Backend/ and src/CMakeLists.txt uses add_headers_and_sources(dbms ...) directory globs for Disks/DiskObjectStorage/MetadataStorages/*. Changes: none. Pointers stale: src/CMakeLists.txt:138 glob line not matched exactly; CA subtree is globbed from a parent entry. Would settle it: the exact add_headers_and_sources line that globs ContentAddressed/Backend into dbms.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–3 h + build/CI.
+Assessment: size XS -> S, estimate 1.5–3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Move the backend fixture into the unit-test build and verify both target membership and the resulting symbols.
+Finding: Explicit backend glob compiles the fake into dbms. Move it to tests and add it explicitly to unit_tests_dbms.
+Remaining work: Move the pair to `src/Disks/tests`, update the includes and the module layout list, and explicitly list the helper source on `unit_tests_dbms` inside the existing `ENABLE_TESTS` block. Keep the move mechanical and keep backend behavior, fault hooks, request ordering and formats unchanged. Existing `CASInMemory`, `CASInMemoryFaults` and the rest of the CAS gate cover behavior.
+Links: No required predecessors or named dependents. Suitable as one build-only stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-131
 ---
 <!-- COMMENTS:END -->

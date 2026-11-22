@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -70,5 +76,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/CasRefCatalog.cpp:205 still calls op.pause directly with no counter; CASRequestConflictPause is incremented only via detail::recordConflictPause in Backend/CasRequests.cpp:69-71,947. Changes: impact:operability; label quick-win. Pointers stale: CasRefCatalog.cpp:190-191 is now :205; CasRequests.cpp:65-68 is now :69-71.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 2–3 h.
+Assessment: size XS -> S, estimate 2–3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add two catalog-specific counters and feed their deltas into the phase A acceptance measurement.
+Finding: Existing test forces both pause reasons. Add split counters without folding unresolved redecision or raw GC erase into them.
+Remaining work: Register one clean and one settled-fault catalog event and increment the chosen event immediately before the actual pause at `casUpdateImpl` :205, including a zero-ms jitter draw. Keep the existing generic event and both retry schedules intact. Update the metrics reference and phase A measurement query.
+Links: Child of CAS-70. Feeds CAS-70.3. Coordinate future catalog erase attribution with CAS-71.4 / CAS-321.3 and event inventory with CAS-2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-70.2
 ---
 <!-- COMMENTS:END -->

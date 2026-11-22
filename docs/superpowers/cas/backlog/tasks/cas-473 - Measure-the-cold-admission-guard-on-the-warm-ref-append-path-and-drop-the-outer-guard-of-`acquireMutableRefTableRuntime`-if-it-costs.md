@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: task
@@ -45,5 +51,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.cpp:945-957 acquireMutableRefTableRuntime still takes beginColdAdmission before namespaceLife (outer guard present); no benchmark result recorded in the task. Changes: size unset -> small (S): one benchmark and a small change if the cost shows; risk set to medium; confidence set to speculative; impact:cost; type unset -> task: measure first, change only on a measured cost. Size: S.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4–8 h, +1–2 d if justified.
+Assessment: size S, estimate 4–8 h (bucket 1d), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Measure guard cost on the current append path and consider removing the outer guard only if the improvement survives a representative workload.
+Finding: B1 adds one queue lock versus its parent. Measure on current HEAD before replacing the outer guard with a pinned handle.
+Remaining work: Measure B1 versus its parent for historical overhead and measure current HEAD against an otherwise identical local candidate to price the whole outer guard. Prewarm populated namespaces and measure acknowledged mutations per second, CPU per mutation, p50/p95 and lock acquisitions/wait, with one and many writers on one and many namespaces.
+Links: CAS-428 shipped the bounded retirement record. CAS-474 overlaps terminal predicate cleanup. CAS-487 can reuse the timeline and batch measurements. No prerequisite patch.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-473
 ---
 <!-- COMMENTS:END -->

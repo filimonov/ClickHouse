@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:57'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - gc
   - bug
@@ -15,7 +15,6 @@ labels:
   - 'theme:ci-stabilization'
   - 'area:read-path'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'impact:availability'
   - 'impact:operability'
@@ -23,6 +22,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 dependencies: []
 priority: high
 ordinal: 434000
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Backend/CasRequests.cpp: refreshAndClassifyReadFault (514) and giveUpReadDeadline (553) exist; no MEMORY_LIMIT_EXCEEDED or QUERY_WAS_CANCELLED handling in CasRequests.h/.cpp; the 2026-11-13 note shows 04023_rollup_totals_memory_limit still failing with 210 on PR 2831. Changes: area set to read-path; size unset -> medium (M): classify errors in two loops, MemoryTracker level field, gtests; risk set to medium; confidence set to solid; impact:availability; impact:operability. Size: M. Pointers stale: AC #1-#3 and #4-#8 overlap (duplicate gtest and 04023 criteria); not repaired.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–5 d.
+Assessment: size M, estimate 4–5 d (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: do now: Restore the query error on read first and keep write error propagation in a follow-up commit that preserves conditional-write settlement.
+Finding: Read retries mask 241. Write propagation must preserve sent state and settlement to avoid wedging pre-send cancellations.
+Remaining work: Classify local caller verdicts before credential/fuse/retry logic and apply the classification to observation reads and the separate probe loop. Keep the original exception pointer at policy exhaustion, with the existing structured fence/lease state preserved. Poll safe query status at attempt boundaries, handling break mode, and leave unbound background callers on their existing budgets.
+Links: Overlaps CAS-181 on query polling and CAS-55 on SQL FSCK cancellation semantics. CAS-405.6 lengthens exposure. CAS-440 shares misleading error text, with a separate transport cause. This unblocks the tracked failure in CAS-450.
+Owner questions: 1. For a sent, unresolved append, should SQL preserve the original code with duplicate-risk context, or preserve the entire original message and put that context in a separate diagnostic? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-341
 ---
 <!-- COMMENTS:END -->

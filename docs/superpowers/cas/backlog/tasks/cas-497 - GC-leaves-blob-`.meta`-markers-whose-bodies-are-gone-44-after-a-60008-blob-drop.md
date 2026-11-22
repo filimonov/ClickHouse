@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-17 23:48'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'origin:benchmark'
   - 'confidence:solid'
-  - 'complexity:medium'
   - 'impact:cost'
   - groomed-20261121
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - 'risk:medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: bug
@@ -57,5 +63,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21 (addendum): added risk:medium.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the archive points to skipped cleanup after body DELETE settlement, and intent HEAD has removed the marker protocol.
+Size: M -> S (label updated). Estimate: 0.5–1 d, +1.5–3 d if ported.
+Assessment: size M -> S, estimate 0.5–1 d (bucket 1d), complexity medium, risk medium, certainty high.
+Recommendation: needs owner decision: Use the implemented migration cleanup for upgrading pools and decide whether supported marker pools need a release-side fix.
+Finding: 44 body settlements skipped marker cleanup. Lost-reply retry is plausible; exact per-key wire evidence is missing.
+Remaining work: For AC1, reproduce remove-then-lose-reply and retry-as-`Mismatch` on a legacy build, or recover raw key/status logs. In the release regression, run the real pending-redelete path, assert exact body absence and a surviving marker after a committed round, then show a later round cannot rediscover it. Pin a genuine republish control and a changed marker control using `gtest_cas_gc_meta_writer.cpp` (26.8 :193, :245, :287).
+Links: CAS-410 and CAS-490 concern reaching generation 4. Cleanup is already implemented once the floor is raised. CAS-439 is a separate legacy marker PUT incident. A focused legacy regression can stand alone.
+Owner questions: 1. Should supported pre-intent pools receive a cleanup fix on 26.6, the 26.8 marker line, both, or use the existing advisory and migration cleanup?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-497
 ---
 <!-- COMMENTS:END -->

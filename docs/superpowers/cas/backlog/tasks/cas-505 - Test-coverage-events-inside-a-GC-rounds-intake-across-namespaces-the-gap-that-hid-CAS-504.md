@@ -6,14 +6,13 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 11:48'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - gc
   - tests
   - coverage
   - 'area:testing'
-  - 'complexity:epic'
   - 'risk:low'
   - 'confidence:solid'
   - 'impact:data-loss'
@@ -21,6 +20,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies: []
 priority: high
 type: task
@@ -50,5 +56,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 src/Disks/tests/gtest_cas_gc_intents.cpp:5371 TEST(CASGcRoundPoint, BetweenNamespacesInPassOneFiresBetweenTheTwoWalks): a between-namespaces hook exists; cross-namespace repro tests are committed (4e478a0ce9f, 2389c55c9f5). Changes: area set to testing; size unset -> epic (XL): matrix, soak, model and audit: must be split; risk set to low; confidence set to solid; impact:data-loss; type unset -> task: test coverage work in several parts; description: Update paragraph appended. Size: XL. Links: Related: CAS-504 (the defect), CAS-507. Would settle it: How much of the matrix (operation x drop timing x row state x hops), the soak phase, the scenario card and the two-namespace model is already done.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged: current matrix, SQL coverage, soak workload and scenario already exist.
+Size: XL -> L (label updated). Estimate: 5–8 days.
+Assessment: size XL -> L, estimate 5–8 days (bucket 2w), complexity high, risk low, certainty high.
+Recommendation: rewrite the task: Record the existing coverage and give the combined model, decommission overlap and remaining harness acceptance separate criteria.
+Finding: The matrix has 1,012 cases and S48 exists. Deposed leaders with skewed cuts remain unmodeled.
+Remaining work: Keep the existing matrix and publish its gate results against the intended delivery commit. Land and qualify S48 with CAS-507's harness, require per-operation success and observed GC progress, and retain a clean final fsck and content digests. Add a named-hook decommission case with a witnessed life transition, proof suppression or safe continuation as appropriate, and a quiet-round reclamation control.
+Links: CAS-504 supplies the shipped intent-line regression. CAS-507 overlaps harness delivery and evidence. CAS-511 adds a separate decommission/catalog race worth exercising with the same hook.
+Owner questions: 1. Should the combined record-model check gate PR 2917, or be a follow-up with the existing split-model and deterministic regressions as the merge evidence?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-505
 ---
 <!-- COMMENTS:END -->

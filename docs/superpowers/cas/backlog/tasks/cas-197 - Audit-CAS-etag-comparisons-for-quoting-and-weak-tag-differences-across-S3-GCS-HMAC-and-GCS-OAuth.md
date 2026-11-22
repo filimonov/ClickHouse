@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:backend'
   - 'area:gcs'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - R/Backend/CasEtag.h
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 Backend/CasEtag.cpp:49-129 now parses quoted strong ETags, rejects a leading W/ as weak and quotes a tag that starts with W/; the premise 'nothing normalizes quotes or W/' is stale. Changes: type spike -> research: an investigation with a recorded note as output; description: Update paragraph appended. Pointers stale: CasEtag.h:85-88 and CasEtag.cpp:10-27 (isIncarnationValue) no longer match: the file was reworked to parse strong ETags. Would settle it: the per-backend note of HEAD/GET/PUT/If-Match etag forms (AC1) was not found; unclear how much of the grammar question the rework covers.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h after OAuth access.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Record each provider's wire observations and their CAS disposition, with an explicit distinction between the checked release refs and the intent branch.
+Finding: Intent HEAD has two token policies. Release refs still compare raw text, and the provider wire-spelling matrix is open.
+Remaining work: Record raw response field and spelling, SDK value, CAS value, and typed result for same-key HEAD, GET, create PUT, current and stale conditional PUT/DELETE. Use single and multipart AWS body observations and marked CAS vs ordinary GCS under HMAC and OAuth. Capture statuses including 412 and any returned headers without recording credentials. Reuse the live gate's auth cases and retain sanitized shape evidence.
+Links: Share an OAuth run with CAS-172 and CAS-172.1. The offline comparison and AWS/HMAC evidence can proceed independently. CAS-174's stub tests the generation assertion, which is complementary.
+Owner questions: 1. Should OAuth be a required live matrix entry, or may it be marked unverified with shared-adapter and stub evidence pending CAS-172.1?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-197
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
   - 'area:read-path'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.cpp:893-895 acquireReadableRefTableRuntime returns nullptr when removal_admission_closed; resolveRefOnRuntime (:359-373) turns a null runtime into nullopt (absent) with no distinction from an unnamed namespace. Changes: impact:availability. Pointers stale: CasRefLedger.cpp:621-623 and :293-299 moved to :893 and :372.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Return a read-specific retryable refusal for a point lookup while removal is unresolved, preserving established absence once removal is proven.
+Finding: The warm latch hides unresolved writes as absence. A blanket throw would also break proven Removing semantics.
+Remaining work: Give the shared point-resolution path a way to distinguish transient close from absence at the warm admission cut, without changing all consumers of the shared acquisition method. Prefer preserving absent for an exact durably proven `Removing` life, including both warm and cold paths, and returning `throwCasTransientUnavailable` for an unresolved send or active close before that proof.
+Links: CAS-455 delivered sent-write tracking. CAS-367 owns the ambiguous-removal model and operational handling; CAS-454 owns the remaining across-remount late landing. Neither blocks this change, and it does not resolve the late write.
+Owner questions: 1. Preserve confirmed `Removing` as absent for point reads, or require a retryable error until terminal evidence, including cold admissions? 2. Deliver to 26.8 first or include a narrow 26.6 backport?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-183
 ---
 <!-- COMMENTS:END -->

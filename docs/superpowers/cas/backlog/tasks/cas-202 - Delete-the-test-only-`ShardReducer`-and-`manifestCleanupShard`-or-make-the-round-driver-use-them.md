@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'area:testing'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-4
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: commit 75fb01405ab 'Remove the CAS GC shard reducer that only tests called' deleted ShardReducer (no match in cas-pr1/src); manifestCleanupShard still defined at Gc/CasGcShardPlan.h:58 and .cpp:7, callers only gtest_cas_gc_shard_plan.cpp and a comment at CasGcShardPlan.h:69. Changes: description: Update paragraph appended. Pointers stale: ShardReducer (CasGcShardPlan.h:58 now holds manifestCleanupShard); CasGc.cpp:3328/3343/3372/4319 line cites not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 1–2 h + gates.
+Assessment: size S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Delete the unused manifest routing helper and document why the round owns manifest cleanup.
+Finding: Intent HEAD removed the reducer. Manifest cleanup is round-owned, and only tests call the leftover routing helper.
+Remaining work: Delete `manifestCleanupShard`, its implementation-only translation unit and the two helper-only tests. Update the header comment to describe blob-target reduction and the coordinator's manifest cleanup. Keep `ManifestId` qualification, the blob routing formula and run layout, the round CAS and suppression, and the orphan sweep's exact checks.
+Links: No blockers. CAS-337 covers scheduling the real no-batch delete path on the existing I/O pool if parallelism is needed. CAS-36 governs the independent orphan sweep's eligibility. The intent-only cleanup fits one stabilization commit.
+Owner questions: 1. Carry this cleanup only on the intent branch, or also port both dead-API removals to the maintained release refs?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-202
 ---
 <!-- COMMENTS:END -->

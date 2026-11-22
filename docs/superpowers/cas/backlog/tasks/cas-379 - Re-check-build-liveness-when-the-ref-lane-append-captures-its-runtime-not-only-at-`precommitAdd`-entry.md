@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
-  - 'complexity:small'
   - 'confidence:plausible'
   - 'risk:high'
   - 'needs:repro'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -64,5 +70,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: PartWriteTxn::requireAlive still called at entry of each op (CasPartWriteTxn.cpp:312,379,553); no re-check inside the ref-lane append closure found. Changes: none. Would settle it: direct read of the precommitAdd append closure for a cancelled/life re-check; reachability verdict (AC1) not recorded.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 d.
+Assessment: size S -> M, estimate 2–3 d (bucket 2-3d), complexity high, risk high, certainty high.
+Recommendation: do now: Bind positive build mutations to their original mount and namespace life before the ledger can resolve a successor.
+Finding: Name-based capture can birth a successor after cancellation. An old build can promote before the successor sweep removes its owner.
+Remaining work: For AC2, capture an exact life and the original generation at the build's first authorized target admission, including legitimate first birth. Pass those expectations and a lifetime-safe cancellation check into a build-specific ledger entry. Prevent a cancelled or previously bound build from entering the absent-row creation path.
+Links: CAS-378 overlaps on retirement but has its HEAD guard already. CAS-15 intersects cleanup outcome handling. No hard prerequisite or known unblock. Too much lifecycle surface for a small stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-379
 ---
 <!-- COMMENTS:END -->

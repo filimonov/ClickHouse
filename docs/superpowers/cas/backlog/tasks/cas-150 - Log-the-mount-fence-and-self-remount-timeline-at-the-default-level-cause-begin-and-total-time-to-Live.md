@@ -6,11 +6,10 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-07-28'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
   - 'area:observability'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -87,5 +93,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: note 2026-11-07: only the renewal progress columns merged (c147de3f55e); pause/resume log lines on an unpushed branch; grep of Pool/*.cpp finds no fence-armed / remount-begin / remount-complete Information lines. Changes: none. Links: status In Progress: last note 2026-11-07, within 30 days. Would settle it: the unpushed 9b branch content: whether it carries the three lines and the DNS wording.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 days.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: do now: Add a correlated, once-per-loss timeline and preserve the observed DNS cause in the existing failed-attempt result.
+Finding: Pause and remount-result logs exist. The one-loss timeline, total recovery duration and DNS retention remain open.
+Remaining work: Capture the cause, old epoch and an injected BOOTTIME stamp at the single operational loss transition in `CasMountRuntime`. Use that captured episode in the remount worker, preserving order when the renewal result log races it. Emit fence and begin once, retain the episode across failed attempts, and add elapsed time and new epoch to the existing success line at real `Live` publication.
+Links: Unblocks DRAFT-28's timing distribution and can supply CAS-162's soak evidence. Coordinate terminal reasons with CAS-3/CAS-427, and the renewable pause distinction with CAS-298.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-150
 ---
 <!-- COMMENTS:END -->

@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 07:22'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - gc
   - observability
   - 'area:observability'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'impact:operability'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 priority: medium
 type: enhancement
@@ -53,5 +59,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1: no CASGCMetaGet-style event in src/Common/ProfileEvents.cpp (only CASGCGet, line 942); the graduation gate (confirm_condemned_marker) is gone from src/Disks, only CASGCRetiredGraduated remains in Gc/CasGc.cpp. Changes: area set to observability; size unset -> small (S): one event, one log column, doc line; risk set to low; confidence set to plausible; impact:operability; type unset -> enhancement: better observability of an existing capability. Size: S. Pointers stale: graduation gate/read-ahead of .meta markers no longer exist; gc-ab t3.py and tmp/cas30 paths are in another worktree. Would settle it: Whether the condemn-delete job still GETs blob .meta markers in the blob-intents GC; if not, the task is obsolete.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> obsolete (high), CHANGED: intent GC removed both legacy read sites, and intent GETs already have a key-class event.
+Size: S -> XS (label updated). Estimate: 0.5 h closure.
+Assessment: size S -> XS, estimate 0.5 h (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: Retire the intent-line task and track accurate worker attribution in CAS-135, with legacy qualification only if a marker-based release still needs it. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Intent GC removed both .meta GET sites. Legacy markers count under CASBlobGet, and worker attribution remains open.
+Remaining work: Close the intent-line request and attach the legacy mapping and limits of the A/B. For intent-line cost reporting, use CAS-135 to attribute the existing `CASBlobIntentGet` at the actual worker boundary and compare with proxy wire events for retries and errors.
+Links: Follow-up from CAS-30; overlaps legacy CAS-29.4 and CAS-329. Intent attribution belongs with CAS-135 and feeds CAS-289.3. No intent-line stabilization commit for `.meta` counters.
+Owner questions: 1. Is the historical G1 read-budget qualification still needed for supported marker builds on 26.6 or pre-intent 26.8, or can it be retired with this task?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-336
 ---
 <!-- COMMENTS:END -->

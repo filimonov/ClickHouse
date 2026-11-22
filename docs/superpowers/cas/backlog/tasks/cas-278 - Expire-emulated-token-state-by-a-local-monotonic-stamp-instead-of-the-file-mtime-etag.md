@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 CasObjectStorageBackend.cpp:408 etagComfortablyInThePast still used at :479 and :1004 with the mtime-derived etag. Changes: none. Links: retired by CAS-276 if Mode::Posix lands. Pointers stale: function now at :408, uses at :479 and :1004 (task :391, :462, :999).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: production 26.8 ETags fail the numeric parser even with healthy clocks, and age alone cannot prove safe token reuse.
+Size: S -> M (label updated). Estimate: 2–3 d after identity choice.
+Assessment: size S -> M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low -> high, certainty high.
+Recommendation: rewrite the task: Separate the steady-clock correction from the requirement to reclaim deleted state without reissuing an old incarnation token.
+Finding: Real 26.8 ETags never pass numeric expiry; monotonic age alone can let a recreated object reuse an old token.
+Remaining work: Use a local steady clock for the FIFO and its test seam if the queue remains. Reclaim deleted state only after replacement has a guaranteed fresh, restart-stable identity. Prefer a CAS-local identity assigned to each staged control or blob publication and preserved with that complete file, e.g. a publication ID stored in inode metadata, subject to filesystem and existing-pool compatibility qualification.
+Links: Coordinate publication identity with CAS-499 and CAS-277. CAS-276 and CAS-276.1 may retire the emulation and its map. Schedule after the local-backend direction is decided. The full identity change needs its own qualification before stabilization.
+Owner questions: 1. Should emulated pools gain a restart-stable publication identity with an explicit compatibility plan, or should deleted state remain conservative until CAS-276 replaces this backend?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-278
 ---
 <!-- COMMENTS:END -->

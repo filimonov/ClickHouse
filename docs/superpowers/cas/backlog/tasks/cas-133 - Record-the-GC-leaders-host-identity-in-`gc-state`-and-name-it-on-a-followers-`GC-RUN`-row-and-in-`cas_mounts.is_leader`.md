@@ -7,7 +7,7 @@ status: To Do
 assignee:
   - '@k-morozov'
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -22,6 +22,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies:
   - CAS-132
@@ -89,5 +95,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Formats/CasGcStateFormat.h:15-19: GcLease is still {owner, seq} with no hostname/server_uuid/pid; depends on CAS-132 per its dependencies field. Changes: impact:operability. Pointers stale: CasGcStateFormat.h:15-19 matches; StorageSystemContentAddressedMounts.cpp:52,203-210 not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–5 working days.
+Assessment: size M, estimate 3–5 working days (bucket 1w), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Design the compatible state upgrade and peer-row semantics before implementing the two SQL surfaces.
+Finding: Follower drops the final lease observation. Header 4 already exists, and a mount row needs a process-qualified match.
+Remaining work: Under decision-4, define a new state header and capability/activation order. Keep decoding v1 and current v4, test old readers' refusal and enable new writes only after relevant readers and writers are upgraded or fenced. Coordinate `Formats/CasFormat.cpp:49–75` (currently baseline history for this class), the generation-4 floor and mount/migration/rebuild callers; preserve all existing cursor fields.
+Links: CAS-132 supplies the follower outcome and can land independently first. CAS-291 consumes the mount-column semantics. Coordinate persisted activation with CAS-117 and keep the scheduler-health work in CAS-1 separate.
+Owner questions: 1. Should activation require an explicit offline pool upgrade, or a gated reader-first rolling rollout? 2. For unmatched mount rows with a known incumbent, should `is_leader` be NULL, or 0 for an observed different process?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-133
 ---
 <!-- COMMENTS:END -->

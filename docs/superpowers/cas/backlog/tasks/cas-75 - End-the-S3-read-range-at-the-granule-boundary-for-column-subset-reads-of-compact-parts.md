@@ -8,12 +8,11 @@ assignee:
   - '@ilejn'
   - '@filimonov'
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:read-path'
   - 'area:upstream'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'touches:upstream-code'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -25,6 +24,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -80,5 +86,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/Storages/MergeTree/MergeTreeReaderStream.cpp:246-270 adjustRightMark unchanged in shape (setReadUntilEnd / setReadUntilPosition(right_offset)); upstream issue 122103 is open and no upstream PR matches (two searches empty). Changes: impact:availability; upstream reference added. Links: upstream issue 122103 open; Altinity issue 2332. Pointers stale: MergeTreeReaderStream.cpp:246 and :270 are within a few lines of the current adjustRightMark; not exact. Upstream: not-found (https://github.com/ClickHouse/ClickHouse/issues/122103).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the current compact reader still budgets through the last physical column of the assigned range.
+Size: M (unchanged). Estimate: 3.5–5 days + CI.
+Assessment: size M, estimate 3.5–5 days (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: schedule: Trace the current 229-part workload and narrow the bound at the compact reader if incomplete responses still dominate.
+Finding: Compact projection still bounds through the last physical column. New pressure cuts can mask the historical reset rate.
+Remaining work: Trace data-file GET ranges, compressed mark/stripe coordinates, bytes delivered, completion/reset reason, request cuts, GET count and result checksum on the same 229-part baseline and candidate. Compare CAS and plain S3 with matched cache, projection, concurrency and connection limits. If the observed tail is the broad compact bound, add a scoped bound for the next physical span at the compact caller, before seek/prefix read.
+Links: No formal dependency. Shares connection attribution with CAS-74 and feeds CAS-104 and umbrella CAS-321. One small stabilization commit is premature before attribution and regression evidence.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-75
 ---
 <!-- COMMENTS:END -->

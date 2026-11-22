@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:upstream'
   - 'area:tooling'
   - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:review'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'risk:medium'
+  - 'estimate:1d'
 milestone: m-5
 dependencies:
   - CAS-232
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: upstream programs/disks/DisksApp.cpp has no `--query` exit-code propagation (no last_command_exit_code); the local branch has it from the cherry-pick of Altinity PR 2159 (c770be91e83). The multiple-of-256 truncation guard is already upstream (PR 82348), so the 'stable mapping' part of the carve shrinks. Changes: none. Pointers stale: DisksApp.cpp:622-623 cited; query exit path is now at :652-653. Would settle it: whether the stable-mapping scope (CAS-59 remainder) is still wanted in the carved PR. Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 1 day + review/sync.
+Assessment: size S, estimate 1 day (bucket 1d), complexity low, risk low -> medium, certainty high.
+Recommendation: needs owner decision: Decide whether to upstream strict batch status for ordinary commands before preparing a compatibility-sensitive CLI change.
+Finding: 26.8 intentionally gates only CAS, while local upstream still returns 0 for caught batch errors. The carve needs a contract decision.
+Remaining work: If approved, change only the generic CLI dispatch and return path on upstream master. Prefer 0 for a successful batch and 1 for any caught batch failure, including unknown names and argument parsing, while retaining per-command diagnostics, continuation, and the normal REPL status. Leave the startup mapping to its own contract. Port the metadata-path fix and verify exact absence before restart using the disk fixture.
+Links: CAS-232 is the carve-out parent and is tracked in parallel. CAS-59 owns the 26.6 raw-return bug and informs the mapping choice. CAS-60 can document today's 26.8 behavior before this proposal. This belongs in a standalone upstream PR.
+Owner questions: 1. Upstream strict status for all caught batch failures, or retain the CAS-only contract and retire the generic carve-out? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-61
 ---
 <!-- COMMENTS:END -->

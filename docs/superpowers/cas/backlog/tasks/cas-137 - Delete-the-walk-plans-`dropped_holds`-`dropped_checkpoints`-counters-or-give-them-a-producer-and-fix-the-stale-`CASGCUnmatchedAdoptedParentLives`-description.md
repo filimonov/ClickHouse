@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'area:observability'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-7
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: grep dropped_holds|dropped_checkpoints in cas-pr1 src: no hits (counters removed, AC #1 done). Common/ProfileEvents.cpp:986 CASGCUnmatchedAdoptedParentLives still says each occurrence 'is logged with its exact physical life id', while Gc/CasGc.cpp:316 says 'counted, not narrated' (AC #2 open). Changes: size small -> trivial (XS): one description string remains; description: Update paragraph appended. Size: XS. Pointers stale: CasGc.cpp:242-260, CasGc.h:239-240/322-339 and ProfileEvents.cpp:927 moved or removed.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: XS (unchanged). Estimate: 35–55 min + gates.
+Assessment: size XS, estimate 35–55 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Correct the event text and published reference on intent HEAD and track any release-line cleanup separately.
+Finding: Intent HEAD removed the dead fields. All three refs still promise per-life logging in the event and published reference.
+Remaining work: Change the event and reference together. Describe a parent ref-life row without an admitted match in the post-LIST catalog plan. Explain that a completed removal can leave such a row in the previous seal and that the count alone cannot distinguish retirement from unexplained disappearance. Keep the event identity, phase count and catalog admission invariant.
+Links: CAS-2 overlaps the event and reader audit. No prerequisite or unblock. The wording correction fits one stabilization commit.
+Owner questions: 1. Do maintained release lines get the wording correction only, or should the test-only fields be removed there as well?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-137
 ---
 <!-- COMMENTS:END -->

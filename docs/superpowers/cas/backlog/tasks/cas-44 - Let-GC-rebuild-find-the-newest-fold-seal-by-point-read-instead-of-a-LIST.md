@@ -4,10 +4,9 @@ title: Let GC rebuild find the newest fold seal by point read instead of a LIST
 status: To Do
 assignee: []
 created_date: '2026-07-28'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
-  - 'complexity:medium'
   - 'risk:high'
   - 'touches:on-s3-format'
   - 'confidence:contested'
@@ -15,6 +14,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Gc::newestFoldSealRef still exists (Gc/CasGc.cpp:1839, caller :4881); decision-2 trusts a cold recovery LIST after the writer is fenced and forbids hot LISTs, so whether the rebuild LIST is cold depends on CAS-144 (rebuild vs live writers). Changes: none. Links: depends in effect on CAS-144 (rebuild safety against live writers); related CAS-141/CAS-142 (rebuild entry path). Pointers stale: CasGc.cpp:1463-1590 moved; newestFoldSealRef now at :1839. Would settle it: outcome of CAS-144: if rebuild is fenced, decision-2 makes this task unnecessary (obsolete); if it runs with live writers, the task stands. Owner question: Is a GC REBUILD LIST cold (writers fenced, so decision-2 trusts it) or hot? Same question as CAS-144.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 7.5–11.5 days.
+Assessment: size M -> L, estimate 7.5–11.5 days (bucket more), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Choose a versioned recovery authority or an explicit refusal and restore path for pools with lost state and no provable seal.
+Finding: Total LIST omission can erase holds. A complete LIST can still choose an unadopted attempt.
+Remaining work: Rewrite the success condition around the last *provably adopted* seal and a positive never-sealed witness. Short-term, refuse lost-state recovery when usable adoption evidence is unavailable, and document how to restore a trusted pointer/seal pair or recreate the pool. If automatic recovery is required, put a point-readable record outside the wholesale prune prefix.
+Links: Coordinate CAS-141's corrupt-state entry, CAS-142's unique attempt allocation, CAS-144's writer interlock, CAS-386's adopted seal retention and CAS-506's offline rebuild design.
+Owner questions: 1. For absent or unusable state with no trusted adoption evidence, is operator restore/recreation an acceptable recovery contract, or must upgraded pools support a versioned automatic recovery protocol?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-44
 ---
 <!-- COMMENTS:END -->

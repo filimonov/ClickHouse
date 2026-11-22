@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:backend'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1: many conditional writes now go through op.create/op.write with explicit Retry::once() or other bounds (CasRefLedger.cpp:1319, CasRefCkpt.cpp:172); no per-site policy table found; code moved since the task's line pointers. Changes: none. Size: S. Pointers stale: CasPoolMeta.cpp:80,158, CasRefCkpt.cpp:259, CasGc.cpp:4732 and :4713 are not checked and the code has since moved (Pool/, Gc/ layout). Would settle it: the sweep itself: a list of every conditional-write site with its retry policy.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the production entry points are gated, and the review still needs a maintained policy inventory.
+Size: S (unchanged). Estimate: 3–5 h + gates.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Record the current write-policy inventory alongside the backend contract and add targeted fault coverage only where the policy needs a stronger oracle.
+Finding: Conditional PUT/DELETE require the request capability. Keep a per-family audit, including deliberate once policies.
+Remaining work: Keep the audit table alongside the backend contract, with branch-specific rows for legacy marker protocol if the delivery audit includes it. Preserve the outer-loop rules for namespace creation, checkpoint stamp, epoch seal and one-shot advisory writes. Keep the structural capability gate, failed-request propagation and protocol preconditions. No format changes or new fallback are needed.
+Links: CAS-81 owns catalog lane coverage. CAS-187 owns what settlement proves. CAS-188 and CAS-343 cover transport work below the controller. The audit and documentation fit one stabilization commit.
+Owner questions: 1. Should the maintained inventory cover generation 4 only, or include the 26.6 marker-protocol paths as a separate table?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-173
 ---
 <!-- COMMENTS:END -->

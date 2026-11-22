@@ -6,19 +6,25 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-18 11:02'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'origin:testing'
   - 'confidence:solid'
   - 'area:tooling'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'impact:operability'
   - 'needs:decision'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: bug
@@ -53,5 +59,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: programs/disks/CommandCaGcRebuild.cpp:23-52 still requires a read-only-opened disk and errors 'open the CA disk read-only'; task reports the local store then refuses the first lease write. Changes: label area:tools -> area:tooling; size unset -> medium (M): needs a protection decision (AC #1) plus change and tests; risk set to medium; impact:operability; label needs:decision; type unset -> bug: the tool cannot complete on a supported pool kind. Size: M. Owner question: Which protection keeps cas-gc-rebuild and cas-drop-member from acting as a pool member, and does the read-only requirement stay (as cas-migrate-pool dropped it)?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2–3 days incremental.
+Assessment: size M, estimate 2–3 days (bucket 2-3d), complexity medium, risk medium -> high, certainty high.
+Recommendation: merge into CAS-506: Use the exclusive rebuild work to deliver local support and verify the migrated-pool startup order, and track the CLI decommission transport fix separately if needed. (merge target: CAS-506; no status or dependency changed, the merge is for the owner)
+Finding: Local read-only blocks both CLI write paths. HEAD now accepts lease (0,0) before first GC.
+Remaining work: Reuse pre-start standalone dispatch for an explicit existing-pool admin open, keeping ordinary startup, probe and own member claim out of both CLI runs. Require a writable transport, retain the native bounded control-plane profile and validate the existing floor and identity. Rebuild should use CAS-506's exclusive admission before taking GC authority, carrying readable holds under exact-token adoption and refusing unproven authority.
+Links: CAS-506 owns exclusive rebuild and the history case. CAS-499 overlaps local backend hardening without supplying multi-process authority. CAS-410 overlaps migration CLI admission and docs.
+Owner questions: 1. Should `cas-drop-member` gain exclusive local CLI support with this work, or document a native-only CLI and keep local decommission on the in-process SQL path?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-498
 ---
 <!-- COMMENTS:END -->

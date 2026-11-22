@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:fsck'
   - 'area:observability'
@@ -19,6 +19,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: no meta_without_body anywhere under cas-pr1 src, docs or programs; counter removed in f18db8f4008 (blob intents / legacy markers); task notes say closed by CAS-360. Changes: none. Pointers stale: all cited line numbers and both counters are gone. Would settle it: AC #2 (test that fails if a counted field is not rendered): kFsckFields table at CasFsck.cpp:1843 exists but no gtest referencing it was found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: generation 4 removed both counters, but both marker-protocol delivery refs still count them without rendering them.
+Size: S (unchanged). Estimate: 5–8 h for legacy render.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Close the generation-4 scope and ask whether to retain diagnostics for the two marker-protocol release lines.
+Finding: Generation 4 removed both counters. Both marker-protocol release refs still count them without rendering them.
+Remaining work: Generation 4 needs no change for this task. If keeping the legacy signal, use the existing mismatch scans in `CasFsck.cpp` to build keyed advisory detail rows and publish both totals through `formatFsckSummary` and `InterpreterSystemQuery.cpp`. Extend the existing two mismatch gtests with exact summary values and keyed detail assertions. Update `05020_cas_fsck` SQL shape coverage, and exercise nonzero row values in the SQL fixture if available.
+Links: CAS-360 fixed the marker-adoption race and marker-delete round bound on the old protocol. It did not remove or render these counters there. Generation-4 removal is in `f18db8f4008`. No task prerequisite or unblocker identified.
+Owner questions: 1. On the marker-protocol release refs, should operators get both advisory counts and keyed CLI detail, or should the counters and their documented promise be retired?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-10
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: 'Close the review follow-ups of the hot-key write lane, phase A'
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 dependencies: []
 references:
   - >-
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: umbrella: children CAS-70.1 to 70.6 all exist and are To Do (grep of parent_task_id over tasks/ and completed/). Changes: none. Links: children CAS-70.1 .. CAS-70.6.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–5 working days.
+Assessment: size M, estimate 4–5 working days (bucket 1w), complexity medium, risk low, certainty high.
+Recommendation: schedule: Record the existing ASan evidence, land the catalog pause counters, and resolve the remaining children individually.
+Finding: Archived ASan passed the death test and all 15 lane tests. Phase B still lacks a matched run and per-submission p90.
+Remaining work: Close CAS-70.1 after adding the archive to the phase-A plan. In CAS-70.2, force clean and settled faults in `gtest_cas_ref_catalog.cpp`, check exact counter deltas and include the single-attempt control. Then qualify CAS-70.3 with per-submission queue/hold and write timing, abandoned-ticket outcomes, exact catalog-key wire counts, and matched 10-minute parallel CAS S3 runs.
+Links: CAS-70.1 through CAS-70.6 are the formal children. CAS-70.2 precedes CAS-70.3, which gates CAS-71, CAS-71.2 and CAS-71.3. CAS-81 and CAS-82 were recovered and filed separately. CAS-71.4 and CAS-321.3 share the GC off-lane boundary.
+Owner questions: 1. Is the matched stateless measurement needed for a phase-B decision in this release, or should phase B remain deferred and the experiment be scheduled with it?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-70
 ---
 <!-- COMMENTS:END -->

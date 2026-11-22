@@ -4,10 +4,9 @@ title: Move `eraseView` inside the `try` of the `noexcept` ref-drop helpers
 status: To Do
 assignee: []
 created_date: '2026-08-24'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:read-path'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
@@ -15,6 +14,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Parts/PartFolderAccess.cpp:782-801 dropRefBestEffort is noexcept and still calls eraseView (:800) after its try; dropRefIfMatches (:803) now delegates to dropRefExact which runs eraseView in SCOPE_EXIT_MEMORY_SAFE (:832). Changes: description: Update paragraph appended. Pointers stale: line numbers moved; dropRefIfMatches no longer has the problem.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the remaining bare invalidation on 26.8 is in a test-only helper; the live rollback has a separate diagnostic allocation risk and 26.6 still has the original bug.
+Size: XS -> S (label updated). Estimate: 3–5 h + optional backport.
+Assessment: size XS -> S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Retire the unused unconditional helper and focus the production regression on the precise rollback contract and any supported 26.6 backport.
+Finding: Bare erase is test-only on 26.8. Live rollback diagnostics can still allocate, and 26.6 retains both bare erases.
+Remaining work: Remove the unused unconditional method and its two test calls, moving the outage/counter coverage to `dropRefIfMatches` with an exact binding. Exercise a retained view, confirmed removal and append refusal, checking invalidation on both exits, preservation of the original transaction exception, and accurate failure accounting.
+Links: CAS-408 already delivered the conditional consolidation on 26.8. CAS-113 shares `eraseView` but owns durable publish outcome recording. No blocking prerequisite or downstream dependency found.
+Owner questions: 1. Include a focused 26.6 conditional rollback backport, or close the rewritten task after 26.8 cleanup?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-180
 ---
 <!-- COMMENTS:END -->

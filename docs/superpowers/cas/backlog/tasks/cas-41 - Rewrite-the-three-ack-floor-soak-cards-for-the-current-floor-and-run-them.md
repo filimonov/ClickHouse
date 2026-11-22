@@ -4,7 +4,7 @@ title: Rewrite the three ack-floor soak cards for the current floor and run them
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:soak'
   - 'area:testing'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-0
 dependencies: []
 references:
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: no card under utils/ca-soak/scenarios/cards asserts fence_out/FenceOut (grep empty); cards list stops at s48 with no ack-floor card; task notes say RUN_HISTORY has no entry. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: S47 already asserts a kill fence-out, the stopped-writer oracle is obsolete, and the whole-round cost bound is false on HEAD.
+Size: M (unchanged). Estimate: 2.5–4 days.
+Assessment: size M, estimate 2.5–4 days (bucket 1w), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Qualify suspended and killed writer incarnations with explicit fence and recovery oracles, and put the quiet-round cost baseline under CAS-77.
+Finding: S47 already checks fencing after a kill. Pause needs an old-epoch oracle, and quiet GC still scans the ref prefix.
+Remaining work: Write two focused cards using the S13 workload/settling helpers and S47's victim observation. For pause, capture exact mount identity, pin an in-flight write, observe the unchanged token across GC ticks, require no premature fence and then one target-specific `gc_fence_out` plus the exact fenced mount body. Resume the process and prove the parked old-epoch write cannot publish; once a fresh epoch is live, require a new insert to succeed.
+Links: S13 and CAS-213/S47 supply helpers. CAS-77 can own the cost baseline; CAS-29.1 controls any future sublinear ref discovery claim. Safety cards have no product prerequisite and can land independently.
+Owner questions: 1. Should release sign-off cover the 26.8 intent lane only, or require a separate marker-path run on maintained 26.6?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-41
 ---
 <!-- COMMENTS:END -->

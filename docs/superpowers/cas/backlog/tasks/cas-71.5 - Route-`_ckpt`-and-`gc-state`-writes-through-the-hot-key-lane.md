@@ -4,11 +4,10 @@ title: Route `_ckpt` and `gc/state` writes through the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'touches:protocol'
   - 'confidence:plausible'
   - 'needs:decision'
@@ -16,6 +15,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-176
 references:
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: publishCkptContribution no longer exists under ContentAddressed/ (grep empty), so the _ckpt half and AC#1 have no subject (task note 2026-11-17, PR 2831); the gc/state half remains: Gc/CasGc.cpp:783 acquireOrRenewLease still used and the gc/state write still goes through readModifyWrite. Changes: description: Update paragraph appended. Pointers stale: CasRefCkpt.cpp:259 publishCkpt and CasGc.cpp:4741 moved; publishCkptContribution removed.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: M (unchanged). Estimate: 1–2 days measurement.
+Assessment: size M, estimate 1–2 days (bucket 2-3d), complexity medium, risk medium -> low, certainty high.
+Recommendation: rewrite the task: Measure contention on the GC lease key and keep the current request path unless the measurement shows that local serialization would help.
+Finding: Routine GC is already locally serialized. Cached revalidation can arm and consume a steal observation in one tick.
+Remaining work: Replace the old checkpoint criteria with a measurement and a decision for lease acquisition. Record per-key physical GETs, writes, 412s, 429s/`SlowDown`, lease phase time and completed rounds on representative same-Pool and cross-member contention. Separate acquisition from fold commits and heartbeat traffic.
+Links: Parent CAS-71 and its CAS-70.3 evidence gate; the catalog benchmark alone cannot qualify this key. Remove the historical CAS-176 dependency for the lease-only rewrite since CAS-487 has removed the per-append checkpoint.
+Owner questions: 1. Should a release-line checkpoint study remain open for 26.6 under CAS-167, or is the decision scoped to 26.8? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71.5
 ---
 <!-- COMMENTS:END -->

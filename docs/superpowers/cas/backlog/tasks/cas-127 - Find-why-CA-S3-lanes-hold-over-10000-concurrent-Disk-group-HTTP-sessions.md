@@ -4,12 +4,10 @@ title: 'Find why CA-S3 lanes hold over 10,000 concurrent Disk-group HTTP session
 status: To Do
 assignee: []
 created_date: '2026-07-27'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:backend'
   - 'area:ci'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
   - 'origin:review'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - src/Common/HTTPConnectionPool.cpp
@@ -80,5 +86,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: task note 2026-11-13: RCA (tmp/prbundle/wave1/ci2/sanitizer-rca.md) attributes the warnings to one system.metric_log merge holding 8000-9000 sessions for 93 s, independent of workers or CAS disks; question 'why' is answered, no fix or decision recorded. Changes: impact:availability; type research -> enhancement: cause is known; remaining work is reducing session pressure or handling the warning; priority low -> medium: largest single cause of stateless FAILs on the cas-s3 lanes per notes of 2026-11-11 and 2026-11-13; description: Update paragraph appended. Links: related: connection churn tasks (CAS-74, CAS-283). Would settle it: whether the metric_log-merge session holding is CAS-specific (plain-S3 lane comparison, AC1) and which fix or limit change is chosen.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S -> M (label updated). Estimate: 12–18 h + CI.
+Assessment: size S -> M, estimate 12–18 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Return completed whole-object S3 responses promptly and qualify the change on matched cacheless disks and the affected CI lane.
+Finding: Single-fill S3 reads still lease sessions at EOF. Post-backport MSan reached 11,313; the matched plain-S3 peak is open.
+Remaining work: In `ReadBufferFromS3::nextImpl`, release a completed unbounded response after the final fill. Confirm the response's own trustworthy framing (including an offset GET), so a stale caller-supplied size alone cannot turn a longer response into EOF. Preserve explicit range, cut, seek and ETag behavior. `src/IO/S3/ReadBufferFromGetObjectResult.cpp:39–54` detaches the stream and resets the result while the buffer object retains its memory.
+Links: CAS-450 depends on the lane resolution. CAS-432 overlaps CI qualification. CAS-74 and CAS-283 concern keep-alive churn and need separate conclusions.
+Owner questions: 1. Which receiving lines should get the generic fix after qualification: 26.8 and upstream, or also 26.6?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-127
 ---
 <!-- COMMENTS:END -->

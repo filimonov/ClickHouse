@@ -4,10 +4,9 @@ title: Attribute local scratch growth on an idle CAS node
 status: To Do
 assignee: []
 created_date: '2026-07-18'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:speculative'
   - 'needs:repro'
@@ -15,6 +14,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -63,5 +69,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: scratchPath() is still used only by the writers (ContentAddressedTransaction.cpp:1132,1183-1185); no sweep or attribution exists; task text records no attribution result. Changes: none. Links: mount-time sweep part lives in CAS-125 (same acceptance criterion); related CAS-264 (S3 staging debris). Pointers stale: R/ContentAddressedTransaction.cpp:956,:1008-1010 now ~:1132,:1183-1185. Would settle it: a measurement on an idle node showing whether the growth is in-flight system-log spills or files outliving their write.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the cited series measured generic local table and temporary files, with no CAS scratch in the sample.
+Size: S -> M (label updated). Estimate: 6–9 h + stand time.
+Assessment: size S -> M, estimate 6–9 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Recover or reproduce the local disk growth using separate directory and file-lifetime measurements before treating it as CAS staging growth.
+Finding: The July metric counted only tmp and store. The current sum still mixes CAS scratch with generic local bytes.
+Remaining work: Replace the attribution probe with separate per-node readings for effective CAS scratch paths, `store` and `tmp`, keeping names/inodes, apparent/allocated bytes, and typed missing-path or permission outcomes. Capture before, during and after a fresh idle window, with measured log-table disk placement and bounded log-part events, and resolve growth to identified files.
+Links: CAS-96/97 can share bounded capture and a cold idle stand. CAS-125 owns local cleanup and admission, CAS-102 owns sizing docs, and CAS-264 is the remote staging counterpart.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-101
 ---
 <!-- COMMENTS:END -->

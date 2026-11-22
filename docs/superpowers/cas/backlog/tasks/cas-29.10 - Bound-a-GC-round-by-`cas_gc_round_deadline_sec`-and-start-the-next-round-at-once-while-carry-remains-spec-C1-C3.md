@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:large'
-  - 'risk:medium'
   - 'touches:settings'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 milestone: m-1
 dependencies:
   - CAS-29.2
@@ -93,5 +99,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep cas_gc_round_deadline_sec over cas-pr1/src (done for CAS-29): no hits; deadline not implemented; task note says the intake still uses fixed kRefIntakeBudgetMs. Changes: none. Links: overlaps CAS-29.11 (C2); depends on CAS-29.4 which looks obsolete (see its grooming). Pointers stale: CasGc.cpp / ContentAddressedSettings.cpp:65-69 pointers not re-checked; C1 'never cut the intake' conflicts with the CAS-487 intake time slice (task note).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the deadline is still needed, but the mandatory intake and retirement work contract predates the current implementation.
+Size: L (unchanged). Estimate: 6.5–8.5 days.
+Assessment: size L, estimate 6.5–8.5 days (bucket 2w), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Specify a cooperative deadline for optional work and a measurable overrun budget before changing scheduler cadence.
+Finding: A shared deadline is still needed. Current intake can cut safely, and adopted retirement work can overrun the slice.
+Remaining work: Thread a monotonic optional-work budget from `Gc::runRegularRound` through `GcRoundWorkBudget` and the phase metrics. Keep the current first intake window and fail-closed proof for cut tails. Stop new intent creates and pending body admissions at bounded merge windows, preserving safe touched/spare processing and fair hash rotation.
+Links: Parent CAS-29. CAS-29.2 and CAS-29.9 supply the current batch/page boundaries. Drop obsolete CAS-29.4 as a blocker. CAS-29.6 can precede CAS-29.1 and should land before claiming end-to-end scaling.
+Owner questions: 1. Should acceptance use an optional-work deadline plus measured mandatory and in-flight overshoot, or a hard round SLO that requires a separate redesign of mandatory work? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.10
 ---
 <!-- COMMENTS:END -->

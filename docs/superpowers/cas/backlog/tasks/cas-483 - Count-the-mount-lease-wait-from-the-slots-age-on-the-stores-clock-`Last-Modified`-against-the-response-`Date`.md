@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 16:28'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:lease'
   - 'origin:owner'
@@ -14,6 +14,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 dependencies: []
 priority: medium
 type: design
@@ -47,5 +55,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/*.cpp and Backend/CasProbe.cpp: no use of Last-Modified or the response Date in the mount observation (grep empty), so the wait is still counted from the first sighting of the token. Changes: type unset -> design: the task says it needs its own short spec and the mount observation model first. Links: related CAS-482 (restart seconds after a kill, not covered here). Pointers stale: description assumes a 120 s lease (default now 40 s, feb86da1f4a).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 4–7 d for one provider.
+Assessment: size M, estimate 4–7 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Specify which stores can supply a defensible lower bound on age before crediting the time toward a mount reclaim.
+Finding: The first-sighting wait remains. Safe age credit requires qualified store clocks and same-GET metadata through CAS.
+Remaining work: Specify a provider-qualified bound on clock offset across nodes, forward clock steps, timestamp quantization and relative clock rate. A response from one GET can still combine times produced by different nodes. Prove that object modification time cannot precede the renewal attempt that produced the returned token beyond the chosen bound.
+Links: CAS-482 covers fresh hard restart and its local witness is shelved. CAS-480 covers test-side restart budgets. No hard backlog dependency or downstream blocker found. Gather provider evidence before any implementation.
+Owner questions: 1. Should the first release enable age credit only for explicitly qualified native endpoints, expose an opt-in with a deployment clock contract, or defer until a provider guarantee is available?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-483
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: 'Wire an emitter for `CasEventType::GcAnomaly` or remove it'
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-7
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 grep GcAnomaly in src: only CasEvent.h:30 and CasEvent.cpp:49, no emitter. Changes: impact:operability; label quick-win. Pointers stale: CasEvent.h:29 is :30, CasEvent.cpp:46 is :49.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS (unchanged). Estimate: 25–40 min + gates.
+Assessment: size XS, estimate 25–40 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Remove the unused event name and its stale comment in one small commit.
+Finding: Both release refs and HEAD have only the unused enum and mapping. Round counts and hold details use other events.
+Remaining work: Delete the member and its attached comment in `CasEvent.h` and the corresponding switch arm in `CasEvent.cpp`; that fulfills the removal arm of AC1. Verify the spelling is absent from tracked sources and that surviving string mappings remain identical. Use the existing CAS gtest and ASan gates, including the clamp coverage in `src/Disks/tests/gtest_cas_gc_rebuild.cpp:669–706`. Removal needs no new test fixture.
+Links: No hard dependencies or unblocks. CAS-8 shares the event payload header, so land separately or coordinate adjacent edits.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-6
 ---
 <!-- COMMENTS:END -->

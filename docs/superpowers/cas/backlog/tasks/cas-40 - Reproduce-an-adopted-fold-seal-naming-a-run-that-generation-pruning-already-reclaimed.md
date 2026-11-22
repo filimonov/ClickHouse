@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-25'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:plausible'
   - 'needs:repro'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Gc/CasGc.cpp:1330-1345: referenced_generations built from fold_seal.blob_target_runs and parent_seal_runs, then pruneSupersededGenerations; no two-leader handover test for adopted-seal-vs-prune found by name. Changes: none. Links: related CAS-386 (sharper all-carry case, same rule: adopted generation always referenced). Pointers stale: CasGc.cpp:966-980 moved to :1330-1345. Would settle it: a gtest driving two leaders across a lease handover (AC #1); not searched for under another name.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the historical silent-shard behavior changed, and the reproduced-by-inspection seal-prefix defect needs a different fix from a missing carried run.
+Size: M (unchanged). Estimate: 1.5–2.5 days.
+Assessment: size M, estimate 1.5–2.5 days (bucket 2-3d), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Make the two-leader carried-run check a bounded regression and track the confirmed keep-one seal-prefix defect under CAS-386.
+Finding: Regular carry pins parent runs. Keep-one can still prune the adopted seal itself, and a simple pin can strand its prefix.
+Remaining work: Combine the fixtures from `src/Disks/tests/gtest_cas_gc_round.cpp:1772–1825` (exact carried key through pruning) and `gtest_cas_gc_intents.cpp:4537–4559` (real two-leader handover). Interleave before the losing prune and before its final CAS. At each store cut decode the currently durable pointer, exact-read its seal and all named keys, and make a later delta consume the carried run.
+Links: Related CAS-386 for the distinct seal-prefix case and shared fixtures, CAS-372 for stale-reader errors, CAS-34 for behind-cursor inventory. Bundle the keep-one fix and its regression in a stabilization PR if the targeted coverage passes.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-40
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-20 22:22'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - ci
   - tests
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: enhancement
@@ -59,5 +65,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 tests/config/config.d/cas_s3_storage_policy_for_merge_tree_by_default.xml:95 still has <storage_policy>cas_s3</storage_policy> (bare, not cas_s3_cache). Changes: area set to ci; size unset -> small (S): one config line plus a lane parameter and a before/after duration measurement; risk set to low; confidence set to plausible; impact:operability; type unset -> enhancement: CI covers the recommended configuration; priority unset -> medium: no priority set; stateless suite does not exercise what the docs recommend. Size: S. Links: Not inside PR 2917 (per task).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h + CI.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Flip the default in a separate CI change after PR 2917 and retain one unsharded bare CAS-S3 lane with its existing test selection.
+Finding: All 14 intent jobs default bare. Keep one full bare lane. The single-fill session peak survived the backport.
+Remaining work: Set the common XML default to `cas_s3_cache` and install a later-sorting bare-policy override only with a new installer option. Add that as an install-only job option in `functional_tests.py`, retaining normal `cas s3 storage` setup and runner flags. Use the selected AMD binary job's `Job.ParamSet.command` override to pass the extra option while preserving the job name (`ci/praktika/job.py:26–32,135–162`, `ci/defs/job_configs.py:121–147`).
+Links: No declared dependency. Wait for PR 2917 to land per task. Coordinate the comparison matrix with CAS-223 and keep CAS-322's stress restart concerns separate.
+Owner questions: 1. Should AMD release be the single unsharded bare control as proposed, or should ARM release provide it to keep cached coverage on the primary AMD binary?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-510
 ---
 <!-- COMMENTS:END -->

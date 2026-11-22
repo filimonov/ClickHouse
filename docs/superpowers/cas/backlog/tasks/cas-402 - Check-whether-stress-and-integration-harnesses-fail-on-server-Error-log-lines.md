@@ -1,21 +1,27 @@
 ---
 id: CAS-402
 title: Check whether stress and integration harnesses fail on server Error log lines
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-15 11:41'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:testing'
   - 'area:observability'
   - 'needs:repro'
-  - 'complexity:small'
   - 'risk:low'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:unclear'
   - 'groom-20261121:certainty-low'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:done'
+  - 'deep-20261122:close-done'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 priority: low
 type: research
@@ -51,4 +57,23 @@ created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: unclear (low). Evidence: grep for '<Error>' in ci/, tests/clickhouse-test, tests/docker_scripts and integration helpers finds only the S3 mocks and one logical-error branch in tests/integration/helpers/cluster.py:4642; no generic fail-on-Error rule located. Changes: type unset -> research: the task is an investigation with a recorded finding as its outcome. Would settle it: how the stress job and the integration cluster teardown classify server Error-level log lines (read the stress log checker and cluster.py:4642 context).
 ---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: unclear -> done (high), CHANGED: the runner paths establish which log lines can fail each lane, and this section records the classification.
+Size: S -> XS (label updated). Estimate: 15–30 min closure.
+Assessment: size S -> XS, estimate 15–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as done: Record the classifications and link CAS-168 as the existing follow-up for retryable S3 status logs that can reach a strict checker. (status set to Done)
+Finding: Regular stress and integration use targeted checks. Upgrade fails unfiltered post-restart Error lines.
+Remaining work: AC1 is met by the regular stress and integration classifications plus the stricter upgrade-check caveat and linked follow-up. In CAS-168, use its existing single-attempt versus ordinary-client log-level gtest and retain the genuine-error control. No runner changes or new tests for this research task. Preserve retry outcomes, logical-error and sanitizer checks, and avoid a broad Error exclusion.
+Links: CAS-354 is the earlier conditional PUT 404 fix. CAS-168 owns retryable status logs (`src/IO/S3/PocoHTTPClient.cpp:741`) and is the stabilization candidate. CAS-402 has no implementation commit to bundle.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-402
+---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by deep grooming 2026-11-22: Record the classifications and link CAS-168 as the existing follow-up for retryable S3 status logs that can reach a strict checker. Regular stress and integration use targeted checks. Upgrade fails unfiltered post-restart Error lines.
+<!-- SECTION:FINAL_SUMMARY:END -->

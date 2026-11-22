@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:write-path'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - 'impact:cost'
@@ -19,6 +17,14 @@ labels:
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Cas::sweepOwnMountStaging has one call site, ContentAddressedMetadataStorage.cpp:926 (mount start); defined at Pool/CasServerRoot.cpp:2274. Changes: impact:cost. Pointers stale: CasServerRoot.cpp:1804 is now :2274; ContentAddressedMetadataStorage.cpp:893 is now :926; CA/ prefix means ContentAddressed/..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the epoch filter covers predecessor debris, while the same-epoch leak that motivated the task needs explicit ownership evidence.
+Size: S -> M (label updated). Estimate: 2–3 days + gates.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Define periodic predecessor cleanup and inventory first, and scope any same-epoch reclamation to an explicit terminal handoff.
+Finding: Epoch cuts protect writers and reclaim predecessors. Lost deletes in the live epoch need terminal ownership proof.
+Remaining work: Give writable S3-staging mounts a bounded periodic maintenance path independent of pool GC leadership (`ContentAddressedMetadataStorage.cpp:932–949` starts that scheduler only when GC is enabled). Own and join it with the mount lifecycle, outside mandatory renewal and remount locks.
+Links: CAS-369 supplies the shipped epoch layout and abort cleanup. CAS-369.1 covers incomplete multipart uploads separately. CAS-433 concerns complete retired-pool erasure and cannot establish live-epoch transaction ownership.
+Owner questions: 1. Is periodic predecessor cleanup plus inventory sufficient, or must the first delivery recover lost deletes within the same live epoch? Recommend predecessor cleanup and inventory first. 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-264
 ---
 <!-- COMMENTS:END -->

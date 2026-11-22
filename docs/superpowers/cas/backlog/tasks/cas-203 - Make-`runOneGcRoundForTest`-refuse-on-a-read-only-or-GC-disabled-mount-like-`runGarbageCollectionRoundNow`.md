@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:testing'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-4
 dependencies: []
 references:
@@ -64,5 +70,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 ContentAddressedMetadataStorage.cpp:367-440: runOneGcRoundForTest has no checkNotReadOnly or gc_enabled check (only checkOpAdmitted Admin); runGarbageCollectionRoundNow has both at :623-626. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 2–3 h + gates.
+Assessment: size XS -> S, estimate 2–3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Route the gtest seam through the production gates and pin both refusal codes.
+Finding: Both release refs and HEAD bypass two gates in the test helper. Delegate to manual GC and assert each early refusal.
+Remaining work: Have the void test helper discard the return from `runGarbageCollectionRoundNow` and correct its header comment and the production error-code comment. Preserve the pre-lock hook, second admission under the scheduler mutex, stable scheduler, and existing manual lease policy.
+Links: No prerequisites or unblockers. CAS-1.2 concerns exposing scheduler intent, CAS-54 concerns stopping in-flight rounds, and CAS-55 concerns FSCK cancellation. Those changes are independent. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-203
 ---
 <!-- COMMENTS:END -->

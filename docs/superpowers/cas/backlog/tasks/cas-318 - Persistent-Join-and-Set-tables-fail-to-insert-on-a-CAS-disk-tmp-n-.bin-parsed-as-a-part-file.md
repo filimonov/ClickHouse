@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 22:02'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:read-path'
   - 'area:write-path'
@@ -19,6 +19,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 ordinal: 397000
@@ -52,5 +58,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Parts/PartPathParser.cpp:187-198 takes the first component after the table uuid as the part component unless isReservedTableSubdir (PartPathParser.h:77: only deduplication_logs and partition exports), so tmp/<n>.bin is still a part component; no Join/Set CAS test found. Changes: none. Pointers stale: PartPathParser.cpp:188-197 is now :187-198. Would settle it: a run of INSERT into a persistent Join/Set on the current branch (not run: no builds allowed).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2–3 days.
+Assessment: size M, estimate 2–3 days (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: do now: Fix both the temporary-file route and the restore guard that would still lose persistence after a clean insert.
+Finding: Fixing tmp routing alone still loses restart data because restore returns when the empty staging directory is absent.
+Remaining work: Reserve the exact table-root `tmp` component for verbatim staging. Keep the true table identity and full tail consistent in file and directory operations, with explicit coverage of the non-Atomic `data/<db>/<table>` boundary if supported. Prefer this narrow rule over applying `looksLikePartDir` to every Atomic path.
+Links: No blocking task found. CAS-95.2 and the closed table-files-as-refs study share the namespace-file path and mention CAS-318. The parser and restore fix can ship independently of either proposal.
+Owner questions: 1. Should the supported regression matrix cover Atomic only, or also include Ordinary database paths for these engines?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-318
 ---
 <!-- COMMENTS:END -->

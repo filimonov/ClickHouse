@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:tooling'
   - 'area:upstream'
-  - 'complexity:trivial'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:review'
@@ -20,6 +18,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:medium'
+  - 'estimate:1d'
 milestone: m-5
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: programs/disks/DisksApp.cpp:720,731 return `static_cast<UInt8>(code) ? code : 1`, so a code that is a multiple of 256 no longer exits 0 (AC #1); the same lines exist upstream (blame: merged PR 82348). Codes above 255 still reach the OS truncated, and AC #2 (documented, tested exit-code set) has no sign of work. Changes: upstream reference added; description: Update paragraph appended. Would settle it: whether a test of the exit code exists (grep tests/ for clickhouse-disks exit codes). Upstream: fixed-master (https://github.com/ClickHouse/ClickHouse/pull/82348); already here.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: XS -> S (label updated). Estimate: 4–7 h.
+Assessment: size XS -> S, estimate 4–7 h (bucket 1d), complexity low, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Scope the real zero-on-error bug to 26.6 batch returns and record any change to 26.8 startup statuses or ordinary-command semantics as a separate contract decision.
+Finding: 26.8 CAS batches already return and test 0/1. The 26.6 raw batch return bypasses the guard and can alias failure to 0.
+Remaining work: On 26.6 preserve the currently supported command scope, continuation, latch and full stderr diagnostics. Keep existing statuses for in-range failures and map out-of-range failures to 1 at the batch return; avoid a 26.8 CAS-only backport that silently changes ordinary error behavior. Add a focused mapping test for 0, in-range, 256, 257, 512 and 768, plus a subprocess negative batch followed by a successful command and a clean control.
+Links: No prerequisite for the 26.6 fix. CAS-60 can document today's 26.8 contract independently and needs to list six verbs. CAS-61/CAS-232 own any upstream change to ordinary-command behavior.
+Owner questions: 1. Keep the 26.8 CAS-only batch contract, or pursue strict status for ordinary and unknown commands via CAS-61? 2. Preserve the current startup-code convention on both lines, or normalize escaping out-of-range codes to 1 in this tool?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-59
 ---
 <!-- COMMENTS:END -->

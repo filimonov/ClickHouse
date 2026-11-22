@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-05 09:45'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:mounts'
   - 'area:gc'
@@ -19,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:2w'
 milestone: m-8
 dependencies:
   - CAS-149
@@ -72,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: no cas-drop-pool tool or SYSTEM CAS DROP POOL verb in src (ASTSystemQuery.h lists only DROP_POOL_MEMBER); only docs/en/operations/system-tables/cas_mounts.md matched the grep. Changes: risk set to high; confidence set to solid. Links: Depends on CAS-149; related CAS-296.1, CAS-156/157/158. Owner question: Is the final pool delete a new verb (clickhouse-disks cas-drop-pool / SYSTEM CAS DROP POOL) or a documented operator procedure over existing tooling?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> L (label updated). Estimate: 4–6 d for offline procedure and verifier.
+Assessment: size L, estimate 4–6 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Specify an externally enforced offline procedure, with an offline verifier if refusal must be machine-enforced.
+Finding: Verified member retirement still permits rejoin. Safe pool erasure requires exclusion across starts and already-sent writes.
+Remaining work: Write a spec for irreversible teardown. First disable reconciliation/restarts and end all server and admin processes, including paused ones. Revoke or otherwise fence all data-plane writers and tools at the storage boundary and establish what the provider guarantees about already accepted writes before proceeding.
+Links: CAS-149/CAS-296.1 help per-node shutdown if live servers remain up on other disks. Full process shutdown lets the external procedure proceed independently, subject to owner agreement on the declared dependency.
+Owner questions: 1. Should AC2 require an offline ClickHouse verifier with a documented provider erase, or one CLI that performs both? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-433
 ---
 <!-- COMMENTS:END -->

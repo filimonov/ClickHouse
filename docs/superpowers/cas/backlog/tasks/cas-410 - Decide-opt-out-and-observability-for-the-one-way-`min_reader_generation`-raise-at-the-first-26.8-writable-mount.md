@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-22 07:59'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:mounts'
   - 'area:formats'
   - 'area:observability'
-  - 'complexity:small'
   - 'risk:medium'
   - 'confidence:solid'
   - 'needs:decision'
@@ -21,6 +20,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies:
   - CAS-346
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: StorageSystemContentAddressedMounts.cpp has no min_reader_generation column; Pool/CasPool.cpp:713 logs the raise as the only trace; cas_ref_move_enabled no longer exists in code. Changes: impact:operability. Owner question: Raise the floor at mount (as now) or lazily at the first Move, and is the signal a system.cas_mounts column, a cas_log event, or both?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the base raises to 3 on writable mount; intent HEAD accepts only floor 4 and moves the irreversible transitions into the offline tool.
+Size: S -> M (label updated). Estimate: 2–3 d.
+Assessment: size S -> M, estimate 2–3 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Keep pool-floor visibility and migration audit as the remaining product work, with an explicit release-line decision for the generation-3 mount warning.
+Finding: The 26.8 base raises to 3 on mount. Intent HEAD only opens floor 4 and the offline CLI owns both irreversible transitions.
+Remaining work: AC1: record the shipped per-line decisions in the task and remove the lazy-`Move`/read-only switch debate from the intent scope. AC3: intent `docs/en/antalya/cas/configuration.md:369` already documents offline activation, but its last-write wording for 26.6.x conflicts with the earlier M6 cutoff in `operations/migration.md:313–330`; align them and reference the decision-4 migration amendment proposed by the November 17 spec §9.1.
+Links: CAS-346 delivered generation-2 `Move`. CAS-411 owns historical compatibility test changes. CAS-117 owns any future mixed-version activation contract. The documentation correction can be one stabilization commit.
+Owner questions: 1. Should migration audit be retained as structured CLI output, or must it be queryable through a separately designed durable handoff into `system.cas_log`? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-410
 ---
 <!-- COMMENTS:END -->

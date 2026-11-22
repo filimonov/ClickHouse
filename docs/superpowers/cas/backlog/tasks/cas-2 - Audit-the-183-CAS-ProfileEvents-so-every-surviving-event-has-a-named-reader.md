@@ -4,11 +4,10 @@ title: Audit the 183 CAS ProfileEvents so every surviving event has a named read
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'complexity:large'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - 'origin:otel-demo-audit'
@@ -16,6 +15,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-7
 dependencies: []
 references:
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Common/ProfileEvents.cpp now has 207 `M(CAS*` entries (task says 183); the 11 CASServer* events remain; child CAS-2.1 open; no event table recorded. Changes: none. Links: Child CAS-2.1; related CASRelinkConfirmRefused 7 to 4 merge. Pointers stale: event count 183 is now 207 on this branch.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the inventory and per-family dispositions are still open.
+Size: L (unchanged). Estimate: 5–7 days.
+Assessment: size L, estimate 5–7 days (bucket 2w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Inventory the current release lines and ship approved changes by event family with their readers.
+Finding: HEAD has 207 events. The documented blob contention denominator has no producer. Use answered overwrite and conflict deltas.
+Remaining work: Build a per-ref inventory from `ProfileEvents.cpp` with producer, exact counting semantics, documented reader and action, retained test consumers, and keep/merge/drop disposition. Land one change per family and update C++ assertions, integration and stateless SQL, generated event docs and dashboard source/JSON with each.
+Links: CAS-2.1 and CAS-2.2 are acceptance dependencies.
+Owner questions: 1. Should deletions target 26.8 and forward only, or must 26.6 also change? 2. For names already used outside this tree, retain them through an announced migration window or remove them in the next agreed schema cut?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-2
 ---
 <!-- COMMENTS:END -->

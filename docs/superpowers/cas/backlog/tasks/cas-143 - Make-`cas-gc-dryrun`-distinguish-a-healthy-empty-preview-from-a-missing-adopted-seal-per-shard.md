@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:tooling'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGc.cpp:5305-5325 previewDeletes still comment-documents 'Absent seal => no candidates' and returns an empty preview when readFoldSeal finds none; the CLI (programs/disks/CommandCaGcDryRun.cpp:47-54) prints refused_shards but has no healthy / no-baseline / seal-missing status. Changes: none. Links: same function as CAS-12. Pointers stale: CasGc.cpp:4613-4627 moved to ~:5305-5325; a refused_shards field now exists (CasGc.h:496) for run-read refusals only, which narrows the gap but does not cover a missing seal.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Add an explicit read-only snapshot verdict and per-shard counts so a damaged snapshot cannot look like successful convergence.
+Finding: Missing seal looks empty. Confirm absence against gc/state before reporting it, and count only emitted rows per readable shard.
+Remaining work: Add a typed snapshot result to `DeletePreview` for healthy, no baseline, missing adopted seal and unread. Classify absent state and generation zero as no baseline. For a positive generation, retain the exact seal key and generation/attempt on absence. Route absence through the existing state-token confirmation and bounded retry before reporting corruption. Keep per-shard refusal distinct from a pool-wide missing seal.
+Links: No prerequisite. CAS-12 shares the result and CLI formatting. CAS-324 overlaps the convergence consumer and its handling of incomplete previews. Suitable as one stabilization commit if the read-only behavior and output compatibility are covered.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-143
 ---
 <!-- COMMENTS:END -->

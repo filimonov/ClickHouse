@@ -6,19 +6,25 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-07 20:29'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - gc
   - docs
   - 'area:gc'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies:
   - CAS-30
 priority: low
@@ -56,5 +62,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: obsolete (high). Evidence: cas-pr1 src/Disks: grep finds no confirm_condemned_marker and no GraduationReadAheadDecidesOnTheFetchedValue; tests/gtest_cas_gc_read_ahead.cpp now holds only CASGCReadAhead.* tests (Hit/Miss/Duplicate/...); Gc/CasGc.cpp keeps only the CASGCRetiredGraduated counter (lines 52, 121). The commented code and test do not exist. Changes: area set to gc; size unset -> trivial (XS): n/a, subject gone; risk set to low; confidence set to solid; type unset -> docs: comment-only change. Size: XS. Links: CAS-334 (the fix this comment points to) is also obsolete on this branch.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: obsolete -> rewrite (high), CHANGED: both marker-based release refs retain the gate and the fixture, and the requested window formula is stale.
+Size: XS -> S (label updated). Estimate: 45–60 min + CI.
+Assessment: size XS -> S, estimate 45–60 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Limit the two comment edits to maintained marker-based release lines and document the actual read window and unresolved residuals.
+Finding: Both marker-based release refs keep the gate and test. The window is 4× concurrency, with zero at concurrency 1.
+Remaining work: Edit only the legacy gate and fetched-value test comments. State the actual reservation cap, inline behavior at concurrency 1, and why a prefetched value from the same post-intake fold suffices for the existing argument. Cross-reference CAS-30 spec §5.6 and §10.1–10.2 and say CAS-334 tracks the remaining `Clean` races. Keep the hook and assertions unchanged.
+Links: CAS-30 shipped the legacy gate, CAS-29.4 covers its read-ahead, and CAS-334 owns the residuals. No need to wait for CAS-334 to explain present behavior. One comment-only commit if the legacy branch is in stabilization scope.
+Owner questions: 1. Should the comments target 26.6 only, both marker-based branches if the 26.8 base remains supported independently, or neither if the remaining legacy change is out of scope?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-345
 ---
 <!-- COMMENTS:END -->

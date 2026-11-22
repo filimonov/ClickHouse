@@ -4,7 +4,7 @@ title: CAS as fast as plain S3 on the same workload (parity umbrella)
 status: To Do
 assignee: []
 created_date: '2026-09-28 16:46'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'theme:parity'
   - 'area:write-path'
@@ -12,10 +12,17 @@ labels:
   - 'area:read-path'
   - 'origin:review'
   - 'confidence:solid'
-  - 'complexity:large'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 dependencies:
   - CAS-77
   - CAS-85
@@ -79,5 +86,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: umbrella with open dependencies (CAS-79, CAS-83, CAS-176.4, CAS-286, CAS-287, CAS-223 among them); task notes of 2026-11-17 record the partial delivery by PR 2831 (lone INSERT 25 -> 14 requests) and the parity gates are not met. Changes: none. Would settle it: a current yardstick run (AC1) against the 26.8 code; the stage-3 'no _ckpt per append' gate is already met and the stage text and the restated frozen-frontier argument (see notes) need re-planning by….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: keep the parity goal and replace the stale protocol, baseline and CI gates.
+Size: L -> XL (label updated). Estimate: 6–9 d baseline and gates.
+Assessment: size L -> XL, estimate 6–9 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Establish matched current measurements before committing to a sequence of request cuts, then use each child to close a measured gap.
+Finding: Seven cards exist. Plain S3 cycle GETs were 6, not 12. Generation 3 and unequal CI shards require fresh paired gates.
+Remaining work: Start with CAS-321.1's harness on current 26.8 intent, its base and the same-binary plain-S3 policy. Treat 26.6 as a separate supported-line measurement if it remains in scope. Use matched cache, provider, randomization, work and repeat order. Preserve archive counters, add raw provider verbs/bytes to validate them, and split quiet foreground from a concurrent-GC run.
+Links: Stage 0 CAS-321.1, CAS-77, CAS-85/CAS-321.2. Stage 1 CAS-321.3/.4/.8, CAS-29.1/.9, CAS-72 and CAS-463. Stage 2 CAS-321.5 and CAS-95.3. Stages 3–4 CAS-83, CAS-286/287, CAS-487/488, CAS-176.1/.3, CAS-321.6/.9/.10, CAS-13 and CAS-79.
+Owner questions: 1. Is the release gate for 26.8 intent only, or must 26.6 also reach parity? 2. Does the 1.2× CI gate mean time on a common test set under matched conditions, aggregate normalized test work, or wall time of production lane configurations?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-321
 ---
 <!-- COMMENTS:END -->

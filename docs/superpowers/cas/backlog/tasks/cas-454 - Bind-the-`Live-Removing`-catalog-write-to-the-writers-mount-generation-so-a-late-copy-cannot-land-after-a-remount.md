@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 16:16'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:ref-ledger'
   - 'complexity:large'
-  - 'risk:medium'
   - 'touches:format'
   - 'needs:decision'
   - 'origin:late-request-audit'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:more'
 dependencies: []
 priority: low
 type: bug
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.h:1001 removal_write_may_land is still the in-memory flag; task note 2026-11-17: PR 2831 keeps it and accepts the residual (d0e2d1a80bd); CAS-487 Part B does not deliver binding to the mount generation. Changes: none. Links: residual is documented in docs/en/antalya/cas/architecture/namespaces.md; related CAS-487 Part B, CAS-367. Owner question: Bind the Live->Removing write to the mount generation with a versioned catalog change, or keep the documented residual?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 8–13 d.
+Assessment: size L, estimate 8–13 d (bucket more), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: If the residual must be closed, design terminal-first removal and an upgrade barrier before committing to a new catalog field.
+Finding: Remount clears the lane guard without changing the catalog token. Terminal-first removal remains deferred.
+Remaining work: First add a deterministic before/after control in `gtest_cas_ref_writer.cpp`: hold the conditional write, remount, verify the same life received a real positive append, then deliver the original condition and check continued admission, cold recovery and GC.
+Links: CAS-367 owns the in-mount guard and warning already present on HEAD. CAS-487 and CAS-488 removed the warm positive append's catalog read, leaving the terminal-first portion of the original design open.
+Owner questions: 1. Keep the documented availability residual, or schedule terminal-first removal with coordinated upgrade and fencing of legacy writers? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-454
 ---
 <!-- COMMENTS:END -->

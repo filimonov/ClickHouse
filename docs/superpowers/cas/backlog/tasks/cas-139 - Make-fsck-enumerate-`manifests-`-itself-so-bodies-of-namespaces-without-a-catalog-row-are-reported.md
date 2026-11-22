@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:fsck'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 CasFsck.cpp:1726 manifest-debris pass still iterates store.listNamespaces(namespace_prefix). Changes: none. Pointers stale: CasFsck.cpp:1093-1122 is now about :1726. Would settle it: whether Pool::listNamespaces still derives namespaces from the catalog alone.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h + CI.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Replace full-scan manifest-debris discovery with a deadline-bound physical root walk and add an advisory rowless count and byte total.
+Finding: Catalog-only enumeration misses rowless manifests. They can be active staging, so report their observed bytes as advisory.
+Remaining work: Replace the full-scan terminal pass in `runFsckImpl` with one paged scan of `Layout::casManifestsPrefix` using the existing bounded LIST pattern at `Tools/CasFsck.cpp:50–95`. Parse keys with `Layout::parseManifestKey`, keep the committed-owner exclusion and existing advisory treatment of known-name unowned bodies, and join observed names against one post-list catalog cut under the same tool deadline.
+Links: No prerequisite. CAS-34 is the separate `gc/gen/` inventory gap. CAS-358's sweep optimization does not fix FSCK. CAS-55 owns whole-tool deadline propagation; bound the new requests here.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-139
 ---
 <!-- COMMENTS:END -->

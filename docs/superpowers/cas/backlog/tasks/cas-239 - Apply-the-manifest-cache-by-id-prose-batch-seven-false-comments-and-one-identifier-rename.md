@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:read-path'
   - 'area:docs'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-4
 dependencies: []
 references:
@@ -78,5 +84,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedTransaction.h:196 still declares force_fresh_validated_refs (rename not done); 'promote re-proves' comment still in ContentAddressedTransaction.cpp:1415. Changes: none. Pointers stale: ContentAddressedTransaction.h:166 now :196; .cpp:1238 comment moved (promote re-proves now at :1415); the source section BACKLOG/docs-and-cleanup.md is deleted per task text, replacement strings are ….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: Most prose sites and both identifiers remain; one helper comment is already corrected.
+Size: S (unchanged). Estimate: 3 h + gates.
+Assessment: size S, estimate 3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Apply the remaining prose and identifier edits against the current gates and counter semantics.
+Finding: Recovered the original wording from Git. One helper is fixed; the GET event counts reads that return a body.
+Remaining work: Recover the original replacements with `git show 77905eeca69:docs/superpowers/cas/BACKLOG.md` at the named heading. Apply the promote and freshness wording against current code and keep the corrected helper. Say one cold load and four hits in the journal fixture. Explain in troubleshooting that the immutable decode can survive an out-of-band body change and that the retained view is keyed to the resolved manifest ID.
+Links: No prerequisite or unblock. Overlaps CAS-2's event-help audit and CAS-130's comment review. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-239
 ---
 <!-- COMMENTS:END -->

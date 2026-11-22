@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-1
 dependencies:
   - CAS-358
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: Pool/CasRefProtocol.cpp:914-921 discard_hints + SCOPE_EXIT_MEMORY_SAFE discards outstanding ref-log hints on any exit of the recovery walk (the CAS-358 absorption); OutstandingHintGuard no longer exists anywhere in ContentAddressed/; gtest_cas_ref_protocol.cpp:386 asserts reader.pending() == 0. Changes: none. Pointers stale: CasRefProtocol.cpp:1042/1075/1101 and CasOrphanManifestSweep.cpp:305-326 no longer match. Would settle it: not confirmed that the :386 test throws mid-window (AC #1) nor that a following namespace on the same page reads without extra misses (AC #2); not confirmed that the guarded function is the one recov….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the stable-frontier walk on 26.6 still leaks slots, and the same-page oracle is absent.
+Size: S (unchanged). Estimate: 4–7 h + CI.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Scope the code fix to 26.6 and retain the same-page regression criterion while either branch still replays owners.
+Finding: The guarded walker and throw test are on 26.8. 26.6 still pins slots, and same-page recovery lacks an oracle.
+Remaining work: On 26.6, reuse the tail walk's epoch-scoped discard pattern in `recoverRefTableDetailedFromAuthority`. Arm before hint submission, advance the first outstanding key after taking a slot, and discard on epoch exit and unwinding while preserving the original failure. Add a direct `pending() == 0` test in the ref-protocol suite and a two-namespace page test in `gtest_cas_orphan_sweep_requests.cpp`.
+Links: CAS-358 stage 2 would remove the page's ref replay and hence this symptom, but it is open and is no prerequisite for the release backport. CAS-87 is the adjacent double-walk issue, with a different fix.
+Owner questions: 1. Is 26.6 still accepting throughput-only fixes of this class (backport the guard and regression, or defer until the sweep no longer replays owners)?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-86
 ---
 <!-- COMMENTS:END -->

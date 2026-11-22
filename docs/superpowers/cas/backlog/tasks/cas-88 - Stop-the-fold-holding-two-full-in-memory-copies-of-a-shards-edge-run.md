@@ -4,7 +4,7 @@ title: Stop the fold holding two full in-memory copies of a shard's edge run
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:medium'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies:
   - CAS-29.1
 references:
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Gc/CasBlobInDegree.cpp:480 WriteBufferFromOwnString out and :977 `const String run_bytes = out.str();` then checksum and putDeterministicArtifact (:981-983): the shard run is still built in a string buffer and copied. Changes: none. Links: depends on CAS-29.1 (already stated). Pointers stale: CasBlobInDegree.cpp:358/398/688 moved to :480/:977. Would settle it: not confirmed that WriteBufferFromOwnString::str() copies in this tree (it does in upstream); no memory measurement.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–7 h first patch; 4–6 d for native bound.
+Assessment: size M, estimate 4–7 h (bucket 1d), complexity medium, risk medium, certainty high.
+Recommendation: stabilization PR: Remove the redundant reducer copy independently and track the stricter end-to-end memory bound as follow-up work.
+Finding: The caller copies a string reference. Upload and conflict resolution can separately materialize the full body.
+Remaining work: Bind the finalized string by const reference through checksum and synchronous create. Pin old wire bytes and checksum with a mixed marker multi-block fixture in `gtest_cas_blob_indegree.cpp`. The current deterministic and chunked tests compare executions of the same writer (:123–147,807–859), and the replay and divergence checks (:172–199) should still pass.
+Links: Remove the CAS-29.1 dependency for the copy fix. It changes enumeration and a separate memory cost. CAS-89 overlaps on serialization and rewrite volume and can reuse the measurements.
+Owner questions: 1. Should AC #1 cap output serialization memory alone, or peak through native upload and exact replay resolution?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-88
 ---
 <!-- COMMENTS:END -->

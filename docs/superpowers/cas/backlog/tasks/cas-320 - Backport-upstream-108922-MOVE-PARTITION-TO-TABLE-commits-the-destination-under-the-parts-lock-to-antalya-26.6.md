@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-28 15:50'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:upstream'
   - 'touches:upstream-code'
   - 'risk:high'
-  - 'complexity:small'
   - 'confidence:solid'
   - 'origin:review'
   - 'upstream:fixed-master'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-5
 dependencies: []
 references:
@@ -54,5 +60,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: upstream PR 108922 'Fix move partition intersecting parts' merged 2026-07-03 and is in this 26.8 branch (2135a0d7aa8); `git log --grep` on altinity/antalya-26.6 finds no cherry-pick. Changes: upstream reference added. Would settle it: whether antalya-26.6 carries the fix under a different commit message (check the destination commit in StorageMergeTree::movePartitionToTable on that branch). Upstream: fixed-master (https://github.com/ClickHouse/ClickHouse/pull/108922); already here for antalya-26.8; antalya-26.6 needs a backport.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: source confirms a 26.6-only backport.
+Size: S -> M (label updated). Estimate: 10–15 h.
+Assessment: size S -> M, estimate 10–15 h (bucket 2-3d), complexity medium, risk high, certainty high.
+Recommendation: do now: Port the full merged change to 26.6 and qualify the deterministic row-loss test as a standalone bug fix.
+Finding: 26.6 still unlocks before destination commit. Port the final PR diff and prove the acknowledged merge cut red and green.
+Remaining work: Backport the net diff of #108922 to `StorageMergeTree::movePartitionToTable`, including the final destruction order. Keep the transactions outside the parts-lock scope so unwinding releases locks before destructor rollback (`MergeTreeData.cpp:10727–10743`). Keep source and destination operation locking, cleanup outside the parts locks, and failure propagation. Preserve the shared merge predicate and replication behavior.
+Links: No hard dependency. Porting this removes the temporary 26.6-only `MovedPart` writer from the older CAS-252 pending-version design. CAS-504 shares the SQL entry point and concerns a separate GC cut.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-320
 ---
 <!-- COMMENTS:END -->

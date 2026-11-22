@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 18:58'
-updated_date: '2026-11-21 08:27'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - gc
@@ -14,6 +14,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 dependencies:
   - CAS-30
 priority: medium
@@ -75,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:27
 ---
 Grooming 2026-11-21. Verdict: obsolete (high). Evidence: in cas-pr1 the condemn-marker chain is gone from GC: no 'condemn' hit under ContentAddressed/Gc/ and writeCondemnedMeta does not exist; Gc/CasGc.cpp:605-611 performRedeleteIo already deletes with the etag the fold's HEAD observed, without a second HEAD; decision-7 moves blob deletes to per-object conditional bulk deletes (CAS-284). Changes: none. Links: superseded by the redesigned GC blob delete path (decision-7, CAS-284); CAS-330 is the same obsolete chain. Pointers stale: writeCondemnedMeta, performRedeleteIo HEAD, CaGcCondemnMarkerGate model: premise no longer matches the code.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: unset -> XS (label updated). Estimate: 0.5 h closure.
+Assessment: size XS, estimate 0.5 h (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: The intent protocol replaced mutable-marker tuning, and CAS-284 owns the remaining conditional body-delete transport work. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Intent GC has no mutable marker and reuses the decision HEAD token. Both release refs still have the marker chain.
+Remaining work: Retire the marker ACs on intent HEAD. AC1's 1 HEAD/1 GET/1 PUT/2 DELETE mix is superseded, and its 20 ms stand A/B is unverified. `CASGcIntentsSharded.FiveRequestsPerReclaimedBlob` asserts two body HEADs, one intent write, one body remove and one intent batch remove, with no `.meta` or residual body/row/intent (`src/Disks/tests/gtest_cas_gc_intents.cpp:1369–1391`). This filtered journal excludes shared round I/O.
+Links: CAS-30 shipped the legacy round-and-token marker guard. CAS-331 was its design study. CAS-361 delivered the one-attempt creating-request prerequisite; that alone did not authorize reconstructing tokens.
+Owner questions: 1. Should the legacy marker path get a separate cost study (close here with no legacy follow-up, or qualify 26.6 and any marker deployment that will remain supported)?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-329
 ---
 <!-- COMMENTS:END -->

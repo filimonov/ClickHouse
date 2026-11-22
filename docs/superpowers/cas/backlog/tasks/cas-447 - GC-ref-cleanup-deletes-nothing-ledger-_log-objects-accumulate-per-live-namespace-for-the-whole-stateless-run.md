@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-10 23:26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'area:ref-ledger'
@@ -18,6 +18,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: high
 ordinal: 550000
@@ -67,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Gc/CasGc.cpp:4215 cleanupRefObjects still deletes only chunks licensed per write-once chunk (licenceForChunk at ~:4256); no change to the gating found in git log -S checkpoint_snapshot_id. Changes: impact:cost; impact:availability. Links: related CAS-432 (cas-s3 lane slowdown), CAS-463. Would settle it: a current cas-s3 stateless run showing CASRefCleanupObjectsDeleted still 0 (acceptance #1), and the gating reason (#2).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the whole-catalog gate was removed on 26.8 and the remaining work is full-lane retention qualification.
+Size: unset -> S (label updated). Estimate: 3–6 h + lane.
+Assessment: size S, estimate 3–6 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Retain the historical RCA and share one current full-lane ref-cleanup readout with CAS-29.8.
+Finding: Per-life licence and churn regression shipped on 26.8. Full ASan lane retention per life remains unproven.
+Remaining work: Capture the full ASan CAS S3 lane on a fixed revision, focusing on shard 2/2 and its long-lived system-log lives. Retain initial, periodic, and end-of-load inventories by exact incarnation and join catalog state, checkpoint bases, and GC phase outcomes. Report max and trend per live life, cleanup progress, and skipped/aborted rounds.
+Links: CAS-29.7 and CAS-29.8 shipped the counters and fix. CAS-449/CAS-368 supplied freshness. CAS-47 tracks round scaling, CAS-432 tracks shard completion, and CAS-463/CAS-321.3 track failure to reach cleanup.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-447
 ---
 <!-- COMMENTS:END -->

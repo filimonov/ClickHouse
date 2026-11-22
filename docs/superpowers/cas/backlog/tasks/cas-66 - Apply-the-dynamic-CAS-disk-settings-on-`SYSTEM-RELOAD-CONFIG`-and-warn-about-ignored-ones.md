@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:backend'
   - 'area:observability'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -78,5 +84,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep applyNewSettings under cas-pr1 ContentAddressed/ returns nothing: no override, base is still empty. Changes: impact:operability.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–5 working days.
+Assessment: size M, estimate 4–5 working days (bucket 1w), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Implement per-disk CAS validation and live updates with explicit scheduler policy and a coherent snapshot of per-round limits.
+Finding: CAS reload is still a no-op. Round caps already have a snapshot boundary; cadence, enablement and zero-cache transitions need wiring.
+Remaining work: Add the CAS metadata override with the factory's parsing context, an explicit dynamic-key list, and warnings comparing each restart-only value with the effective mounted value. Validate the full candidate before publishing dynamic CAS state. Keep mount identity, transport/lease safety settings and stored bytes fixed. Publish the eight caps together to each new round using the existing initialization boundary.
+Links: No formal dependency. Share the operator-intent state with CAS-1.2 and avoid overlapping lifecycle-lock changes with CAS-54. CAS-297 owns defaults, independently of their reloadability. Too broad for a stabilization commit.
+Owner questions: 1. When config is disabled and re-enabled after an explicit STOP, should GC resume automatically or remain stopped until START? Keep explicit STOP across the reload unless the owner chooses otherwise.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-66
 ---
 <!-- COMMENTS:END -->

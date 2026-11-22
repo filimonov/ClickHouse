@@ -4,17 +4,23 @@ title: Report one size unit in `previewDeletes` and `cas-gc-dryrun`
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:18'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'area:tooling'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:18
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Gc/CasGc.cpp:5338-5339 stores raw HEAD observed->size for zero rows; condemned rows use rec.size; condemn path strips blob_header_len (CasGc.cpp:2244). Changes: none. Pointers stale: CasGc.cpp:4608/4645/4671 and retiredLogicalSize :286 no longer exist; previewDeletes is now at ~:5305. Would settle it: whether rec.size is payload-only for every condemned row (producer not traced).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 2–4 h.
+Assessment: size XS -> S, estimate 2–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Restore the pool envelope length on candidate and pending rows at preview time and keep the existing TSV layout.
+Finding: Zero rows use raw HEAD size, candidate and pending use payload size, and standing already reports stored intent bytes.
+Remaining work: For candidate/pending add the persisted pool header length to `rec.size` at `Gc/CasGc.cpp:5350`, checking overflow from a corrupt persisted value. Keep the current zero-row and intent sizes. Document `PreviewEntry::size` at `Gc/CasGc.h:481–489` and the dry-run entry at `docs/en/antalya/cas/operations/debugging.md:363` as stored object bytes, with the condemned size tied to the stored incarnation.
+Links: No prerequisite. Shares stored-byte terminology and the pool envelope conversion with CAS-11, with independent implementation. Good single-commit stabilization candidate.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-12
 ---
 <!-- COMMENTS:END -->

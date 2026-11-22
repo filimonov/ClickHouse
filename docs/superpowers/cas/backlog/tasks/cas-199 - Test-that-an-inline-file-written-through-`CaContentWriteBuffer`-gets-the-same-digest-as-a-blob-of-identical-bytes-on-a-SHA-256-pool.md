@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:testing'
   - 'area:write-path'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/Disks/tests/gtest_cas_pluggable_hash.cpp:487-532: Sha256BuildWritesFullWidthDigestAndInlineEqualsBlob still computes the inline hash directly (:509) and stages entries by hand; CaContentWriteBuffer is used only in the Xxh3/CityHash local-mode tests (:263, :299), not for an inline-vs-blob sha256 comparison.. Changes: label quick-win. Pointers stale: test at :487, not :486; comment :481 not :483..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 2.5–4.5 h + CI.
+Assessment: size S, estimate 2.5–4.5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add one wiring regression that compares both placements in the committed manifest.
+Finding: SHA-256 fixture copies the same hash formula; pin both placed entries after a real transaction commit.
+Remaining work: Add `CASPluggableHash.Sha256TransactionPreservesInlineAndBlobDigest`. Model startup and the UUID/tmp-part write/rename/commit sequence on `src/Disks/tests/gtest_cas_parallel_commit.cpp:167–209,250–263`. Set `ContentAddressedSetting::blob_hash` to `sha256` and revalidate the test settings before startup (`CA/ContentAddressedSettings.cpp:317`; `src/Disks/tests/cas_test_helpers.h:346–359`).
+Links: No prerequisite or known unblock. CAS-200 overlaps on the fixture's directory lifetime and can proceed independently.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-199
 ---
 <!-- COMMENTS:END -->

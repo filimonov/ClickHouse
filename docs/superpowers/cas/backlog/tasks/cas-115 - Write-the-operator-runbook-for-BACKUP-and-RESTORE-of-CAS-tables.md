@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@k-morozov'
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-3
 dependencies: []
 references:
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 docs/en/antalya/cas/operations/backup.md exists (commits a845af9d496, 95105285fea) with supported/restore/limitations sections; no mention of clickhouse-backup in it. Changes: description: Update paragraph appended. Would settle it: whether each procedure was run against a current build (AC #2) and whether backup to S3 and to a disk both appear.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Complete the published page with executable restore and embedded-mode recipes and attach evidence from a pinned current build.
+Finding: SQL S3/disk and policy tests exist. The embedded recipe, explicit restore commands and current-build transcript are open.
+Remaining work: Extend `operations/backup.md` with one reproducible Atomic-database workflow on a pinned build. Use separate CAS data and backup prefixes, show the allowlisted non-CAS backup disk, issue SQL backup and restore to/from both S3 and Disk, and demonstrate a restore with explicit CAS and plain policy names. Verify both the chosen policy/disk and the whole data with fingerprints and `CHECK TABLE`.
+Links: CAS-300 supplies the copy path, with #2415/#2494 on 26.6 and #2508 on 26.8. CAS-301 supplies the wider policy and destination matrix (#2437 and #2540). CAS-254 shares the disk copy path; native snapshot and mirror work is outside this runbook.
+Owner questions: 1. Which `clickhouse-backup` version and remote backend define embedded-mode support for the target release: the deployment-pinned tool and backend, or one maintained release with the documented S3 backend? Prefer the deployment pin when available.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-115
 ---
 <!-- COMMENTS:END -->

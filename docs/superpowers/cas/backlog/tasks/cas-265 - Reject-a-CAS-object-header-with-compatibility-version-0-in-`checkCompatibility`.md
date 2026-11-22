@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:formats'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -70,5 +76,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Formats/CasFormat.cpp:106-113 checkCompatibility throws only above currentReadCeiling. Changes: none. Pointers stale: CasFormat.cpp:72-78 is now :106-113.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 3–5 h + gates.
+Assessment: size XS -> S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add a format-aware lower bound to the shared reader gate and keep the pool's generation policy separate.
+Finding: Three readers need a birth floor. Pool meta already rejects zero, and the generation-four intent matches exact bytes.
+Remaining work: Give `checkCompatibility` a `FormatId` and test the first change point's `generation`. Use `CORRUPTED_DATA` below birth, with the type, observed value and floor. Keep the existing future-version exception and explanation. Update the three real parser entry points and remove the redundant pool-meta header rule, including its obsolete recreate advice.
+Links: CAS-416 landed the shared ceiling and does not need to be reopened. No strict dependency or duplicate. CAS-266 works on the same reader files and can land independently.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-265
 ---
 <!-- COMMENTS:END -->

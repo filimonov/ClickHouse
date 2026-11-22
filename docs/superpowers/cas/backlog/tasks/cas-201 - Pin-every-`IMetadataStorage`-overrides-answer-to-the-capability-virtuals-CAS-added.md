@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:testing'
   - 'area:upstream'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'origin:review'
   - 'impact:wrong-result'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-4
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 IMetadataStorage.h: transactionIsStagingOverlay is gone; appliesOperationsEagerly (:340) replaced it, as the task's 2026-10-22 note says. The table-driven capability test is not shown to exist.. Changes: impact:wrong-result. Pointers stale: Virtual list is out of date: transactionIsStagingOverlay removed, appliesOperationsEagerly added; line numbers :125/:331/:335/:377 moved.. Would settle it: Did not grep gtests for a per-override capability table..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: Current interfaces split the hooks across storage and transaction, wrapper answers depend on their routing contract, and the gtest alone cannot enforce future inventory completeness.
+Size: S -> M (label updated). Estimate: 6–9 h + 0.5–1 d guard.
+Assessment: size S -> M, estimate 6–9 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Specify the current capability and wrapper matrix, plus the scope of any automated inventory check.
+Finding: Nine implementations, two interfaces and distinct wrapper policy. A runtime table cannot discover new defaulted virtuals.
+Remaining work: Add `CASWiringCapability.MetadataAndTransactionMatrix` using real implementations through their base pointers. Exercise plain and CAS delegates for each wrapper, and memory as an eager non-CAS control. Use a valid writable CAS path for the non-null buffer check, and assert Web transaction refusal separately. Include `isContentAddressed` and both configured `allowsPackedParts` values where the wrapper expectations depend on them.
+Links: CAS-129.1 owns positive encrypted-over-CAS behavior. CAS-112 covers earlier config refusal. CAS-200 can supply owned local fixtures. Matrix-only work is a stabilization candidate after expectations are agreed.
+Owner questions: 1. Should AC2 require a source check that flags any new virtual in either interface for classification, or should this task require only named coverage for the current capability set?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-201
 ---
 <!-- COMMENTS:END -->

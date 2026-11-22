@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 18:58'
-updated_date: '2026-11-21 08:27'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - gc
@@ -14,6 +14,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 dependencies:
   - CAS-30
   - CAS-328
@@ -57,5 +65,18 @@ author: grooming-20261121
 created: 2026-11-21 08:27
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: the task's own note (2026-09-30) says it matters only if CAS-329 adopts variant V1 (pinned marker delete); CAS-329 is obsolete because the condemn-marker GC chain is gone from ContentAddressed/Gc/ (no condemn hit); only format files still mention Condemned. Changes: none. Links: depends on obsolete CAS-329 chain; CAS-328 (strict readers). Would settle it: whether any live 'condemned' run-row or orphan-marker case remains in the current GC (a grep of Formats/CasRecordStreamFormat.cpp for the Condemned row would settle it).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: unset -> XS (label updated). Estimate: 15–30 min.
+Assessment: size XS, estimate 15–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: The release lines already handle marker cleanup across handover, and intent HEAD uses durable incarnation-specific intent keys. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Both releases test marker cleanup across handover without pins. Intent HEAD derives cleanup keys from the body token.
+Remaining work: Close the backlog item and cross-reference the release handover fixture and generation-4 cleanup instructions. No code, format, or test work remains for this proposal. Keep the frozen format and exact-token safeguards. If a separately observed release marker leak needs work, trace the actual settlement before choosing a fix, as in CAS-497. Keep destructive intent cleanup tied to proven cuts and exact identities.
+Links: CAS-30 and CAS-328 shipped their respective marker fix and reader change. CAS-329 and CAS-331 explain why the V1 dependency never materialized. CAS-497 owns a separate release marker cleanup observation.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-330
 ---
 <!-- COMMENTS:END -->

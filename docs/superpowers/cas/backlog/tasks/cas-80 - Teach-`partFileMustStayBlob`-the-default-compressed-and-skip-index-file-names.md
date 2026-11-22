@@ -4,16 +4,22 @@ title: Teach `partFileMustStayBlob` the default compressed and skip-index file n
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -61,5 +67,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedTransaction.cpp:73-87 partFileMustStayBlob still lacks primary.cidx, .mrk4/.cmrk4 and skip-index .idx/.idx2. Changes: none. Pointers stale: R/ContentAddressedTransaction.cpp:67-75 is now :73-87.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 6–8 h.
+Assessment: size XS -> S, estimate 6–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Stream the missing primary, mark and standalone skip-index files through the existing CAS blob path, with routing and placement tests.
+Finding: Blob routing misses compressed primary, Compact marks and skip indexes. A prefix-only fix misses hashed standalone indexes.
+Remaining work: Match both primary names on basename, add both mark suffixes, and recognize standalone skip-index stems with the real prefix or hashed spelling plus `.idx`/`.idx2`. Retain the partition minmax, packed data and known eager-metadata cases. Use a three-way classification internally if needed to distinguish known inline candidates from unknown names.
+Links: CAS-16 owns general size-based placement and read-cost measurement. CAS-257 owns aggregate-cap relief. No prerequisite to the narrow filename fix, which can land in one stabilization commit.
+Owner questions: 1. Include `skp_idx.packed` in this change, or measure its inline/read tradeoff under CAS-16 first? 2. Should “once per name” mean once per mount with bounded tracking, or exactly once per process with a set that grows with distinct basenames?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-80
 ---
 <!-- COMMENTS:END -->

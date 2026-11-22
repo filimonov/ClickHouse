@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Parts/PartFolderAccess.cpp:318-333 eraseView still runs after the no-alloc region and can throw; ContentAddressedTransaction.cpp:627 calls promoteBuild without a commit_recorded argument. Changes: none. Pointers stale: PartFolderAccess.cpp:297-330 now ~:303-333; ContentAddressedTransaction.cpp:473-474 now ~:627.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–12 h.
+Assessment: size S -> M, estimate 7–12 h (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Carry the exact promotion outcome across the throwable cache epilogue so a failed disk transaction can compensate its own new ref.
+Finding: Promotion can land before the rollback slot is filled. Repoint and strict drop also have throwable epilogues.
+Remaining work: Give `promoteBuild` a caller-owned outcome destination for `publishStaging`. Prepare all owned fields before append and install the exact outcome by a statically checked no-throw move when setting the handle's terminal bit. Preserve the original exception and exact-match rollback, including unknown append outcomes and concurrent repoints. A boolean alone loses `created`, and a readback can see another writer's binding.
+Links: Overlaps CAS-180 at cache invalidation and memory-safe rollback. Record the outcome before CAS-176.4 adds view seeding. Coordinate terminal-state semantics with CAS-186. No blocking dependency.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-113
 ---
 <!-- COMMENTS:END -->

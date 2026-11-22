@@ -4,12 +4,10 @@ title: Skip stack-trace capture when a conditional S3 write gets an expected 412
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:backend'
   - 'area:upstream'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -20,6 +18,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - src/IO/WriteBufferFromS3.cpp
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/IO/WriteBufferFromS3.cpp:846-860 still throws S3Exception for an expected 412 (only the log level is lowered). Changes: impact:cost; impact:operability. Pointers stale: throw site is now at WriteBufferFromS3.cpp:~856 (task says :819-831). Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: Expected 412 still constructs an exception, and the raw HTTP status is lost along the way.
+Size: S -> M (label updated). Estimate: 4–7 h gate + 12–18 h if go.
+Assessment: size S -> M, estimate 4–7 h (bucket 1d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Measure a current 412-heavy workload first and use the resulting CPU and error-counter evidence to decide whether to change the writer contract.
+Finding: Expected 412 still constructs S3_ERROR. A raw status-only 412 can also lose its conflict classification on the way to CAS.
+Remaining work: Profile a named, current-build workload with real catalog contention and count exact-key wire 412s, `S3_ERROR` deltas, CPU samples in capture versus formatting, and completed mutations. Hold provider, concurrency and log level fixed. Include a control with comparable successful writes.
+Links: CAS-175 shares the cancellation seam but owns log levels, including 409. CAS-232.1 overlaps upstream 412 plumbing. CAS-70.3 can share a contention workload, with separate CPU and error measurements.
+Owner questions: 1. If the CPU saving is negligible but the fresh run confirms meaningful `S3_ERROR` inflation, should the typed outcome proceed as an observability fix or should the task stay deferred?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-76
 ---
 <!-- COMMENTS:END -->

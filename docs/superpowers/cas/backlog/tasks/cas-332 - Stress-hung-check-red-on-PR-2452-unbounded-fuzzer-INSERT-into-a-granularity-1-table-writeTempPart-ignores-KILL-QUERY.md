@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 20:54'
-updated_date: '2026-11-21 08:27'
+updated_date: '2026-11-22 01:01'
 labels:
   - ci
   - mergetree
@@ -19,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'estimate:half-day'
 dependencies: []
 priority: low
 type: research
@@ -53,5 +60,19 @@ author: grooming-20261121
 created: 2026-11-21 08:27
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/Storages/MergeTree/MergeTreeDataWriter.cpp has no cancellation or kill check in the part writer path; upstream search 'writeTempPart cancel' returned no PR; the task has no later note on a re-run. Changes: risk set to low; confidence set to plausible; label needs:decision; type unset -> research: AC1 is to decide between an upstream issue and closing as noise. Would settle it: whether the stress hung-check recurred on any later PR (task says close as fuzzer noise after one clean re-run). Upstream: not-found. Owner question: File an upstream issue for the missing KILL QUERY check in writeTempPart, or close as fuzzer noise after a clean re-run?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the generic fuzzer mitigation and coverage shipped on 26.8, while the 26.6 backport and incident-specific verification remain open.
+Size: unset -> S (label updated). Estimate: 1–2 h or 5–8 h for 26.6.
+Assessment: size S, estimate 1–2 h (bucket half-day), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Reduce it to 26.6 mitigation and evidence collection, with any general in-task insert cancellation tracked upstream separately.
+Finding: Both fuzzer limits shipped on 26.8. The 26.6 backport and a matching stress rerun remain open.
+Remaining work: For AC1, record the delivered mitigation and fetch an archived or future matching stress result with evidence of the affected seed or an equivalent bounded case. Sibling passes do not establish a same-SHA rerun. If 26.6 is still supported, port both limit changes and their settings stripping together.
+Links: CAS-450 tracks disposition. CAS-322 and CAS-355 cover different stress failures. A release backport is a candidate for a single generic stabilization commit if 26.6 is in scope.
+Owner questions: 1. Backport the fuzzer limits to 26.6, or close the CAS tracker after confirming the 26.8 stress result and leave generic in-task cancellation upstream?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-332
 ---
 <!-- COMMENTS:END -->

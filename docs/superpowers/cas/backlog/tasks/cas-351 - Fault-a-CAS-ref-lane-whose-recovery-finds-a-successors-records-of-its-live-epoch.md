@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:49'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:small'
   - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
@@ -17,6 +16,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 priority: medium
@@ -60,5 +66,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: fix commit 1556359b7ac is not in the checked branch (merge-base --is-ancestor: no); recovery in Pool/CasRefLedger.cpp:1190-1215 adjudicates retained attempts but no latch/CORRUPTED_DATA for a successor seal >= live epoch was found. Changes: none. Would settle it: whether the lazy-tombstone rework (4a06eabac6c) already covers the successor-seal case in runRecoveryWalkOnce.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: 26.8 already prevents the post-seal append, while automatic mount fencing and remount remain open.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Port the latch-first recovery reaction to the current chain and scope the legacy post-seal write fix to 26.6.
+Finding: 26.8 already closes later chains before append. It still does not latch or request remount on recovery evidence.
+Remaining work: Adapt the local final port's recovery guard to the exact checkpoint and linked replay. For an owned namespace on the admitted nonzero writer epoch, use `getOpenTransition().seal_id` for a final seal at or above live and `getGreatestApplied` for a record or validated snapshot above live.
+Links: CAS-178 and CAS-364 shipped the mount epoch prerequisites. PR 10 v2's local latch/report-order commits supply the relevant implementation.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-351
 ---
 <!-- COMMENTS:END -->

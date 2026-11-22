@@ -6,13 +6,12 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-21 03:33'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - gc
   - bug
   - 'area:gc'
-  - 'complexity:medium'
   - 'risk:high'
   - 'confidence:solid'
   - 'impact:cost'
@@ -21,6 +20,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies: []
 priority: high
 type: bug
@@ -81,5 +87,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 branch tip 90608d01636 (Cancel a stalled Creating catalog row whose creator is gone) implements the first version; isCreatorFenceTerminal is referenced from Pool/CasRefCatalog.h:311-312. Task notes: umbrella review 2026-11-21 verdict request changes, to ship in a separate PR. Changes: area set to gc; size unset -> medium (M): six review items on an existing commit; risk set to high; confidence set to solid; impact:cost; impact:operability; type unset -> bug; description: Update paragraph appended. Size: M. Would settle it: Whether items 1-6 of the review's required list are addressed in later commits; the commit is not pushed.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged: leader cleanup landed locally and the live-creator, cost and observability gaps remain.
+Size: M -> L (label updated). Estimate: 5–7 days.
+Assessment: size M -> L, estimate 5–7 days (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Track the terminal-creator change and its required follow-ups in the separate PR the owner chose.
+Finding: Terminal-creator cancellation is local. Live failure, bounded probing and operator visibility remain open.
+Remaining work: At the creator's failure site, cancel only the exact still-`Creating` row under an admitted matching creator fence and preserve the original CREATE failure. Handle the existing same-fence resume and takeover paths, racing sibling openers and ambiguous step-3 results. A lease-budget failure may leave no admission for immediate cleanup. Keep the certified leader path and surface unresolved cases.
+Links: CAS-463 / CAS-321.3 overlap pre-fold catalog cost. Keep the certificate/leader path, self-cancellation, observability and cost work as reviewable commits in the owner-directed separate PR.
+Owner questions: 1. If a slot GET still fails after the shared budget, should the round fail as today, or keep that row untouched, emit a diagnostic and continue bounded work on other rows? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-511
 ---
 <!-- COMMENTS:END -->

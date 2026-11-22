@@ -4,17 +4,23 @@ title: Count or sweep stale `_probe/` objects left by a mount killed mid-probe
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:fsck'
   - 'area:mounts'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Tools/CasFsck.cpp has no _probe or probe_debris reference. Changes: none. Would settle it: whether Pool::open now sweeps _probe/ (second alternative of AC #1).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 11–17 h.
+Assessment: size S -> M, estimate 11–17 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Report observed probe scratch in read-only fsck and describe how to interpret the count on an active pool.
+Finding: The current battery uses one token key. Intent-rights scratch is also skipped. Count observations without deleting.
+Remaining work: Add an advisory `probe_debris` count to the whole-pool fsck summary and SQL descriptor table. Count keys inside the slash-delimited reserved prefixes, including legacy scratch shapes. Reuse a shared generic probe-prefix accessor in `Layout`, bootstrap, mount and migration. Use the existing deadline-bound paged walk for the generic prefix and count intent scratch at the two existing skip points, without an extra intent LIST.
+Links: CAS-11 can reuse this class for byte inventory. CAS-119 covers incomplete multipart parts, which are a separate inventory gap. CAS-371 concerns the unrelated `roots/<srid>/` disk access probe. No prerequisite.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-120
 ---
 <!-- COMMENTS:END -->

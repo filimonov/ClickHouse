@@ -4,12 +4,11 @@ title: Check the pinned RustFS image against the upstream fix for rustfs#3231
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:soak'
   - 'area:tooling'
   - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'origin:soak'
   - 'impact:operability'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - utils/ca-soak
@@ -71,5 +77,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak (master tree): all 10 rustfs/rustfs: pins now read 1.0.6, not 1.0.0-rc.3. What remains is unchanged: whether 1.0.6 carries the fix for rustfs#3231 is not recorded anywhere, no full-scale merge-heavy soak on 1.0.6 is in RUN_HISTORY.md, and run_24h.sh still does not launch orphan_reaper (per task note).. Changes: impact:operability; description: Update paragraph appended. Pointers stale: Description says the ca-soak configs pin rc.3 (ten pins): they now pin 1.0.6. Task note of 2026-11-17 says the pins still name rc.3: also out of date.. Upstream: unverified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the upgrade shipped in the stand and 26.8 CI, while upstream ancestry and workload qualification are open.
+Size: S (unchanged). Estimate: 4.5–7 h + soak.
+Assessment: size S, estimate 4.5–7 h (bucket 1d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: qualify the pinned image on an isolated merge-heavy stand and use the result to decide the reaper's disposition.
+Finding: All ten soak pins use 1.0.6. Fix ancestry and physical cleanup under load remain open. The age-based reaper needs proof.
+Remaining work: Resolve the issue's exact upstream fix commit(s), verify inclusion in the source tag and map that release to the image digest. Record both pin and provenance in `scenarios/RUN_HISTORY.md`. Add a focused same-key overwrite regression using conditional PUT and exact HEAD/GET, with payloads on both sides of the historical inline threshold. Track physical bytes or retained incarnations after quiescence separately from S3-visible object counts.
+Links: No hard task dependency. Reuse CAS-507 profile evidence and coordinate shared long-run capacity with CAS-221. CAS-497 exercised an independent cleanup issue on 1.0.6. A verified reaper retirement can be one small tooling commit after qualification.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-280
 ---
 <!-- COMMENTS:END -->

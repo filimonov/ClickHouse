@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-01'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:mounts'
   - 'area:soak'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -77,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task note: full-scale S03 rerun deferred as acceptance run (2026-10-08); issue 2431 reproduces fence-with-budget-left at dev scale; AC1 run not recorded. Changes: none. Links: may close into the u17 task renewal-fences-with-budget-left. Would settle it: whether a full-scale S03 run on current HEAD exists in RUN_HISTORY.md (not found in utils/ca-soak of the checked trees).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 6.5–13.5 h + stand.
+Assessment: size M, estimate 6.5–13.5 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: defer: Keep the owner’s deferral and retain S03 as the full-scale acceptance run for the shipped renewal behavior.
+Finding: Current background renewal no longer uses the lease deadline. November S03 passes were dev/CI. Full-scale acceptance is open.
+Remaining work: When scheduled, use an isolated two-node stand, pin the binary and harness SHAs plus disk/provider config, document actual prefill parts and blob counts, and keep default timing unless running a separately labeled comparison. Have S03 capture both replicas across prefill and idle GC, including mount identity, epoch, sequence, token-safe outcomes and lease pause/loss counters.
+Links: CAS-298 shipped the ordinary renewal change and owns the distinct #2431 deterministic defect. CAS-343/CAS-486 cover physical attempt deadlines, CAS-150 covers fence/remount timeline, and CAS-344 covers S39.
+Owner questions: 1. When lifting the deferral, is an intent-HEAD run sufficient, or should acceptance also repeat on the shipped 26.6 line?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-152
 ---
 <!-- COMMENTS:END -->

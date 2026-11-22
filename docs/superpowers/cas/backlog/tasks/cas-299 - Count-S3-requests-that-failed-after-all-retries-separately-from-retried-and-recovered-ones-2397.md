@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:37'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'area:upstream'
   - 'complexity:medium'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:issue'
@@ -22,6 +21,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -77,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/Common/ProfileEvents.cpp has no counter for S3 requests failed after retries (only S3SingleAttemptRetryConsultations at :1041 among the relevant names); upstream search for ReadBufferFromS3RequestsErrors found two unrelated open PRs (125329, 116257). Changes: impact:operability. Links: blocks CAS-289.3; related CAS-168, CAS-175; GitHub issue 2397. Would settle it: Not checked whether an existing upstream or fork event already counts exhausted-retry failures under a name that does not contain 'Fail'; a grep for the retry strategy's give-up path in src/IO/S3 wou…. Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–4 d.
+Assessment: size M, estimate 3–4 d (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Define and instrument a terminal client-request outcome upstream, with explicit limits on what the CAS dashboard can infer from it.
+Finding: No terminal counter found. SDK consultation, client completion and buffer/CAS failure are different boundaries.
+Remaining work: Define one failed outcome at the public `S3::Client` operation boundary after its internal SDK and client retries/settlement. Prefer read/write events using the existing direction convention, with matching disk variants if needed for the intended reader. Instrument common wrapper exits once, capture the separate HEAD routes including early returns, and count multipart completion only after its existing settlement.
+Links: Unblocks the S3 terminal-failure panel in CAS-289.3 once the scope is agreed. CAS-2 owns contention, CAS-168 and CAS-175 own severity, and CAS-169 owns attempt-level throttles by key class. No blocking dependency.
+Owner questions: 1. Should #2397 count failed client operations (recommended upstream first scope) or failed higher-level storage operations including streamed-body retries and CAS reissues? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-299
 ---
 <!-- COMMENTS:END -->

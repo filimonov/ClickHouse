@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - src/IO/S3/Client.cpp
@@ -62,5 +68,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Client.cpp:335 detect_region still set for AWS global endpoints and copied to clones (:356, max_redirects :359); grep detect_region under ContentAddressed/ finds no guard. Changes: none. Pointers stale: Client.cpp redirect-loop and detect_region lines moved (now :335, :396 vs task :334, :730-787).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Require a resolved regional AWS configuration for writable CAS as an independent mitigation, with complete redirect and deadline enforcement tracked in CAS-343.
+Finding: AWS SDK can re-sign despite SingleAttempt. Effective region validation needs a pre-I/O check and reload coverage.
+Remaining work: For the narrow AC, validate effective provider and signing region from the already resolved S3 client via `tryGetS3StorageClient`, `getProviderType` and `getRegion`; avoid parsing host strings or rejecting a global-style AWS URL with a correct explicit region. Put the fail-closed check on writable Native open before bootstrap I/O, including the skip-access path, and cover writable admin entry points.
+Links: CAS-343 AC3 owns the general deadline and remaining resend paths. CAS-486 shares it and adds the ETag multipart case. CAS-173 covers the controller entry points above this transport.
+Owner questions: 1. Require explicit or inferred regional AWS configuration now, or keep auto-region compatibility until CAS-343 can bound it? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-188
 ---
 <!-- COMMENTS:END -->

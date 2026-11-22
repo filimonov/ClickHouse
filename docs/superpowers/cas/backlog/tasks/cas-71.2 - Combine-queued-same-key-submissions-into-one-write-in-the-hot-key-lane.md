@@ -4,7 +4,7 @@ title: Combine queued same-key submissions into one write in the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'complexity:large'
@@ -15,6 +15,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:more'
 dependencies:
   - CAS-70.3
   - CAS-71.1
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Backend/CasHotKeys.cpp has no combining/batch/taken logic; gate CAS-70.3 and CAS-71.1 still To Do. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: Combining is absent and its measurement gate remains open. The old compatibility rules need a retry-policy update.
+Size: L (unchanged). Estimate: 8–11 working days after gate.
+Assessment: size L, estimate 8–11 working days (bucket more), complexity high, risk high, certainty high.
+Recommendation: defer: Run CAS-70.3 first and refresh the batching contract if catalog queue time dominates the submission tail.
+Finding: Create step 1 forbids ambiguous resend, so same-plane batching requires stricter policy compatibility than rev. 26.
+Remaining work: After a go, start with an explicitly eligible catalog subset. Keep absent bases, single attempts, liveness closures, separate request planes and earlier member deadlines out of the batch. Stop at the first incompatible FIFO member. Initially keep create step 1 and any divergent resend/spacing or continued-attempt policies solo. Expand eligibility only after documenting and testing send/retry ownership and callback safety.
+Links: CAS-70.3 and CAS-71.1 must precede this; CAS-70.4 covers reentry and CAS-343 covers transport that can pin taken members. CAS-71.3 can share measurements with an independent GCS gate.
+Owner questions: 1. If CAS-70.3 finds queue wait dominant, approve an initial subset with compatible retry policy, or keep phase B deferred until step-1 creation can be included safely?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71.2
 ---
 <!-- COMMENTS:END -->

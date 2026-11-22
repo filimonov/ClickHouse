@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - 'complexity:epic'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:more'
 milestone: m-4
 dependencies: []
 references:
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.cpp is one file of 6002 lines (task said 5353); no CasRefLedger split units in Pool/. Changes: size large -> epic (XL): 6000-line safety-core file split under equivalence fences must be split into per-unit subtasks before work. Size: XL. Pointers stale: file is now 6002 lines.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL (unchanged). Estimate: 12–18 working days in slices.
+Assessment: size XL, estimate 12–18 working days (bucket more), complexity high, risk medium -> high, certainty high.
+Recommendation: schedule: Divide the work into a baseline test milestone and four reviewable extractions that preserve one shared exact-life runtime.
+Finding: Existing oracles pin replay, wedge and snapshot ordering. Four units still share one runtime and remount barrier.
+Remaining work: First run and record the above fixtures on the pinned baseline. Add one deterministic cross-unit comparison through the normal Pool entry points, with a journal for exact keys, bodies and preconditions, pinned request ordering and a fresh recovery comparison. Exercise live creation, append ambiguity and same-key settlement, snapshot checkpoint refusal and retry, then remount or exact drop/rebirth while the old runtime is held.
+Links: CAS-294 owns broader test seams. CAS-235 already moved mount runtime ownership but Pool still owns the ordering.
+Owner questions: 1. Should AC2 accept a facade backed by separately compiled phases sharing its private runtime, or require separate component objects after the mechanical moves? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-234
 ---
 <!-- COMMENTS:END -->

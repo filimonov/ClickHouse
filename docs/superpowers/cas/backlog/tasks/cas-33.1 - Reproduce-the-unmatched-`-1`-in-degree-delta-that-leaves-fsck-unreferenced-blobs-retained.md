@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-25'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:fsck'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: CASGCUnmatchedRemoveDeltas still incremented at Gc/CasBlobInDegree.cpp:937; task is an open repro request. Changes: none. Pointers stale: CasBlobInDegree.cpp:652 moved to :937. Would settle it: whether the in-degree model changes of the blob-intents branch still produce an unmatched -1 (no repro attempted).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 10–16 h.
+Assessment: size M, estimate 10–16 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Run an exact-source replay fixture to distinguish an adopted inversion from a missing activation or a misleading event trace.
+Finding: The reducer preserves exact-source order. Staged events and unmatched counts do not establish an adopted inversion.
+Remaining work: Add a production-path deterministic fixture using the prepare/confirm/promote/drop path from src/Disks/tests/gtest_cas_gc_round_interleave.cpp:504–543 and the clamp/coverage assertions from src/Disks/tests/gtest_cas_gc_fold.cpp:445–475. Run a same-life add/drop between cuts, across a clamp and an epoch transition, and with a live sibling that shares the blob.
+Links: Child of CAS-33. Related to CAS-33.2 only if a late request crosses a terminal cut. CAS-504 addresses a different source under cross-life skew. No code prerequisite found.
+Owner questions: 1. If this reproduces only on 26.6, should the fix target that release or should the task close with a release-scoped finding?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-33.1
 ---
 <!-- COMMENTS:END -->

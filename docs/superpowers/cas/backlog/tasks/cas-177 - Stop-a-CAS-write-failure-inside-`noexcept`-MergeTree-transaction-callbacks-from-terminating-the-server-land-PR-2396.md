@@ -7,7 +7,7 @@ status: In Progress
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:56'
 labels:
   - 'area:write-path'
   - 'area:upstream'
@@ -21,6 +21,12 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -81,5 +87,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 (26.8 base) has retryMetadataStore in src/Interpreters/MergeTreeTransaction.cpp:56,354-372 and tests/queries/0_stateless/05053_transaction_metadata_store_retry.sh; Altinity PR 2396 merged as a782c4c589a (26.6, per task notes, not an ancestor of the checked 26.8 branch); upstream PR 123134 is merged. Changes: upstream reference added. Pointers stale: R/ContentAddressedTransaction.cpp:413 (26.6 line). Would settle it: AC2 concerns antalya-26.6's publishStaging abandon call and AC3's forced-refusal run; both live on the 26.6 branch and cannot be verified from the 26.8 worktree. Status In Progress is stale: the upst…. Upstream: fixed-master (https://github.com/ClickHouse/ClickHouse/pull/123134); already here.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:56
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the callback retry shipped, but the throwing post-repoint cleanup survives in both release lines and the cited test excludes object storage.
+Size: M (unchanged). Estimate: 14–18 h.
+Assessment: size M, estimate 14–18 h (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Record the merged retry as delivered and track the post-repoint cleanup and the CAS-disk commit regression explicitly.
+Finding: Retry shipped, but post-repoint abandon still throws on 26.6 and 26.8. The stateless test excludes CAS.
+Remaining work: Port the narrow post-repoint behavior if both lines remain in scope. Contain a cleanup-only refusal after the durable outcome is captured, surface it in the log, and preserve the precommit body and owner for normal GC recovery if append fails. Keep pre-publication errors propagating and preserve exact ref ownership checks.
+Links: #2396 delivered the callback retry. CAS-15 overlaps and would remove the scratch cleanup for the single-file case, but does not replace the callback retry. No hard prerequisite.
+Owner questions: 1. Should the targeted cleanup fix ship on both 26.6 and 26.8, or should 26.8 get its coverage and cleanup through CAS-15 while 26.6 gets the point fix?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-177
 ---
 <!-- COMMENTS:END -->

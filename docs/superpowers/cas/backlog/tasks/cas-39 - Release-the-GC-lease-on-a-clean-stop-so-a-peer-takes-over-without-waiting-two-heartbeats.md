@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
-  - 'complexity:small'
-  - 'risk:medium'
   - 'touches:protocol'
   - 'confidence:solid'
   - 'needs:decision'
@@ -18,6 +16,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: grep for resign, farewell, releaseLease in Gc/ and ContentAddressedMetadataStorage.cpp finds only the mount-side farewell in Gc/CasOrphanManifestSweep.*; no gc/state resign on scheduler stop. Changes: none. Pointers stale: CA/ prefix means ContentAddressed/; CasGcScheduler.h:122-126 moved (stop comment now near :128).. Would settle it: body of GcScheduler::stop not read: confirm it does not write gc/state. Owner question: Approve a durable resign write to gc/state on clean GC stop (new protocol step, no correctness gain, saves about two heartbeats)?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 4–6 days.
+Assessment: size S -> M, estimate 4–6 days (bucket 2w), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Decide whether faster peer takeover warrants a durable protocol transition and which stop modes should request it.
+Finding: Stop leaves GC state intact. Rebuild give-back resets an attempt counter, so ordinary release needs a different contract.
+Remaining work: If approved, define an explicit relinquished state with a preserved high-water sequence and a compatible activation rule. Assess mixed-version readers before emission and apply decision-4's version and compatibility path if changing the persisted contract. Add a bounded exact-owner/token replacement in `CasGc` that preserves every other state field. Serialize it after all workers and manual rounds are quiescent.
+Links: CAS-147 overlaps graceful process shutdown and precedes any claim about the watchdog-driven restart path. Coordinate sequence allocation with CAS-142 and CAS-506. No hard dependency for deciding SQL-only scope. Unsuitable for a stabilization commit.
+Owner questions: 1. Keep observation-based takeover, or approve a durable release? 2. If approved, enable it for graceful server shutdown only, or include `SYSTEM CAS GC STOP` and allow peers to collect during a local pause?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-39
 ---
 <!-- COMMENTS:END -->

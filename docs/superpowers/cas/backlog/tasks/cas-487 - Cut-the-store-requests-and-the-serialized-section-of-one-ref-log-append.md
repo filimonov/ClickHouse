@@ -4,7 +4,7 @@ title: Cut the store requests and the serialized section of one ref-log append
 status: To Do
 assignee: []
 created_date: '2026-11-14 10:18'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - performance
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 type: task
@@ -176,5 +182,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Task notes: Part A merged 2026-11-17 as 0aa837e942e (PR 2831): an append is one create of _log/{epoch,seq}; INSERT 25 -> 14 requests. The description still describes the 4-request append. Changes: area set to ref-ledger; size unset -> medium (M): measurement on S3 and an A/B plus one decision; risk set to low; confidence set to solid; impact:cost; type unset -> task: remaining work is a measurement and a decision; description: Update paragraph appended. Size: M. Links: Children: CAS-488 (partly), CAS-489 and CAS-494 (done per notes), CAS-495, CAS-490, CAS-491, CAS-492, CAS-493. Would settle it: Which of AC #1-#4 remain: notes name the per-append timeline (queue wait, DataPartsLock time) and the A/B against 26.6 as open; the promote manifest re-read decision (AC #3) is not mentioned.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: M (unchanged). Estimate: 2–3 days.
+Assessment: size M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Mark the request cuts and manifest decision delivered on 26.8, and keep the matched S3 timing study as the remaining task.
+Finding: One warm append create and zero promote manifest reads shipped. The queue counter includes service. A matched S3 trace is open.
+Remaining work: Reuse the saved `ab` harness and `tmp/reflog1/measure` query-id and object-key attribution. Use separately initialized pools for 26.6, current 26.8 base and intent HEAD on the same provider, schema, cache, request budgets and host. First isolate warm single-writer INSERT, then report first write after remount and a second small concurrent card separately.
+Links: Provides the baseline for CAS-321, CAS-287, CAS-78 and CAS-473. CAS-485 recorded the decision to preserve writer order. CAS-488/CAS-176.1 share the small remount assertion, a stabilization commit candidate.
+Owner questions: 1. Does the matched RustFS S3 run satisfy AC1/AC4, or must the trace also cover the deployment provider at representative RTT? 2. Is the requested outcome a timing report only, or should it retain opt-in per-append telemetry after the measurement?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-487
 ---
 <!-- COMMENTS:END -->

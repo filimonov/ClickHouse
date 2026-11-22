@@ -4,16 +4,22 @@ title: Render the fold seal's `hold` and sentinel cursors readably in `cas-inspe
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:tooling'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep -n 'hold' Tools/CasInspect.cpp returns nothing: renderRefCoverage still omits RefCoverage::hold. Changes: none. Pointers stale: renderRefCoverage :309-315 and renderRefTxnIdObj :124-129 not re-checked by line.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–2.5 h.
+Assessment: size XS -> S, estimate 1.5–2.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Render the decoded hold and identify the zero coverage cursor in a small CLI-only patch.
+Finding: The seal decodes all four hold fields, then the CLI drops them. Its clamped fixture checks only classification.
+Remaining work: In `renderRefCoverage`, add `hold` as a nested object or JSON null. Render its reason through `holdReasonToWord`, its offending position through `renderRefTxnIdObj`, and report both stored retry fields. Add an explicit `never_folded` boolean alongside `last_folded_ref_id`, using exact equality to `RefTxnId{}` to preserve the existing JSON tuple for consumers. Leave the shared ID renderer and durable codecs alone.
+Links: No prerequisite or blocker. CAS-57 touches the same inspection module and fixture file but is independent. CAS-60 touches the neighboring offline-tool documentation. Candidate for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-58
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: 'Design CAS under the encrypted disk wrapper, including dedup scope per k
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:formats'
   - 'area:write-path'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:2w'
 milestone: m-6
 dependencies:
   - CAS-112
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: design question stands (no spec found); cas-pr1 DiskEncrypted.h:333 now forwards isContentAddressed, so the second half of the premise (wrapper hides it) is stale. Changes: none. Links: CAS-129.1 covered the forwarding. Pointers stale: DiskEncrypted.h:333 forwards isContentAddressed; task text says wrapper hides it. Would settle it: whether the random-IV rewrite at DiskEncryptedTransaction.cpp:106-111 is unchanged.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 4–6 days design.
+Assessment: size L, estimate 4–6 days (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Choose whether the first release must deduplicate independent writes within an encryption domain, then specify the matching key, rotation and compatibility contract.
+Finding: Random-IV ciphertext changes the CAS address. Forwarding shipped; dedup, relink and rotation still need a design.
+Remaining work: Write a threat model and freeze the release scope before choosing the derivation. Prefer an explicitly isolated CAS pool per encryption domain with the existing random-IV payload and ciphertext digest for a first compatibility release if reuse of already-encrypted objects is sufficient. That preserves the CAS layout and codecs.
+Links: CAS-112 is the declared interim guard dependency. Design can proceed independently. CAS-129.1 implements the supported transaction and relink path after this decision. No stabilization commit for the feature.
+Owner questions: 1. Is first-release dedup required across independently encrypted writes, or is reuse of already-encrypted blobs within a domain sufficient? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-129
 ---
 <!-- COMMENTS:END -->

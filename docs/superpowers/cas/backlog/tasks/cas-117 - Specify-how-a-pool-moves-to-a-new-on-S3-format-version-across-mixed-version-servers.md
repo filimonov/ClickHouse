@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:formats'
   - 'complexity:medium'
@@ -21,6 +21,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:1w'
 dependencies: []
 references:
   - >-
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: no max_content_addressable_pool_format / member-version roster identifier in cas-pr1 src/Disks nor a rollout spec under docs/superpowers/specs. Changes: impact:availability.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: generation 4 already has an offline, one-way upgrade and mixed-version activation remains a future design.
+Size: M (unchanged). Estimate: 3–5 days design.
+Assessment: size M, estimate 3–5 days (bucket 1w), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Record the generation-4 compatibility policy and decide whether a future release must support rolling activation.
+Finding: Generation 4 already has an offline one-way path. The 26.8 base raises floor 3 on mount. Rolling activation is still open.
+Remaining work: First reconcile decision-4 and the generation-4 runbook, including the separate M6 and M8 boundaries. If rolling support is required, specify it for the next generation. Define exact durable membership and capabilities covering writers, observers, GC and tools, with admission or explicit retirement, and a conditional activation record tied to incarnation fencing.
+Links: CAS-109 should describe the approved policy. CAS-272 is adjacent for relink across differing capabilities and cannot make pool-wide activation safe. DRAFT-44 needs a version plan if the manifest digest semantics change.
+Owner questions: 1. For future incompatible generations, is offline conversion acceptable, or must routine upgrades support rolling activation? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-117
 ---
 <!-- COMMENTS:END -->

@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
@@ -17,6 +16,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: programs/local/LocalServer.cpp:984 calls DB::Cas::shutdownBlobUploadPool() before global_context->shutdown() at :988: still the reverse of clickhouse-server order. Changes: none. Pointers stale: LocalServer.cpp:918/:922 are now :984/:988; the call is shutdownBlobUploadPool, and blobUploadPool() is at CasBlobUploadPool.cpp:52.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 5–8 h + CI.
+Assessment: size XS -> S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Move upload-pool teardown to the local entry-point guard and qualify it with a background merge that reaches actual upload fan-out.
+Finding: Local resets the pool before joining MergeTree producers on both lines. Move teardown to the entry-point guard.
+Remaining work: Remove the early reset from `LocalServer::cleanup` and shut down the upload pool in the existing `mainEntryClickHouseLocal` scope guard before `GlobalThreadPool::shutdown` (:2172–2187), matching server/disks. The guard also runs after the app's destructor and on exceptions before the inner cleanup guard is installed (:1241–1243). Preserve listener drain, context order, explicit initialization and fail-loud lookup.
+Links: No delivery dependency or downstream blocker found. The source is M6 in `docs/superpowers/cas/fable-review-triage.md:296–312`. CAS-79's buffering work shares fan-out code, with a separate objective.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-19
 ---
 <!-- COMMENTS:END -->

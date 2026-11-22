@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-06 02:13'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:backend'
   - 'area:ci'
@@ -15,6 +15,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:half-day'
 dependencies: []
 priority: high
 type: task
@@ -76,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: db0431e95cd (PR 2805 merge, ports of the eleven PRs and 2577) is an ancestor of the checked branch; task notes of 2026-11-12 say only the 2570 port is outstanding and ASan cas-s3 2/2 red is tracked as CAS-432. Changes: size unset -> small (S): one remaining PR port, clean apply per 2026-11-06 notes; type unset -> task: a port run, not a code change of its own; description: Update paragraph appended. Size: S. Links: related: CAS-432 (ASan cas-s3 lane), CAS-435 (backport of 2730). Would settle it: whether PR 2570 has merged into antalya-26.6 (not checkable from the worktree); ASan cas-s3 lane status on a current head.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 1–3 h + CI.
+Assessment: size S, estimate 1–3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Record the twelve merged ports and the independently delivered retirement fix, and leave only the exact CI sign-off and any future source-branch delta.
+Finding: All twelve ports shipped. 26.8 already has the #2570 behavior and bounded slots. Exact port-head ASan sign-off is unverified.
+Remaining work: Record the source-to-target commit map and the #2570 behavior equivalence. For sign-off, attach the paired ASan CAS S3 results and full CAS gtest counts from the same accepted 26.8 delivery head. Reuse a saved qualifying pair if available. If CI still needs a run, include `CASNsFileIncarnation.*`, `CASRefWedgeEveryAttempt.*` and the sanitizer-only S3 object creation tests in the gate.
+Links: CAS-378 owns the 26.6 retirement remainder. CAS-432 owns reproducible ASan lane stability, CAS-437 and CAS-444 own port regressions, and CAS-434 owns the intentional EXPORT PART difference.
+Owner questions: 1. Can the later green pair on the receiving release line satisfy AC1, or does sign-off require a green rerun of the port merge head itself? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-436
 ---
 <!-- COMMENTS:END -->

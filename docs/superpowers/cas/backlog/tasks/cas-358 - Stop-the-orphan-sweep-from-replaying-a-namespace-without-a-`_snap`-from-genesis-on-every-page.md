@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 09:50'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
-  - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
   - 'origin:review'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 milestone: m-1
 dependencies:
   - CAS-391
@@ -130,5 +136,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: no manifest_sweep_interval_sec anywhere under ContentAddressed (stage 1 absent); Gc/CasOrphanManifestSweep.cpp:262,:611,:870 activeManifestKeys still used (stage 2 absent). Changes: impact:cost. Pointers stale: CasOrphanManifestSweep.cpp:192 (now :262).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: Both stages remain open; correct the older-life acceptance criterion to match rev.5.
+Size: M -> L (label updated). Estimate: 5–7.5 d + measurement.
+Assessment: size M -> L, estimate 5–7.5 d (bucket 2w), complexity high, risk low -> high, certainty high.
+Recommendation: schedule: Ship the cadence independently, measure it on current code, and gate the snapshot-only sweep on writer fencing and an authoritative history audit.
+Finding: Both stages are open. Bounded replay still runs, and older-life keys must pass the snapshot proof.
+Remaining work: Stage 1 wires the setting, tracks a monotonic deadline in `Gc` and sets it only after an adopted wrap; preserve a nonempty cursor across ownership changes. Emit `idle` and `circuit_started` and reset the deadline on successful REBUILD as appropriate (`Gc/CasGc.cpp:5261–5280`). Add S1–S8 to `gtest_cas_orphan_manifest_sweep.cpp`, including unsuccessful wrap adoption and regain versus renewal.
+Links: Stage 1 has no backlog blocker and can land independently in stabilization. Stage 2 needs the remaining CAS-36 prepass, CAS-391 on every writer plus a complete post-drain fsck audit, and delivered CAS-362/363 on every writer.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-358
 ---
 <!-- COMMENTS:END -->

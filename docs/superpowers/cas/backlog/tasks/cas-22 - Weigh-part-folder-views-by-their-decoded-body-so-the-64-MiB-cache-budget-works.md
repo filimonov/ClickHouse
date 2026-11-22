@@ -4,7 +4,7 @@ title: Weigh part-folder views by their decoded body so the 64 MiB cache budget 
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:read-path'
   - 'complexity:small'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/CasRefLedger.cpp:429 and :464 still build the resolve result with .manifest_size = 0; Parts/PartFolderAccess.cpp:141 weighs a view 256 + manifest_size. Changes: impact:cost; label quick-win. Pointers stale: PartFolderAccess.cpp:132-136 is now :139-141; CasRefLedger.cpp:353,:385 are now :429,:464.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Charge each retained view for its decoded manifest and qualify byte eviction and oversized bypass through the real ref read path.
+Finding: Both producers zero the weight input. The existing oversized test passes on the 256-byte constant.
+Remaining work: Compute and store a weight once when constructing the immutable view. Reuse a CAS-local decoded-manifest estimate based on entry storage, path bytes and inline bytes, with a fixed view/key allowance. Preserve the decode cache's existing policy and charge the full shared body to each retaining view, so eviction from the decode LRU does not reduce the view's charge.
+Links: No prerequisite. CAS-285 owns decode-cache sizing. Apply this accounting before qualifying CAS-176.4/CAS-113 seeding, which can retain more decodes. CAS-297 depends on meaningful sizing evidence for the default.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-22
 ---
 <!-- COMMENTS:END -->

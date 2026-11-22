@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:44'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:soak'
   - 'complexity:trivial'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 references:
   - utils/ca-soak/scenarios/cards/s28_s33_corner.py
@@ -59,5 +65,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/scenarios/cards/s28_s33_corner.py:15, :515 and :555 still state previewDeletes previews zeroInDegree only for target shard 0; :598 already calls that a misdiagnosis.. Changes: impact:ux; label quick-win. Pointers stale: CasGc.cpp:4629-4636 not rechecked..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS (unchanged). Estimate: 0.5–0.75 h.
+Assessment: size XS, estimate 0.5–0.75 h (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Correct the S31 wording in one harness-only commit and describe the actual count comparison.
+Finding: All shards are scanned. S31 still blames shard 0 and compares separate pre-drain counts, not a shared snapshot.
+Remaining work: Edit the module summary, scale verdict, pre-preview comment, error verdict, result and drain comments in `S31.run`. Make the expectation read “dry-run count ≥ post-drop fsck `pending_gc` count across all shards” and describe it as two samples taken before the forced drain. Remove the unmeasured claim that only full scale guarantees both shards are populated.
+Links: CAS-324 owns the shared checkpoint's fsck/dry-run timing race. CAS-143 owns preview baseline diagnostics. Neither is a prerequisite.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-314
 ---
 <!-- COMMENTS:END -->

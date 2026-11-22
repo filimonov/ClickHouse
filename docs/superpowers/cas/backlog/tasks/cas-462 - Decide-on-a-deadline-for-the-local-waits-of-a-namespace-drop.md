@@ -4,15 +4,22 @@ title: Decide on a deadline for the local waits of a namespace drop
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:47'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
-  - 'complexity:small'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1d'
 dependencies:
   - CAS-69
 priority: low
@@ -53,5 +60,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: publish_settle_cv wait still present (CasRefLedger.h:965, .cpp:1003); task note 2026-11-12 states no deadline decision yet. Changes: type feature -> design: decision on deadlines plus a test or written reason. Would settle it: direct read of the three wait sites for a deadline.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 3–5 h decision / 14–21 h with code.
+Assessment: size S -> M, estimate 3–5 h (bucket 1d), complexity medium, risk high, certainty high.
+Recommendation: needs owner decision: Bound the two pre-decision waits if an operator-facing limit is needed, and retain publisher settlement until its completion contract is explicit.
+Finding: All three waits are unbounded. The clock test runs after drain, and a terminal retry can bypass publisher settlement.
+Remaining work: Record a separate contract for each wait. For a bounded pre-decision policy, cap the follower at the frozen entry deadline and exit before acquiring ownership or changing the active owner's state. Cap the owner's append drain at the same deadline. If it expires before a catalog write, use the proven-live reopen path while still holding the attempt claim, accounting for a close already carried into this call.
+Links: Depends on the shipped CAS-69 window and CAS-367 serialization/closure behavior. CAS-454 overlaps the ambiguity/remount policy. No stabilization code commit until the return contract is chosen.
+Owner questions: 1. Keep documented local joins or put the two pre-decision waits under the configured request window while retaining the post-terminal join? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-462
 ---
 <!-- COMMENTS:END -->

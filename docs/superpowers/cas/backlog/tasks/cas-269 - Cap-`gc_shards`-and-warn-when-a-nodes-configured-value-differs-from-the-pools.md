@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gc'
   - 'area:formats'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:settings'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 ContentAddressedSettings.cpp:262 and Pool/CasPoolMeta.cpp:156 check only gc_shards == 0, no ceiling; Pool/CasPool.cpp:632 and :678 assign config.gc_shards = meta.gc_shards with no warning. Changes: none. Pointers stale: ContentAddressedSettings.cpp:62/:231-236 (now :67/:262); CasPoolMeta.cpp:112-113 (now :156); CasPool.cpp:540/:959 (now :632/:678/:1150).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 10–17 h + CI.
+Assessment: size S -> M, estimate 10–17 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: needs owner decision: Agree on a supported ceiling and handling for existing pools above it before tightening admission.
+Finding: The pool silently overrides local shards. High counts also consume seal capacity. A compatible ceiling needs a census.
+Remaining work: Set one named ceiling based on supported pool inventory, fold/rebuild overhead and per-shard seal reservation, including remaining namespace capacity. Reuse one range validator at settings parse, direct pool-config admission before probe or catalog writes, and pool-meta encode/decode. Use input and persisted-data error codes appropriate to each boundary.
+Links: CAS-297 owns the default inventory, CAS-66 owns reload handling, and CAS-90 may change future per-shard costs. No implementation prerequisite once supported counts are known. The warning and docs alone are suitable for one stabilization commit.
+Owner questions: 1. Which shard counts are deployed or supported, and should pools above the chosen ceiling need an offline compatibility procedure before release, or can the upgrade refuse them outright after a census?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-269
 ---
 <!-- COMMENTS:END -->

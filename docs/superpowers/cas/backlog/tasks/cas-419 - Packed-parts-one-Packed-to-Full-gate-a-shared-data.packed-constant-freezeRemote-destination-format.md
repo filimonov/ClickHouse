@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-23 01:50'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - cas
   - 'area:write-path'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: low
 type: chore
@@ -57,5 +63,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: MergeTreeData::normalizePartFormatForDisk (MergeTreeData.cpp:6440) used at MergeTreeDataWriter.cpp:923 and FutureMergedMutatedPart.cpp:108 while MergeTreeDataPartBuilder.cpp:168 still downgrades inline; ContentAddressedTransaction.cpp:79 hardcodes "data.packed"/"data.packed.tmp"; DataPartStorageOnDiskPacked.cpp has no allowsPackedParts call. Changes: area set to write-path; size unset -> medium (M): three code changes across MergeTree and CAS plus a test; risk set to medium; confidence set to solid; type unset -> chore: consolidation, no behaviour change except the pinned freezeRemote choice; priority unset -> low: no priority set; consolidation with no user-visible failure. Size: M. Pointers stale: tmp/review3/REPORT.md lives in another worktree.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 1.5–2.5 d + CI.
+Assessment: size M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Centralize fresh output selection, share the archive name and explicitly preserve Packed in cross-disk partition clones.
+Finding: Fresh selection is duplicated. The disabled-disk move test preserves Packed but never exercises freezeRemote.
+Remaining work: Put disk normalization in one storage-type helper used by the format chooser's reservation adapter and fresh builders, or keep the existing full-format helper with a narrow storage-type overload. Preserve normalization on the future part before its format is consumed and keep empty fresh parts covered. An assertion can follow at planned call sites once every reservation route is audited.
+Links: CAS-421 shares the configuration scope and coverage matrix. CAS-420 shares the projection storage but owns borrowed finalization. Centralization can precede CAS-421 observability. The name-only edit could land in stabilization.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-419
 ---
 <!-- COMMENTS:END -->

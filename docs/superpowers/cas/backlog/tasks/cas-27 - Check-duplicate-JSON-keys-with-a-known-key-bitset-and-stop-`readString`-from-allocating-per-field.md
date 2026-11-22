@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-30'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:formats'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -65,5 +71,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Formats/CasTextFormat.cpp:223 std::find over seen_keys; CasTextFormat.h:256 String readString() by value. Changes: none. Pointers stale: CasTextFormat.cpp:224 is now :223.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 12–19 h pilot.
+Assessment: size S -> M, estimate 12–19 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: defer: Measure a narrow `cas_run` change before converting shared decoder code, because the historical duplicate scan cost was negligible.
+Finding: Both residuals remain. The old scan was 0.17% of decode instructions; run refs still allocate again in parseB.
+Remaining work: Pilot `cas_run` rows using IDs from the existing key spellings, dispatched once after JSON decoding. Use a reset-per-object bitset for known IDs and preserve decoded-name duplicate checks for ordinary unknown keys. Include trailer handling and shared token fields. Keep classification exact, including escaped spellings, and retain the critical-key error code, field-order and row validation, and checksum over original bytes.
+Links: CAS-266 overlaps duplicate accounting for ordinary unknown keys and owns pre-materialization limits. No hard dependency or known unblock. Keep shared decoder changes outside a stabilization PR until measured.
+Owner questions: 1. If the bitset alone stays within measurement noise, retain it under CAS-266 for bounded accounting, or ship only the measured allocation reduction?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-27
 ---
 <!-- COMMENTS:END -->

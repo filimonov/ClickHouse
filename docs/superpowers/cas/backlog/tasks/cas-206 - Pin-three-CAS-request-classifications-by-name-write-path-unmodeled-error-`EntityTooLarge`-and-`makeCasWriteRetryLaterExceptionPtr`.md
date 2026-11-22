@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:testing'
   - 'area:backend'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/Disks/tests: makeCasWriteRetryLaterExceptionPtr has no hit in any gtest (item 3 open). EntityTooLarge now appears in gtest_cas_s3_bulk_delete_fallback.cpp:469-486 (a bulk-delete refusal test), so item 2 may be partly met; the request-refusal-chain test in gtest_cas_requests.cpp was not shown to exist.. Changes: impact:wrong-result. Pointers stale: gtest_cas_requests.cpp:2018 and CasRequests.cpp:240 line cites not rechecked.. Would settle it: Whether gtest_cas_requests.cpp pins EntityTooLarge through the CasRequests refusal chain and has the write-path unmodeled-error twin (items 1-2)..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h + gates.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add three test-only pins at the request engine's public entry points.
+Finding: All three pins remain open. Bulk delete preserves the size error name, while the write-engine refusal is untested.
+Remaining work: Add three tests in `src/Disks/tests/gtest_cas_requests.cpp`. Next to the read twin, inject the same `UNKNOWN` / `SomeVendorCode` in a fresh `CountingBackend` write. With the fake clock, assert that `create` performs one exact GET before resending, commits on the second send, performs zero refreshes and records one pause. The existing before-write hook runs after the armed failure throws on the first send, so it can check ordering on the resend.
+Links: No prerequisites or unblockers. CAS-248 can share the helper-classification fixture when adding counters. CAS-250 concerns a different multipart copy path, and CAS-325's completed sentinel deadline fix is separate.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-206
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - cas
   - ci
@@ -21,6 +21,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 type: task
@@ -59,5 +65,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Task text only: 5.9 s against the 2 s limit on PR 2577; the 2026-11-10 note shows the scenarios failing together with the immediate removal bar on slow runners. Changes: area set to testing; size unset -> small (S): measure, then decide on a CAS-specific budget; risk set to low; confidence set to plausible; impact:operability; type bug -> task: a measurement that decides a budget. Size: S. Links: Related to CAS-340 (per-part S3 cost model). Would settle it: DELETE latency distribution on a CAS disk in the regression environment (acceptance criterion 1).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h + CI.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: schedule: Use the archived distribution to retire 2 s as a shared-runner CAS gate and qualify a controlled budget with CAS-340.
+Finding: PR 2577 measured 2.21 s; 5.873 s was scenario total. Seven of 30 archived CAS timings missed the 2 s bar.
+Remaining work: Pin the ClickHouse binary and TestFlows commit. Run the three prespecified predicates on fresh identical fixtures in plain, CAS and CAS-cache modes, alternating order on matched x86 and ARM runners. Fix the delete mode and synchronous setting, record active and mutated parts, and keep the visibility check. Use a monotonic timer.
+Links: Share the measurement and suite patch with CAS-340 while retaining both workload oracles. CAS-431 covers cancellations and artifact capture. CAS-450 tracks CI disposition. No prerequisite for a scoped external-suite stabilization commit.
+Owner questions: 1. Is 2 s an operator-facing target that CAS must meet in a controlled benchmark, or a TestFlows threshold that may be scoped to plain storage with a measured CAS-specific target?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-441
 ---
 <!-- COMMENTS:END -->

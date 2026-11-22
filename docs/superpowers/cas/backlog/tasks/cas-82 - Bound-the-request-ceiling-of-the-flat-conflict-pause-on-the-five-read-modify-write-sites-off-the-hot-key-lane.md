@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:backend'
   - 'area:ref-ledger'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-medium'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 dependencies: []
 references:
   - >-
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 CasRetry.h:53 conflictBackoff() = backoff(1), still the flat pace used by pauseForConflict (CasRequests.cpp:947, call sites :1228 :1285); no measurement test found. Changes: impact:cost. Pointers stale: readModifyWrite call sites now at CasRequests.cpp:1228 and :1285. Would settle it: the N>8 writers request-count measurement (AC1) has not been run.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (medium), unchanged: the default flat pacing is live, and the existing tests do not measure per-call amplification with many writers.
+Size: M (unchanged). Estimate: 3–4 days + CI if changed.
+Assessment: size M, estimate 3–4 days (bucket 1w), complexity medium, risk medium, certainty medium.
+Recommendation: schedule: Measure an off-lane epoch key before choosing a targeted request bound or extending the lane.
+Finding: Flat 0–200 ms jitter remains on seven direct RMW sites. Current tests cover pacing or deadlines, not N>8 request amplification.
+Remaining work: Start with 9–16 independently admitted writers contending on an existing epoch key, with a controlled first overlap. Count per-call exact GET/HEAD, conditional PUT, conflicts, physical attempts, settlement and outcomes, and report latency and aggregate peak per-key rate. Check unique monotonic epoch allocations and include a forced repeated-loss case separate from representative contention.
+Links: No hard dependency. CAS-81 is the matching documentation inventory, under the CAS-70 review umbrella. CAS-70.3 and CAS-71.3 share rate-measurement context for lane work. CAS-167 is the legacy per-append checkpoint issue.
+Owner questions: 1. If amplification is material, should the decision gate use a provider-specific per-key peak rate or a portable per-call request maximum with an explicit control-plane latency budget?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-82
 ---
 <!-- COMMENTS:END -->

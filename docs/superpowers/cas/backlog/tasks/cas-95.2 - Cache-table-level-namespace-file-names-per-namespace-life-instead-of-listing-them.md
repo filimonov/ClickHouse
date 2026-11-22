@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:27'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:read-path'
-  - 'complexity:high'
   - 'risk:high'
   - 'confidence:contested'
   - 'needs:decision'
@@ -21,6 +20,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -95,5 +101,19 @@ author: grooming-20261121
 created: 2026-11-21 08:27
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1: listNamespaceFiles still LISTs (Pool/CasPlainObjects.h:48, callers in ContentAddressedTransaction.cpp:1362,:1499), so the 155 LIST per 10 min cost remains; the task's own 2026-09-27 notes record a user verdict 'doubtful, cure worse than the disease', 8 codex rounds and a reopen condition (sealed table-level files, format generation 2); an untested invalidate-on-write candidate is describ…. Changes: impact:cost. Links: parent CAS-95; decision-4 governs the format-change variant. Would settle it: The owner has not chosen between keeping it parked and trying the invalidate-on-write candidate (not yet reviewed by codex).. Owner question: Keep this parked until sealed table-level files exist, or review and try the invalidate-on-write cache candidate now?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the owner withdrew write-through, the substitute has unresolved correctness gaps, and its request contract differs.
+Size: high -> M (label updated). Estimate: 1–2 d design.
+Assessment: size high -> M, estimate 1–2 d (bucket 2-3d), complexity high, risk high, certainty high.
+Recommendation: defer: Keep the genuine request cost on record and revisit the task when sealed table-file publication or new measured cost justifies a design.
+Finding: The LIST persists. Start/settle counters alone miss a LIST entirely inside an active write, and remount never seals plain keys.
+Remaining work: Keep the existing LIST for now. If reopened, rewrite the acceptance criteria to count exact `_files/` prefixes on a real mounted table. Invalidate-on-write necessarily pays for a fresh enumeration after a write, so AC #2 needs a new contract, and AC #3 must exclude other Root traffic (`Backend/CasInstrumentedBackend.cpp:106–109,145–156`).
+Links: CAS-95 parent explicitly withdrew this half of the warm cleanup AC. CAS-95.1 handled the restart storm; CAS-95.3 handles catalog GETs and cannot establish file-name completeness. CAS-318 overlaps routing if durable directory entries return.
+Owner questions: 1. Keep this parked pending sealed file publication, or approve a scoped design review and new measurement for a cache whose warm-hit savings apply between writes?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-95.2
 ---
 <!-- COMMENTS:END -->

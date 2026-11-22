@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Backend/CasHotKeys.cpp has no thread_local flag or reentrancy check. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4–7 h + gate.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Reject recursive entry into the same lane instance and verify both sanitizer abort and release exception propagation.
+Finding: Same-lane recursion still queues behind itself. A release guard must escape cached revalidation and preserve rival lane hooks.
+Remaining work: Add a scoped, allocation-free thread-local stack of active lane instances in `Backend/CasHotKeys.cpp`. Reject a matching instance at `submit` entry, before clocks, admission callbacks or queue mutation. Keep the scope around the entire call through ticket cleanup.
+Links: Child of CAS-70. No hard dependency. CAS-70.5 edits the same files for independent hygiene. Preserve the rival fixture shared with CAS-70.2 and CAS-70.6. One stabilization commit is feasible.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-70.4
 ---
 <!-- COMMENTS:END -->

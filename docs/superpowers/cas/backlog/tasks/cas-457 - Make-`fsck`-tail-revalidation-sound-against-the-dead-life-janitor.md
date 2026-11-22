@@ -4,7 +4,7 @@ title: Make `fsck` tail revalidation sound against the dead-life janitor
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:fsck'
   - 'area:gc'
@@ -13,6 +13,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies:
   - CAS-448
 priority: low
@@ -54,5 +61,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task note 2026-11-17: CAS-448 done, catalog-row re-read of criterion 2 not done; no catalog-row reread found in cas-pr1 CasFsck.cpp near the tail revalidation. Changes: none. Would settle it: janitor delete order (AC #1 trace) not read; a tested _ckpt-first requirement may already exist.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: 26.8 confirms the life after replay and suppresses stale findings; the real-janitor fixture remains open.
+Size: unset -> S (label updated). Estimate: 3–5 h; 26.6 port 1–2 d.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Keep the end-to-end janitor regression and make any 26.6 support a separate release decision.
+Finding: 26.8 drops stale findings through a post-walk catalog cut. Existing coverage simulates stream deletion and never invokes the janitor.
+Remaining work: Add the literal AC3 regression in `gtest_cas_fsck.cpp` using the first-tail-GET hook and a real `NamespaceJanitor::runOnePage`. Erase the old life, deterministically refuse only the exact checkpoint delete via a mismatch or injected nonretryable failure, and assert both that the checkpoint token survived and that the log is absent. Require zero `ChainBroken` and a janitor-pending life, so merely skipping the walk cannot pass.
+Links: CAS-448 delivered checkpoint-token revalidation on 26.8. The shared walk and post-walk confirmation came with the CAS-487/488 work. The 26.8 fixture and docs fit one stabilization commit.
+Owner questions: 1. Keep this as 26.8 regression coverage only, or schedule a 26.6 backport of the catalog confirmation?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-457
 ---
 <!-- COMMENTS:END -->

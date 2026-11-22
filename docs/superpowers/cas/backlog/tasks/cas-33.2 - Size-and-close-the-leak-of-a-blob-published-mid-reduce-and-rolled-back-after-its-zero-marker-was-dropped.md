@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'complexity:medium'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Gc/CasBlobInDegree.cpp:62 and :76 still state zero markers are per-generation and dropped on carry. Changes: none. Pointers stale: CasBlobInDegree.cpp:106 moved to :62/:76. Would settle it: no measurement of the shape's frequency and no check whether blob intents (rows.zero path in previewDeletes) now cover the rolled-back publication.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: a normal post-upload rollback supplies another touch, so the remaining hypothesis needs publication later than the last usable removal or sweep observation.
+Size: M (unchanged). Estimate: 2–3 days triage.
+Assessment: size M, estimate 2–3 days (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Measure and reproduce late materialization after the final actionable touch before choosing a reclaimer.
+Finding: Normal rollback touches the blob again. The open case is a write that lands after the last actionable touch.
+Remaining work: Add a deterministic round fixture with a real staged manifest and durable precommit. First park an ordinary upload past an absent decision, complete it, then abandon and verify a second touch and eventual exact body absence. Next model a sent request whose response is lost and whose body lands after rollback or a fenced successor's exact removal, including after post-CAS manifest cleanup.
+Links: Child of CAS-33. CAS-33.3 is the natural destination for a body with no remaining evidence. CAS-33.1 covers an independent stale-positive shape, and CAS-504 is the existing touched-pending safety rule. The fixture and measurement can be isolated.
+Owner questions: 1. If the confirmed residual needs durable nomination, should this task move to the R4 registry or target a separately proven publication-settlement fix?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-33.2
 ---
 <!-- COMMENTS:END -->

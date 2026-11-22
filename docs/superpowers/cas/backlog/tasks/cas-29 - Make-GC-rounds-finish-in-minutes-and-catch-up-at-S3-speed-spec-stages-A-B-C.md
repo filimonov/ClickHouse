@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-25'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:epic'
-  - 'risk:medium'
   - 'touches:settings'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:more'
 milestone: m-1
 dependencies: []
 references:
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep cas_gc_round_deadline_sec in cas-pr1/src: no hits, so stage C is not shipped; epic AC1 open; children 29.1-29.12 carry the stages; marker_confirmed (A0) already exists in CasRecordStreamFormat.cpp:207 as a field. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL (unchanged). Estimate: 3–5 weeks across children.
+Assessment: size XL, estimate 3–5 weeks (bucket more), complexity high, risk medium -> high, certainty high.
+Recommendation: schedule: Keep the epic as a rollout gate and update its stage matrix for the intent protocol before committing to a drain-time target.
+Finding: The global ref LIST and cleanup coupling remain. Intake already slices, but there is no shared deadline or catch-up pacing.
+Remaining work: Record A0/A1 as superseded on intent HEAD, A2 as rejected, A3 lifetime as accepted or follow-up, and A4's measured go/no-go. Finish B2/B1 discovery and cleanup, then reconcile C1/C3 with the existing intake slice. Set a soft admission deadline at safe family boundaries in `CasGc` and requeue in `CasGcScheduler` only on actionable carry and progress, with fair service even when early families fill their slice.
+Links: B1/B2 CAS-29.1 and CAS-29.6 should land together or remove the cleanup dependency first. CAS-29.2–29.5 and 29.12 cover A; CAS-29.7–29.9.1 cover B; CAS-29.10/29.11/29.14 and CAS-1.3 cover C and reporting.
+Owner questions: 1. Is this gate for intent-based 26.8 and forward only, or does 26.6 need a separately scored plan? 2. Should the tooling/pool lifetime criterion of A3 stay mandatory, or can it be deferred with A4 pending the new measurements? 3.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29
 ---
 <!-- COMMENTS:END -->

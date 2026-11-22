@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - ci
@@ -22,6 +22,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: bug
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Task text only: the notes record a root cause (RustFS 1.0.3 read-concurrency cap returns 503 for ~76 s; CAS read policy gives up after 13 attempts) and a failure on 2026-11-11 on PR 2805 head 2f89c5db182 with 19 scenarios. Changes: area set to read-path; size unset -> medium (M): bounded range reads or compose change, plus a fix for the frozen retry bound in completedRemovingDelete; risk set to medium; confidence set to solid; impact:availability. Size: M. Links: Related to CAS-341 (read retry gives up with a misleading 210). Would settle it: Whether a fix landed after 2026-11-11: RUSTFS_OBJECT_MAX_CONCURRENT_DISK_READS raised in the regression compose, or CAS reads bounded to the needed byte range.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: historical read admission saturation is evidenced on both disk modes, while the isolated GC expiry and legacy checkpoint publication need separate tracking.
+Size: M (unchanged). Estimate: 2–3 d + CI for a fixture remedy.
+Assessment: size M, estimate 2–3 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Qualify RustFS read admission with a pinned regression environment on both release lines and route the distinct catalog erase and checkpoint cases to their existing work.
+Finding: RustFS degraded admission reached catalog GETs. The separate zero-send GC expiry does not warrant fresh deadlines.
+Remaining work: For AC1 first pin the suite revision, RustFS image, effective admission configuration, server SHA and clock correlation. Capture provider GET latency and admission/rejection by key family and physical attempt, response bytes and early closes, query IDs and the catalog deadline/source. Establish matched runs with only the provider admission cap changed before tuning it in the external regression compose.
+Links: CAS-450 tracks the regression lane. CAS-339 overlaps pinning the floating suite. CAS-127 overlaps payload stream lifetime, with a different bottleneck.
+Owner questions: 1. If a higher fixture permit cap fixes the pinned workload, should CAS-440 close after CI qualification with production stream behavior tracked separately, or also require a payload-path change? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-440
 ---
 <!-- COMMENTS:END -->

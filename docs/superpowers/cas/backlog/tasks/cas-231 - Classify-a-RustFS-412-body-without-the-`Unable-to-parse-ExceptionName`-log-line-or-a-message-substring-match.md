@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:backend'
   - 'area:upstream'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:review'
@@ -21,6 +19,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-5
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/IO/S3Common.h:103-108 isPreconditionFailedError still has the GetMessage().find("PreconditionFailed") substring arm. Changes: impact:operability. Pointers stale: S3Common.h predicate now at :103-108 (task says :94-99). Upstream: unverified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the recorded RustFS reply already has a parsed name, and the writer loses HTTP status when throwing.
+Size: S -> M (label updated). Estimate: 1–2 days.
+Assessment: size S -> M, estimate 1–2 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Make both classifier surfaces use structured status or the exact parsed name, and scope the SDK diagnostic to proven 412 responses.
+Finding: The RustFS capture kept the parsed name; the SDK decorated an unmodeled code and the PUT exception drops HTTP status.
+Remaining work: Replace both message matches, carrying response status across the single PUT and reachable conditional multipart/copy throws. Preserve exact-name handling where a status is absent, separate `NoSuchKey` handling and CAS's exact revalidation. Capture the RustFS body to qualify the fixture. Use the pinned SDK marshalling seam to keep the parsed code, preserve the service message and avoid the misleading prefix for the exact 412 case.
+Links: CAS-232 / CAS-232.1 track the generic carve-out. CAS-76 overlaps the same typed PUT boundary. CAS-53 handles a different SDK error-mapping path. CAS-354 covers expected 404 logging.
+Owner questions: 1. Should this fork carry a narrow SDK diagnostic fix or track it upstream while shipping structured classification separately?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-231
 ---
 <!-- COMMENTS:END -->

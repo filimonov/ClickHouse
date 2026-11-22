@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-22 07:59'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:testing'
   - 'area:replication'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-8
 dependencies:
   - CAS-346
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: task notes: AC #5 delivered (05387 replicated OPTIMIZE oracle), audit-sink gtest delivered, AC #2 deprioritized by owner; in the 26.8 worktree tests/integration/test_cas_ref_move_compat has no test.py, test_cas_early_commit_restart has only the before-rename kill test. Changes: none. Pointers stale: tests/integration/test_cas_ref_move_compat/test.py does not exist in the cas-pr1 worktree (directory has no test.py). Would settle it: which of AC #1, #3, #4, #6, #7 are still open after the 2026-10-22/23 notes; AC #2 should be dropped or restated per the owner's deprioritization.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged: AC #2 already got an old-GC test on the base and that fixture was deliberately removed on intent HEAD; AC #1 needs a detached-part oracle.
+Size: M (unchanged). Estimate: 3–4.5 d.
+Assessment: size M, estimate 3–4.5 d (bucket 1w), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Prioritize the replicated restart cut and the missing assertions, and scope migration and partition-command qualification separately.
+Finding: The 26.8 base had the old-GC test. Intent HEAD removed it, and restart can detach the unexpected final part.
+Remaining work: Extend the restart suite with Keeper and a deterministic pause immediately before the multi. At the pause prove the final ref and absent Keeper part/block record, then kill and verify no acknowledgment. On restart assert the exact active/ignored disposition. Seed enough acknowledged rows for the default sanity check and assert the unchanged baseline, or test the zero-row oracle under an explicit permissive ratio.
+Links: CAS-346 shipped the owner move; CAS-475 overlaps the retired mixed-version fixture; no downstream blocker found. The SQL-oracle patch can be a stabilization commit on its own.
+Owner questions: 1. Should the restart test require the stock startup path with acknowledged seed rows, or explicitly allow an empty baseline with a raised wrong-parts ratio? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-411
 ---
 <!-- COMMENTS:END -->

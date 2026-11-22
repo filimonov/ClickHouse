@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:low'
   - 'touches:settings'
   - 'touches:upstream-code'
@@ -21,6 +20,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-2
 dependencies: []
 references:
@@ -80,5 +86,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: concurrent_part_removal_threshold_for_remote_disk still defaults to 16 (MergeTreeSettings.cpp:1876) and is used at MergeTreeData.cpp:4434; no batch-size measurement is recorded. Changes: none. Links: related CAS-83. Pointers stale: MergeTreeSettings.cpp:1771 now :1876; MergeTreeData.cpp:3759-3761 now ~:4434. Would settle it: the parts_to_remove.size() distribution on a CAS node (AC1); also whether 26.8's Move rename (see CAS-83) changes the per-removal trips this task assumes.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–14 h for tuning study.
+Assessment: size S -> M, estimate 7–14 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Measure cleanup batch sizes and try a table-level override on the shipped single-drop path before changing any default.
+Finding: Ordinary cleanup already enqueues one drop. A batch of 16 is serial. The current distribution and threshold benefit are unmeasured.
+Remaining work: Start with the existing serial/concurrent debug lines at the selector and scope them by table and disk on a current CAS soak. If mixed placement or timing cannot be recovered from logs, add a lightweight record at the selector for total and CAS part counts, operation class, path and elapsed time. Report both per-call and per-part-weighted histograms for ordinary cleanup, partition operations and whole-table DROP.
+Links: CAS-83's one-drop improvement is already in the studied code. Its historical data should not set this threshold. CAS-321.6 could remove the entire per-part loop for table DROP and would leave the ordinary cleanup question here.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-286
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'area:backend'
-  - 'complexity:large'
   - 'risk:high'
   - 'touches:protocol'
   - 'confidence:solid'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-1
 dependencies: []
 references:
@@ -77,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Backend/CasBackend.h:292: only removeManyWriteOnce is a bulk delete in the backend interface; no conditional bulk-delete method in Backend/*.h or Gc/CasGc.cpp; git log -S SetETag over CA and src/IO/S3 empty. Decision-7 (2026-09-26) authorises the direction. Changes: none. Pointers stale: CasObjectStorageBackend.cpp:964, CasGc.cpp:1132/:3692 not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: The exact-token body delete remains single-key. Refresh the marker work and the measurement target for the intent protocol.
+Size: L -> XL (label updated). Estimate: 8–12 d S3, split remaining providers.
+Assessment: size L -> XL, estimate 8–12 d (bucket more), complexity high, risk high, certainty high.
+Recommendation: schedule: Deliver S3 with its capability gate and GC consumer first, then qualify each additional provider separately.
+Finding: Body deletes remain single-key. Intent cleanup already batches. T9 totals span four families, and worker requests need attribution.
+Remaining work: Build the per-key result and dispatch contract in CAS-284.1, qualify it per mount in CAS-284.4, then adapt `Gc::redeleteBlobs` under CAS-284.5. Batch only admitted body entries with their raw observed tokens. Bound concurrency in requests, preserve original-index result application and fail before state adoption for any unresolved member. Leave the later independently proven intent-removal step in place.
+Links: CAS-284.1 and CAS-284.4 precede the CAS-284.5 GC consumer. CAS-29.2 fan-out is already present at this call site. CAS-284.2 and CAS-284.3 extend the contract later, with CAS-275 required for Azure.
+Owner questions: 1. Should the cost gate measure current S3 wire requests per reclaimed blob across the intent lifecycle, with a separate pending-phase metric (recommended), or keep the legacy six-to-three target exclusively for 26.6? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-284
 ---
 <!-- COMMENTS:END -->

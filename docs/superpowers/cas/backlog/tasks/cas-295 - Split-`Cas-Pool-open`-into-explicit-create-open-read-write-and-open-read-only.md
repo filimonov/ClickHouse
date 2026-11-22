@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:mounts'
-  - 'complexity:medium'
   - 'risk:medium'
   - 'touches:settings'
   - 'confidence:plausible'
@@ -17,6 +16,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:medium'
+  - 'estimate:2w'
 milestone: m-4
 dependencies: []
 references:
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: CasPool.h:436 single static Pool::open plus openForDecommission :442 and openForMigration :445; no separate create entry point found. Changes: none. Pointers stale: CasPool.cpp:383 / CasPool.h:224,426 moved (open now CasPool.h:436). Owner question: How is pool creation requested: a disk setting, a SYSTEM CAS verb, or first-mount only with an explicit flag?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 5–7 d.
+Assessment: size M -> L, estimate 5–7 d (bucket 2w), complexity medium, risk medium, certainty high.
+Recommendation: needs owner decision: Choose the creation interface before splitting bootstrap from ordinary mounts, since the choice changes first-start and test provisioning.
+Finding: Writable open can mint without explicit intent. Its second meta read may mint even after the first saw an existing pool.
+Remaining work: Prefer a one-shot offline `clickhouse-disks cas-create-pool` with an explicit selected disk and prefix confirmation, so ordinary restarts retain no provisioning permission. Reuse the pre-open dispatch pattern from `programs/disks/DisksApp.cpp:629–644` and the exact storage/path mapping in `openPoolView`. Keep an explicit `create` path for fresh provisioning, `openReadWrite` for existing-pool writer admission, and `openReadOnly` for observation.
+Links: No backlog dependency. DRAFT-51 can build on the mode distinction after its own GC pin design. Coordinate the interface with offline migration and provisioning workflows.
+Owner questions: 1. Should creation require a one-shot `clickhouse-disks` command (recommended), a startup-only per-disk opt-in removed after first success, or a `SYSTEM CAS` command on an explicitly registered unmounted disk?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-295
 ---
 <!-- COMMENTS:END -->

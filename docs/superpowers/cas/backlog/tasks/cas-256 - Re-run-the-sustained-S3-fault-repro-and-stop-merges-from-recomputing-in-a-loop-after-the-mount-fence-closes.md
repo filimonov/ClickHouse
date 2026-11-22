@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:replication'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:repro'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -80,5 +86,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task note: reproduced 2026-10-18, 127-397 merge re-runs during a 120 s store cut-off; AC2 and AC3 unchecked. Changes: none. Links: overlaps CAS-405.1; part of the CAS-405 goal. Pointers stale: CasRequests.cpp:105-117, CasPool.cpp:741/766, CasServerRoot.cpp:667/1423 not re-checked. Would settle it: whether CAS-405.1 (pause busy-loop) or later commits changed the loop on the current branch.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the retry class and per-entry backoff already exist, and the October totals count failures across entries and phases, including fetches.
+Size: S -> M (label updated). Estimate: 1–2 days repro, +1–2 days if fix.
+Assessment: size S -> M, estimate 1–2 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Reproduce expensive retries on one identified merge entry on current code and use the result to choose whether it needs an early admission check.
+Finding: Backoff exists. October’s 397 failures included fetches and multiple entries; current per-merge work and fsck convergence are open.
+Remaining work: First extend the stand readout to bind one queue znode to its target part, source parts and replica, and record timed attempts, postponements, `MergePartsStart`, inner merge work and the actual throw stack. Seed the sources locally and pin work to the affected replica for the main control. Run a mount-PUT-only pause with no peer fencing and a separate isolated 120 s outage with peer GC able to fence. Include healthy and recovery controls.
+Links: CAS-405 shares the fault stand and recovery goal.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-256
 ---
 <!-- COMMENTS:END -->

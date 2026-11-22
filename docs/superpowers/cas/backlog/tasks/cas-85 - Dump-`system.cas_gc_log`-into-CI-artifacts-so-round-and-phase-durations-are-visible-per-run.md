@@ -6,19 +6,25 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ci'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - 'theme:parity'
   - 'theme:ci-stabilization'
-  - 'complexity:small'
   - groomed-20261121
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: 9fddee6d03b is an ancestor of the checked branch; ci/jobs/scripts/clickhouse_proc.py:1374 OPTIONAL_TABLES = [cas_gc_log, cas_log]; task notes 2026-11-17 name the remaining gap. Changes: size trivial -> small (S): remaining gap is the dump on time-limit kill; one script, one CI check; description: Update paragraph appended. Size: S. Pointers stale: TABLES list is no longer at clickhouse_proc.py:1260-1272; optional CAS tables at :1374.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> duplicate (high), CHANGED: CAS-321.2 owns the same timeout export and can carry the green-run criterion.
+Size: S -> M (label updated). Estimate: 2–3 days.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: merge into CAS-321.2: Retain successful-run GC history and non-CAS compatibility as explicit criteria alongside timeout collection. (merge target: CAS-321.2; no status or dependency changed, the merge is for the owner)
+Finding: Failed 26.8 shards export GC rows. Green and hard-timeout gaps belong with CAS-321.2; the 20M threshold does not cap export.
+Remaining work: Under CAS-321.2, wire an explicit CAS full-shard soft deadline that reserves time for the longest configured in-flight test, bounded flush/collection and result upload. Full-shard expiry must report incomplete coverage: `ci/jobs/scripts/functional_tests_results.py:330–362` treats the existing graceful code as benign for partial checks.
+Links: Same timeout fix as CAS-321.2; diagnostic input to CAS-223 and CAS-450 and evidence for CAS-321. No product prerequisite. A CAS-only bounded green artifact is a stabilization commit candidate; the timeout and verdict work needs its own CI change.
+Owner questions: 1. Require recovery within a controlled shard time budget, or also require partial artifacts after hard cancellation? 2. On green runs, retain a bounded recent history on every CAS lane, or only selected qualification lanes?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-85
 ---
 <!-- COMMENTS:END -->

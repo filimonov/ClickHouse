@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:medium'
   - 'risk:high'
   - 'confidence:solid'
   - 'impact:wrong-result'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:more'
 dependencies: []
 priority: high
 type: bug
@@ -57,5 +63,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no block id in the ref-log promote entry in Pool/CasRefLedger.h or Formats on the checked branch; task notes 2026-11-04 record the owner decision to cover the dedup loss here. Changes: label area:refs -> area:ref-ledger; size unset -> medium (M): format-carrying entry plus parser compatibility question plus tests; risk set to high; confidence set to solid; impact:wrong-result; type unset -> bug: retry duplicates or is wrongly reported as duplicate. Size: M. Would settle it: direct read of the promote entry schema.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: both failure modes remain relevant, but current INSERT first publishes a temporary ref and installs the final part with a separate Move.
+Size: M -> L (label updated). Estimate: 8–12 d.
+Assessment: size M -> L, estimate 8–12 d (bucket more), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Specify non-replicated deduplication at final-name publication and split commit semantics, compatibility and integration coverage into deliverable tasks.
+Finding: Promote publishes a temporary ref. Bind dedup IDs to final-name publication and preserve them through replay and snapshots.
+Remaining work: - Pin the 26.8 contract with a failing-first SQL integration fixture before changing the format. Target the final move's exact transaction via a backend journal or deterministic fault seam. Independently exercise never sent/refused, landed then unreadable, and landed with successful settlement.
+Links: CAS-328 established unknown-key handling, not a safe writer activation policy. CAS-394/CAS-487 explain the retired checkpoint reproduction. Share the fault fixture and outcome semantics with CAS-395.
+Owner questions: 1. Should the first release support only CAS-only non-replicated tables, or also promise one dedup window across mixed CAS/non-CAS part placement? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-393
 ---
 <!-- COMMENTS:END -->

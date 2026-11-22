@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies: []
 references:
   - CA/Gc/CasGc.cpp
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: gtest_cas_rebuild_condemn_nothing.cpp:254 OrphanBlobIsRetainedNotCondemned still pins the behaviour; no registry spec found in docs/superpowers/specs by name. Changes: none. Would settle it: whether the blob-intent records of this branch (branch name cas-blob-intents) already give the positive point-readable record this task asks for.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 5–7 days design.
+Assessment: size L, estimate 5–7 days (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: schedule: Specify durable upload coverage and prove it can feed the existing intent pipeline before seeking approval to implement it.
+Finding: Gen4 rebuild recovers matching intent-backed work. A bare body still needs durable upload evidence or fenced repair.
+Remaining work: For criterion 1, write the versioned design around a durable nomination recorded before every physical publication, with point-readable admission, settlement and recoverable progress even when LIST omits a record.
+Links: Child of CAS-33. CAS-33.2 should inform late-arrival coverage. CAS-33.1 is distinct stale-positive triage. Coordinate offline backfill with CAS-506 if selected, and preserve CAS-504's cut-skew invariant.
+Owner questions: 1. Should R4 cover newly registered publications only, or also include a separately fenced legacy backfill with its own completeness proof? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-33.3
 ---
 <!-- COMMENTS:END -->

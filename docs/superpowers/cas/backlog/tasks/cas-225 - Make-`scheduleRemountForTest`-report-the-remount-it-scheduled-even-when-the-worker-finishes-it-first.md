@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:testing'
   - 'area:mounts'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:issue'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -73,5 +79,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/CasMountRuntime.cpp:1199-1204: scheduleRemountForTest still calls scheduleRemount, then re-takes driver_mutex and returns remount_requested_generation > remount_handled_generation; also still exposed at CasPool.h:886.. Changes: label quick-win. Pointers stale: CasMountRuntime.cpp:1080-1085 is now :1199-1204..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 4–7 h + CI.
+Assessment: size XS -> S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Return call-specific admission from the existing scheduling critical section and exercise the shutdown and fast-worker cases on TSan.
+Finding: The seam reads shared pending work after submission. All checked lines can misreport acceptance.
+Remaining work: Share the locked enqueue operation, preserve the production stop/terminal predicates, generation bump, park transitions, notification and call-attempt accounting, and compute the test bool from this submission and the running-worker flag while holding that same lock. Use the bool option because callers already verify recovery separately; a handled-generation waiter would need its own stop/terminal outcome and notification guarantees.
+Links: No prerequisite. CAS-294.3 later moves this seam behind the test adapter. CAS-403 concerns the same worker but fixes a separate stop-versus-install path. Suitable for one stabilization commit and applicable to both release lines.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-225
 ---
 <!-- COMMENTS:END -->

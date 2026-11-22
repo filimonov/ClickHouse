@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - ci
@@ -15,6 +15,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: bug
@@ -49,5 +57,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/IO/S3/PocoHTTPClient.cpp:741 still logs an unexpected 404 at LOG_ERROR irrespective of request kind; WriteBufferFromS3.cpp:832-835 still retries NO_SUCH_KEY on PUT; the task records a single occurrence (23 reruns passed). Changes: none. Links: related to the S3 retry shared code in src/IO/S3 (touches upstream code; no upstream query: no safe search term beyond the file names). Would settle it: whether the failure recurred on later CI runs of the cas s3 lane (one occurrence on PR 2577 only); and whether upstream ClickHouse changed that HTTP-client log level, which would make a CAS-side chan….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the archived request hit RustFS on a legacy marker, the CAS layer owned its retry, and the failing PUT's condition determines whether the existing fix covers it.
+Size: unset -> S (label updated). Estimate: 4–8 h + CI if CAS-354 covers it.
+Assessment: size S, estimate 4–8 h (bucket 1d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Recover the conditional header for the RustFS marker failure and qualify the narrow fix on the affected release line before changing shared HTTP logging.
+Finding: Archived 404 hit RustFS on a legacy marker. Its conditional header is unknown. Intent HEAD removed the marker write.
+Remaining work: AC1 needs RustFS request-level evidence. Recreate the old marker sequence on the affected build or recover RustFS trace/headers, capturing both conditional forms, exact request IDs and writes/deletes by other callers. If the 404 is a lost `If-Match`, reuse CAS-354 and verify the 26.6 port if that line is in scope. If it is `If-None-Match`, reproduce the store response independently and prefer fixing the provider or its CI deployment.
+Links: CAS-354 is the same fix only if the failing request was `If-Match`. CAS-168 concerns different retryable HTTP statuses, and CAS-450 tracks the lane result. A confirmed scope-only port can be one stabilization commit.
+Owner questions: 1. Should qualification cover the affected 26.6 marker writer as well as 26.8 with legacy markers, or only the generation-4 rollout?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-439
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-06'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:read-path'
   - 'area:soak'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-74
   - CAS-75
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: RUN_HISTORY.md rows for S07 through 2026-11-19 are dev/ci inconclusive manifest-cap runs, no full-scale 20000-column run; deps CAS-74 and CAS-75 still To Do. Changes: none. Pointers stale: task says last S07 rows were 2026-08-31/09-01; newer dev/ci rows exist (to 2026-11-19), none at full scale. Would settle it: whether any full-scale 20000-column run exists outside RUN_HISTORY.md.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the 20,000-column merge experiment is still needed, but current S07 skips, and archived full runs targeted manifest caps.
+Size: S -> M (label updated). Estimate: 2–3 working days + stand.
+Assessment: size S -> M, estimate 2–3 working days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Specify a dedicated wide-merge experiment with separate insert and merge measurements and a socket-level attribution oracle.
+Finding: S07 now skips. Archived full cap attempts do not qualify the Wide merge, and the shared sampler omits connection counters.
+Remaining work: Reuse S06's schema/payload helpers in a dedicated opt-in wide-merge profile. Add a small harness test for merge-window boundaries, missing/restarted telemetry and per-column normalization. Prepare committed Wide inputs, require the named merge to start, and record build SHA, topology, effective limits, keepalive, TCP reuse/port range, part and stream counts, merge algorithm, staging and cache settings.
+Links: CAS-74 supplies transport methodology. CAS-75 is a listed dependency, useful as a comparison and unnecessary to run the Wide baseline. Contrast with CAS-127's single-fill evidence before opening another fix. CAS-16 covers higher-level blob placement.
+Owner questions: 1. Is the July stand configuration available for a faithful replay, or should the current deployment config be the qualification baseline with historical transport settings used only in a comparison arm?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-104
 ---
 <!-- COMMENTS:END -->

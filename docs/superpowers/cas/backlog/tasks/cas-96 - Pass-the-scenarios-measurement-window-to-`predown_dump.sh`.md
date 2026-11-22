@@ -4,11 +4,10 @@ title: Pass the scenario's measurement window to `predown_dump.sh`
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
   - 'area:tooling'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - utils/ca-soak/scenarios/framework/cluster_boot.py
@@ -63,5 +69,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: scenarios/framework/cluster_boot.py:287 predown_dump(label, *, log_fn, timeout) has no window argument. Changes: label quick-win. Pointers stale: cluster_boot.py:255/:271 moved to :287.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 5–8 h.
+Assessment: size XS -> S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: do now: Add a per-variant S23 evidence dump with explicit bounds and the endpoints of the stand it measured.
+Finding: S23 measures 2, 1 and 10 servers. Saved dumps lack bounds and the legacy node list reaches only ch1 and ch2.
+Remaining work: Extend `cluster_boot.predown_dump` with an optional validated window and explicit node targets, forwarding argv elements separately. Capture a start at the idle measurement, an end immediately after the last measurement and before `standard_end`, and emit a uniquely labelled bounded dump for each S23 variant before reset.
+Links: No prerequisite. Unblocks the idle allocation attribution in CAS-97. CAS-309 already supplies the variant loop. CAS-219 can reuse the window for capped Information-level rows. CAS-507 overlaps harness delivery.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-96
 ---
 <!-- COMMENTS:END -->

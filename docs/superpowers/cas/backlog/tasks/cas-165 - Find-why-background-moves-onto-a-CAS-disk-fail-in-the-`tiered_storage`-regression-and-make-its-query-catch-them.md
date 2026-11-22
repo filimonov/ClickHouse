@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:testing'
   - 'area:ci'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:repro'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2300'
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Task text only; the regression suite lives in a separate repository, and the task records no local rerun since 2026-09-26.. Changes: impact:operability. Would settle it: A local `tiered_storage --only "/tiered storage/with cas/background move/*"` run with server logs, or a green tiered_storage_cas CI report after 2026-09-26 showing the failure no longer reproduces..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the local regression release already has the UUID filter, the archived space error is an insert failure, and the original empty move row lacks an exception.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Finish the regression's attempt and completion checks independently of reproducing the two historical failures.
+Finding: Local release has the UUID filter. Assert move errors separately. The archived JBOD error came from INSERT.
+Remaining work: In the regression repo's `max_move_factor.py`, resolve the UUID by database and name and capture the five expected part identities with merges stopped. After placement, use bounded polling with `SYSTEM FLUSH LOGS`. Query `MovePart` by UUID with `error = 0` for destination checks and require results for every expected part on `external`, retaining the path and active-placement assertions.
+Links: CAS-450 tracks suite qualification. CAS-116 shares the move path but measures production-scale migration. No prerequisite for the independent regression patch, which fits one stabilization commit in the regression repo.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-165
 ---
 <!-- COMMENTS:END -->

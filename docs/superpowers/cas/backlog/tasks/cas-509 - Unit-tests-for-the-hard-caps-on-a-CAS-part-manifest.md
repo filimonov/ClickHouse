@@ -4,7 +4,7 @@ title: Unit tests for the hard caps on a CAS part manifest
 status: To Do
 assignee: []
 created_date: '2026-11-20 08:28'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - tests
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: task
@@ -56,5 +62,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/Disks/tests/gtest_cas_part_write.cpp contains none of StageManifestEntryCountCap, StageManifestInlineEntryCap, StageManifestOrdinalCap (grep count 0). Changes: area set to testing; size unset -> medium (M): six cap tests incl. a million-stage ordinal case kept fast; risk set to low; confidence set to solid; impact:operability; type unset -> task: unit test coverage. Size: M.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 14–20 h.
+Assessment: size M, estimate 14–20 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Add the four missing writer boundaries and strengthen the two existing writer cases, with an exhaustion-specific recovery assertion.
+Finding: Format line equality is covered. Four writer boundaries remain, and an exhausted ordinal cannot restage on the same build.
+Remaining work: Add `StageManifestEntryCountCap`, `StageManifestInlineEntryCap`, `StageManifestInlineTotalCap`, and `StageManifestOrdinalCap` in `gtest_cas_part_write.cpp`. Use unique short paths and empty inline payloads for entry count, and 16 × 1 MiB plus a separate one-byte entry for the total refusal.
+Links: No declared dependencies. Completes the unit-test coverage referenced by retired S07. CAS-104 uses separate Wide-part soak evidence and can proceed independently.
+Owner questions: 1. For ordinal exhaustion, may the fixture seed the private counter through a friend test accessor, or should it stage all 999,999 bodies in a dedicated slow lane?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-509
 ---
 <!-- COMMENTS:END -->

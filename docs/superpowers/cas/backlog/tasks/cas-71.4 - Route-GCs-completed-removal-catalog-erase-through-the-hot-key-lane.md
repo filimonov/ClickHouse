@@ -4,7 +4,7 @@ title: Route GC's completed-removal catalog erase through the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'complexity:medium'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 dependencies:
   - CAS-71.1
 references:
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefCatalog.cpp:532 deleteCompletedRemovingAtSnapshot (defined :459) still writes via op.replace(layout.refCatalogKey(), ...); the hot-key lane submit is used only at :192. Changes: none. Links: depends on CAS-71.1 (already stated); the 2026-11-11 note refers to a new bug task for GC aborts under CREATE/DROP. Pointers stale: CasRefCatalog.cpp:516 moved to :532.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> duplicate (high), CHANGED: CAS-321.3 owns the same lane conversion plus batching, and can carry both acceptance criteria.
+Size: M (unchanged). Estimate: 3–4 days shared.
+Assessment: size M, estimate 3–4 days (bucket 1w), complexity medium, risk high, certainty high.
+Recommendation: merge into CAS-321.3: Carry over the result-cut, authority-window and cache-interleaving requirements into the critical drain fix. (merge target: CAS-321.3; no status or dependency changed, the merge is for the owner)
+Finding: The raw erase remains. Fold its lane conversion into batching, with the same frozen deadline on a probe that can run.
+Remaining work: Implement the CAS-321.3 batch as one conditional hold over selected exact Removing rows. Recheck proof, mandatory catalog presence, ambiguity and authority for the base used to encode the candidate. Deliver EntryChanged only on an authoritative cut and preserve the last exact cut and sent-vs-unsent accounting on FencedOut.
+Links: CAS-71 parent. CAS-71.1 is deferred; use an explicit shared frozen policy here or land a clamp that reaches the probe. Same fix as CAS-321.3, part of CAS-463. CAS-463.1 is independent model work. CAS-71.3 would also pace this erase on GCS.
+Owner questions: 1. Keep CAS-71.1 deferred and pass the erase deadline explicitly, or reopen the generic clamp as a prerequisite?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71.4
 ---
 <!-- COMMENTS:END -->

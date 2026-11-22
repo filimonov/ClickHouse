@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-27 07:37'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:upstream'
   - 'area:read-path'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 ordinal: 398000
@@ -56,5 +62,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Storages/MergeTree/MergeTreeDataPartChecksum.cpp:69 still starts with storage.existsDirectory(name) on this branch and in upstream master (same line :69); no .proj name check. Changes: none. Pointers stale: cited :66-80 matches (:69). Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the upstream optimization remains, but CAS-95.1 already removed the per-file LIST for resolved parts on both release lines.
+Size: S (unchanged). Estimate: 6–8 h + CI.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Frame the patch as removal of a redundant directory probe on regular filenames and treat the CAS restart budget as a regression check.
+Finding: CAS-95.1 removed LISTs for resolved parts on both lines. The generic directory probe remains.
+Remaining work: In `MergeTreeDataPartChecksum::checkSize`, gate the existing `existsDirectory` call on the `.proj` suffix. This preserves current handling of absent directories and suffix-looking files through the remaining file checks. Keep ordinary file existence and size errors, projection loading, on-disk layout, and all other callers intact.
+Links: CAS-95.1 already delivers the resolved-part LIST fix. CAS-95 owns the end-to-end restart measurement, CAS-95.3 owns separate directory probes, and CAS-322 documents the earlier startup budget symptom. No implementation prerequisite.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-319
 ---
 <!-- COMMENTS:END -->

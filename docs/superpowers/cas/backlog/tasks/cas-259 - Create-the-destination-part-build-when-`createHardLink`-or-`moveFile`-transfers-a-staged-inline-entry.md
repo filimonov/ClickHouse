@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedTransaction.cpp:1385-1411 createHardLink staged-source Inline arm still pushes the entry via putEntry with no buildFor (only the Blob arm calls it at :1403). Changes: none. Pointers stale: CA/ContentAddressedTransaction.cpp:1219-1231,:1563-1575,:445 now ~:1385-1411,~:1692+ (moveFile), publishStaging elsewhere; moveFile arm not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h + gates.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Give each fresh inline destination its own build and cover copy and move independently.
+Finding: Both staged inline transfers miss the destination build on all three refs. Committed destinations can repoint.
+Remaining work: Call `buildFor` in the accepted staged inline link arm and in the cross-part inline move arm. For move, establish it before marking or erasing the source so a build admission failure leaves the entry intact. Preserve pending blob handling, the unsupported-placement guard, source-wins replacement, exact-base checks and exception propagation.
+Links: No prerequisite, unblocker or duplicate identified. The preceding direct-write fix `f7539af045c` and the cross-part blob fixture provide the precedent. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-259
 ---
 <!-- COMMENTS:END -->

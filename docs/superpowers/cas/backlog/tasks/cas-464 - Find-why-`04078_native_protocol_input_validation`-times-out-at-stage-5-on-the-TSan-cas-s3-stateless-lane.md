@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 21:18'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 01:01'
 labels:
   - cas
   - ci
@@ -18,6 +18,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-medium'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:half-day'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2805'
@@ -60,5 +68,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: tmp/prbundle/wave1/ci/triage.md (PR 2831 run 43248330323): 04078 shows only [ OK ] lines in seven logs; the only failure is the single occurrence in run 42999688750; no server log read, cause not established. Changes: confidence set to speculative; type bug -> research: task asks to find a cause; no defect is shown yet; priority medium -> low: one occurrence in run 42999688750, 94 praktika reruns pass, not seen in two later runs. Would settle it: the server log of run 42999688750 job amd_tsan cas s3 1/2 for the stage-5 packet (AC1); a second occurrence would raise confidence.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (medium), unchanged.
+Size: unset -> S (label updated). Estimate: 1.5–2.5 h archive, +2–4 h if needed.
+Assessment: size S, estimate 1.5–2.5 h (bucket half-day), complexity medium, risk low, certainty medium.
+Recommendation: schedule: Retrieve the exact failed lane's archived server logs and classify the timeout before changing the regression or the server.
+Finding: The failed shard published server-log links. The five-second timeout can cover either packet start or exception payload.
+Remaining work: The gzip-compressed Praktika result in the run's `res/` directory links the exact shard's `clickhouse-server.log.zst` and `clickhouse-server.err.log.zst`. Compare both around the five seconds ending at the reported timestamp and shortly after. Separate rejection, send and socket close evidence and account for timezone and log rotation. Correlate worker stalls and host metrics from the same interval if present.
+Links: Child of CAS-450. CAS-223, CAS-127 and CAS-446 provide shard/load context, and CAS-85/CAS-321.2 overlap artifact preservation. No prerequisite or stabilization code commit established.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-464
 ---
 <!-- COMMENTS:END -->

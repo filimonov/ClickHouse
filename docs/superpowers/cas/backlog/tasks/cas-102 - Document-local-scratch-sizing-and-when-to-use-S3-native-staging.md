@@ -4,10 +4,9 @@ title: Document local scratch sizing and when to use S3-native staging
 status: To Do
 assignee: []
 created_date: '2026-07-06'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:docs'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
@@ -15,6 +14,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 configuration.md:114 documents cas_staging_backend but no scratch free-space requirement or when-to-switch guidance. Changes: none. Pointers stale: setting is now named cas_staging_backend in docs (task says staging_backend); configuration.md:93 moved. Would settle it: full read of configuration.md and part-lifecycle.md for scratch sizing text (one grep only).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 3–4 h + docs CI.
+Assessment: size XS -> S, estimate 3–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add the per-filesystem scratch budget and the criteria for opting into S3-native staging to the CAS configuration guide.
+Finding: Local scratch holds concurrent payloads through transaction cleanup. S3-native staging still spills oversized inline candidates.
+Remaining work: Add an explicitly anchored subsection in `configuration.md`. State that each CAS disk needs enough free scratch for its largest staged file and that the operational budget is the peak sum of all payloads staged concurrently, including finalized files awaiting commit or abort. Sum concurrent disk budgets when paths share a filesystem and leave room for other local consumers and leftover files.
+Links: No prerequisite. CAS-125 tracks early free-space refusal and local orphan cleanup. CAS-101 covers idle scratch attribution. CAS-80 covers inline placement. This is a standalone stabilization PR candidate.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-102
 ---
 <!-- COMMENTS:END -->

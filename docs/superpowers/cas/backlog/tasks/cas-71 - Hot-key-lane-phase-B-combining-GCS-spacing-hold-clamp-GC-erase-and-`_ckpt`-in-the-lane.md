@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
   - 'complexity:epic'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:more'
 dependencies:
   - CAS-70.3
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: epic: children CAS-71.1 to 71.5 all To Do; CasHotKeys.h has no combining or clamp-deadline support; gate dependency CAS-70.3 still To Do. Changes: label needs:decision. Links: children CAS-71.1 .. CAS-71.5; gated on CAS-70.3. Owner question: Phase B was deferred by the owner on 2026-09-04: does it stay deferred, or is a measurement (CAS-70.3) to decide it now?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: one legacy checkpoint premise is gone on 26.8, and the umbrella conflates independent gates.
+Size: XL (unchanged). Estimate: 14–22 days if all gates go.
+Assessment: size XL, estimate 14–22 days (bucket more), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Track independent decisions for combining, GCS spacing and GC lease writes, and deliver the catalog erase through CAS-321.3 under its own evidence.
+Finding: Split combining, GCS pacing and GC erase gates. A cached gc/state decline can arm a lease steal inside one tick.
+Remaining work: - CAS-71.1/.2: Gate combining on CAS-70.3's paired tail timings. If approved, bind a scoped operation deadline across nested verbs while preserving lease/fence precedence and the owner's CAS-343 transport deferral. Use the same mutex for taking a member and its departure. Preserve per-member admission and landed-batch settlement. Port revision 26 tests 1–4, 12, 16 into `gtest_cas_hot_keys.cpp`, adding nested read expiry and a budget restore case.
+Links: CAS-70.3 gates combining, CAS-69 is shipped, and CAS-343 covers in-flight transport. CAS-321.3 and CAS-71.4 are one change, with CAS-463 covering the drain symptom and CAS-463.1 the independent fold-with-debt policy. Use CAS-172 for the GCS gate.
+Owner questions: 1. Should CAS-70.3 now be scheduled to decide combining, or should combining and its general clamp stay deferred? 2. May CAS-321.3 / CAS-71.4 proceed with a frozen policy passed explicitly through the authority path, or must it wait for CAS-71.1? 3.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71
 ---
 <!-- COMMENTS:END -->

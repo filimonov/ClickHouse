@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:soak'
   - 'area:testing'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/scenarios/framework/lifecycle.py:128-146 still runs SYSTEM SYNC REPLICA per table on every node; no system.replicas lookup there. RUN_HISTORY.md:677 shows the S40 quiescence failure still occurring on 2026-11-19.. Changes: impact:operability; label quick-win. Links: Overlaps CAS-312 (S40 card-only fix).. Pointers stale: lifecycle.py :120-133 is now :128-146..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Discover hosted tables and replicas once per node before running table-specific quiescence commands.
+Finding: S43 already opts out. S40 and S46 still sync missing ch2 tables, and the checkpoint continues after quiescence fails.
+Remaining work: In `quiesce_cluster`, inventory declared names from local `system.tables` and `system.replicas` in each connection's current database before issuing commands. The HTTP client sends the connection database (`utils/ca-soak/soak/cluster.py:260–276`). Validate cluster-wide presence first, sync only discovered replicas, and issue optimize/TTL commands only on discovered hosts, including plain MergeTree.
+Links: Overlaps CAS-312's S40 checkpoint symptom. CAS-312 also owns the replica-kill workload shape and the unused failure flag. CAS-324 owns waiting for inactive-part cleanup and proving scan comparability. No prerequisite.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-316
 ---
 <!-- COMMENTS:END -->

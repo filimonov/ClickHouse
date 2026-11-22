@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:trivial'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'impact:cost'
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:half-day'
 dependencies:
   - CAS-487
 priority: medium
@@ -57,5 +63,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: Task note: delivered in PR 2831 by d0e2d1a80bd and c821aece830 except the named test. cas-pr1 grep finds no test named PositiveAppendReadsNoCatalog under src/Disks/tests. Changes: area set to ref-ledger; size unset -> trivial (XS): one assertion in an existing test; risk set to medium; confidence set to solid; impact:cost; type unset -> enhancement: fewer requests per append; priority unset -> medium: no priority set; a request cut with one test left. Size: XS. Would settle it: The catalog-count assertion in a remount refusal test (AC #2 pin) is not present; I did not verify that d0e2d1a80bd and c821aece830 are ancestors or that a positive append issues no catalog GET.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: The warm-path change and own-DROP test shipped. The remount request assertion remains open, and the terminal-first design described in the task did not ship.
+Size: XS -> S (label updated). Estimate: 1–2 h + gates.
+Assessment: size XS -> S, estimate 1–2 h (bucket half-day), complexity low, risk medium -> low, certainty high.
+Recommendation: stabilization PR: Deliver the outstanding remount regression together with CAS-176.1 and narrow CAS-488 to the positive append request contract.
+Finding: Warm and own-DROP gates shipped. Remount no-GET is unpinned. Terminal-first ordering did not ship.
+Remaining work: Add or extend a focused `CASRefWriterRemount` case. Warm an `updateRefPublishedAt`, park once at the unlocked `CarvePhaseForTest::ValidateFinalOps` hook (`CA/Pool/CasRefLedger.cpp:3778–3785,3814–3820`), finish remount, then take the catalog baseline and clear the backend journal before release. Check the retry error including `before id allocation`, zero exact-key catalog GET delta and no attempted log PUT.
+Links: CAS-487 provided the one-create path. CAS-176.1 AC3 is the same regression and fits one stabilization commit. CAS-454 owns stale predecessor catalog writes, CAS-367 owns the removal contract, and CAS-455’s sent-write tracking remains active.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-488
 ---
 <!-- COMMENTS:END -->

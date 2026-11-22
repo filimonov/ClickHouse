@@ -4,12 +4,10 @@ title: Publish a part with zero GETs in the common path (decision-5)
 status: To Do
 assignee: []
 created_date: '2026-08-03'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:write-path'
   - 'area:ref-ledger'
-  - 'complexity:large'
-  - 'risk:medium'
   - 'touches:protocol'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:2-3d'
 milestone: m-2
 dependencies:
   - CAS-176.4
@@ -84,5 +90,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task notes: PR 2831 (0aa837e942e, ancestor of the checked branch) delivers AC1-AC3; child CAS-176.4 is still open and AC4 (fallback-read gtests) awaits a decision. Changes: label needs:decision; depends on CAS-176.4. Would settle it: owner decision on AC4 (the listed fallback reads mostly no longer exist) and the outcome of CAS-176.4; the task cannot close while that child is open. Owner question: AC4 lists fallback reads (412 on _ckpt, Unresolved staging PUT) that mostly no longer exist after PR 2831: drop AC4 or keep it for the remaining ones?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the append target and failure paths changed, and the warm SQL oracle does not exercise every post-publish reader.
+Size: L -> M (label updated). Estimate: 1–2 days excluding cache work.
+Assessment: size L -> M, estimate 1–2 days (bucket 2-3d), complexity medium, risk medium -> low, certainty high.
+Recommendation: rewrite the task: Record the shipped 26.8 request cuts and make the remaining gates a current S3 measurement, the cache decision and a targeted supersession assertion.
+Finding: Warm INSERT has a zero-read oracle. One log create replaced two writes, and post-publish view loading remains separate.
+Remaining work: Update the budget to one successful log create per healthy warm append. Keep the CAS-176.1 remount assertion and the existing staging settlement tests as the failure gate. Compare matched pre-bundle and current S3-backed builds on separate pools, with a warm lone INSERT and the actual post-commit view consumer exercised separately. Capture exact keys and verbs, `NewPart` and query events, and separate queue wait from append service time.
+Links: CAS-176.1 and CAS-176.4 remain. CAS-176.2 is obsolete on 26.8 and CAS-176.3 shipped. CAS-487/488 share the measurement and remount work respectively. CAS-113 gates throwable cache work on the transaction path. CAS-321 consumes the request evidence.
+Owner questions: 1. Should the revised zero-GET criterion cover a warm lone INSERT only, or also the first view load on a part publishing workload such as the canary's? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-176
 ---
 <!-- COMMENTS:END -->

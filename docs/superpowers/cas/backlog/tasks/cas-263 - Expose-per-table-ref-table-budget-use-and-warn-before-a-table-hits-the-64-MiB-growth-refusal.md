@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
   - 'area:observability'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Pool/CasRefLedger.cpp:3628,3636 still refuse with LIMIT_EXCEEDED; no per-table budget metric or ProfileEvent matching ref-table budget in Common/CurrentMetrics.cpp or ProfileEvents.cpp. Changes: impact:operability. Pointers stale: CasRefLedger.cpp:3193 now :3628/:3636. Would settle it: whether a system table already exposes per-table ref budget use (not searched).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 d.
+Assessment: size S -> M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Expose both admission budgets from resident ref state and warn from installed state before growth is refused.
+Finding: Two 64 MiB estimates already exist. The real refusal moved to 3759, and SQL still has no per-namespace usage.
+Remaining work: Add a read-only ledger snapshot of disk, namespace, exact life, both current byte estimates and both effective limits. Use the handle-copy pattern at `CA/Pool/CasRefLedger.cpp:2152–2169`. Under each runtime's state mutex, sample a recovered, current, live runtime and expose its applied frontier and lane state so an unresolved write is visible as such. Skip detached predecessors and never synthesize zero for unknown state.
+Links: No prerequisite. CAS-21 concerns the separate process cache budget, which determines residency. CAS-428 touches name-slot lifetime and CAS-72 measures the pool-wide ref catalog, a different limit. CAS-257 addresses the part-manifest cap.
+Owner questions: 1. Is local resident coverage with explicit unknowns sufficient, or do operators need cold/peer coverage through a separately bounded read-only scan?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-263
 ---
 <!-- COMMENTS:END -->

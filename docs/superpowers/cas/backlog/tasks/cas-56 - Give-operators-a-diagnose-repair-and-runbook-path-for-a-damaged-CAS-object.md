@@ -4,19 +4,25 @@ title: 'Give operators a diagnose, repair and runbook path for a damaged CAS obj
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:fsck'
   - 'area:tooling'
   - 'area:docs'
-  - 'complexity:large'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:soak'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:more'
 milestone: m-7
 dependencies:
   - CAS-32
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: parent task; blocked by CAS-32 (valid, no _ckpt repair in fsck) and child CAS-56.1 (valid), CAS-56.4 (valid). Changes: none. Would settle it: children CAS-56.1..56.4 are open; AC #2 scenario not found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: missing live checkpoints are not recoverable by deletion, and the cited restore regression is off the delivery refs.
+Size: L -> XL (label updated). Estimate: 11–17 working days.
+Assessment: size L -> XL, estimate 11–17 working days (bucket more), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Split exact-key read-only diagnosis from authority-backed offline recovery and replace the runbook's checkpoint deletion premise.
+Finding: Live checkpoints need trusted restore. Raw diagnosis is absent, and the exact restore regression is off delivery refs.
+Remaining work: Deliver the explicit raw read-only entry in CAS-56.2 first. Bypass eager pool startup only for that mode and give it a restricted backend read interface and configured prefix. Return exact bytes and observed identity without a catalog join or decode in raw mode; enforce the prefix and refuse writable mounts and raw repair.
+Links: CAS-56.2 precedes the raw portion of CAS-56.1. CAS-56.4 and the umbrella scenario depend on CAS-32, CAS-56.1 and requalification of CAS-56.3. CAS-9 shares coverage reporting, and CAS-31 shares the suppression signal.
+Owner questions: 1. Should CAS-32 ship an offline restore from a verified same-life backup first (recommended), or require reconstruction from a new source of durable authority before shipping recovery?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-56
 ---
 <!-- COMMENTS:END -->

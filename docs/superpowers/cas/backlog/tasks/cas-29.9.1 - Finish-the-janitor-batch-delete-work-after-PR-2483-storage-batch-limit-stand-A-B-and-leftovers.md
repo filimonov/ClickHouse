@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-05 15:50'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'complexity:small'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-1
 dependencies:
   - CAS-29.9
@@ -86,5 +92,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Item 1 merged (5b7c9f503df per task note). Item 2 appears present in the branch: Gc/CasGc.h:627 janitor RemoveWriteOnce uses one job per bulkDeleteChunkKeys keys; tests/integration/test_cas_janitor_drain/test.py mentions objects_chunk_size_to_delete. Changes: description: Update paragraph appended. Links: status In Progress; last update 2026-11-06, within 30 days. Would settle it: items 3 (stand A/B record), 4 (leftovers), AC #5 (PR 2468 closed) and AC #7 (phase 16 doc) not checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 3–6 h closure.
+Assessment: size S, estimate 3–6 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Record delivered batching, keep the phase 16 safety clarification, and decide whether the missing matched performance cells are still required.
+Finding: Batch caps shipped on both lines. Archived A/B is partial and phase 16 blurs the cached lease and admission checks.
+Remaining work: In phase 16, specify fresh GC tenure once per page, per-request admission against that sample and the operation fence, and safety of already authorised old-life deletes after tenure moves. Name the post-LIST catalog cut and the non-reuse of the physical life. Document bounded work/accounting under stale LIST and close that review item as a provider limitation.
+Links: Parent CAS-29.9 and both PRs delivered the code; no stacked PR needed. CAS-135 owns worker telemetry, CAS-337 owns serial drain cost, CAS-38 owns first-page LIST reset semantics, and CAS-458/CAS-321.4 overlap authority and scheduling.
+Owner questions: 1. Accept the historical A/B with the after-only and capped cells marked, or require a complete new matrix with current phase and wire counters? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.9.1
 ---
 <!-- COMMENTS:END -->

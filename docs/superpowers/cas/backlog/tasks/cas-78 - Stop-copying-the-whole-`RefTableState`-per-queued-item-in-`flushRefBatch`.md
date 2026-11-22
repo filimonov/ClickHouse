@@ -4,7 +4,7 @@ title: Stop copying the whole `RefTableState` per queued item in `flushRefBatch`
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -62,5 +68,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.cpp:3699 'RefTableState item_scratch = working;' and :3739 'RefTableState shape_check = working;' still copy per item. Changes: none. Pointers stale: CasRefLedger.cpp:3130 now :3699, :3170 now :3739.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: both release lines already share the committed base, while precommit copies and sanitizer scans still scale with state size.
+Size: M (unchanged). Estimate: 4–7 h study + 2–4 days if justified.
+Assessment: size M, estimate 4–7 h (bucket 1d), complexity high, risk medium, certainty high.
+Recommendation: rewrite the task: Measure validation against committed rows, live precommits and batch width separately, then target the remaining measured cost.
+Finding: Both release lines share committed bases. Precommit copies and debug scans remain linear; the existing benchmark holds precommits at one.
+Remaining work: First extend the benchmark with 10k/100k committed rows at fixed precommits, then with the CAS-192 precommit sweep at fixed committed count. Include one and several queued items, growth and no-op cases, and measure validation allocations separately from install and I/O. Compare Release and ASan so CAS-195's scan cost is visible. If copying precommits dominates, prefer an ordered shared base plus delta for precommits, analogous to `RefCowMap`.
+Links: CAS-192 supplies the precommit sweep. CAS-195 owns sampling the full debug cross-check and needs to cover the writer previews if ASan scaling is in scope. CAS-487's lane timeline can show the current impact. Measurement can land alone.
+Owner questions: 1. Should the scaling target cover ordinary Release validation only, or also the ASan writer path through CAS-195?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-78
 ---
 <!-- COMMENTS:END -->

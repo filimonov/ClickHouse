@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 09:50'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'area:mounts'
-  - 'complexity:small'
   - 'confidence:solid'
   - 'needs:decision'
   - 'origin:review'
-  - 'risk:high'
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 milestone: m-8
 dependencies:
   - CAS-157
@@ -85,5 +91,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: obsolete (high). Evidence: cas-pr1 Pool/CasServerRoot.h:84-101 validateServerRootId refuses any '/' in server_root_id (commit 43502bcc3e8 'refuse new nested server_root_id'), documented at docs/en/antalya/cas/configuration.md:92; option (a) of the task shipped, so one root can no longer be a prefix of another. Changes: none. Links: CAS-157 (same ban, decommission side) likely done by the same commit; AC#2 and AC#4 gtests for the unlisted-longer-prefix lookup were not looked for.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: S -> XS (label updated). Estimate: 20–30 min closure.
+Assessment: size S -> XS, estimate 20–30 min (bucket 1h), complexity low, risk high -> low, certainty high.
+Recommendation: close as obsolete: The listed-root lookup was dropped and both release lines prohibit mounting a slash-bearing member. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: LIST-filtered floor lookup never shipped. Both release lines forbid slash-bearing mounts; raw legacy data retains prefix ambiguity.
+Remaining work: Close the abandoned PR-specific task with AC2 and AC4 marked unexercised. If legacy nested layout support is reopened, require authoritative namespace ownership before using a different root's floor. Seed raw legacy slots in sweep/fold/fsck tests, cover both LIST omission with a valid exact mount and a genuinely absent child slot, and assert the held cursor, eventual positive edge, and exact debris label.
+Links: CAS-157 shipped the admission rule in PR 2566. CAS-359 records the decision to drop PR 2542. CAS-358 is the chosen sweep-cost direction, independent of closing this task.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-357
 ---
 <!-- COMMENTS:END -->

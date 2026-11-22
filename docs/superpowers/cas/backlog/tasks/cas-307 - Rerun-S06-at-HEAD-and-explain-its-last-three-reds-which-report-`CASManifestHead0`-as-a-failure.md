@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:36'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:soak'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:repro'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-8
 dependencies: []
 references:
@@ -61,5 +67,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: utils/ca-soak/scenarios/RUN_HISTORY.md: S06 passes after 36789e7bbe0 (lines 643, 651, 697 dev; 711 ci, all b92bd24789c9, 2026-11-19). AC#1 met. The three September reds are no longer in the file (no 2026-09 rows at all).. Changes: impact:operability. Pointers stale: RUN_HISTORY.md rows 714-717 no longer exist.. Would settle it: AC#2 (one-line cause for the three September reds) cannot be met if the rows were dropped from RUN_HISTORY.md; owner should confirm that is intended and close..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the post-fence runs meet AC1, while AC2 still needs a historical disposition.
+Size: S -> XS (label updated). Estimate: 30–45 min.
+Assessment: size S -> XS, estimate 30–45 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Reduce it to recording the September failures with the confidence the archived evidence supports.
+Finding: November passes meet AC1. A documented comparator flip explains the signature, but the three September runs lack attribution.
+Remaining work: Find the original reports or authoring notes if retained and annotate each run ID at `RUN_HISTORY.md` or in its referenced backlog history. If evidence is gone, record that the historical cause is unconfirmed and cite the known comparator flip and November control. No product code, format, or test changes needed for this remainder. Preserve the tagged-query attribution and retention fence.
+Links: No dependency or unblocker. CAS-104 uses the same wide-part card family for a separate merge measurement. The remainder is a harness history edit, outside a product stabilization commit.
+Owner questions: 1. If the original run artifacts are unavailable, should history record all three as unconfirmed suspected authoring runs, or should the archival requirement be waived with the November evidence cited?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-307
 ---
 <!-- COMMENTS:END -->

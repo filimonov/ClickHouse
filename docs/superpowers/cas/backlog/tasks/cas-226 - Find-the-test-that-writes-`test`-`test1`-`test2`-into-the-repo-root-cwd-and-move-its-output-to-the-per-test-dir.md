@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ci'
   - 'area:testing'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ls in /home/mfilimonov/workspace/ClickHouse/master root on 2026-11-21 shows 03371_qbit_read_write_test_*.clickhouse files and test_resize1 as fresh debris; producer still unnamed. Changes: impact:operability.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4–7 h + CI.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Move the identified file-cache inputs into owned temporary directories and add an early local stateless check that reports existing collisions.
+Finding: FileCache gtests match all three July payloads byte for byte. QBit local suffixes leak through a separate cleanup error.
+Remaining work: Place the three identified unit tests' source inputs in a unique RAII fixture-owned directory outside their cache roots, and preserve test file content, path-derived cache keys, and queue assertions. Audit the neighboring cwd inputs in the same fixture for the same leak. Have QBit use absolute paths under private test scratch for its three local outputs and keep the two server paths server-relative.
+Links: No prerequisite. CAS-200 overlaps private unit artifact ownership at the gate level. CAS-210 may benefit from cleaner stateless evidence but its exclusions need their own review.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-226
 ---
 <!-- COMMENTS:END -->

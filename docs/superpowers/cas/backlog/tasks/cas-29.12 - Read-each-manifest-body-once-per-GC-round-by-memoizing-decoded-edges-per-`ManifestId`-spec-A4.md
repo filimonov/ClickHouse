@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-25'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'needs:measurement'
   - 'origin:otel-demo-audit'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:2-3d'
 milestone: m-1
 dependencies:
   - CAS-83
@@ -93,5 +99,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Task note 2026-09-30: owner decision not shipped, parked pending re-measure after CAS-83; Gc/CasGc.cpp:1643 foldManifestEdges has no memo (no manifest memo hit in grep). Changes: none. Pointers stale: CasGc.cpp:1265-1284 moved; foldManifestEdges now at :1643. Would settle it: re-measurement on a binary with CAS-83 (the task's own acceptance rule: close as rejected if hit rate < ~15%).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 1–2 days measure + 3–4 days if justified.
+Assessment: size M, estimate 1–2 days (bucket 2-3d), complexity medium, risk low -> high, certainty high.
+Recommendation: defer: Measure within-round reuse after the shipped part-removal elision and require a realistic round-time win before porting the memo.
+Finding: Intake still rereads. CAS-83 shipped on both lines. The old memo reached 31–39% fewer successful reads.
+Remaining work: First measure distinct full `ManifestId` values, within-round reuse distance and duplicate eligible GETs on current S11 and the CAS-321.8 drain, with production-like latency and an unthrottled control. Reject below about 15% hits or without a meaningful timing win outside spread. If it pays, keep a fold-local byte-bounded cache of validated blob entries and observed ETag.
+Links: CAS-29 parent. CAS-83 code prerequisite met, CAS-321.8 is the preferred yardstick, and DRAFT-14 depends on the measured residual. Coordinate per-phase wire counts with CAS-29.13. No stabilization PR for the memo.
+Owner questions: 1. If current rounds save time outside run-to-run spread with a 15–49% hit rate, should that replace the original 50% stand criterion or should the memo stay parked?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.12
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:backend'
   - 'area:observability'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-7
 dependencies:
   - CAS-243
@@ -72,5 +78,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep InvalidObjectState over cas-pr1 src and docs/en/antalya returns nothing; no handling or message exists. Changes: impact:operability. Pointers stale: CasObjectStorageBackend.cpp:339-346 not re-checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + gates.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Add the exact-error diagnostic at the common S3 GET boundary and land the bucket-policy wording with CAS-243.
+Finding: Normal SQL bypasses the CAS backend. Preserve the S3 error identity at lazy range GETs and keep both retry loops from masking it.
+Remaining work: At the common `ReadBufferFromS3::sendRequest` failure seam, match exact XML name or modeled enum, preserve the `S3Exception` identity and provider context, and append that this GET needs a directly readable storage class. Keep the shared hint provider-neutral and place the CAS policy and operator link in `bucket-requirements.md` with CAS-243 (:54–58 already allows aborting incomplete multipart uploads).
+Links: CAS-243 supplies the policy text and can land together. CAS-119 supplies the abort-only exception. CAS-240 overlaps the credential-classifier audit. No downstream blocker identified.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-244
 ---
 <!-- COMMENTS:END -->

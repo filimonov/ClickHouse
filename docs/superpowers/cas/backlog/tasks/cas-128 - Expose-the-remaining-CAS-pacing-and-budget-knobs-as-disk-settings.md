@@ -4,17 +4,23 @@ title: Expose the remaining CAS pacing and budget knobs as disk settings
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:mounts'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:settings'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies:
   - CAS-66
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep in ContentAddressedSettings.cpp finds none of snapshot_log_count_threshold, recovery_retry_budget_ms, gc_fold_threshold, rebuild_edge_budget. Changes: none. Pointers stale: CasPool.h:290-309/:160-170 line numbers not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: recovery time is already indirectly configurable and the lease check belongs at the backend-aware open boundary.
+Size: S -> M (label updated). Estimate: 16–25 h full scope.
+Assessment: size S -> M, estimate 16–25 h (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Expose the snapshot thresholds first and record which remaining expert controls merit a supported disk setting.
+Finding: The request window already sets recovery time. Snapshot thresholds remain internal and the delay knobs need safe bounds.
+Remaining work: Add prefixed snapshot threshold settings and pass them through the metadata storage constructor and `openPoolView` to `PoolConfig`. Keep shipped values and describe the strict count/byte OR trigger, snapshot PUT versus cold replay trade-off, and startup application. Add any approved remaining controls in those same paths, with documented zero and range semantics, positive ordered delay pairs and overflow-safe cooldown arithmetic.
+Links: CAS-66 is the declared dependency and owns dynamic settings. A restart-only threshold patch can use the current startup contract.
+Owner questions: 1. Which controls should be public beyond the two snapshot thresholds: none, the GC batching and rebuild controls, or those plus the three retry-delay pairs? Prefer approving each family against an operator use case. 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-128
 ---
 <!-- COMMENTS:END -->

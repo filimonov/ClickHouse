@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-17'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:upstream'
-  - 'complexity:small'
-  - 'risk:medium'
   - 'touches:upstream-code'
   - 'confidence:plausible'
   - 'origin:review'
@@ -18,6 +16,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies:
   - CAS-177
@@ -78,5 +84,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: VersionMetadataOnDisk.cpp has no CORRUPTED_DATA path at all and still synthesises NonTransactional records (:98); no upstream PR found. Changes: none. Pointers stale: loadMetadata line range :48-95 not re-checked. Would settle it: read loadMetadata :48-95 to confirm the no-file branch still returns NonTransactional without checking storing_version. Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the lost-file retry is real, but the stated live visibility effect is blocked by the version check and cold restart needs durable evidence.
+Size: S -> M (label updated). Estimate: 9.5–14.5 h + CI.
+Assessment: size S -> M, estimate 9.5–14.5 h (bucket 2-3d), complexity medium, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Make known-persisted disappearance fail closed in the live object and track cold recovery from destructive replacement separately.
+Finding: Lost-file rollback can return success, but the live version check preserves memory. Cold load still loses history.
+Remaining work: Make the on-disk metadata read or refresh reject confirmed absence for a part known to have had a durable final file. Use observed persistence under `persisted_info_mutex` and audit the flag's semantics through deferred state, first write, and intentional stripping (`MergeTreeData.cpp:8008–8022`, `IMergeTreeDataPart.cpp:2124–2133`). Put the check before tmp-only synthesis and before the version-check retry can relabel the loss.
+Links: CAS-177's #2396 retry has landed on both Antalya lines and suffices as the prerequisite. Its remaining CAS post-repoint cleanup is a different failure window. The local metadata replacement durability follow-up is independent.
+Owner questions: 1. Is the intended guarantee limited to live objects with observed persistence, or must a follow-up also preserve evidence across cold restart by making local metadata replacement recoverable?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-255
 ---
 <!-- COMMENTS:END -->

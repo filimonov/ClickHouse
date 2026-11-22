@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
   - 'area:gc'
@@ -20,6 +20,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-0
 dependencies: []
 references:
@@ -88,5 +94,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: ContentAddressedSettings.cpp:71,76,80 shows the budgets already 0 and mount_lease_ttl_ms 40000 (not the proposed 120000); report with the per-setting table is on branch cas-297-defaults-review, not in the checked tree; AC2/AC3 need owner decision. Changes: none. Links: Inputs: CAS-405.3 (lease 120 s), CAS-405.6, CAS-22, CAS-452, CAS-128. Pointers stale: Task text lists budgets 5000 and ttl 30000; code now has budgets 0 and ttl 40000. Would settle it: owner decision on the six proposed default changes (ttl 120 s still pending; see CAS-405.3) and whether configuration.md states change guidance per setting. Owner question: Approve the proposed default changes (lease TTL 120 s and the remaining budgets) from the defaults-review report?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2–3 days.
+Assessment: size M, estimate 2–3 days (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Make the release-specific default inventory and operator guidance the deliverable, and record the lease decision already taken for 26.8.
+Finding: Five caps are already 0 and the lease is 40 s. Refresh the inventory and operator guidance for the target release.
+Remaining work: Pin the decision table to a target release and inventory actual disk, server, shared S3 and MergeTree defaults. Give each row the evidence, limits of that evidence, and a keep/change decision. Record 40 s as the shipped 26.8 restart/outage trade-off and zero as shipped for the five caps. Add adjustment guidance or fixed/retired status to each operator-facing row. Keep the 26.6 values and per-disk pins separate.
+Links: CAS-405.3 and CAS-405.6 own the outstanding fault runs, CAS-480 records the restart constraint, CAS-29.11 owns the remaining counter test, CAS-22 and CAS-452 supply cache evidence, CAS-74 supplies the keep-alive decision and CAS-283 covers 26.6 ...
+Owner questions: 1. Which release needs this sign-off, 26.8 only or both 26.6 and 26.8? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-297
 ---
 <!-- COMMENTS:END -->

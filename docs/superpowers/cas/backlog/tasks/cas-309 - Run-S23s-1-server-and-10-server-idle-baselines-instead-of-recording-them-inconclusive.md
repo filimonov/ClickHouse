@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:38'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:soak'
   - 'complexity:small'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - utils/ca-soak/scenarios/cards/s23_s27_misc.py
@@ -60,5 +66,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: utils/ca-soak/scenarios/cards/s23_s27_misc.py:62-80 now loops over 1-, 2- and 10-server variants with cluster_boot.reset_cluster (no 'compose is fixed at 2 servers' text left); RUN_HISTORY.md lines 705 and 722 show S23 pass at dev and ci scale (b92bd24789c9, 2026-11-19).. Changes: impact:operability. Pointers stale: s23_s27_misc.py:64-73 hard-coded-inconclusive premise no longer present.. Would settle it: Not checked that the report carries idle S3 requests per minute and memory for each of the three server counts (AC#1), nor a full-scale row..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the three variants ran, but the request-budget verdict is vacuous and the variant support is uncommitted.
+Size: S (unchanged). Estimate: 3.5–5.5 h + run.
+Assessment: size S, estimate 3.5–5.5 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Preserve the three-variant run support and finish the idle request-rate measurement on a reproducible harness revision.
+Finding: All three ran in a dirty harness. A case mismatch makes the S3 budget always zero despite nonzero request counters.
+Remaining work: Land the local variant loop with the measurement fix. In `S23._idle_window`, report complete interval and whole-window request deltas divided by measured elapsed minutes, including between-round lease traffic. Use one counter family. `src/IO/S3/PocoHTTPClient.cpp:330–354` counts disk requests in both the generic and disk families.
+Links: CAS-97 owns the 60-minute memory verdict. CAS-356 overlaps in lease-counter interpretation. CAS-220.1, CAS-5, CAS-220.2 and CAS-215 are separate campaign items. This can be one harness commit outside a product stabilization PR.
+Owner questions: 1. Should the published baseline retain one explicit GC call per interval for comparability, or should the headline rate measure background-only idle traffic with explicit GC cost reported separately?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-309
 ---
 <!-- COMMENTS:END -->

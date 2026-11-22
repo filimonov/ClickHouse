@@ -4,16 +4,22 @@ title: Reclaim blob bodies that GC never revisits because they have no edge
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
-  - 'complexity:large'
-  - 'risk:medium'
   - 'confidence:plausible'
   - 'needs:spec'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -65,5 +71,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text only: umbrella over CAS-33.1/33.2/33.3, none of which is closed; no code lookup made. Changes: none. Would settle it: whether the three retention shapes still reproduce on the current branch (see the children).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the three shapes need distinct evidence, fsck now separates stale edges, and gen4 reclaims only positively nominated cases.
+Size: L -> XL (label updated). Estimate: 2–4 days triage + 3–5 days design + 1–2 weeks implementation.
+Assessment: size L -> XL, estimate 2–4 days (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Track ordering, late publication and true manifest-less retention independently, with an exact-key drain criterion for each.
+Finding: Fsck splits stale edges from unaccounted. Orphan manifests and intents nominate work, but a bare body remains invisible.
+Remaining work: For CAS-33.1, make a same-source tmp-fetch/precommit-removal test through ledger replay and GC, with seal and exact source-id inspection and a same-blob sibling control. Capture the order at the fold boundary and the adopted result. Keep unmatched removal idempotent and fix the producing order only if reproduced. For CAS-33.2, park a legal publisher after precommit or at conditional publication and force an absent decision read.
+Links: CAS-33.1 and CAS-33.2 inform whether CAS-33.3 must cover their residuals. CAS-36/CAS-358 overlap manifest sweep authority, CAS-504 is the distinct touched-pending safety fix, and CAS-506 handles baseline recovery.
+Owner questions: 1. Should R4 cover historical manifest-less bodies with an exclusive repair procedure, or only guarantee discovery for bodies written after a new registry version? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-33
 ---
 <!-- COMMENTS:END -->

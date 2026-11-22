@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:soak'
   - 'area:tooling'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'impact:operability'
   - groomed-20261121
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - utils/ca-soak/soak/chaos.py
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: utils/ca-soak: observe.py:39 RUSTFS_CONTAINER still defined; used at scenarios/cards/s15_s18_shards_lifecycle.py:156 and scripts/t8_s44_stuck_removing_discrimination.py:32; defaults still duplicated in soak/chaos.py:35, soak/pool.py:37, observe.py:49. DEFAULT_FSCK_CONTAINER no longer exists (only a comment in framework/checkpoint.py:23); s28 and s34 no longer use the constant.. Changes: impact:operability; description: Update paragraph appended. Pointers stale: s28_s33_corner.py:472 and s34_s35_d1_churn.py:218 no longer use observe.RUSTFS_CONTAINER; lifecycle.DEFAULT_FSCK_CONTAINER already removed. The worktree cas-pr1 has no utils/ca-soak; checked in the m….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–11 h.
+Assessment: size S -> M, estimate 7–11 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Group container routing with the harness delivery and track the live-GCS predicate regression as independent test work.
+Finding: Four RustFS literals still bind at import. Sampling can hit the default stand, and the GCS stub never checks the filter.
+Remaining work: Use one small harness module for the Compose name formula and node, RustFS, fsck and sample-list lookups. Preserve explicit overrides and node counts. Let checkpoints use the active cluster nodes for default samples, with the explicit sampling override resolved at the call. Convert hard-coded harness targets, including scratch callers in scope, and resolve the selected fault target once for fault and recovery.
+Links: Overlaps CAS-507 on stand and profile delivery, and CAS-304 on proving the intended replica was faulted. No hard prerequisite. The GCS stub can land as a small independent test commit.
+Owner questions: 1. Should the one-off `scripts/t8_*` repros support arbitrary stands, or stay pinned with an explicit project precondition?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-174
 ---
 <!-- COMMENTS:END -->

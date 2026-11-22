@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:mounts'
   - 'area:observability'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Disks/DiskSelector.cpp:225 still logs only the generic 'disappeared from configuration' line; no CAS/lease mention in lines 215-232; docs configuration.md:388 lists SYSTEM CAS FORGET but no removed-disk statement found. Changes: none. Links: Superseded if the disk-lifecycle redesign (CAS-149) lands first. Pointers stale: DiskSelector.cpp:217 is now :225.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 4–6 h.
+Assessment: size XS -> S, estimate 4–6 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add the reload warning and document the difference between stopping the local mount and removing the disk from the registry.
+Finding: Reload retains the disk and renewer. FORGET stops the local mount, keeps the registry entry and may leave lease observation.
+Remaining work: Add a CAS message beside the existing missing-config warning. Use `ContentAddressedMetadataStorage::tryFromDisk` and the I/O-free snapshot (:350–365,445–478) if quoting the root or checking lifecycle. For the live writable case, name the disk, the retained mount and `SYSTEM CAS FORGET '<disk>'`. Phrase lease ownership conditionally for transient or terminal states, with no writable-lease claim for read-only disks.
+Links: CAS-66 covers settings edits to disks still in config. CAS-149 and CAS-296.1 own disk stop/ejection semantics and supersede the warning only if they change config removal too. CAS-296.2 can reuse the `FORGET` wording.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-67
 ---
 <!-- COMMENTS:END -->

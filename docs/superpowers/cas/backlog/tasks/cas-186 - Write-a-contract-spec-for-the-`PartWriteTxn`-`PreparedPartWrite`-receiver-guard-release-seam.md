@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'area:replication'
-  - 'complexity:large'
   - 'risk:medium'
   - 'confidence:solid'
   - 'needs:spec'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - R/Pool/CasPartWriteTxn.h
@@ -66,5 +72,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: no spec in docs/superpowers/specs covers the seam (only a passing PreparedPartWrite mention in specs/2026-11-15-cas-append-without-catalog-read-design.md:220); publication_attempted still in Pool/CasPartWriteTxn.h. Changes: none. Pointers stale: R/Pool/CasPartWriteTxn.h:24-40 not rechecked; PR 2831 changed the publish path (no catalog/_ckpt reads), so the exit list must be re-derived.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the requested spec existed and was consolidated, and its release and marker premises have changed.
+Size: L -> M (label updated). Estimate: 8–11 h spec.
+Assessment: size L -> M, estimate 8–11 h (bucket 2-3d), complexity high, risk medium, certainty high.
+Recommendation: rewrite the task: Recover the historical contract and refresh its exit and observability rules for the current lane and deferred cleanup.
+Finding: July spec exists in history. Cleanup now hands off to the pool, and the old apply marker is gone.
+Remaining work: Refresh the recovered spec with separate columns for precommit ownership, promotion evidence, receiver action, cleanup owner and final diagnostic. Cover pre-stage refusal, staging failure with possible grant, guard unwind after T2, closure refusal/no-op, backend no-send/definite reject, sent ambiguity, durable unacknowledged, confirmed plus post-commit exception, cancel and each cleanup settlement or handoff.
+Links: CAS-123 shares the T2 receiver exits and can proceed independently. CAS-379 and CAS-391 share the old-build/current-lane promotion cut. No hard prerequisite for the spec. One documentation commit is feasible.
+Owner questions: 1. Should the authoritative signal count unresolved handoffs at transaction destruction, or report only a duty the pool ultimately cannot settle, with handoffs tracked separately? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-186
 ---
 <!-- COMMENTS:END -->

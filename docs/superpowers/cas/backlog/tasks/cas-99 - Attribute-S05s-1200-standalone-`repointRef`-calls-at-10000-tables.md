@@ -4,11 +4,10 @@ title: 'Attribute S05''s 1,200 standalone `repointRef` calls at 10,000 tables'
 status: To Do
 assignee: []
 created_date: '2026-09-01'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'area:soak'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:repro'
@@ -16,6 +15,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-83
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: CASRefRepoint still incremented at Parts/PartFolderAccess.cpp:741 and still asserted 0 by the S05 card (s03_s05_scale.py:179-186); no attribution recorded in the task. Changes: none. Pointers stale: R/Parts/PartFolderAccess.cpp:545 is now :741; CachedPartFolderAccess.cpp name in the card comment. Would settle it: a full-scale S05 re-run on the 26.8 code, since a same-namespace rename is now a ref-log Move (see CAS-83 notes) and the delete_tmp_ hypothesis may no longer produce repoints.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the historical rename took a different call path from the counted repoint, and today's ordinary removal skips the rename and unlink batch.
+Size: S -> M (label updated). Estimate: 9–14 h + full runs.
+Assessment: size S -> M, estimate 9–14 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Qualify the current full S05 window and attribute any nonzero delta to a specific committed-ref edit before revising the oracle.
+Finding: The historical rename bypassed the counted repoint. Current ordinary removal skips rename and unlink; S05 attribution is open.
+Remaining work: First run full with the original sparse profile on a dedicated pool and pin the per-node start and end samples to the same server incarnation. Capture windowed raw `ref_repoint`, `ref_move`, drop and publish rows with namespace-to-table UUID mapping, and join MergeTree part and cleanup logs by node, part and time.
+Links: CAS-83 is the recorded dependency and supplies the shipped control. CAS-146 has related historical manifest audit. CAS-15 owns wasted staging work for genuine repoints. CAS-220 delegates S05 here.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-99
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'area:gc'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
@@ -20,6 +19,13 @@ labels:
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-1
 dependencies: []
 references:
@@ -78,5 +84,19 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGcScheduler.cpp:308 emits the finish LOG_INFO (9614529f050, merged as 0aa837e942e); the line has no carried or deadline_hit fields; task note says Deferred and NotALeader rounds still log nothing. Changes: impact:operability. Links: Remaining after PR 2831: one line for Deferred and NotALeader rounds (AC#1), fields carried and deadline_hit once CAS-29.10 lands..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: 26.8 already ships and tests the finish line, including deliberate exclusions for two routine outcomes.
+Size: XS -> S (label updated). Estimate: 2.5–4 h + gate.
+Assessment: size XS -> S, estimate 2.5–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Attach the carry and deadline fields to CAS-29.10 and ask the owner whether to change routine tick logging.
+Finding: 26.8 has the summary and tests. Routine ticks are excluded by design. Carry and deadline fields are open.
+Remaining work: Have CAS-29.10 supply the outcome-aware deadline and actionable carry values. Format them from the same Finish record used for SQL. Keep carry semantics explicit for aborted, follower and deferred attempts. Use the existing canonical log call and retain exception propagation. If the owner wants more attempts at Info, extend the existing outcome switch and update both explicit silence assertions and monitoring.
+Links: Parent CAS-29. CAS-29.10 supplies the fields, CAS-1.3 supplies durable outstanding blob counts, and CAS-29.1 changes the source of ref discovery counts. CAS-134 overlaps phase accounting. No independent stabilization commit for the carry fields.
+Owner questions: 1. Keep routine `Deferred` and `NotALeader` ticks in the system table only, log them for manual runs only, or include every scheduled tick at Info? Pick manual-only if operator feedback specifically needs a text response for those invocations. 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.14
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,10 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
-  - 'complexity:small'
   - 'confidence:plausible'
   - 'risk:high'
   - 'needs:repro'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -66,5 +72,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: CasRefLedger.h:1053-1063 RefNameSlot.retirements and ColdAdmission capture in CasRefLedger.cpp:755,821,973 match the described fix; gtest_cas_ns_file_incarnation.cpp / gtest_cas_ref_writer.cpp reference them. Changes: none. Would settle it: that the warm namespaceLife refusal of a terminal life and the red-on-base gtest of the cold-read/insert interleaving exist on this branch; PR 2570 head 19b5df85a66 is not an ancestor (ported under o….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the fix and regression tests are in 26.8 and intent HEAD, but the original race remains on the checked 26.6 ref.
+Size: S -> M (label updated). Estimate: 1–2 days.
+Assessment: size S -> M, estimate 1–2 days (bucket 2-3d), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Keep only the 26.6 backport and its gates open, and record 26.8 as already covered in CAS-436.
+Finding: 26.8 has cold retirement and warm terminal guards. The checked 26.6 ref can still reinstall a retired runtime.
+Remaining work: Land or refresh PR 2570 on 26.6. Port the retirement check and terminal refusal as a unit with the post-read reader/writer and recovered-terminal tests. Compare the 26.8 follow-ups for pre-erase notification, remote drain recovery, eviction and bounded slot lifetime against 26.6 before choosing the backport range. Keep the retryable exception and the exact-incarnation/pointer checks.
+Links: CAS-436 still lists a 2570 port to 26.8. Replace that item with the equivalent commits already present. CAS-379 concerns stale build admission around the same runtime calls and has a separate ownership check.
+Owner questions: 1. Which 26.6 patch release should take the backport, or has that line stopped accepting CAS correctness fixes?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-378
 ---
 <!-- COMMENTS:END -->

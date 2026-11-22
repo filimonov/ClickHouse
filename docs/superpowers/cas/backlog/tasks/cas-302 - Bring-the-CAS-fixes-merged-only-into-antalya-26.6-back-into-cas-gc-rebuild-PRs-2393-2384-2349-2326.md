@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:37'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ci'
   - 'area:gc'
-  - 'complexity:small'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - 'needs:decision'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-medium'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 milestone: m-8
 dependencies: []
 references:
@@ -61,5 +67,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: CAS code now ships from antalya-26.6 and its 26.8 port: CAS-436 notes show 26.6 CAS PRs ported to antalya-26.8 (db0431e95cd) and CAS-222 notes show #2349 already on 26.8; the checked 26.8 branch has the MemoryWorker fix (src/Common/MemoryWorker.cpp:583); project history says CAS code branches from antalya, not cas-gc-rebuild. Changes: label needs:decision. Links: superseded in practice by CAS-436 (26.6 to 26.8 port); related CAS-222, CAS-166. Would settle it: owner confirmation that cas-gc-rebuild is no longer a code delivery branch (it still carries specs and docs); AC3 (a one-line drift check) could be kept as a separate small task for 26.6 vs 26.8. Owner question: Is cas-gc-rebuild retired as a code branch, so this sync can be closed?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (medium), unchanged.
+Size: S -> XS (label updated). Estimate: 0.5 h.
+Assessment: size S -> XS, estimate 0.5 h (bucket 1h), complexity low, risk medium -> low, certainty medium.
+Recommendation: close as obsolete: The four repairs are already on both Antalya delivery lines, and the campaign journal assigns `cas-gc-rebuild` the project materials. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: All four fixes are on both Antalya lines. A SHA-only check would misreport the four 26.8 equivalents.
+Remaining work: Record the release-line mapping in closure. AC1 fails literally for the named PRs and the full CAS label inventory is unknown. AC2 holds for the delivery lines as in CAS-166. AC3 remains unverified. If release parity needs recurring checks, scope one to 26.6 versus 26.8 and report equivalents, intentional skips and unresolved picks. Use ancestry as a fast path, patch equivalence for clean picks and review for adaptations.
+Links: Overlaps CAS-166 and CAS-222; CAS-436 owns the subsequent 26.6-to-26.8 tranche. Related to CAS-223's sanitizer lane budget. No remaining code dependency or stabilization PR candidate.
+Owner questions: 1. Is `cas-gc-rebuild` still a supported code target (yes, retain a branch-specific port task / no, close this sync)?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-302
 ---
 <!-- COMMENTS:END -->

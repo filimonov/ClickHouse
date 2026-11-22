@@ -4,12 +4,10 @@ title: Earn the clean mount farewell only when no snapshot publish is in flight
 status: To Do
 assignee: []
 created_date: '2026-08-24'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
   - 'area:mounts'
-  - 'complexity:small'
-  - 'risk:medium'
   - 'touches:protocol'
   - 'confidence:plausible'
   - 'origin:review'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.cpp:2173 drainRefLanesForShutdown waits on pending and leader_active only (no pending_snapshot_publishes); callers CasPool.cpp:1225 and :1380 still earn the farewell from that drain. Changes: impact:data-loss. Pointers stale: CasRefLedger.cpp:1979-2037 now ~:2173; CasPool.cpp:1026/:1181-1190 now ~:1225/:1380; the unbounded publish wait at :2030-2038 is the reacquire quiesce, not the shutdown drain.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 days.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity high, risk medium -> high, certainty high.
+Recommendation: do now: Give snapshot publication a bounded shutdown drain and withhold the clean marker when a sent snapshot write can still land.
+Finding: FORGET can stamp a farewell with a publisher parked. Even after local settlement an ambiguous snapshot PUT can still land.
+Remaining work: Adapt off-line patch `f6caf30fde2` and its two `CASFarewellRules` tests. Close snapshot admission and count active publishers together under a shutdown gate, including a dispatch reservation and settlement handoff. Prefer a ledger-wide count across runtime replacement, with a common guard for explicit publishes if the entry point is retained.
+Links: `f6caf30fde2` is a reusable local-drain patch absent from HEAD and both release refs. CAS-52 overlaps teardown diagnostics, CAS-381 overlaps FORGET/remount admission, and CAS-454 owns late catalog mutation.
+Owner questions: 1. Should this release withhold the farewell for unresolved snapshot writes only, or put the broader plain-object/catalog/blob blocker into the same stabilization effort? Prefer the snapshot change first.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-179
 ---
 <!-- COMMENTS:END -->

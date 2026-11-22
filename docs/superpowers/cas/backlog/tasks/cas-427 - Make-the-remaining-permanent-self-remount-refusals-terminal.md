@@ -4,11 +4,10 @@ title: Make the remaining permanent self-remount refusals terminal
 status: To Do
 assignee: []
 created_date: '2026-11-04 00:09'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:mounts'
   - 'complexity:small'
-  - 'risk:low'
   - 'origin:review'
   - 'confidence:solid'
   - 'impact:availability'
@@ -16,6 +15,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'risk:medium'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 type: bug
@@ -49,5 +55,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasPool.cpp:1685-1692 a ForeignOwner claim in self-remount logs 'will retry' and returns false (not IdentityLost). Changes: confidence set to solid; impact:availability. Pointers stale: absent-owner-over-data branch (claimOwnerOrThrow) not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h + gates.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity low, risk low -> medium, certainty high.
+Recommendation: stabilization PR: Route the two proven identity refusals through the existing terminal transition with deterministic coverage.
+Finding: Missing owner over data and a held foreign slot still retry. The existing foreign-owner test covers the anchor only.
+Remaining work: Surface a typed owner-claim refusal for the positive missing-owner-over-data proof, preserving the startup error code/message and passing a precise remount reason. Dispatch the mount result explicitly and make `ForeignOwner` terminal after the existing permitted-reclaim check. Keep live twins, unresolved write races, ambiguous catalog reads and transient backend failures retryable.
+Links: CAS-3 owns terminal signal severity and operator guidance. CAS-150 owns remount timeline observability. No prerequisite. Keep any wider post-claim recheck classification separately testable.
+Owner questions: 1. Should this PR classify proven post-claim owner mismatch as terminal too, or leave that race for a follow-up that pins the existing exact-slot self-fence?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-427
 ---
 <!-- COMMENTS:END -->

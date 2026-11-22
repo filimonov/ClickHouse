@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:write-path'
   - 'complexity:small'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-2
 dependencies: []
 documentation:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task note 2026-09-30 gives a likely answer (two build_publish per removed part on delete_tmp_ refs, ~406k PUTs/day) but the AC1 split summing within 5% is not recorded. Changes: none. Links: related CAS-83, CAS-176. Would settle it: the cas_log split per cause summing to CASManifestPut within 5% (and the blob_storage_log cross-check the note asks for); the stand now runs 26.6, where 26.8's Move rename (see CAS-83) changes the an….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the old removal rename accounts for the likely historical excess, and ordinary removal skips that whole path on both current release lines.
+Size: S (unchanged). Estimate: 5–8 h + observation.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Record the historical cause and retain a same-window reconciliation on the deployed build, with a separate historical replay only if the original 5% acceptance is still required.
+Finding: Old cleanup staged two manifests. Both current lines drop directly. A same-host, same-window 5% reconciliation is open.
+Remaining work: Measure one stable UTC day per host on the deployed build, recording build identity, restarts and active log settings. Sum `ProfileEvent_CASManifestPut` deltas (`src/Interpreters/MetricLog.cpp:89–100`) and join manifest audit rows to promotion by host, disk/pool, namespace and manifest id with a boundary buffer. Partition by publish, removal rename, removal repoint, other mutation/republication and unpromoted or unresolved.
+Links: CAS-83 delivered the direct drop and owns post-change removal rates. CAS-176 and CAS-487 overlap on the common publish request budget. No code prerequisite or stabilization patch identified.
+Owner questions: 1. Does closure require recovering the September single-replica window, or can the historical finding and a reconciliation on the current deployed build satisfy the rewritten acceptance?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-146
 ---
 <!-- COMMENTS:END -->

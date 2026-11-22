@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'area:observability'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: ContentAddressedMetadataStorage.h:220-222 now says a refused rebuild 'installs no baseline' (the 'writes nothing' claim is gone, AC #1 looks done); Gc/CasGc.cpp:5270-5276 still sets rep.refusal for the lost gc/state CAS and the GcRebuild cas_log event is emitted at :5287. Changes: description: Update paragraph appended. Pointers stale: CasGc.cpp:4561-4588 moved (rebuild now ~:5270-5290). Would settle it: whether a refused rebuild now leaves an audit record (AC #2) and whether attempt numbers come from lease.seq (AC #3); neither was traced.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S -> M (label updated). Estimate: 3–5 d within CAS-506.
+Assessment: size S -> M, estimate 3–5 d (bucket 1w), complexity high, risk low -> high, certainty high.
+Recommendation: merge into CAS-506: Carry the rebuild result and attempt reservation requirements into the exclusive CLI, with an independently shippable contract clarification if needed. (merge target: CAS-506; no status or dependency changed, the merge is for the owner)
+Finding: Late refusal leaves runs and seal with no terminal event. Give-back resets the counter, so lease.seq alone cannot fix reuse.
+Remaining work: Document pre-write refusal, claim and catalog side effects, unadopted residue, and lazy retention. In CAS-506's exclusive CLI, render one structured terminal result per admitted invocation with outcome, refusal or exception reason, and attempted generation and reservation when assigned. Preserve nonzero return and the original exception, and ensure diagnostic handling cannot reclassify a committed baseline.
+Links: CAS-506 supplies exclusive admission and removes SQL (owner decision, November 19 zero-proof spec lines 238–241). Coordinate absent-state provenance with CAS-44 and corrupt-state admission with CAS-141. CAS-270 owns checked numeric minting.
+Owner questions: 1. Is one structured CLI result captured by the operator sufficient for audit, or must the tool also persist an independently retained record if it exits or dies before output?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-142
 ---
 <!-- COMMENTS:END -->

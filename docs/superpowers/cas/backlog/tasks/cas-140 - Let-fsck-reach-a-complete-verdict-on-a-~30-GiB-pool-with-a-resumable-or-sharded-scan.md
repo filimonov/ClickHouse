@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:fsck'
   - 'area:soak'
   - 'complexity:large'
-  - 'risk:low'
   - 'confidence:solid'
   - 'needs:measurement'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-7
 dependencies:
   - CAS-9
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 CasFsck.h has no cursor or resume mechanism; scan is bounded only by deadline/partial/namespace_prefix. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 7–10 working days + stand.
+Assessment: size L, estimate 7–10 working days (bucket 2w), complexity high, risk low -> medium, certainty high.
+Recommendation: schedule: Profile a current 30 GiB fixture first, then qualify bounded read-only continuation against an unbounded verdict.
+Finding: Namespace scope omits global checks. Resume needs a global reduction, and partial can already render as OK in phase 3.
+Remaining work: First record wall time/GiB and per object, inventory counts by key family, per-phase page/GET/HEAD counts, GC run/row counts and peak memory on a known current binary and >=30 GiB pool. Profile discovery and post-discovery separately. Fix the harness coverage gate with CAS-9/CAS-63 so partial counts cannot prove convergence or clean. Prefer one read-only continuation with durable client-local phase state on a quiesced pool for the first release.
+Links: CAS-9 first for coverage semantics. CAS-502 supplies phase profiling and bounded readers, CAS-63 owns helper timeouts, and CAS-55 owns SQL cancellation. Coordinate CAS-139's advisory rowless manifest scan.
+Owner questions: 1. May complete resumed verdicts require quiescence, or must the initial design support live writers and GC across process invocations? 2. Which store and phase-3 wall-clock cap define acceptance at 30 GiB?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-140
 ---
 <!-- COMMENTS:END -->

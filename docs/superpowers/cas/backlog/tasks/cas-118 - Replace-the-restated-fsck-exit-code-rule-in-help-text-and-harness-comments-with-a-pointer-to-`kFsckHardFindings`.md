@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:fsck'
   - 'area:docs'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 utils/ca-soak/soak/fsck.py:74 still enumerates dangling, chain_broken, corrupted_runs, lifeless_keys; CommandFsck.cpp description (:27-29) no longer has the wrong dangling-only sentence. Changes: none. Pointers stale: fsck.py:194 and CommandFsck.cpp:26 statements have moved or been reworded; remaining restatement is fsck.py:74. Would settle it: whether any other help text under programs/disks still restates the exit set.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1–2 h.
+Assessment: size XS -> S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Replace the stale inventories with one short CLI contract and a code pointer in the harness.
+Finding: Intent help lists seven exit classes. The master soak still lists four in two places and says dangling-only elsewhere.
+Remaining work: In CLI help, describe exit 1 in batch mode for hard findings, with the `stale_edge` detail-note exception. In the harness wrapper and checkpoint comments, point to `kFsckHardFindings` for report classification and `CommandFsck::executeImpl` for exit behavior. Keep the independent stale-edge verdict and the explicit no-loss invariant. Clarify the mock test docstring while retaining its dangling example payload.
+Links: DRAFT-7 owns stronger executable fences. CAS-9 owns incomplete-scan status, CAS-124 could add a finding, and CAS-59/CAS-60 cover batch status and utility docs. No prerequisite.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-118
 ---
 <!-- COMMENTS:END -->

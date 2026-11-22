@@ -7,17 +7,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-02 09:23'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:mounts'
   - 'area:soak'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:spec'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies:
   - CAS-298
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task note 2026-10-08: s39/s43 updated only for 9a lifecycle values; leg B (loss and remount) still to rewrite and no stand run recorded; s39 card still references cl.nodes()[0] / lease_expired in 5 places (not resolved per line). Changes: none. Would settle it: whether s39 now reads every replica (AC1) and a stand run on a binary with the no-deadline renewal.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the same-epoch phase already passes on a stand, and the two requested expiry signals are absent from the shipped contract.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Preserve the working pause leg, extend the short check to both replicas, and add a distinct peer-fence phase.
+Finding: November S39 passed same-epoch recovery on ch1. Both expiry signals are absent, and peer fencing needs an unaffected route.
+Remaining work: Parameterize the mount path and all SQL reads by replica and root ID. Take node-local baselines and exercise at least one consumed, recovered short fault per replica while observing all peers, with positive evidence on each targeted root and hard checks for missing rows or telemetry. Parse one coherent lifecycle/reason/epoch snapshot using TSV with trailing empty fields preserved or JSONEachRow.
+Links: CAS-298's runtime prerequisite is present on HEAD and both release refs. S39 also owns CAS-298 AC4. CAS-41/S47 has a killed-peer fence oracle and CAS-150/CAS-162 can reuse the timeline.
+Owner questions: 1. Should the rewritten gate use the shipped pause warning, recovered renewal row and unchanged epoch, or should the two older expiry signals be added in separate product work first?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-344
 ---
 <!-- COMMENTS:END -->

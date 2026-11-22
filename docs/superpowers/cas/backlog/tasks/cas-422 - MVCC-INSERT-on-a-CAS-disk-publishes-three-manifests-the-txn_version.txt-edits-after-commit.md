@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-23 05:42'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - cas
   - 'area:write-path'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: low
 type: enhancement
@@ -51,5 +57,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: No code changes found for the version-metadata edits: appendCSNToVersionMetadata still lives in generic MergeTree code (commit d6350c12225 area); no test in tests/queries/0_stateless/05396* or gtest_cas_* pins the manifest count of a BEGIN TRANSACTION INSERT. Changes: area set to write-path; size unset -> medium (M): change when txn_version.txt is written or batch it into the part publish, plus a pin test; risk set to medium; confidence set to solid; impact:cost; type unset -> enhancement: cost only; data and ref are right; priority unset -> low: no priority set; extra requests per MVCC INSERT only. Size: M. Would settle it: Re-measure cas_log events (manifest_put, build_abort) for BEGIN; INSERT; COMMIT on the current branch.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2–3 d + gates.
+Assessment: size M, estimate 2–3 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Remove the redundant scratch build on a committed inline-only rewrite and pin the resulting two-manifest MVCC path.
+Finding: One atomic CSN rewrite still precommits a scratch manifest before repoint. Keep the CSN write and skip the redundant build.
+Remaining work: For a captured committed base and only inline changes with no independent uploaded or adopted dependencies, skip the scratch precommit and let the guarded merged-tree repoint own publication. Keep fresh all-inline builds, nested scratch replacement, exact expected-base checks at both boundaries, and scratch protection for newly staged blobs and copied dependencies.
+Links: CAS-177 owns retries and post-durable abandon failure. CAS-321.10 shares the redundant metadata rewrite seam. CAS-347 and CAS-485 concern temporary publish/Move ordering and are independent of this edit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-422
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 16:24'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - gc
@@ -22,6 +22,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies: []
 priority: high
 type: feature
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: runGcRebuildNow and `CAS GC REBUILD` still appear in ContentAddressedMetadataStorage.{h,cpp}, src/Interpreters/InterpreterSystemQuery.cpp and gtest_cas_gc_rebuild.cpp / gtest_cas_forget.cpp; the SQL command has not been removed. Changes: area set to gc; size unset -> large (L): exclusive utility mode, SQL removal across parser/access/tests/docs, end-to-end integration test; risk set to high; confidence set to solid; impact:operability; impact:availability; type unset -> feature: new exclusive repair command, SQL surface removed. Size: L. Links: Follow-up PR after 2917 (owner 2026-11-20); related CAS-498, CAS-504, CAS-505. Pointers stale: file title (find-why rebuild cannot start) differs from the task title (rebuild only as exclusive clickhouse-disks command); the task body is current.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 7–10 d + CI.
+Assessment: size L, estimate 7–10 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: do now: Follow PR 2917 with a dedicated repair PR for stopped pools with GC history and remove the SQL entry point in that change.
+Finding: Offline rebuild needs an exclusive claim and retry-safe attempts. A held lease still refuses even after server shutdown.
+Remaining work: - Generalize the deferred single-command startup for `cas-gc-rebuild`, with its own supported-generation check and a write-capable backend. Reuse the migration slot/heartbeat checks and maintain exclusive operation through state adoption. Specify the stop and restart interlock, including simultaneous tool runs and local storage's lack of cross-process CAS.
+Links: Follow PR 2917 and its CAS-504 live-owner fix and CAS-505 interleaving coverage. Takes the rebuild half of CAS-498, leaving `cas-drop-member` separate. Reframe CAS-141's corrupt-state work around the surviving CLI. Dedicated follow-up PR.
+Owner questions: 1. Is a documented operator-controlled stop/interlock with fenced slots and exact rechecks sufficient, or must the tool enforce a pool-wide restart block during repair? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-506
 ---
 <!-- COMMENTS:END -->

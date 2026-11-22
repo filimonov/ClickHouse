@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
   - 'complexity:medium'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-0
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: grep of docs/en/antalya/cas configuration.md and operations/*.md finds no recommendation of a storage policy for system log tables; no measurement recorded in the task. Changes: none. Would settle it: whether any restart-time split by table/part state exists in reports (AC1) or whether a code change landed.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2–3 d research/docs; 2–5 d if code.
+Assessment: size M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: do now: Refresh the restart baseline and document local policies for production system logs before deciding whether a code change is warranted.
+Finding: T14 took 40.8 s to listen and 138.1 s more to start user load. Log activity is counted, but the critical path is unproven.
+Remaining work: AC #1 is partial. Repeat on a fixed current specimen with matching part counts, old and rotated logs, CAS policies, object-store load and lease settings. Capture graceful and hard restart separately, including mount time, listener readiness, first successful workload query, and background completion. Join per-table active/Outdated counts and spans with async-loader queuing and part I/O; account for overlapping spans and report the critical path.
+Links: No hard prerequisite. Take the same startup trace for CAS-95/CAS-95.1 and annotate the CAS-83 removal path and the current lease default from CAS-297. CAS-95.3 is separate warm probing work. A measured docs change could be a stabilization commit.
+Owner questions: 1. Does the under-60 s target include an unclean restart's mount observation, or is it a post-mount workload-readiness budget?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-94
 ---
 <!-- COMMENTS:END -->

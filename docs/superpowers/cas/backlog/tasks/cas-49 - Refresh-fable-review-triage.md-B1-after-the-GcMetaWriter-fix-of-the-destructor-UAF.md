@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:docs'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 references:
   - docs/superpowers/cas/fable-review-triage.md
@@ -64,5 +70,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep in docs/superpowers/cas/fable-review-triage.md for 7a376f141d3, 7f932d31352 and GcMetaWriter: no hits, so the B1 closing note is not written. Changes: label quick-win.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS (unchanged). Estimate: 35–50 min.
+Assessment: size XS, estimate 35–50 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add a dated closure to B1 and update acceptance criterion 2 to cite the separately resolved marker race.
+Finding: B1 still needs a closure note. CAS-30 already closed through an adoption rule change, and intent HEAD removed the worker.
+Remaining work: Add a dated note immediately below the B1 heading naming the extraction and release port, then link CAS-30 and state its shipped resolution and the intent-line removal. Preserve the historical analysis and snapshot label. A documentation link and diff review cover the edit. Existing product tests supply evidence for the historical note. Keep GC code and the on-store format outside this patch.
+Links: CAS-30 is the separately completed protocol change. CAS-497 tracks a separate legacy marker leak observation. No predecessor or unblocker. Suitable for one stabilization documentation commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-49
 ---
 <!-- COMMENTS:END -->

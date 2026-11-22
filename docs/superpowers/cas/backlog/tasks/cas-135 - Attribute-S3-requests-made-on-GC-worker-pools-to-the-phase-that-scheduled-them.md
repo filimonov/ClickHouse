@@ -4,12 +4,11 @@ title: Attribute S3 requests made on GC worker pools to the phase that scheduled
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - 'impact:operability'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-7
 dependencies:
   - CAS-29.2
@@ -99,5 +105,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/: grep ThreadGroup finds nothing; Gc/CasGcPhaseTimer.h:15-24 still documents that the delta is a thread snapshot diff that does not cover work handed to other threads. Changes: impact:operability. Links: blocks CAS-289.3 (task note). Pointers stale: CasGcPhaseTimer.h:42-65 and :22 comments moved; other pinned line numbers in the 2026-09-30 inventory (cas/gc-request-cuts @27436f2ae8c) not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: worker accounting is still missing, but the intent line removed the meta writer and its required wait phase.
+Size: M (unchanged). Estimate: 4–6 working days.
+Assessment: size M, estimate 4–6 working days (bucket 2w), complexity high, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Replace the obsolete wait-phase criterion on the intent line with scheduling-phase and round totals for async LIST, read-ahead, intent creates and deletes.
+Finding: Both phase and Finish miss worker verbs. The intent line removed meta_pool_wait, and read-ahead can outlive its phase timer.
+Remaining work: Establish isolated per-round accounting at `runRoundLogged` and associate worker deltas with their scheduling phase. Pick submission-time phase ownership plus round aggregation. A shared round-group snapshot alone can charge a late worker to its completion phase: the fold emits intake and reduce before its shared read-ahead object drains (`Gc/CasGc.cpp:2057,3496,4084`, `Gc/CasGcReadAhead.cpp:22–41`).
+Links: CAS-29.2's I/O-pool prerequisite is present. Unblocks CAS-289.3 phase and round costs; coordinate phase-lifetime changes with CAS-134. CAS-336's marker classification is obsolete on the intent line, and its worker-attribution remainder belongs here.
+Owner questions: 1. Should the work also port to the marker-based release lines with `meta_pool_wait` job attribution, or ship only on the intent line?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-135
 ---
 <!-- COMMENTS:END -->

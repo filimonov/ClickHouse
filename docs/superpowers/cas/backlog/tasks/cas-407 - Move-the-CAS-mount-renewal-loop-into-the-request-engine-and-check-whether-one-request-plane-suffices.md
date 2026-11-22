@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-18 21:13'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:mounts'
   - 'complexity:medium'
@@ -16,6 +16,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies:
   - CAS-406
 references:
@@ -52,5 +58,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text; CAS-406 (declared dependency) not complete: renewUntilDefinitive still in CasMountRuntime.cpp; no model result recorded. Changes: size unset -> medium (M): model run plus a behaviour-changing refactor; risk set to high; confidence set to speculative; type task -> research: first deliverable is a model check, code only if it passes. Size: M. Would settle it: model result for AC1 (CaMountRenewRetryCore / CaRenewalDriver on one plane).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3.5–5.5 d + CI.
+Assessment: size M, estimate 3.5–5.5 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: schedule: Model the admission change after CAS-406 and keep the request-engine extraction independently reviewable.
+Finding: The fence adds a post-commit admission check. The archived driver model omits startup and request effects.
+Remaining work: After CAS-406, model current and proposed admission with explicit startup arm, direct/armed admin modes, captured generation, lost, stop/park, deadline and response/settle ordering. Include conditional landing after local cancellation, takeover on a moved token, and an old generation crossing a re-arm. Add witnesses for a useful startup redo and unchanged ordinary recovery.
+Links: CAS-406 is the hard prerequisite. CAS-403 shares the driver and already owns the known stop/install exception. No other hard dependency found. Dedicated model/engine work, outside stabilization.
+Owner questions: 1. If the model supports moving startup only, keep both planes for armed admin/direct calls or require a single policy with equivalent mode-specific guards before reducing the renewer's plane references?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-407
 ---
 <!-- COMMENTS:END -->

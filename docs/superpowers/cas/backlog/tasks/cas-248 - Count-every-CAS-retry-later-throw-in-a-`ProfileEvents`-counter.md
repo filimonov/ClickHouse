@@ -4,7 +4,7 @@ title: Count every CAS retry-later throw in a `ProfileEvents` counter
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
   - 'complexity:small'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Backend/CasRequests.cpp:88-110: logCasWriteRetryLater is a LogSeriesLimiter warning (1 per 30 s) and throwCasWriteRetryLater / makeCasWriteRetryLaterExceptionPtr call only it, no ProfileEvents increment. Changes: impact:operability; label quick-win. Pointers stale: CasRequests.cpp:85-100 is now :88-110; CASRequestGaveUp at :798 not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the two named helpers classify errors once, while one shared error can reach several callers and other retryable paths bypass them.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Count retry-later failures classified by the two named helpers and define the batch and read semantics in the acceptance criteria.
+Finding: One helper-created error can reach many waiters, and exhausted reads use the same helper. Define the counter unit first.
+Remaining work: Define the unit as one invocation of either named helper, including reads, with one count for a shared ledger failure. Add the event at the shared reporting entry in `CasRequests.cpp`, outside the limiter decision, and register it in `src/Common/ProfileEvents.cpp` beside the request events. Name a concrete reader in the description.
+Links: No hard dependency. Coordinate the reader and name with CAS-2. CAS-206 criterion 3 can share the parity test. CAS-50 owns transport message context. CAS-1 is adjacent monitoring work. The helper-scoped patch is a stabilization candidate.
+Owner questions: 1. Should the operator rate count classifications (one per shared batch failure, recommended) or caller-visible failed operations (one per waiter and a separate audit of all delivery paths)?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-248
 ---
 <!-- COMMENTS:END -->

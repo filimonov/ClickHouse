@@ -6,14 +6,13 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-06 15:26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - ci
   - bug
   - 'theme:ci-stabilization'
   - 'area:ci'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'impact:availability'
@@ -21,6 +20,13 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 priority: high
 ordinal: 540000
@@ -63,5 +69,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 src/Disks/IDisk.cpp:252-253 static std::mutex probe_mutex around the probe; commit 086efc95363 is an ancestor of the checked branch. Changes: area set to ci; size unset -> trivial (XS): only verification left; risk set to low; confidence set to solid; impact:availability. Size: XS. Links: Related: PR 2812 (antalya-26.6) must carry the same change; check its merged head per the 2026-11-12 note. Would settle it: Not proven: the antalya-26.6 copy (PR 2812, open per the notes) and a green antalya-26.8 lane run after the fix; the task itself says close after that run.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: 26.8 has the fix and archived green results, while 26.6 still has the same race and lacks the fix.
+Size: XS -> S (label updated). Estimate: 1–2 h + CI.
+Assessment: size XS -> S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Reduce it to the 26.6 backport and record the 26.8 regression evidence under CAS-450.
+Finding: 26.8 has the mutex and green cache restart coverage. The checked 26.6 ref still runs the shared probe without the mutex.
+Remaining work: Land the existing two-file patch on 26.6, checking any delta from saved PR 2812 head against 26.8 before closure. Run the existing `DiskAccessCheck.ProbesOfDisksOverOneDirectoryDoNotOverlap` in release and ASan, `CAS*`, and the 26.6 `test_parallel_cache_loading_on_startup`; use the 26.8 cache restart cases as the fuller coverage. Keep the shared-code change at the probe boundary and preserve strict write/read/remove failures.
+Links: CAS-436 delivered the 26.8 port in PR 2805. CAS-450 AC6 tracks the linked green 26.8 result. PR 2812 is the 26.6 delivery vehicle. One stabilization commit is appropriate on 26.6.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-437
 ---
 <!-- COMMENTS:END -->

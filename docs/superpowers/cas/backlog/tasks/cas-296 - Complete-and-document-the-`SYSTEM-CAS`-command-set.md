@@ -4,7 +4,7 @@ title: Complete and document the `SYSTEM CAS` command set
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:mounts'
   - 'area:docs'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-7
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Parsers/ASTSystemQuery.h:172-178 has CAS_GC_RUN/REBUILD/DROP_POOL_MEMBER/FSCK/FORGET/GC_STOP/GC_START and no CAS_MOUNT/CAS_UNMOUNT (AC1 open). Changes: none. Links: Child CAS-296.1 carries MOUNT/UNMOUNT; AC2 docs page not checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL (unchanged). Estimate: 2–3 weeks incl. children.
+Assessment: size XL, estimate 2–3 weeks (bucket more), complexity high, risk medium, certainty high.
+Recommendation: schedule: Use this as the delivery umbrella for the lifecycle commands and the operator reference, with separate milestones for the two children.
+Finding: Seven verbs have SQL entries; MOUNT and UNMOUNT and a consolidated operations reference are still missing.
+Remaining work: Settle the disk lifecycle contract in CAS-149, then implement the verbs and dedicated access checks in CAS-296.1 with tests for clean lease farewell, remount, outstanding work and RBAC. Land the current-verb operations reference through CAS-296.2 independently and add the new entries when their contract ships.
+Links: CAS-149 gates CAS-296.1, and both CAS-296.1 and CAS-296.2 satisfy umbrella criteria. CAS-54, CAS-55 and CAS-132 own behavior fixes exposed by the docs. CAS-156.3 and CAS-157 already delivered their scoped decommission fixes.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-296
 ---
 <!-- COMMENTS:END -->

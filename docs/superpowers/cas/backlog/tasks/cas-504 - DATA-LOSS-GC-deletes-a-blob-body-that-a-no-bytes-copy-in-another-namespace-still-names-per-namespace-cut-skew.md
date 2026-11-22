@@ -3,23 +3,29 @@ id: CAS-504
 title: >-
   DATA LOSS: GC deletes a blob body that a no-bytes copy in another namespace
   still names (per-namespace cut skew)
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-19 11:06'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - gc
   - data-loss
   - 'area:gc'
-  - 'complexity:large'
-  - 'risk:high'
   - 'confidence:solid'
   - 'impact:data-loss'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:done'
+  - 'deep-20261122:close-done'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 dependencies: []
 priority: critical
 type: bug
@@ -48,4 +54,24 @@ created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1: repro tests are committed (4e478a0ce9f, 2389c55c9f5; gtest_cas_gc_intents.cpp, gtest_cas_gc_round_interleave.cpp); no GC commit found that re-probes or collects positive edges before destructive decisions. Changes: area set to gc; size unset -> large (L): fix option 1 needs a second collect with tests and a model check; options 3 changes the format; risk set to high; confidence set to solid; impact:data-loss; type unset -> bug; priority high -> critical: reproduced data loss (a column file of a part, for every replica) through MOVE PARTITION TO TABLE and RENAME TABLE across namespaces: normal operations, narrow window. Size: L. Links: PR 2917 must not merge without a fix; CAS-505 (coverage gap that hid it). Would settle it: Run DestinationFirst / SourceFirst on the branch tip to see whether they still lose the body, and check whether a fix is staged in the spec/plan work on this topic.
 ---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> done (high), CHANGED: the touched-zero veto is implemented and tested in the intent branch and present in the locally recorded PR 2917 series.
+Size: L -> XS (label updated). Estimate: 0.5 h.
+Assessment: size L -> XS, estimate 0.5 h (bucket 1h), complexity low, risk high -> low, certainty high.
+Recommendation: close as done: Record the fix on the intent line and track the marker-protocol relay as a separate 26.6 investigation. (status set to Done)
+Finding: Intent GC carries touched zeroes. Both walk orders and relay cases are covered. The 26.6 relay is unverified.
+Remaining work: No remaining implementation for the reproduced intent-path defect. Retain the D1, relay, sharded and quiet-reclamation gates as PR 2917 moves through CI. For a release-line follow-up, adapt the two-hop test to the 26.6 checkpoint and marker conditions, verify that each hop executes and both zero decisions are attempted, and assert that the final destination's body remains and fsck is clean.
+Links: PR 2917 carries the fix. CAS-505 owns the broader interleave coverage and model work. CAS-506 owns replacing an old undercounted baseline in a stopped pool. CAS-508 is deferred provenance hardening, separate from the shipped copy-source confirmation.
+Owner questions: 1. Should the modeled 26.6 relay be tested and triaged for a release-line fix, or recorded as an unverified legacy exposure pending retirement of the marker path?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-504
+---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by deep grooming 2026-11-22: Record the fix on the intent line and track the marker-protocol relay as a separate 26.6 investigation. Intent GC carries touched zeroes. Both walk orders and relay cases are covered. The 26.6 relay is unverified.
+<!-- SECTION:FINAL_SUMMARY:END -->

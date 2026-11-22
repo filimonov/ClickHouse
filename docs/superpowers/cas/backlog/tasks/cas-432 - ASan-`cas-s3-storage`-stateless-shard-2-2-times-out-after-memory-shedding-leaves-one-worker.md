@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-04 23:11'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ci'
   - 'origin:ci'
@@ -16,6 +16,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 type: bug
@@ -94,5 +102,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: ci/defs/altinity_jobs.py:89-101 now runs the ASan cas-s3 lane on AMD_LARGE with 2 batches, but the last recorded run (2026-11-11, run 42921139681) still timed out for shard 2/2 (5921/6933), and AC #1 (two consecutive passing PR runs) has no record. Changes: label area:tests -> area:testing. Links: the AMD_LARGE runner change (2a4b5e72aa2 per task note) is now present in ci/defs/altinity_jobs.py on cas-blob-intents; the task note saying it needs its own PR is stale. Would settle it: results of two consecutive PR runs of the ASan cas-s3 shards on this branch since the AMD_LARGE change landed.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 1.5–3 d + CI.
+Assessment: size M, estimate 1.5–3 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Qualify three ASan CAS S3 shards on the landed larger runner with peak-memory telemetry and a failing timeout that preserves diagnostics.
+Finding: Large runners shipped and both shards passed once. Full-worker timeouts persist, and a graceful deadline can report green.
+Remaining work: Keep ASan instrumentation and the large runner. Change only the ASan CAS S3 batch count to three in `altinity_jobs.py` and regenerate the workflows. Check hash partition coverage with the existing `--run-by-hash-*` path in `functional_tests.py:111–114`. Record process RSS peak, configured server limit, worker count, completed tests, host memory/swap and runner class per shard.
+Links: Child of CAS-450. Share general timeout diagnostics with CAS-223 and CAS-321.2. CAS-127 explains some red completed runs. CAS-447 is separate cleanup work with no dependency on restoring shard budget.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-432
 ---
 <!-- COMMENTS:END -->

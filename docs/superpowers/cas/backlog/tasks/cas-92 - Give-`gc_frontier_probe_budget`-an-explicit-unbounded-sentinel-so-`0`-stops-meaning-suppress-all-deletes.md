@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
-  - 'complexity:small'
   - 'risk:low'
   - 'touches:settings'
   - 'confidence:solid'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-7
 dependencies: []
 references:
@@ -73,5 +79,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: grep frontier_probe_budget in cas-pr1 src and docs/en: only Pool/CasPool.h:156 (PoolConfig default max()), Gc/CasGc.cpp, gtest_cas_gc_frontier_gate.cpp and architecture/garbage-collection.md; not in ContentAddressedSettings.cpp and not in configuration.md, so no operator-reachable setting parses it. Changes: description: Update paragraph appended. Pointers stale: CasPool.h:155 now :156; 'setting' and ContentAddressedSettings.cpp reference look wrong. Would settle it: whether the disk config reaches PoolConfig by another path (e.g. generic key-to-field mapping) not found by name.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> obsolete (high), CHANGED: verified that disk XML cannot set the internal field on either release line or intent HEAD.
+Size: S -> XS (label updated). Estimate: 20–30 min.
+Assessment: size S -> XS, estimate 20–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: Keep the internal exhaustion seam and handle any future probe-cost change with CAS-29.1. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: No disk XML path on either line. The internal exhaustion seam warns and still has a real delete-suppression test.
+Remaining work: Close without changing the field or the gate. The existing `AnExhaustedProbeBudgetSuppressesEveryDeleteFamily` removes the checkpoint and checks the actual deficit plus delete counters (`src/Disks/tests/gtest_cas_gc_frontier_gate.cpp:1023–1068`). If a later inventory change removes this seam, retain equivalent negative coverage for known lives with missing proofs.
+Links: CAS-128 explicitly excludes this field. CAS-29.1 owns removing the global hint LIST from discovery and may change the cost or usefulness of this seam. No prerequisite or unblock for closure. No stabilization code commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-92
 ---
 <!-- COMMENTS:END -->

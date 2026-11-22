@@ -4,7 +4,7 @@ title: Show the server uuid in system.cas_mounts the way the uuid file writes it
 status: To Do
 assignee: []
 created_date: '2026-10-17 03:43'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
   - 'complexity:trivial'
@@ -16,6 +16,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 priority: high
 type: bug
@@ -56,5 +62,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: StorageSystemContentAddressedMounts.cpp:205 still inserts UUID(m.lease.server_uuid); fix 42985cb11ac2 is on an unpushed 26.6 branch. Changes: size unset -> trivial (XS): one conversion plus an asymmetric-uuid test; fix already written; risk set to low; confidence set to solid; impact:operability; label quick-win; type unset -> bug: type missing; column shows a wrong value. Size: XS.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS (unchanged). Estimate: 45–60 min + CI.
+Assessment: size XS, estimate 45–60 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Port the display-only fix from local commit `42985cb11ac2` with its SQL regression under a fresh test number.
+Finding: Both release lines still swap halves. Archived text-codec patch has a real SQL red/green regression.
+Remaining work: In `StorageSystemContentAddressedMounts::read`, construct the column value with `parseFromString<UUID>(Cas::u128ToHex(...))` as in the local patch. Leave the numeric ID, lease/owner formats and identity comparisons intact. Keep audit hex stable. Clarify in `docs/en/operations/system-tables/cas_mounts.md:26` that real lease rows use UUID-file ordering.
+Links: No prerequisite or unblock. One stabilization commit. The S47 diagnostic and system-table consumers benefit directly.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-404
 ---
 <!-- COMMENTS:END -->

@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-04 11:34'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:moves'
   - 'area:upstream'
   - perf
-  - 'complexity:medium'
   - 'risk:high'
   - 'confidence:solid'
   - 'impact:cost'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies: []
 priority: medium
 type: upstream
@@ -59,5 +65,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: MergeTreePartsMover.cpp:337 data->lockParts() is taken before lockSharedData (:362) and renameClonedPart (:364): both still run under DataPartsLock. Changes: size unset -> medium (M): reorder plus a merged-away branch, failpoint integration test, upstream PR and two cherry-picks; risk set to high; confidence set to solid; impact:cost; type unset -> upstream: fix lives in upstream src/Storages/MergeTree/MergeTreePartsMover.cpp; priority unset -> medium: task has no priority; measured 170 s vs 87 s insert on tiered CAS (issue 2772), a perf cost with a workaround of not tiering. Size: M. Links: gh search for swapClonedPart found only unrelated PRs (125404 keeps caches on move is open and touches moves: check overlap before opening a PR). Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the contention is real, but cleanup after the second lookup leaves a restart window that requires an explicit source-liveness contract.
+Size: M -> L (label updated). Estimate: 5–8 d.
+Assessment: size M -> L, estimate 5–8 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Establish how a move retains authority to publish its destination across concurrent removal before taking the durable rename out of the table-wide lock.
+Finding: The slow calls remain under the lock. An early final rename needs restart-safe authority across source retirement.
+Remaining work: Start with a deterministic three-cut regression: clone ready before final rename, final name durable before index swap, and stale cleanup before restart. Include covered merge/mutation and an uncovered removal such as a partition drop. Establish whether any existing operation contract excludes the latter during the publication window.
+Links: CAS-346 delivered exact Move, CAS-417 owns landed-rename ambiguity, CAS-253 owns the S37 restart oracle, and CAS-116 needs a throughput baseline. CAS-414 is a separate generic merge reorder the owner declined.
+Owner questions: 1. If an exact source claim needs changes across upstream removal paths, should this card expand to that shared design or narrow to moving only the remote preparation that is safe to move? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-429
 ---
 <!-- COMMENTS:END -->

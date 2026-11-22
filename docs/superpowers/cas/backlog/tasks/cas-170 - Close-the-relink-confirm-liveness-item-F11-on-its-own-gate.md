@@ -4,7 +4,7 @@ title: Close the relink-confirm liveness item (F11) on its own gate
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:replication'
   - 'area:gcs'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: AC1 is 'every subtask Done'; children CAS-170.1, 170.2 are To Do (also 170.3, 170.4 exist). Changes: none. Links: parent of CAS-170.1, 170.2, 170.3, 170.4.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–5 days after CAS-93.
+Assessment: size M, estimate 3–5 days (bucket 1w), complexity medium, risk low, certainty high.
+Recommendation: schedule: Finish the harness prerequisite and run the short fresh-prefix GCS gate before the two-hour closing soak.
+Finding: Ref-scoped confirmation shipped. All 230 historical relinks preceded the only completed fault, so the live gate is open.
+Remaining work: Resolve CAS-93 first. The interval-based bound is still in `utils/ca-soak/soak/checker.py:119–134,577–602`. The phase clock is wall time, checkpoints block new faults, and the timeline stops the chaos runner at its deadline (`soak/run.py:1210–1231,1531–1546,1662–1677,1719–1749,1796–1802`). Use a clean prefix and verify schedule completion by fault identity, including a single-replica freeze that actually loses authority and remounts.
+Links: CAS-170.1 follows CAS-93 and gates CAS-170.2 and CAS-170.3. CAS-170.4 can proceed independently. CAS-2 overlaps the event consolidation, CAS-123 owns receiver-side attribution, and CAS-365/CAS-461 affect the slot stage the run now exercises.
+Owner questions: 1. Which binary must pass the closing GCS gate, current delivery only or current delivery and 26.6? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-170
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:soak'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - 'impact:operability'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: utils/ca-soak/soak/checker.py:279 poll_unreachable_to_stable still takes stable=3; :584-599 still reads `initial` once and scales fixpoint_timeout_s from it; soak/run.py:1176-1179 still returns 'skipped' for any fsck that could not run.. Changes: impact:operability; label quick-win. Pointers stale: checker.py :581-588 is now :584-599 region. worktree has no utils/ca-soak; checked master tree.. Would settle it: Did not read :575-600 to confirm `initial` is read before (not after) the first condemning round..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 12–19 h + stand.
+Assessment: size S -> M, estimate 12–19 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Land one measured convergence budget with CAS-93 and record the final-checkpoint and failure-dump scan outcomes independently.
+Finding: The budget ignores scan latency and samples before a round barrier. Partial fsck counts can look stable.
+Remaining work: Capture a pool/disk round baseline at workload quiescence. Wait for fresh successful led evidence of condemnation, or a separately proven empty pipeline, then sample backlog. Use fresh matching successful Finish rows for cadence and body-delete throughput, include stage lag, and match any seal totals to the same completed attempt. Use process-local `pending_reclaim` only with its scheduler identity and carry the validity scope into estimates.
+Links: Same budget as CAS-93, which adds sanitizer sizing. CAS-63 overlaps the wait/error taxonomy and stale finding labels. This unblocks credible long-run convergence for CAS-221 and shares scan-cost work with CAS-140. Coordinate delivery with CAS-507.
+Owner questions: 1. What maximum end-of-run verification budget should each soak profile use when the measured minimum exceeds its planned wall time: a configurable extension, or an explicit incomplete verdict at the profile cap?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-215
 ---
 <!-- COMMENTS:END -->

@@ -4,16 +4,22 @@ title: Bound concurrent ref-snapshot publishes pool-wide
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -62,5 +68,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.cpp:4624 admitSnapshotPublishUnderStateLock still gates per runtime only; no pool-wide limiter or setting found for snapshot publishes. Changes: none. Pointers stale: CasRefLedger.cpp:4140 now :4624.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 days.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Limit background encodes per local pool and retain saturated candidates so quiet tables can publish when slots free up.
+Finding: Admission is per runtime. Capacity deferral needs a fair wakeup or quiet tables can remain over threshold.
+Remaining work: Add a positive per-disk limit through `ContentAddressedSettings`, `ContentAddressedMetadataStorage`, `PoolConfig::refLedgerConfig` and `RefLedgerConfig`. Use the existing `gc_io_concurrency` validation/wiring shape. Keep a small scheduler in the ledger for snapshot work only. Reserve a slot before launching expensive work and keep it through encode, checkpoint and settlement.
+Links: Coordinate lifecycle cuts and tests with CAS-179. CAS-52 may reuse the background kick for writer cleanup only with its own exact-life and no-mint constraints. CAS-263 shares the overall ref-state memory concern. No prerequisite to designing the cap.
+Owner questions: 1. Set the rollout default to 2 for a conservative local cap, or 4 for faster catch-up after large ingest waves? 2. Confirm the limit is per mounted pool instance, or require one shared local budget across disks attached to the same physical pool?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-20
 ---
 <!-- COMMENTS:END -->

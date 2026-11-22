@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:formats'
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 dependencies: []
 references:
   - >-
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Backend/CasObjectStorageBackend.cpp:376 readStringUntilEOF before any cap; Formats/CasTextFormat.cpp:223 std::find over seen_keys. Changes: none. Links: overlaps CAS-27 (duplicate-key bitset). Pointers stale: backend :359 is now :376; CasTextFormat.cpp :224-226 is now :223.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the native path uses a bounded single GET and has no HEAD size to reuse.
+Size: S -> M (label updated). Estimate: 3–4 days + gates.
+Assessment: size S -> M, estimate 3–4 days (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Split format-aware bounded transport reads from record-key limits and preserve the one-read identity contract.
+Finding: Native reads already cap copying globally. Add typed same-response limits, bound emulation, and cap tolerant row keys.
+Remaining work: Introduce a stored-size limit derived from `FormatTraits` for materialized types. Keep the raw ceiling for raw formats and a stored zstd bound compatible with supported compressed and raw-repair artifacts, while retaining the decoder's independent decoded-size check. Pass a format-aware limit through `CasOperation` and backend decorators at typed reads, including shared recovery/adoption paths where the type is known.
+Links: CAS-27 overlaps the duplicate tracker. CAS-91 owns cumulative candidate-byte admission, which a per-object limit cannot provide. CAS-509 owns manifest boundary regression coverage. CAS-265 shares format reader files independently.
+Owner questions: 1. Is the supported compatibility contract limited to project writers and documented repair tools, or must readers accept objects with arbitrary counts of noncritical extension keys within the existing byte caps?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-266
 ---
 <!-- COMMENTS:END -->

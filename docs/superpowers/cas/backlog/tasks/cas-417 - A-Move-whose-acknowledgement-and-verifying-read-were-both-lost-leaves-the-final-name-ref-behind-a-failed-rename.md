@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-22 23:27'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
   - 'area:ref-ledger'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - 'needs:decision'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-8
 dependencies:
   - CAS-346
@@ -56,5 +62,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Parts/PartFolderAccess.cpp:626 moveRefExact exists with no post-failure compensation visible; no transaction-level LandedThenLost Move test found in src/Disks/tests; task text records no later note. Changes: label needs:decision. Would settle it: a fault test (Mode::LandedThenLost on a Move at transaction level) showing the final-name ref survives the MergeTree rollback; none exists. Owner question: Which compensation: (a) the rename transaction's destructor runs dropRefIfMatches(dst, expected) once the lane recovers, (b) a ledger settlement call after an ambiguous append, or (c) MergeTree-side reconciliation against the part log?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the exact landed-write case and the mismatch with the current rollback path are visible in source.
+Size: M (unchanged). Estimate: 3–5 d.
+Assessment: size M, estimate 3–5 d (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Characterize the real rollback first and choose whether it must abort the final ref or can finish an exactly proven Move.
+Finding: The landed Move is tested at the facade. CAS rollback drops only the old path, so it can leave the final ref behind.
+Remaining work: For AC1, first add a transaction-level `MoveLandedThenLostDuringFinalRename` fixture using `LatchedChunkFaultBackend` and the disk transaction setup in `src/Disks/tests/gtest_cas_promote_republish.cpp:66–86`. Verify the selected Move record landed, the first call threw, cleanup really ran against the old path, and independent replay reports exact source and destination after transport recovery.
+Links: CAS-346 supplies Move. CAS-395 owns the broader operation matrix, CAS-411 the pre-Keeper kill cut, and CAS-393 the INSERT dedup contract. A characterization test fits stabilization. Compensation spans the ledger and caller contract.
+Owner questions: 1. Must a failed final rename abort its exact landed ref after recovery (current AC), or may the caller continue only after proving that same operation committed? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-417
 ---
 <!-- COMMENTS:END -->

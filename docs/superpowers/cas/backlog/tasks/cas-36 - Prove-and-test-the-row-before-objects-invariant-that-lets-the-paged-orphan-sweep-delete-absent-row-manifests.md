@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
-  - 'complexity:small'
-  - 'risk:medium'
   - 'origin:2031-triage'
   - 'confidence:solid'
   - 'touches:gc-safety'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 milestone: m-2
 dependencies: []
 references:
@@ -118,5 +124,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Core fix is in the branch: Gc/CasOrphanManifestSweep.cpp:100 mountLeaseForNamespace floor read per manifest, :806 catalog_entry no longer gates the floor; gtests CursorPageRetainsRowlessBody* exist in gtest_cas_orphan_manifest_sweep.cpp (3 hits). gc_fenced is not mentioned in the floor predicate (CasOrphanManifestSweep.cpp:559 handles only the farewell sentinel), so AC #6 is open. Changes: description: Update paragraph appended. Pointers stale: prefixEligibleUnder/floorForNamespace renamed (isBuildPrefixCoveredByFloor/buildPrefixEligibleUnderFloor, mountLeaseForNamespace); title and ACs use the old names. Would settle it: whether AC #1 prepass-before-catalog-read ordering, AC #3 farewell/lower-epoch tests, AC #5 comment and AC #7 series-doc amendment landed (PR 2528 notes list them as not in the PR).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 days + landing bound.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Record the shipped race fix and track the snapshot-sweep ordering prerequisite and fenced-epoch reclamation separately.
+Finding: Both lines recheck rows after the floor. The prepass and fenced-epoch reclamation remain separate work.
+Remaining work: Keep the existing recheck for the current owner replay. Add a post-catalog-read race test with a deliberate no-recheck variant, and retain the rebirth case. For CAS-358 stage 2, cache floors for the bounded page before the initial catalog GET and read ownership after that cut. Leave any unsampled candidate ineligible and preserve list-only and cursor-budget behavior.
+Links: CAS-176.3 shipped on 26.8 and depended on the core race fix. CAS-358 stage 2 requires the prepass; stage 1 is independent. CAS-375 contains the split model work. CAS-360 is the analogous legacy marker race.
+Owner questions: 1. For the fenced extension, wait for CAS-343 with an end-to-end landing guarantee, or specify an independent store-side fence for the affected appends? Prefer deferral until the guarantee is established.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-36
 ---
 <!-- COMMENTS:END -->

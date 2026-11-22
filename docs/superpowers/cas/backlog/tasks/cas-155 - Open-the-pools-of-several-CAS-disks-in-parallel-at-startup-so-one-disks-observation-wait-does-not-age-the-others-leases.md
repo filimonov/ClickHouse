@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:mounts'
   - 'area:upstream'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:2w'
 milestone: m-8
 dependencies: []
 references:
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text only plus DiskSelector.cpp startup loop still serial per task 355 timings; no async/ThreadPool found in DiskSelector.cpp:100-130. Changes: none. Links: Extended by CAS-355 (option b: lazy mounts too). Would settle it: direct read of DiskSelector::initialize showing the serial disk->startup loop on the 26.8 branch.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–6 d.
+Assessment: size M, estimate 4–6 d (bucket 2w), complexity high, risk medium, certainty high.
+Recommendation: schedule: Overlap independent configured CAS opens to reduce hard-restart latency while preserving dependency order, startup errors and teardown.
+Finding: Configured opens still serialize on both lines. Existing renewers make stacked restart latency the primary demonstrated issue.
+Remaining work: Write the startup design around bounded, joined work for configured server CAS backings. A small selector/factory handoff can launch eligible map-independent direct CAS creators on owned config/context and a safe map snapshot. Keep validation, wrapper dependencies, duplicate/prefix checks and publication in the selector's ordered path.
+Links: CAS-392 shipped parallel custom opens and supplies a fixture pattern. CAS-437 supplies the shared access probe guard on 26.8. CAS-355 uses this change for configured restart qualification. CAS-483 addresses a separate way to reduce a single wait.
+Owner questions: 1. Where should the startup scheduling change live: a minimal CAS-only hook in the fork, or a generic dependency-aware scheduling proposal upstream? Prefer the former for this scoped change.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-155
 ---
 <!-- COMMENTS:END -->

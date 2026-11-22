@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:soak'
   - 'area:docs'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2w'
 milestone: m-0
 dependencies: []
 references:
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: docs/en/antalya/cas/operations/migration.md has no throughput or measured numbers (grep empty); AC1 run not recorded in the task. Changes: none. Would settle it: a recorded multi-TB move run.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 5–7 days.
+Assessment: size L, estimate 5–7 days (bucket 2w), complexity medium, risk medium, certainty high.
+Recommendation: do now: Qualify the actual first-deployment disk pair with a measured multi-TB round trip and publish the results in the migration guide.
+Finding: Small moves pass in archived evidence. Multi-TB two-way throughput, exact request costs and GC drain are unmeasured.
+Remaining work: Reuse S36 placement and checksum oracles in a separate scale profile on the intended S3-compatible provider with enough rollback capacity for the full selected dataset. Record build/ref, provider and region, replicas, cache and staging settings, volume/policy, part count and size distribution, and actual source compressed bytes.
+Links: No hard code dependency.
+Owner questions: 1. Which disk pair, S3 provider and pinned deployable build should qualify the gate: local ↔ cached CAS, ordinary S3 ↔ cached CAS, or both? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-116
 ---
 <!-- COMMENTS:END -->

@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
   - 'origin:canary'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-1
 dependencies:
   - CAS-29.1
@@ -81,5 +87,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: planRefCleanup(const RefTableListing & listing, ...) at Pool/CasRefProtocol.cpp:863 still plans from the listing; cleanupRefObjects still called from the fold (CasGc.cpp:1563). Changes: none. Links: depends on CAS-29.1 (already stated); overlaps CAS-29.1 note on 2026-10-12 (listing consumers). Pointers stale: CasGc.cpp:3548 and CasRefProtocol.cpp:824 moved (now :863 for planRefCleanup). Would settle it: not traced whether a per-life range LIST was added inside cleanupRefObjects.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–5 days.
+Assessment: size M, estimate 3–5 days (bucket 1w), complexity medium, risk medium -> high, certainty high.
+Recommendation: schedule: Land the post-commit range enumerator before removing the global ref scan from discovery.
+Finding: Cleanup still uses the global scan. Split enumeration first and retain the exact checkpoint, cursor and lease guards.
+Remaining work: In `cleanupRefObjects`, iterate the committed fold's `Live`/`Removing` cut rows with their exact sampled checkpoint and matching seal coverage. Retain the recovery validator, require the existing round gate, and construct life-specific log and snapshot prefixes in `Layout`. Reuse the prefix pager and exact key parser (`CA/Backend/CasRequests.cpp:639–654`, `CA/Formats/CasLayout.h:256–269,551–555`).
+Links: Child of CAS-29. Reverse the listed CAS-29.1 dependency in implementation order or land both together. Preserve CAS-29.8's licence and CAS-29.13's paging behavior. Unblocks CAS-29.10 cleanup pacing.
+Owner questions: 1. Accept up to one empty page per kind on an eligible quiet life, or require a one-request design with measured evidence that it avoids scanning the live log tail? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.6
 ---
 <!-- COMMENTS:END -->

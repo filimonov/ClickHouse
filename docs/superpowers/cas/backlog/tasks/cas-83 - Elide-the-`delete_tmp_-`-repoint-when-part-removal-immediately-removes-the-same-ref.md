@@ -6,11 +6,10 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:write-path'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
   - 'origin:canary'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:2-3d'
 milestone: m-2
 dependencies: []
 references:
@@ -85,5 +91,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task notes 2026-10-22/11-07: on 26.8 (PRs 2579 003a998407b and 2647 d8d64d936e2, both ancestors of the checked branch) the delete_tmp_ rename is one ref-log Move with no manifest PUT; the 26.6 one-drop fix 2452 (41824f955e7) is not in this branch. Changes: none. Pointers stale: AC1 and the description describe the 26.6 repoint (manifest PUT, _ckpt write); on 26.8 the cost is one Move append. Would settle it: otel.demo or soak re-measure of per-removal Move appends after the 26.8 rollout, to decide whether any elision work remains and what AC1 should say (it still demands no ref-log append).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: both release lines and intent HEAD already skip the rename for ordinary CAS part removal.
+Size: M (unchanged). Estimate: 1–2 days.
+Assessment: size M, estimate 1–2 days (bucket 2-3d), complexity medium, risk medium -> low, certainty high.
+Recommendation: rewrite the task: Record the shipped one-drop path and retain only targeted recovery and stand verification.
+Finding: Both release lines skip the rename. Ledger drop replay is covered. SQL restart and current stand intake rates are open.
+Remaining work: Mark AC1 delivered for both lines. If retaining a recovery gate, use the current one-drop seam. Add a CAS restart integration case with obsolete and active parts, deterministic stops before the drop create and after durable create before install, and verify original ref/readability when unsent, absence after replay when durable, and exactly one removal after retry. Reuse the ref-writer post-durable hook pattern.
+Links: No implementation prerequisite. CAS-321 and CAS-287 can use the shipped one-drop baseline. CAS-29.12 needs a new manifest-read baseline and CAS-99 needs independent repoint attribution. CAS-286 owns batching the remaining drops.
+Owner questions: 1. For AC2, does the ledger remount test satisfy the recovery gate, or is a SQL server restart matrix required?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-83
 ---
 <!-- COMMENTS:END -->

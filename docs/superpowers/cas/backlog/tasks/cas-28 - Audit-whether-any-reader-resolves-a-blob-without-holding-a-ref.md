@@ -4,7 +4,7 @@ title: Audit whether any reader resolves a blob without holding a ref
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:read-path'
   - 'complexity:small'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: grep of docs/superpowers specs, reports and cas for 'ref-less reader' / 'ephemeral reader pin' finds only this task; the cited snapshot-pin spec exists (specs/2026-07-14-cas-readonly-replica-snapshot-pin-design.md) but no written enumeration of read entry points was found. Changes: impact:data-loss. Would settle it: The spec itself was not read, so an enumeration inside it under other wording is not excluded..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Record the caller-level lifetime contract and decide whether live-pool CLI reads warrant retention.
+Finding: CLI reads hold only a blob window. SQL backup holds part pointers, and relink precommits before confirm.
+Remaining work: Publish the inventory with the read-path documentation and file a follow-up for generic reads on a changing pool if they require stable bytes. Prefer documenting quiescence/best-effort access unless the owner commits to snapshot semantics.
+Links: Overlaps CAS-25 on the read-plan seam, CAS-56 on diagnostic tooling, CAS-478 on cached observer state, and CAS-508 on staged-copy provenance. No hard prerequisite or stabilization PR for a pin.
+Owner questions: 1. Should generic CLI part reads against a changing pool remain quiescent/best-effort access, or should they guarantee payload stability through the last byte?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-28
 ---
 <!-- COMMENTS:END -->

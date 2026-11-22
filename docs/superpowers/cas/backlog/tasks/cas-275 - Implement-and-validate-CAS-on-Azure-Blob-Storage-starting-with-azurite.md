@@ -4,7 +4,7 @@ title: 'Implement and validate CAS on Azure Blob Storage, starting with azurite'
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:backend'
   - 'complexity:epic'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-6
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep -i azure under cas-pr1 ContentAddressed/ finds only Backend/CasBackend.h and Primitives/CasTypes.h (enum/mention); no Azure backend implementation. Changes: impact:cost; label roadmap. Size: XL. Owner question: Build the provider-neutral conditional-operations layer first (proposal 2026-08-21) and is Azure the next backend?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL (unchanged). Estimate: 18–28 d + account.
+Assessment: size XL, estimate 18–28 d (bucket more), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Commit to an Azure Blob release scope before extracting the conditional operations layer or reserving real-account qualification.
+Finding: Azure already supplies GET ETags and write conditions. CAS still lacks bounded attempts, write tokens and exact DELETE.
+Remaining work: Split into three deliverables. 1. Record the scope and provider-layer decision. If Azure is next, prefer a typed optional provider extension with a lifetime tied to the pinned storage client, after recording a current S3/GCS baseline. Move classification/settings with existing S3/GCS wire behavior intact. Include atomic token GET, profiled LIST and sent/uncertain result semantics now required by CAS. Prove cache/decorator and reload behavior.
+Links: No declared dependency. Establish a current GCS baseline before changing the shared path. CAS-284.3 depends on this and CAS-284.1. Leave Azure per-condition batch to that task under decision 7.
+Owner questions: 1. Is Azure Blob the next backend, with a typed provider extension as a prerequisite, or should the project defer Azure and keep the current S3/GCS implementation? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-275
 ---
 <!-- COMMENTS:END -->

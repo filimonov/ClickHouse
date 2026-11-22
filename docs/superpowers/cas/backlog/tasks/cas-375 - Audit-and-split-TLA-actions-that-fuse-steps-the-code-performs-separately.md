@@ -4,16 +4,22 @@ title: Audit and split TLA+ actions that fuse steps the code performs separately
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:testing'
-  - 'complexity:large'
   - 'confidence:solid'
   - 'risk:medium'
   - 'origin:noclock-audit'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-8
 dependencies: []
 references:
@@ -61,5 +67,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task notes record wave 1 and part of wave 2 split (CaGcCondemnMarkerGate, CaBlobPublishCore, CaGcRootLocalPartManifestCore, CaEpochAllocCore); SUMMARY-w2 items (CaGcDestructiveGateCore, CaDiskLifecycle, CaRelinkLaneComposition, CaGcRoundDeferCore) are listed as to-add; no 'atomicity' rule found in docs/superpowers/models README (AC #2). Changes: none. Would settle it: per-model status of the wave-2 UNSOUND items (which are already split or argued).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L -> XL (label updated). Estimate: 10–15 d total.
+Assessment: size L -> XL, estimate 10–15 d (bucket more), complexity high, risk medium, certainty high.
+Recommendation: rewrite the task: Use the two audits as a disposition matrix and split delivery into active intent GC, mount and ref settlement, and legacy model coverage.
+Finding: GC gate, DEFER and settling models still exclude code interleavings. New intent models cover complementary halves.
+Remaining work: Give each audited action an owning model, tested code ref, contract and disposition. Retain small focused proofs with explicit exclusions, and replace outdated GC properties with active intent cuts plus later admission and landing under deposition. Carry request identity/token, saved response and read snapshots, local task exit, and store effects separately where they can interleave.
+Links: Reuse delivered split evidence from CAS-360, CAS-361, CAS-362 and CAS-363, plus CAS-36's sweep controls. Coordinate active intent model work with CAS-505.
+Owner questions: 1. For superseded marker and erasure modules, should historical scope plus explicit counterexamples satisfy the audit, or should each old runner retain a full refined model for the release line where it applied?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-375
 ---
 <!-- COMMENTS:END -->

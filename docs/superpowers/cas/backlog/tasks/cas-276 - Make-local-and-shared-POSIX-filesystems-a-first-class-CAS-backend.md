@@ -4,7 +4,7 @@ title: Make local and shared POSIX filesystems a first-class CAS backend
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:backend'
   - 'complexity:epic'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:more'
 milestone: m-6
 dependencies: []
 documentation:
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 ContentAddressedMetadataStorage.cpp:748 still selects Mode::EmulatedSingleProcess for local; no Mode::Posix anywhere under ContentAddressed/. Changes: none. Size: XL. Links: children: CAS-276.1, CAS-277, CAS-278, CAS-279 (emulated-mode defects retired or closed by Mode::Posix).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL (unchanged). Estimate: 5–8 weeks after plan.
+Assessment: size XL, estimate 5–8 weeks (bucket more), complexity high, risk high, certainty high.
+Recommendation: schedule: Fund the backend as staged protocol work after settling the generation-4 integration and filesystem qualification scope in CAS-276.1.
+Finding: Local still uses adapter-local tokens. The startup log names NFS. All three emulation defects remain.
+Remaining work: 1. Stage a backend implementation with fail-closed mount/layout checks, immutable fsynced files, deterministic successor names, nonreused life-qualified chains, guarded reclamation and defined ambiguous outcomes. Use the contract battery in `src/Disks/tests/gtest_cas_backend_contract.cpp:23–203`; add `CASPosixBackend`, `CASPosixIntent`, `CASPosixLife`, `CASPosixLostReply`, `CASPosixProbe` and power-loss tests.
+Links: CAS-276.1 first, CAS-276.2 independent. CAS-277 and CAS-278 can retire when emulated mode is removed. CAS-279 overlaps for local and retains a separate RustFS check. The warning alone fits stabilization.
+Owner questions: 1. Confirm first release support: local ext4/xfs plus NFSv3/v4, or also qualify CephFS/Lustre before release? 2. Can existing local pools be rebuilt offline as revision 10 assumes, or do operators need a supported conversion?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-276
 ---
 <!-- COMMENTS:END -->

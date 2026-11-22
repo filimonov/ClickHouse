@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:docs'
   - 'area:upstream'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-0
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 CHANGELOG.md has 0 hits for content-addressed/antalya; cas_log config exists at programs/server/config.xml:1229. Changes: none. Pointers stale: config.xml cas_log now at :1229 (task says :1201). Would settle it: whether the CAS PR description has a changelog entry and Antalya release notes exist outside the repo.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: scope the announcement to actual releases and replace the obsolete blanket CLI exit-code claim.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Identify the original feature announcement and the target upgrade, then publish the five verified behaviors with version-specific wording through Antalya's release process.
+Finding: 26.8 latches exit 1 for CAS commands only. The local intent PR draft covers migration, not the original feature announcement.
+Remaining work: Establish the release interval and the original CAS PR's entry, then put the opt-in announcement in the designated PR/release record using the template. Keep the existing generation-4 compatibility notice for the intent change and link the applicable migration guidance from the upgrade notes (`docs/en/antalya/cas/configuration.md:367–375` is intent-specific).
+Links: CAS-59/60/61 own the exit-code follow-ups, CAS-230 the lazy MV gap, and CAS-232.1 the upstream GCS carve-out. CAS-117 overlaps the upgrade guidance. Those tasks need not land before documenting shipped behavior. This belongs in release preparation.
+Owner questions: 1. Which release record is authoritative for the feature announcement, and should the upgrade note cover first adoption, 26.6 to stock 26.8, or 26.6 to a 26.8 build with intents?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-241
 ---
 <!-- COMMENTS:END -->

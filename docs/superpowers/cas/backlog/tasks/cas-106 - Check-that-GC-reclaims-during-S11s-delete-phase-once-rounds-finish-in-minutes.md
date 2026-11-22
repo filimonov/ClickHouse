@@ -4,11 +4,10 @@ title: Check that GC reclaims during S11's delete phase once rounds finish in mi
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:soak'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -16,6 +15,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-1
 dependencies:
   - CAS-29
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Blocked by its own precondition: spec stages B and C are not shipped (global ref LIST in place, CasGc.h:1010; no cas_gc_round_deadline_sec in src), so the measurement cannot run yet. Changes: none. Links: depends on CAS-29 (already stated). Would settle it: an S11 full-scale run on a build with stages B and C.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 8–12 h + stand time.
+Assessment: size S -> M, estimate 8–12 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: defer: Instrument the delete window and take a current baseline when stand time is available, then run the acceptance measurement once the stage B/C successors land.
+Finding: Archived CI-scale S11 deleted bodies in scheduled GC. It lacks an explicit delete window and byte accounting.
+Remaining work: Mark the interval from the first DELETE submission to the last workload round's mutation barrier. Capture per-node part removal/ref-drop progress, scheduler trigger and authority, complete phase telemetry and exact blob-body DELETE outcomes during that window. Count stored sizes only for confirmed `Removed` incarnations from a matched exact HEAD observation or equivalent native endpoint trace.
+Links: Depends on CAS-29, especially CAS-29.1/29.6 and CAS-29.10/29.11 or their successors. CAS-83 changed the removal workload cost. CAS-491 can affect first-fold latency. CAS-105 shares S11's insert shape. No downstream implementation is blocked.
+Owner questions: 1. If stage C is replaced, should the gate accept a full-scale measured throughput and round-latency target on its successor, or wait for the original deadline semantics?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-106
 ---
 <!-- COMMENTS:END -->

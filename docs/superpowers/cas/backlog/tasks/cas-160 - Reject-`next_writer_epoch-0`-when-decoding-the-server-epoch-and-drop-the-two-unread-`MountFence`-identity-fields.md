@@ -6,11 +6,10 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:mounts'
   - 'area:formats'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-4
 dependencies: []
 references:
@@ -80,5 +86,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: AC2 open: CasMountRuntime.h:136-139 MountFence still has server_uuid and writer_epoch; AC1 is in code: CasServerRootFormats.cpp:148 rejects next_writer_epoch == 0 (test not checked). Changes: description: Update paragraph appended. Pointers stale: CasMountRuntime.h:127-135 is now :136-144; decodeServerEpoch now has the zero check at :148. Would settle it: unit test for AC1 not checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–2.5 h.
+Assessment: size XS -> S, estimate 1.5–2.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Close the covered decoder criterion and port the deadline-only fence interface as a mechanical cleanup.
+Finding: Zero rejection and its direct test shipped on both lines. Two write-only fence fields and their arm arguments remain.
+Remaining work: Remove the two fields and assignments. Change `CasMountRuntime::armMountFence` and the `Pool` forwarding interface to accept only the boot deadline. Adjust initial mount and remount at `Pool/CasPool.cpp:1061–1067,1773–1783`, the shared helper at `src/Disks/tests/cas_test_helpers.h:2866–2868` and direct callers in `gtest_cas_mount_runtime.cpp`, `gtest_cas_fence_generation.cpp`, `gtest_cas_pool.cpp` and `gtest_cas_ref_wedge_every_attempt.cpp`.
+Links: No prerequisite or blocker. AC1 shipped through #2512. The remaining change touches the same arming seam as CAS-381, which addresses terminal FORGET ordering and is a separate behavioral change. AC2 is suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-160
 ---
 <!-- COMMENTS:END -->

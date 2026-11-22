@@ -3,20 +3,26 @@ id: CAS-301
 title: >-
   Land PR #2437: run the existing backup/restore integration suites on a CAS
   disk
-status: In Progress
+status: Done
 assignee:
   - '@k-morozov'
 created_date: '2026-09-26 12:37'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:testing'
-  - 'complexity:medium'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:issue'
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:done'
+  - 'deep-20261122:close-done'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-3
 dependencies:
   - CAS-300
@@ -73,4 +79,23 @@ created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: task note 2026-11-07: PR 2437 merged as 8b0499c4ace and ported by PR 2540; CAS cases present in test_backup_restore_new, test_backup_restore_on_cluster, test_backup_restore_s3 (12, 17, 11 'cas' mentions in the worktree). Changes: none. Links: Title says 'Land PR #2437': that part is done.. Would settle it: AC#2: the only pytest.skip seen in test_backup_restore_new/test.py:544 is the sanitizer one, not a CAS skip naming a task; integration-lane results for the CAS cases are not recorded.
 ---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> done (high), unchanged.
+Size: M -> XS (label updated). Estimate: 15–30 min closure.
+Assessment: size M -> XS, estimate 15–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as done: Record the merged revisions and the archived passing results for all 31 CAS variants in the delivered matrix. (status set to Done)
+Finding: Both release lines carry the suite. The final archived matrix has 31 CAS passes across all five suites and no CAS skips.
+Remaining work: No code, test or docs changes are required for this delivery task. Attach the archived per-case result to the closure. Preserve the dedicated copy suite and current failure propagation. No on-store change is involved.
+Links: CAS-300 supplied the copy fix and dedicated same-endpoint tests. These passes support CAS-115's runbook, whose exact commands and embedded-mode procedure need their own evidence.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-301
+---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by deep grooming 2026-11-22: Record the merged revisions and the archived passing results for all 31 CAS variants in the delivered matrix. Both release lines carry the suite. The final archived matrix has 31 CAS passes across all five suites and no CAS skips.
+<!-- SECTION:FINAL_SUMMARY:END -->

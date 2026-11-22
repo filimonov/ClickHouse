@@ -4,7 +4,7 @@ title: Fix the two operator-doc lines that misread the GC-health columns
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:docs'
   - 'area:observability'
@@ -16,6 +16,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-7
 dependencies: []
 references:
@@ -72,5 +78,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: cas-pr1 docs/en/antalya/cas/operations/migration.md has no last_success_age_seconds any more; troubleshooting.md:20 still says 'last_success_age_seconds not climbing' as lease-renewal evidence. Changes: description: Update paragraph appended. Size: XS. Pointers stale: migration.md:206 no longer mentions last_success_age_seconds; the troubleshooting line is now :20 inside the 'Writes slow down' row.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: XS (unchanged). Estimate: 25–45 min.
+Assessment: size XS, estimate 25–45 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Remove the GC age from the lease-renewal check and align the migration acceptance wording with the shipped terminal-slot rule.
+Finding: Both lines still use GC age as renewal evidence. Migration correctly requires a terminal slot and omits expiry.
+Remaining work: In troubleshooting, ask operators to sample `expires_at` twice for the affected `disk` and `server_root_id` and look for it advancing within the same `writer_epoch`. Remove the GC age and its NULL aside. Revise AC #1 to match the migration paragraph. Any mention of `expires_at` there should say that advancing expiry indicates activity and that a stagnant or past timestamp cannot authorize removal.
+Links: Child of CAS-1. CAS-1.1 delivered NULL and omission semantics, with coverage in `tests/queries/0_stateless/05484_cas_mounts_gc_success_age_null.sh:34–47`. CAS-1.2, CAS-1.3 and CAS-4 do not gate the correction. Fits one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-1.4
 ---
 <!-- COMMENTS:END -->

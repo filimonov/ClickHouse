@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-02 05:58'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
   - 'area:requests'
-  - 'complexity:medium'
   - 'risk:high'
   - 'confidence:solid'
   - 'needs:repro'
@@ -21,6 +20,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:2w'
 milestone: m-8
 dependencies: []
 priority: high
@@ -84,5 +90,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep finds no cas_request_deadline_ms and no SendAfterDeadline counter in src; task notes record the owner deferred the transport deadline 2026-10-08 and the 2026-10-12 audit found the attempt unbounded. Changes: impact:data-loss.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 7–10 d.
+Assessment: size M -> L, estimate 7–10 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Reopen the deferred transport work with separate acceptance criteria for client return time, last send, and late application by the store.
+Finding: Socket timeouts do not bound the CAS attempt. DNS retries, redirects, credentials and ETag multipart share no deadline.
+Remaining work: Pass one absolute monotonic deadline per control attempt through the actual backend/SDK dispatch and response session. Clamp it to the applicable outer policy/authority budget in a consistent clock domain. Check before every physical resend and after prerequisites consume time. Use remaining budget for connect, TLS, send/receive and full metadata body consumption.
+Links: Merge CAS-486's multipart case into this task and share the region control with CAS-188. This is a prerequisite for reconsidering a smaller reserve, alongside the late-application proof.
+Owner questions: 1. Should the next increment guarantee both timely return and a last-send bound, or ship last-send enforcement first and track cancellable prerequisite waits separately? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-343
 ---
 <!-- COMMENTS:END -->

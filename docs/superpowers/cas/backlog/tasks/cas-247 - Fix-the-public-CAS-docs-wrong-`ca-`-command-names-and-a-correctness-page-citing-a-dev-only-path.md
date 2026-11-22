@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 docs/en/antalya/cas: grep for unregistered ca-<cmd> names finds none (only utils/ca-soak and ca-pool example prefix); correctness.md has no docs/superpowers citation. Changes: none. Pointers stale: the 15 ca-* occurrences and correctness.md:21,25 citations are gone. Would settle it: correctness.md:47,57 still cite utils/ca-soak/ (in-repo dev path); whether AC #2 allows that is a judgement call.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> valid (high), CHANGED: AC #2 explicitly excludes the two surviving development-tree paths, and 26.6 also retains the original model path.
+Size: S (unchanged). Estimate: 1–1.75 h across lines.
+Assessment: size S, estimate 1–1.75 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Remove the development-tree paths from the correctness page while retaining the descriptions of the safety evidence.
+Finding: Command names are fixed. Two absent harness paths survive at HEAD, and 26.6 also cites the dev-only model directory.
+Remaining work: Edit `architecture/correctness.md` to describe the harness by name, keep the S30 history and its regression name, and make the caveat about model drift intelligible on the page. Apply the same narrow edit on each maintained docs line and replace the two 26.6 model path references with a local table introduction and heading. Link to the shipped debugging page if adding operator follow-through.
+Links: CAS-109 shares the roadmap page but addresses format policy. CAS-60 owns the command and exit-code reference. Neither blocks this fix.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-247
 ---
 <!-- COMMENTS:END -->

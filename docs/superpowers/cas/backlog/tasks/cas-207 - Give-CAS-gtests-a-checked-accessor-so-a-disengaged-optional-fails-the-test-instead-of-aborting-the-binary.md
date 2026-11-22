@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:testing'
   - 'area:ci'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -71,5 +77,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/Disks/tests/cas_test_helpers.h has no checked optional accessor (only an ASSERT_TRUE(got.has_value()) inside one helper at :449); gtest_cas_orphan_nomination.cpp:174 and :178 still use EXPECT_TRUE(x.has_value()) before dereferencing.. Changes: label quick-win. Pointers stale: orphan_nomination sites :184/:188 are now :174/:178..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Harden test fixture preconditions and verify that the failure stops only the affected test.
+Finding: Both orphan reads and both frontier iterators are still unchecked. The gate detects aborts but suite totals miss skipped cases.
+Remaining work: Use fatal assertions in test bodies. Add a test-only checked accessor for required optionals in value-returning fixtures, with a diagnostic identifying the expression or key. Prefer a test-only standard exception and let it escape fixture construction.
+Links: No declared dependencies or unblockers. The test API umbrella in `docs/superpowers/cas/PM-BACKLOG.md:128` groups CAS-207 with the test-control work. This fix can land independently.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-207
 ---
 <!-- COMMENTS:END -->

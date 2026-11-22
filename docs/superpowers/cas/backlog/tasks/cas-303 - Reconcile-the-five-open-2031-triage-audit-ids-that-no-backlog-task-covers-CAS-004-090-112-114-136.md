@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:37'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/issues/2031'
@@ -57,5 +63,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: 2031-triage.md has verdict sections for CAS-004, 090, 112 (anchors #cas-004 etc.) but the task asks for a backlog task or a closure note with commit evidence and an issue #2031 update. Changes: none. Would settle it: state of issue #2031 and whether the ledger sections count as closure notes; not checkable from the worktree.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: all five named mappings exist and the September reconciliation covers the archived issue.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Make it a publication and evidence refresh of the existing reconciliation, with one primary record per audit finding.
+Finding: September u18 already maps the archived issue. All five named findings have tasks; issue publication remains unverified.
+Remaining work: AC3 is substantially drafted. Refresh the 44-row local table against current branch evidence, designate a primary for split findings such as audit CAS-020 → CAS-254 with CAS-300 related, and record closure commits and branch scope in `2031-triage.md`. AC4 is incomplete literally: CAS-144 and CAS-176.1 carry the exact marker in implementation notes, while the criterion calls for descriptions.
+Links: Existing owners CAS-144, CAS-304, CAS-305, CAS-306, CAS-176.1 and the u18 reconciliation. No code-task dependency. Backlog maintenance, outside a product stabilization PR.
+Owner questions: 1. Should findings with independent child fixes link one primary and related tasks, or should the primary be an umbrella that owns both?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-303
 ---
 <!-- COMMENTS:END -->

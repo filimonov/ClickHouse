@@ -4,17 +4,23 @@ title: 'Make fsck report which checks did not run, and fail `clean` on a partial
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:fsck'
   - 'area:observability'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Tools/CasFsck.h:176-179,215-217 say unchecked/partial do not make a report unclean; CommandFsck.cpp keeps --partial. Changes: none. Pointers stale: CasFsck.h:252-258 clean() moved; fsck gained an unchecked counter (namespaces not checked) since filing, which covers part of the per-family marker idea.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 13–19 h.
+Assessment: size M, estimate 13–19 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Make deadline-truncated runs fail with their diagnostic counts intact and expose coverage for each conditional check.
+Finding: Partial still exits zero without findings. HEAD now audits runs without unreferenced blobs. Scope and stale-edge coverage are absent.
+Remaining work: Add the partial condition to `clean` and throw a typed timeout after printing CLI diagnostics, preserving individual hard-finding counts. Record scan scope before the first I/O. Track coverage where checks settle, distinguishing disabled/out of scope, ran with no work, completed and incomplete.
+Links: No prerequisite. CAS-9's verdict contract is needed by CAS-55 and CAS-140. CAS-502 shares snapshot instrumentation and CAS-10 shares report field plumbing.
+Owner questions: 1. For a completed scan with `unchecked>0`, should the CLI preserve success with explicit coverage flags or return a separate incomplete status? Recommend preserving status for this task and making consumers opt into full coverage.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-9
 ---
 <!-- COMMENTS:END -->

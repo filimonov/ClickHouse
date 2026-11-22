@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
-  - 'complexity:small'
   - 'confidence:speculative'
-  - 'risk:high'
   - 'needs:repro'
   - 'origin:noclock-audit'
   - 'impact:data-loss'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:low'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -56,5 +62,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: docs/superpowers/specs/2026-11-19-cas-gc-body-delete-zero-proof.md (bf0fe3f20f9) states a round can include a later event of one namespace and miss an earlier one, and 'three schedules remove a body that a committed part still names', reproduced by unit tests on the real fold; status: proposal, not implemented. Changes: impact:data-loss. Links: related: spec 2026-11-19-cas-gc-body-delete-zero-proof.md (addition veto is the proposed fix); CaGcRoundDeferCore.tla guard still to be replaced by the real one. Would settle it: whether the task's exact interleaving (sample no unfolded addition, writer commits, DELETE lands) is one of those three schedules; the task's research verdict is still unwritten.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> duplicate (high), CHANGED: the intent implementation and late-delete fixture answer the runtime question, and the remaining model criterion is the CAS-505 model-of-record work.
+Size: S -> M (label updated). Estimate: 3–5 d within CAS-505.
+Assessment: size S -> M, estimate 3–5 d (bucket 1w), complexity high, risk high -> low, certainty high.
+Recommendation: merge into CAS-505: Carry over the exact late-landing schedule and replace the historical atomic guard as part of the independent-frontier model. (merge target: CAS-505; no status or dependency changed, the merge is for the owner)
+Finding: The delete can land after a missed commit. The old token misses; the model still needs independent cuts and landings.
+Remaining work: AC1's runtime verdict is established on intent HEAD: a delete can be sent and land after a missed commit, but the fixture's stale token produces `Mismatch`. `CASGcRoundPoint.LateBodyDeleteLeavesTheIncarnationAWriterUploaded` parks the actual remove, runs `writeOnePart` through promote, then releases the delete and checks physical presence and fsck.
+Links: CAS-504 supplies the shipped touched-zero rule. CAS-505 owns the replacement model. CAS-377 supplies the source overlap condition. CAS-376 and CAS-506 concern authority/baseline provenance.
+Owner questions: 1. Should the older deferral model be visibly marked historical beside the new model, or retired from the current correctness index once the combined model lands?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-383
 ---
 <!-- COMMENTS:END -->

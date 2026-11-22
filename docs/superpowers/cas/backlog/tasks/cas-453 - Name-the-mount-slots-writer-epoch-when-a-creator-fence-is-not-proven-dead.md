@@ -4,7 +4,7 @@ title: Name the mount slot's writer epoch when a creator fence is not proven dea
 status: To Do
 assignee: []
 created_date: '2026-11-11 16:16'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:ref-ledger'
   - 'complexity:small'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 type: enhancement
@@ -51,5 +57,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: isCreatorFenceTerminal still exists (Pool/CasServerRoot.h:582); refusal text not re-read. Changes: impact:operability; label quick-win; type bug -> enhancement: unreachable-in-normal-operation diagnosability gap, not wrong behaviour. Would settle it: the current refusal text of reconcileStaleCreator / cancelStalledCreating (does it name the slot epoch).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4–6 h.
+Assessment: size S, estimate 4–6 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Preserve the slot epoch from the existing probe and include it in both foreground retry messages.
+Finding: Both retries discard the observed slot epoch. Report both epochs from the deciding GET and keep the refusal.
+Remaining work: Keep the single exact `GET` in `CasServerRoot.cpp`. Expose its observation as status plus optional decoded slot epoch, preserving a status-only wrapper for GC and fsck, and capture that observation from the existing catalog callback for the two `CasRefLedger.cpp` retry branches. Share the formatting of creator root, fence epoch and slot epoch; clearly spell out absent or undecodable slots.
+Links: CAS-364 supplied the strict epoch classifier on 26.8. CAS-511 overlaps at the creator-slot probe and background diagnostics, but can keep its current policy. No implementation dependency or blocked task.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-453
 ---
 <!-- COMMENTS:END -->

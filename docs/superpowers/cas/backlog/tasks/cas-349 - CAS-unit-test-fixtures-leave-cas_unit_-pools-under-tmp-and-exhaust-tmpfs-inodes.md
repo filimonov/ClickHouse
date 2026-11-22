@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 15:53'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'complexity:small'
   - 'risk:low'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: bug
@@ -58,5 +64,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas_test_helpers.h:468 creates cas_unit_<n> under temp_directory_path with remove_all only before creation (:473); gtest_cas_backend_generation.cpp:90,120,158 and gtest_cas_upstream_slice.cpp:58 create the same way. The fix is on the 26.6 port branch (c3e92a4c3b4a, unpushed), not on this 26.8 branch. Changes: label area:tests -> area:testing; label quick-win. Links: fix ported only to fix/antalya-26.6/cas-unit-test-temp-roots-2 per task note; 26.8 branch still needs it.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Port the local temp-root fix, including the extra generation-token fixture present on 26.8, and verify clean temp directories on both release and ASan.
+Finding: Both lines leak. The local 26.6 port passed both gates, but 26.8 has a fifth creator and an extra ownership case.
+Remaining work: Use the local port as the starting point. Consolidate all five `cas_unit_*` creators on an exclusively created test root with an owner whose lifetime follows the concrete storage and retained backend. Acquire ownership before storage construction so setup exceptions also clean up. Preserve real setup errors, and keep both filesystem failure reporting and the warning machinery inside a non-throwing cleanup boundary.
+Links: No dependency. Fits one test-only stabilization commit per delivery line. CAS-207 shares gate reliability but has no dependency on the fixture cleanup.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-349
 ---
 <!-- COMMENTS:END -->

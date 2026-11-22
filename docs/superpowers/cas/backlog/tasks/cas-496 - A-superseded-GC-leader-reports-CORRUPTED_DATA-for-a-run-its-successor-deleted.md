@@ -4,7 +4,7 @@ title: A superseded GC leader reports CORRUPTED_DATA for a run its successor del
 status: To Do
 assignee: []
 created_date: '2026-11-16 14:29'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'origin:soak'
@@ -13,6 +13,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: bug
@@ -40,5 +48,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasBlobInDegree.cpp:418-421 openSourceEdgeRun still throws CORRUPTED_DATA 'CAS source-edge run: object {} is absent' on a null stream with no lease re-check or fenced-out outcome. Changes: impact:operability. Links: same family as CAS-372 (S8 deposed-leader false CORRUPTED_DATA, other throw site).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: intent HEAD classifies the missing-run race correctly, but scheduled leadership loss still logs at Error and both delivery refs lack the fix.
+Size: unset -> S (label updated). Estimate: 5–8 h + release ports.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Record the classification as delivered on intent HEAD and track scheduler severity and any release ports explicitly.
+Finding: Intent HEAD emits Aborted for the pruned-run race; scheduled Error severity remains and both delivery refs lack the guard.
+Remaining work: If the original Error-level complaint remains in scope, have the round carry a positively proved lost-authority reason into the scheduled catch and log that reason at Information or Debug. Keep the `Aborted` Finish and manual error propagation. Preserve Error for unchanged or unproved corruption and keep the outage heartbeat policy distinct.
+Links: Overlaps the deposition part of CAS-372, whose missing-adopted-seal cut also has a guard on intent HEAD (`CA/Gc/CasGc.cpp:2163`, :5620). CAS-372's below-cursor inventory remains separate.
+Owner questions: 1. Should the scheduler severity change ship in stabilization or be tracked separately from the delivered classification? 2. Which release lines need the classification port, 26.8, 26.6, or both?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-496
 ---
 <!-- COMMENTS:END -->

@@ -4,11 +4,9 @@ title: Derive the part-file route and view once per read open
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:read-path'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - 'theme:parity'
@@ -17,6 +15,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-16
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/Disks/DiskObjectStorage/DiskObjectStorage.cpp:896-898 still calls prepareInManifestRead(path, ...) and then getBlobViewPlan(path) as two separate path-taking calls. Changes: removed non-label 'CAS-16'; label 'src/Disks/DiskObjectStorage/DiskObjectStorage.cpp' moved to references; removed non-label '>-'; label 'docs/superpowers/cas/2031-triage.md#cas-118' moved to references; impact:cost. Links: depends on CAS-16 per its dependencies field. Pointers stale: DiskObjectStorage.cpp:812 and :826-829 are now :896-898. Would settle it: Did not count path parses and view lookups inside the two callees to confirm the repeat still happens..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 11–17 h + CI.
+Assessment: size S -> M, estimate 11–17 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Consolidate committed CAS read planning and use the same plan for marks size validation.
+Finding: Blob open resolves twice, inline once. Marks add a separate size lookup; wide data size comes from checksums.
+Remaining work: Replace the two read-only exchange calls with a CAS plan for memory bytes, a blob window or a loose object. In `ContentAddressedMetadataStorage`, classify once, retain one paired pool/facade snapshot (`:1220–1239`), route once and dispatch from a single entry. Keep missing part entries typed and preserve table verbatim and loose-file handling, as well as probe semantics if extending `readFileIfExists`.
+Links: CAS-16 is a scheduling dependency for benchmarking priorities. Request reduction and F31/CAS-176 view seeding are separate implementation work. CAS-321.7 is the related stage-5 measurement.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-25
 ---
 <!-- COMMENTS:END -->

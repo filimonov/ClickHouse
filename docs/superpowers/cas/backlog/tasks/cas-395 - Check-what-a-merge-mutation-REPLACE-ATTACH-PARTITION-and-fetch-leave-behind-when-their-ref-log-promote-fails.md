@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:2w'
 dependencies: []
 priority: medium
 type: research
@@ -44,5 +50,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text and its tmp/dupcheck reproduction; per CAS-394 note the NeedsRecovery and Wedged promote windows remain after the checkpoint change. Changes: label area:refs -> area:ref-ledger; size unset -> medium (M): several operations to reproduce with the stall proxy; risk set to low; confidence set to solid; type unset -> research: reproduce each operation and state the outcome. Size: M. Links: absorbs the residual window of CAS-394. Would settle it: per-operation outcome table (merge, mutation, REPLACE/ATTACH, fetch) not produced.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: The old checkpoint cut is 26.6-only, and the modern study must distinguish temporary promotion, final owner move and Keeper registration.
+Size: M (unchanged). Estimate: 4–6 d matrix.
+Assessment: size M, estimate 4–6 d (bucket 2w), complexity high, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Run a ref-operation-targeted failure matrix on current 26.8 and keep the old checkpoint injection as a separate 26.6 control.
+Finding: A landed temp promote can pin blobs without loading a part. Final Move and Keeper registration need separate fault cuts.
+Remaining work: Use exact namespace life, log key and operation as selectors. Reuse `PostDurableInstall` from `gtest_cas_ref_writer.cpp:4595–4642` for known durable install refusal. Extend the recorded upstream response-loss fixture in `tests/integration/test_cas_mount_renewal_retry/s3_fault_proxy.py:22–23,93–105,252` to cover landed-but-reply-lost plus unavailable exact settlement for `Wedged`, alongside proof of definite no-send/no-commit.
+Links: Absorbs CAS-394's residual on 26.8; coordinate CAS-393's INSERT idempotency, CAS-411's pre-Keeper final-move fixture, CAS-186's release contract and CAS-485's promotion/move accounting. CAS-177 covers exception survival.
+Owner questions: 1. Qualify the old checkpoint failure on supported 26.6 too, or use it only as historical evidence and certify the residuals on 26.8? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-395
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:mounts'
-  - 'complexity:trivial'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -19,6 +17,14 @@ labels:
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1d'
 milestone: m-4
 dependencies: []
 references:
@@ -73,5 +79,18 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: clock_gettime(CLOCK_BOOTTIME) still at Pool/CasMountRuntime.cpp:81 and Pool/CasServerRoot.cpp:98; base/base/time.h has no CLOCK_BOOTTIME mapping. Changes: label quick-win. Size: XS. Pointers stale: CasMountRuntime.cpp:78 is now :81; CasServerRoot.cpp:95 is now :98; CA/ prefix means ContentAddressed/..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 4–7 h + platform gates.
+Assessment: size XS -> S, estimate 4–7 h (bucket 1d), complexity medium, risk low -> medium, certainty high.
+Recommendation: stabilization PR: Use one suspend-inclusive clock for renewals, admission and request deadlines, and qualify it on Darwin.
+Finding: Three default clock readers need one suspend-inclusive domain. Two currently ignore clock read failure.
+Remaining work: Confirm Darwin's continuous-time clock against the deployment SDK and on a host. Prefer a narrowly named platform clock constant or CAS helper shared by the three users, with Darwin's suspend-inclusive `CLOCK_MONOTONIC_RAW` if confirmed and Linux still using `CLOCK_BOOTTIME`. Keep FreeBSD's native clock only after confirming the alias and sleep semantics for its supported SDK. Avoid a generic uptime or wall-clock substitution.
+Links: No prerequisite or dependent task named. CAS-160 is adjacent fence cleanup and independent. One stabilization commit is suitable once the platform clock and failure behavior are established.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-161
 ---
 <!-- COMMENTS:END -->

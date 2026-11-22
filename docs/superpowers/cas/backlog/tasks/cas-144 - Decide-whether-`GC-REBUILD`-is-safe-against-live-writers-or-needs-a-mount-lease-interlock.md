@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:27'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'area:mounts'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -77,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:27
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: programs/disks/CommandCaGcRebuild.cpp:23-57 still only requires a read-only-opened disk and relies on rebuildBaseline's own lease check; no foreign mount-lease check; no written argument or race test found (task has needs:decision, confidence:contested). Changes: none. Links: CAS-44 depends on this answer (cold vs hot LIST during rebuild). Would settle it: the reviewed safety argument (AC #1) or a rebuild-vs-publish race test; not searched for under another name. Owner question: Is GC REBUILD safe against concurrent publishes (argument + race test) or does it need a foreign-mount-lease interlock?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> duplicate (high), CHANGED: the November 19 owner decision requires exclusive CLI rebuild and removes SQL, with implementation tracked in CAS-506.
+Size: M (unchanged). Estimate: 1.5–2.5 days within CAS-506.
+Assessment: size M, estimate 1.5–2.5 days (bucket 2-3d), complexity high, risk high, certainty high.
+Recommendation: merge into CAS-506: Carry the cut-by-cut safety argument and writer exclusion tests into the exclusive rebuild change. (merge target: CAS-506; no status or dependency changed, the merge is for the owner)
+Finding: The owner chose exclusive CLI repair. Current GC exclusion is separate from writer fencing and only admits claimable state.
+Remaining work: Replace old AC #2 with the exclusive CLI contract. Review the argument for per-life replay, missing hold provenance and late writes in CAS-506. Pin running-member refusal on a claimable GC state before any repair write, verify restart or mount entry during the repair cannot invalidate exclusivity, then rebuild a stopped pool with history and assert adopted edges/cursors, retained refs and real post-restart rounds.
+Links: CAS-506 owns implementation and supersedes this decision. CAS-44 still owns adopted-seal proof, CAS-141 corrupt-state admission, CAS-142 attempt allocation, and CAS-145 the recovery soak.
+Owner questions: 1. For CAS-506, should tooling enforce a restart block across the entire pool, or is an explicit operator stop/restart interlock plus observed fencing and exact rechecks the supported contract?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-144
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 17:27'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:lease'
   - 'area:docs'
@@ -16,6 +16,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: docs
@@ -43,5 +51,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 docs/en/antalya/cas/configuration.md:113 still says 'That is not a data hazard ... The exposure is availability, not data'; the same wording is in the setting description ContentAddressedSettings.cpp:82. Changes: impact:ux; type unset -> docs: first deliverable is correcting the documented claim; R1/R2 code decision follows. Pointers stale: configuration.md:114 (now :113).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> S (label updated). Estimate: 3–5 h wording + CI.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Correct the setting text on both release lines and the intent branch, and track the remaining protocol questions separately.
+Finding: Both lines overpromise. Intent HEAD guards stale hardlink sources, but raw files and catalog removal still rely on exclusive ownership.
+Remaining work: Update the configuration row, setting description and availability-only source comment. Say that the setting requires an externally enforced single live process per root and UUID, and that overlapping holders can overwrite metadata or damage the pool. Explain the difference between preventing different bodies at one ref-log key and protecting writes to other keys.
+Links: CAS-36 owns orphan sweep ordering. CAS-379 and CAS-391 overlap exact build/life/epoch binding. CAS-377 tracks source-confirmation release coverage and CAS-370 owns raw namespace-file writes. CAS-482 is the shelved death-witness design.
+Owner questions: 1. Once the warning ships, retain the knob for environments that enforce exclusive ownership, or restrict it further? 2. Should stabilization include a separate live-twin repro and the R2 release port, or track those after the wording fix?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-484
 ---
 <!-- COMMENTS:END -->

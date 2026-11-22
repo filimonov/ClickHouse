@@ -4,16 +4,22 @@ title: Rewrite the stale `CASGCClampSuppressedPasses` description
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:observability'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 src/Common/ProfileEvents.cpp:887 now lists anomaly / held namespace / unproven frontier / unconfirmed gc/state HEAD and says a healthy round does not count; introduced in f600bbd63ab. Changes: none. Pointers stale: ProfileEvents.cpp:842 is now line 887; CasGc.cpp:3203-3204 not rechecked. Would settle it: AC#2 asks to keep the pointer to the fold seal hold set and tables_held; the new text points to suppress_destructive, frontier_complete, parent_unconfirmed instead and does not mention tables_held. O….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: intent HEAD corrected the purpose, but the requested hold pointers are missing and both release refs still describe unconditional suppression.
+Size: XS -> S (label updated). Estimate: 1–1.5 h + CI.
+Assessment: size XS -> S, estimate 1–1.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Keep the hold-diagnostic wording follow-up on intent HEAD and record branch-specific description corrections for 26.8 and 26.6.
+Finding: Intent HEAD has the four causes but omits hold pointers. Both Antalya release descriptions still say every fold.
+Remaining work: In `src/Common/ProfileEvents.cpp` and the matching metrics table, retain the four HEAD terms and add one sentence pointing to `fold_ref_intake` / `tables_held` for the tally and the fold seal for each held namespace's cause. On each release line use the three terms its producer actually evaluates and preserve the existing hold pointers. Describe a count delta as folds that withheld work.
+Links: Child of CAS-2 and required for its child-task criterion. CAS-236 already assigned its ProfileEvents fragment here. CAS-511 overlaps only in one cause of incomplete frontier. No prerequisite for the wording corrections.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-2.2
 ---
 <!-- COMMENTS:END -->

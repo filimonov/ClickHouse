@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:write-path'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'needs:measurement'
   - 'origin:otel-demo-audit'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -78,5 +84,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedTransaction.cpp:2087-2113 local-temp ctor still builds an outer buffer plus a second WriteBufferFromFile spill sink per stream; blobTransferBufferSize exists in Backend/CasBackend.h:101 (upload stage done); acceptance criterion 1 measurement not recorded. Changes: removed non-label '>-'; label 'docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget…' moved to references. Pointers stale: R/ContentAddressedTransaction.cpp:1854-1880 is now :2087-2113.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 1 day profile + 2–3 days if warranted.
+Assessment: size M, estimate 1 day (bucket 1d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Profile construction and retained bytes on the current production write path before picking a sizing policy for tiny streams.
+Finding: Adaptive staging is partial and upload sizing is on intent HEAD. Construction time and write-stage bytes per stream are open.
+Remaining work: Time outer allocation, local sink construction including mkdir/open, and S3 sink construction separately against per-blob elapsed time from stream open through materialization. Record allocation bytes and simultaneous peak separately for tiny/narrow and wide parts, local and S3 staging, plus a large-stream throughput control.
+Links: No prerequisite for profiling. CAS-321 stage 4 consumes the result. CAS-450 overlaps the earlier `03770` upload-memory failure. The write-stage change is separate from the known-size upload fix.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-79
 ---
 <!-- COMMENTS:END -->

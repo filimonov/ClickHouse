@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - 'impact:ux'
@@ -18,6 +16,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - src/Storages/StorageSet.cpp
@@ -65,5 +71,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: StorageSet.cpp:255-259 truncate still does removeRecursive then createDirectories; the pinning test FilesOnlyNamespaceTruncateThrowsRetryLaterUntilGcReclaimsThenRebirths still exists (gtest_cas_ref_writer.cpp:7090). Changes: impact:ux. Pointers stale: StorageSet.cpp:255-260 now :255-260 (same); gtest_cas_ref_writer.cpp:4823 now :7090; CasRefLedger.cpp:1354 not re-checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 1–2 d design + 6–9 d.
+Assessment: size M -> L, estimate 1–2 d (bucket 2-3d), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Decide whether an immediate durable reset is required or a bounded wait inside `TRUNCATE` is acceptable after revising the acceptance criterion.
+Finding: Both lines refuse rebirth until GC retires the life. Persistent INSERT mutates memory before CAS opens its buffer.
+Remaining work: For the literal AC, design an explicit persistent-table reset operation with a durable cut to a fresh file generation, scoped to `StorageSetOrJoinBase` and CAS routing. Prefer this scope over changing generic `namespaceLife` admission for every UUID namespace.
+Links: CAS-462 overlaps only if choosing a blocking drop/reset path. CAS-321.6 shares the terminal drop primitive and addresses SQL `DROP` cost independently. No confirmed prerequisite or direct unblock.
+Owner questions: 1. Must `TRUNCATE` followed by `INSERT` succeed with GC stopped, or may `TRUNCATE` block within a documented deadline until GC retires the old life?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-194
 ---
 <!-- COMMENTS:END -->

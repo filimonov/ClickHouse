@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
-  - 'complexity:small'
   - 'confidence:solid'
   - 'risk:high'
   - 'origin:noclock-audit'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -62,5 +68,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasMountRuntime.cpp:222-237 armMountFence still stores lost=false unconditionally: no terminal-latch / vanished_intent check under a lock (only a fence_generation bump). Changes: impact:data-loss. Pointers stale: task text describes the pre-recheck shape; 2026-10-13 recheck note gives the release-line shape (FORGET re-arm).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2 d.
+Assessment: size S -> M, estimate 1.5–2 d (bucket 2-3d), complexity medium, risk high, certainty high.
+Recommendation: do now: Serialize final mount re-arm and lifecycle publication with the terminal intent, and verify refusal before FORGET's joins finish.
+Finding: FORGET can admit writes after trip 1. The legacy model already witnesses re-arm and the gtest only checks after trip 2.
+Remaining work: Guard final re-arm and the remount's `Live` publication with the mutex used for terminal publication. Check the one-way intent and terminal lifecycle there, keep the generation-before-open ordering, and propagate a refused arm to the remount result. Keep the critical section short and outside I/O, joins and test hooks that can publish the latch.
+Links: Model work overlaps CAS-375. CAS-380 deals with fault publication ordering in the ref lane. CAS-427 adds other terminal remount outcomes. No hard dependency or established unblock. Keep the model and production regression with the fix.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-381
 ---
 <!-- COMMENTS:END -->

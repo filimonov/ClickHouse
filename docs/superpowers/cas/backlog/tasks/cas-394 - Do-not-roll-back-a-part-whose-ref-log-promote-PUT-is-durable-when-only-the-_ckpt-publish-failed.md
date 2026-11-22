@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ref-ledger'
   - 'impact:wrong-result'
@@ -14,6 +14,14 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 ordinal: 492000
@@ -51,5 +59,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: task note: after CAS-487 no _ckpt publish follows the promote PUT; Formats/CasRefLogFormat.cpp:31 `!next_epoch` shows CAS-487 generation 3 is on the checked branch. Changes: label area:refs -> area:ref-ledger; impact:wrong-result. Links: residual window belongs to CAS-395; related CAS-393. Would settle it: that the promote path on this branch no longer publishes a _ckpt after Committed (CasRefCkpt.cpp still exists); residual NeedsRecovery/Wedged window is tracked by CAS-395.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: generation 3 removes this trigger on 26.8, but 26.6 still has the per-append checkpoint dependency.
+Size: unset -> M (label updated). Estimate: 2 days for 26.6 decision.
+Assessment: size M, estimate 2 days (bucket 2-3d), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Close the checkpoint-specific scope for 26.8, record the 26.6 support decision, and carry forward only the remaining append outcomes in CAS-395 and retry semantics in CAS-393.
+Finding: 26.8 no longer publishes a per-append checkpoint. 26.6 still can fail it after promote is durable.
+Remaining work: For 26.8 the targeted fix already exists. In CAS-395 replace the legacy checkpoint-stall setup with operation-specific faults at `PostDurableInstall` and unresolved log create, then verify startup visibility, detach and retries for both engines. CAS-393 owns durable dedup. For 26.6 first retain a targeted post-promote checkpoint regression with a positive control that the exact log committed.
+Links: CAS-487 delivered the protocol change. CAS-395 absorbs remaining promote outcomes, CAS-393 the retry contract, and CAS-177 covers a separate rename callback failure. This is not a stabilization-sized runtime change for 26.6.
+Owner questions: 1. Should 26.6 carry the documented legacy checkpoint outcome until upgrade, or receive a separate compatibility-preserving correctness fix?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-394
 ---
 <!-- COMMENTS:END -->

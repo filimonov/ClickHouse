@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
   - 'origin:review'
@@ -15,6 +15,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1w'
 dependencies: []
 priority: medium
 type: task
@@ -50,5 +58,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no report under docs/superpowers/reports mentions a 1M-backlog or 128 MiB outcome-log measurement (grep empty); no backlog card in utils/cas-yardstick/yardstick/cards. Changes: type unset -> task: a stand measurement run. Links: needs the backlog card of CAS-321.8 for the 1M backlog. Would settle it: a measurement report; may exist outside docs/superpowers/reports (e.g. under tmp/) which this check did not search.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 3–5 days after card.
+Assessment: size M, estimate 3–5 days (bucket 1w), complexity medium, risk low, certainty high.
+Recommendation: schedule: Use the CAS-321.8 workload for the million-record drain and measure outcome-log memory and upload separately on the same release candidate.
+Finding: The advisory heartbeat moves independently. Re-delete workers have no per-send GC lease check. Both scale runs remain open.
+Remaining work: Extend CAS-321.8's stopped, counted setup with 1M durable ref records and record the starting exact pending-body count separately. Drive through a verified fixpoint, collecting per-phase elapsed time, intake carry, per-family requests, adopted progress and residuals. Keep one scheduler-enabled repeat with a real follower and record both the advisory heartbeat and durable lease tuple.
+Links: CAS-321.8 supplies the repeatable stand workload. CAS-29.10 uses the long-round data for shared deadline design, CAS-29.11 shares audit truncation coverage and CAS-1/CAS-4 use alert evidence.
+Owner questions: 1. Which production store envelope should qualify a numeric alert recommendation, the default local RustFS profile alone or a prescribed remote latency and topology arm?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-476
 ---
 <!-- COMMENTS:END -->

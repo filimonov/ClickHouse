@@ -5,16 +5,22 @@ status: To Do
 assignee:
   - '@k-morozov'
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'complexity:large'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:more'
 milestone: m-4
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasGc.cpp is now 5663 lines (task says 4861); Gc/ has no phase units (scan/reachability/deletion/cursor/budget) split out. Changes: none. Pointers stale: 4861-line count (now 5663).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L (unchanged). Estimate: 8–12 working days.
+Assessment: size L, estimate 8–12 working days (bucket more), complexity high, risk medium -> high, certainty high.
+Recommendation: schedule: Land a deterministic round-equivalence suite first and extract the current phase boundaries in small moves coordinated with CAS-29.
+Finding: The old PR moved five helpers within one file. Current authority and unwind behavior need a pre-move equivalence fence.
+Remaining work: First add `CASGCRoundEquivalence` fixtures on the unchanged implementation, using the in-memory store, fixed clocks and round hooks. Record deterministic logical I/O and order at the authority barriers, normalized phase rows and report values, exact durable state/seal/run/outcome/maintenance bytes, retained objects and errors. Normalize timestamps and concurrent I/O completion order only where order is immaterial.
+Links: Coordinate with CAS-29.6 before changing cleanup inputs, CAS-29.1 before moving the revised hot scan, and CAS-29.10 before changing where the round budget is threaded. The equivalence suite and stable helper moves can land between those stages.
+Owner questions: 1. Is the durable cleanup queue a separate follow-up covering hand-off and manifest obligations, or must the extraction wait for an approved queue design?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-233
 ---
 <!-- COMMENTS:END -->

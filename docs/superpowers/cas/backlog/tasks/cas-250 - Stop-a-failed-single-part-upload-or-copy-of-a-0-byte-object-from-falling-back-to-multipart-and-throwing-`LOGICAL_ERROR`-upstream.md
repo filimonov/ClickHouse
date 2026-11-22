@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:upstream'
   - 'area:backend'
   - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:issue'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'risk:medium'
+  - 'estimate:1d'
 milestone: m-5
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/IO/S3/copyS3File.cpp:351 still throws the empty-file LOGICAL_ERROR and the fallbacks call performMultipartUpload unconditionally (:515, :537); upstream master has the same (copyS3File.cpp:368, :515, :537); no upstream PR found. Changes: none. Pointers stale: copyS3File.cpp:328, :526, :751 have moved (:351, :515/:537, :898). Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: upstream already fixed both providers; the Antalya ports and native-only regression remain.
+Size: S (unchanged). Estimate: 4.5–7.5 h + CI.
+Assessment: size S, estimate 4.5–7.5 h (bucket 1d), complexity low, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Port the upstream zero-byte fixes and adapt the S3 copy guard to Antalya's native-only contract.
+Finding: Upstream fixed S3 and Azure. Both Antalya lines still need the ports, including a native-only S3 refusal test.
+Remaining work: Port the S3 nonzero PUT guard and Azure inclusive threshold. In `processCopyRequest`, disqualify multipart for zero-size copies and route through the existing `allow_fallback` check. Default mode keeps the upstream empty PUT behavior. Native-only mode must surface the original copy refusal without a buffered write. Preserve the part-sizing invariant and existing nonempty paths.
+Links: No task dependency or prerequisite. Shares S3 copy plumbing with CAS-308, whose short-upload and declared-size issues need a separate fix. Separate upstream backports fit better than a CAS stabilization commit.
+Owner questions: 1. Which release branches should receive the ports, both 26.6 and 26.8 or 26.8 only?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-250
 ---
 <!-- COMMENTS:END -->

@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:formats'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
-  - 'complexity:trivial'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/CasPartWriteTxn.cpp:665 fitsObjectCap(encoded_text.size(), 0, ...) runs on the already-encoded text. Changes: size small -> trivial (XS): one reservation before encode plus a gtest. Size: XS. Pointers stale: CasPartWriteTxn.cpp:636-638 is now :665.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the cap is reachable with legal entries and a uniform worst-case row reservation would reject supported manifests.
+Size: XS -> M (label updated). Estimate: 1.5–2.5 days + gates.
+Assessment: size XS -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Require exact-size rejection before the first full materialization, with the current accepted boundary and wire encoding preserved.
+Finding: The cap is reachable with legal entries, and hashing materializes text first. Exact preflight preserves equality and short paths.
+Remaining work: Add an exact, saturating byte count in `Formats/CasPartManifestFormat` and call it in `stageManifest` after constructing the descriptor identity and before `computePayloadDigest`. Share canonical field emission and the escaper with a count-only writer so limits do not depend on hand-copied constants.
+Links: No prerequisite. CAS-509 shares the encoded cap boundary oracle and supersedes most of CAS-313's coverage work. CAS-313 also cites CAS-104 for the separate large-SQL run. Schedule with the writer-boundary tests.
+Owner questions: 1. Should the rewritten ticket cover ordinary staging only or also the pre-stage encode in standalone repoint? Prefer both if the goal is to bound every writer-side full materialization.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-258
 ---
 <!-- COMMENTS:END -->

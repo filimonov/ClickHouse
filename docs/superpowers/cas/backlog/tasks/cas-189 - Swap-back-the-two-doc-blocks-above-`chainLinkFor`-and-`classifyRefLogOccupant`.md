@@ -4,7 +4,7 @@ title: Swap back the two doc blocks above `chainLinkFor` and `classifyRefLogOccu
 status: To Do
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'complexity:trivial'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 references:
   - R/Pool/CasRefLedger.cpp
@@ -58,5 +64,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: obsolete (high). Evidence: chainLinkFor no longer exists under ContentAddressed/ (grep empty); the adjudication comment now sits at Pool/CasRefLedger.cpp:157-168 directly above ClassifiedOccupant/classifyRefLogOccupant (:180), which is the code it describes. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: obsolete -> rewrite (high), CHANGED: obsolete on intent HEAD and 26.8, but both swapped comments are present on the checked 26.6 ref.
+Size: XS (unchanged). Estimate: 20–40 min.
+Assessment: size XS, estimate 20–40 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Scope this comment-only fix to 26.6 if that line still accepts maintenance cleanups.
+Finding: 26.8 replaced the backlink helper. The checked 26.6 ref still has both swapped comments.
+Remaining work: On 26.6, reword and place the comments over their actual functions. Describe the first-slot and previous-epoch predicate, including that the live-table preview can reject an unusable link before create (`:2930–2953`) while real transaction construction uses the same helper (`:3578–3590`). Describe byte equality and the two absorbed errors over the classifier. Keep the code, on-store format, retry and fencing policy unchanged.
+Links: No prerequisite or unblock. CAS-350 is related to the deposed-lane precheck. Suitable for a small 26.6-only stabilization commit if the owner wants it.
+Owner questions: 1. Should 26.6 take this comment-only cleanup, or close the task as obsolete for the active delivery line?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-189
 ---
 <!-- COMMENTS:END -->

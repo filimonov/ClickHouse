@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-20'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:soak'
   - 'area:testing'
   - 'area:mounts'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:issue'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no TransientNotLive / lease-loss window counter under utils/ca-soak/soak (grep found only a comment at cluster.py:211). Changes: none. Would settle it: checkpoint code not read in full.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 days + stand.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Add per-node lifecycle accounting, with the exact duration sourced from the runtime transition if sampled bounds are insufficient.
+Finding: Retries already have a fence class. Product counts actual losses once, but soak has no window count or duration.
+Remaining work: Add a per-node, restart-aware loss baseline and checkpoint report in `soak/signals.py` and `soak/run.py`, plus the same measurement in scenario results. Count the product event, keep physical renewal retries and the last renewal error as diagnostics, and preserve driver retry behavior and correctness gates. For exact duration, pair the winning loss transition with Live or a terminal end by disk/runtime generation.
+Links: CAS-150 overlaps exact begin/end measurement. CAS-298/CAS-344 establish the pause control, CAS-41 supplies a peer-fence scenario, and CAS-507 owns unified harness delivery. CAS-152 can supply a workload to characterize.
+Owner questions: 1. Does duration require exact `TransientNotLive` transition timing or an explicitly bounded sampling estimate? 2. For multiple disks on a node, should the total sum mount durations or report time with any mount lost? 3.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-162
 ---
 <!-- COMMENTS:END -->

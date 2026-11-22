@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-1
 dependencies: []
 references:
@@ -82,5 +88,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: Task note 2026-09-30: implemented, measured (+15-34% HEADs per round at 300 s, no gain at 10 s) and removed (aa51587b5c1); owner decision on CAS-29 note: A2 rejected by measurement. topUpHeadHints still exists at CasGc.cpp:2200 without the discard rule.. Changes: label needs:decision. Would settle it: owner confirmation to close as rejected-by-measurement (note says reopen only with a workload where inline HEADs dominate). Owner question: Close CAS-29.5 as rejected by measurement?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: S -> XS (label updated). Estimate: 15–30 min to close.
+Assessment: size S -> XS, estimate 15–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: Record the September rejection in the parent epic and reopen only with a current workload where inline condemnation reads dominate and a narrower hint policy pays off. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: The pin still exists. The rejected discard patch lowered misses but added thousands of HEADs in long runs.
+Remaining work: No implementation for the rejected proposal. AC #1 existed in the September draft (`aa51587b5c1^:src/Disks/tests/gtest_cas_gc_fold.cpp:1433–1455,1470–1530`) and was removed with the patch. The current `ReduceCondemnsTheSameBlobsWithTheSameHeadsAtConcurrencyOneAndEight` fixture gives each removed blob one edge and has no candidate gaps (`src/Disks/tests/gtest_cas_gc_read_ahead.cpp:509–526`).
+Links: CAS-29 stage A2. The September draft `e691f7d7c13`, `091f93a5422`, `3ecbc8d541b` was removed by `aa51587b5c1`. No task prerequisite or unblocker identified. Recovery-walk lookahead is a separate request stream. No stabilization code commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.5
 ---
 <!-- COMMENTS:END -->

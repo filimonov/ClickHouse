@@ -4,10 +4,9 @@ title: 'GC lease: heartbeat progress does not invalidate a contender''s steal'
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
-  - 'complexity:small'
   - 'confidence:solid'
   - 'risk:low'
   - 'origin:noclock-audit'
@@ -16,6 +15,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -60,5 +66,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasGc.cpp:5494-5530 acquireOrRenewLease reads the gc heartbeat object inside the update callback, then CASes only gc/state; a pulse between the read and the CAS does not fail the steal. Model rule hbAdvanced at CaGcLeaseCore.tla:149 is stricter. Changes: impact:availability.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 10–15 h.
+Assessment: size S -> M, estimate 10–15 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Model and document the advisory heartbeat and add a deterministic lease-transfer regression.
+Finding: Heartbeat and steal land on different keys. State adoption stays fenced. The archived steal lacks pulse ordering.
+Remaining work: For AC1, split state and heartbeat observations, cached-token steal landing, and pulse landing in `CaGcLeaseCore.tla`. Include failed and deposed-writer pulses. Replace unconditional `NoFalseSteal` with a property of the contender's observed progress and keep `NoEpochCollision`. Update model configs/results and the CAS correctness and GC architecture docs (`docs/en/antalya/cas/architecture/correctness.md:30`, `garbage-collection.md:136–165`).
+Links: CAS-297 owns default and failover-window tuning. CAS-376 and CAS-505 need independent stale-leader safety proofs for work beyond final state publication.
+Owner questions: 1. Is an occasional lost round acceptable with the documented advisory contract, or does the product require a strict no-steal-after-pulse guarantee and a versioned protocol change?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-382
 ---
 <!-- COMMENTS:END -->

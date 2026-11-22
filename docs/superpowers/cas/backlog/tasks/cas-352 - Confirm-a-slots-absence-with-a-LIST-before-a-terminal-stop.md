@@ -4,16 +4,22 @@ title: Confirm a slot's absence with a LIST before a terminal stop
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:49'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:mounts'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 priority: medium
@@ -55,5 +61,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: ProvenAbsent exists only as a write-attempt Observation (Backend/CasWriteResult.h:35, CasRequests.cpp:814,843); no GET-404-plus-LIST confirmation of slot absence found; original series PR withdrawn. Changes: none. Would settle it: read of slot_absent / pool_identity_lost decision sites to confirm they still stop on a bare GET 404.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: absence corroboration is missing, and the process-stop acceptance criteria assume lifecycle behavior that HEAD never installed.
+Size: M (unchanged). Estimate: 3–4.5 d for disk scope.
+Assessment: size M, estimate 3–4.5 d (bucket 1w), complexity medium, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Add an absence check for present-day disk lifecycle and admission decisions, and make the proposed process-wide shutdown policy an explicit dependency if it is still wanted.
+Finding: Generic 404s can terminalize a disk after two GETs. Renewal stops locally; the proposed process-stop policy is absent.
+Remaining work: Define a lifecycle-only corroboration result and keep ordinary reads and conditional-write reconciliation intact. For renewal, cover both initial conflict resolution and `readUntilObserved`. For sentinels and admission, enumerate the exact sites above, including the HEAD-only rejoin counter if the owner wants one GET-based contract.
+Links: Coordinate the absent-owner arm with CAS-427 before making that refusal terminal, and reuse CAS-156.2's operator recovery language. Process-stop acceptance depends on the shutdown classification and callbacks envisioned by lease series PRs 12/14.
+Owner questions: 1. Should a corroborated absence settle the disk's lifecycle only, or request graceful shutdown of the process as in the October spec? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-352
 ---
 <!-- COMMENTS:END -->

@@ -5,10 +5,9 @@ status: To Do
 assignee:
   - '@filimonov'
 created_date: '2026-07-31'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no report on ref_catalog size/rewrite rate vs churn found under docs/superpowers/reports (name search 'catalog'); task text carries the open questions. Changes: removed non-label '>-'; label 'https://github.com/Altinity/ClickHouse/issues/2343' moved to references; label 'docs/superpowers/cas/umbrella-roadmap.md' moved to references. Links: status: assignee @filimonov; no sign of work since 2026-09-28 (task update date). Would settle it: a churn-workload measurement of catalog bytes and rewrites per minute (AC1).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Measure exact-key writes and row retirement on the intent build, then reuse that baseline for the catalog drain change.
+Finding: Archived churn reached 7,670 Removing rows. Exact-key rewrite rate and current recovery under sustained churn remain open.
+Remaining work: Extend the historical churn rig or the current soak harness to sample exact-key raw byte length and Creating/Live/Removing rows, record successful births and drops through the workload, and join them by time to catalog removal age and the `pre_fold_ref_drain` phase.
+Links: No implementation prerequisite. Supplies CAS-321 stage 1 and CAS-70.3/CAS-71 with a baseline. Reuse CAS-463's load and compare CAS-321.3/CAS-71.4 before and after. CAS-321.5 measures reader cost rather than write rate.
+Owner questions: 1. Which deployment churn envelope should be the sign-off target, one local-backed server for the parity baseline or a two-writer S3 pool at the intended production DDL rate?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-72
 ---
 <!-- COMMENTS:END -->

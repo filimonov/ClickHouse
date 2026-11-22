@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:formats'
   - 'complexity:small'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies:
   - CAS-487
 priority: medium
@@ -54,5 +60,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Task notes: owner decision pending; PR 2831 and docs/en/antalya/cas/operations/migration.md state stop all older servers first; closes if the owner confirms no rolling upgrade. Changes: area set to formats; size unset -> small (S): decision; a switch would be larger; risk set to high; confidence set to plausible; impact:availability; label needs:decision; type unset -> design: owner decision; priority unset -> medium: no priority set; decision unblocks release notes. Size: S. Links: Same decision family as CAS-410. Would settle it: The owner's answer. Owner question: Must a rolling upgrade to generation 3 work without stopping older servers first (staged reader-floor raise), or do we keep stop-all-first and close this?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the automatic generation-3 raise is specific to the 26.8 base, and intent HEAD already requires an explicit offline migration to 4.
+Size: S (unchanged). Estimate: 2–4 h decision and docs.
+Assessment: size S, estimate 2–4 h (bucket half-day), complexity low, risk high, certainty high.
+Recommendation: rewrite the task: Scope the pending owner decision to deployments on the generation-3 base, and keep any general mixed-version rollout design under CAS-117.
+Finding: The 26.8 base raises to 3 on writable mount. Intent HEAD activates only through offline migration to 4.
+Remaining work: Record whether the generation-3 release line actually needs mixed-version service. The documented stop-all procedure is the supported path and my pick for this card. If confirmed, close after making release notes explicit about the 26.8 base's first writable mount and decommission trigger, and intent HEAD's offline M6/M8 and restart point. The latter procedure already exists, including the partial-failure state.
+Links: CAS-487 delivered the dependency that introduced the generation-3 transition. CAS-410 owns floor visibility and audit. CAS-117 owns a general rolling protocol. CAS-241 release notes need the target branch's actual activation sequence.
+Owner questions: 1. For the generation-3 26.8 base, retain the published stop-all-first procedure and close this card, or require a supported mixed-version staging mode and commission the CAS-117 design?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-490
 ---
 <!-- COMMENTS:END -->

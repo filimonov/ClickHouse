@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:replication'
   - 'area:formats'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedMetadataStorage.cpp:2479-2481 catch still rethrows unless code == CORRUPTED_DATA. Changes: label quick-win. Links: should land before CAS-117; note the fallback conflicts with the avoid-fallbacks rule only if it acts on unverified data (byte fetch re-verifies). Pointers stale: prepareAdoptFromManifest moved from :2344 to :2430.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 5–7 h + CI.
+Assessment: size XS -> S, estimate 5–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: defer: Keep this as a narrow protocol compatibility change for a supported sender/receiver combination that can exchange offers with different manifest capabilities.
+Finding: Unknown offer format still escapes before staging. Existing fetch tests force the exit and bypass decode.
+Remaining work: With approval for the existing bounded byte re-request to handle this refusal, extend only the catch around `decodePartManifest` to include `UNKNOWN_FORMAT_VERSION`. Keep the unsupported manifest decoder rejection, mount and path validation, confirm exception, and uncertainty boundary. Propagate other errors, including any byte-fetch failure. Leave emitted formats, on-store versions and GC rules intact.
+Links: CAS-117 sets which mixed capabilities are supported. This change can precede enabling such offers if selected, with no dependency on the pool implementation for the synthetic test. CAS-123 owns confirm telemetry.
+Owner questions: 1. Should the next supported mixed-capability relink protocol use the existing byte re-request for an undecodable offer, or suppress incompatible offers through manifest-capability negotiation and keep this error visible?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-272
 ---
 <!-- COMMENTS:END -->

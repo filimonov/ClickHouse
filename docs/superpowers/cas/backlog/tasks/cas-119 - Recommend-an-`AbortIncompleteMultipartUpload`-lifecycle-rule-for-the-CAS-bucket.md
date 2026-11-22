@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:docs'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -64,5 +70,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 bucket-requirements.md:57 recommends AbortIncompleteMultipartUpload lifecycle rule; configuration.md:114 too. Changes: none. Would settle it: AC #2: debugging.md:237 lists physical_bytes but no sentence found saying it counts committed objects only, not in-flight multipart parts; an example rule in AC #1 not verified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the rule recommendation shipped, but its example and the fsck byte definition are absent on all three refs.
+Size: XS -> S (label updated). Estimate: 1–2 h.
+Assessment: size XS -> S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Finish the existing recommendation with a pool-prefix-scoped S3 rule and document what the current release's fsck total measures.
+Finding: All refs recommend the rule but lack a concrete example and fsck byte scope. Intent HEAD counts intents as well as bodies.
+Remaining work: In `bucket-requirements.md`, add an S3 Lifecycle JSON example with an enabled rule, a `Filter.Prefix` using the actual physical pool key prefix, and `AbortIncompleteMultipartUpload.DaysAfterInitiation`. Keep it an abort-only rule. Relate the interval to the longest legitimate upload and retain one day as an example.
+Links: Coordinate the rule example with CAS-243, which edits the same bucket page and explicitly allows this rule. CAS-11 owns future per-class accounting and can update the definition when that changes. CAS-369.1 is a separate mount-time alternative.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-119
 ---
 <!-- COMMENTS:END -->

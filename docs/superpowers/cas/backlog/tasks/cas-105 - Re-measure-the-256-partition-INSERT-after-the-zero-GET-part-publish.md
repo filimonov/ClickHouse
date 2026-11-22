@@ -4,10 +4,9 @@ title: Re-measure the 256-partition INSERT after the zero-GET part publish
 status: To Do
 assignee: []
 created_date: '2026-07-06'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -15,6 +14,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-2
 dependencies:
   - CAS-176
@@ -66,5 +72,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: the prerequisite landed (PR 2831, 0aa837e942e, ancestor of the checked branch; CAS-176 notes: no catalog/_ckpt/manifest read on a lone INSERT); no 256-partition measurement is recorded in the task or in docs/superpowers/reports. Changes: none. Links: related CAS-287 (ref-lane combine window); prerequisite CAS-176 is partly delivered, its 'no GET' part is merged. Pointers stale: AC1 asks for a 'before' number; the pre-2831 baseline must come from the 10 s / 40 ms-per-part figure in the description. Would settle it: the before/after wall time and per-part publish latency of a 256-partition INSERT on the post-2831 code (nothing recorded yet).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–11 h + stand time.
+Assessment: size S -> M, estimate 7–11 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Run a matched 256-partition comparison and attach the remaining serial publish cost to DRAFT-2.
+Finding: Both sinks commit partitions serially. Warm appends are one PUT each, and July wall time divided by 256 is not publish timing.
+Remaining work: Reuse S11's Wide `PARTITION BY bucket` distribution (`utils/ca-soak/scenarios/cards/s09_s11_mutations.py:550–560,581–604`) in a bounded insert-only fixture. Compare fresh pools on matched builds bracketing the generation-3 warm read removals (PR 2831 first parent `2b84369e24d` is a bundle-level baseline). If attributing the gain to individual changes, add intermediate builds.
+Links: CAS-176's delivered warm common path is sufficient to start. CAS-176.4 and the remaining exception-path acceptance are independent. CAS-287 can reuse the measurements for multi-client combining. CAS-77 overlaps request budgets.
+Owner questions: 1. What p95 wall-time budget for a warm 256-partition production-shaped insert should trigger DRAFT-2 review: an absolute latency target or a relative target against an agreed control?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-105
 ---
 <!-- COMMENTS:END -->

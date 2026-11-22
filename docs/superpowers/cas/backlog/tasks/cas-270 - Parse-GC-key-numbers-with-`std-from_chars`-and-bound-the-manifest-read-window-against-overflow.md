@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'area:read-path'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -74,5 +80,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasGc.cpp:1863, :1994, :5023 still use std::stoull; ContentAddressedMetadataStorage.cpp:2196/:2198/:2211 still form location.offset + location.length unchecked. Changes: impact:wrong-result. Pointers stale: CasGc.cpp:1487/:1619/:4291 (now :1863/:1994/:5023); ContentAddressedMetadataStorage.cpp:2116-2133 (now ~:2196-2211).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–7 h + CI.
+Assessment: size S, estimate 5–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Harden the existing numeric boundaries in CAS with regressions for generation selection and both payload readers.
+Finding: Both releases retain unchecked payload ends. REBUILD also wraps its above-max probes independently of the mint.
+Remaining work: Reuse the canonical decimal parser through the layout layer at all three key sites. Preserve debris detection independently of numeric classification, and retain exact seal matching. Refuse generation exhaustion as `CORRUPTED_DATA` before publication, bound the above-max probes without wrapping, and check the regular fold successor through the same arithmetic guard.
+Links: No declared dependency or blocker. Touches rebuild recovery near CAS-141 and CAS-32, with separate acceptance. Suitable for one stabilization PR commit on the target line.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-270
 ---
 <!-- COMMENTS:END -->

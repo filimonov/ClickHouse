@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-16'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ci'
   - 'area:upstream'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-8
 dependencies: []
 references:
@@ -78,5 +84,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 (26.8 line) src/Common/MemoryWorker.cpp:583 uses __sanitizer_get_current_allocated_bytes, so the fix is on the code the project now targets; task text still names cas-gc-rebuild, which the 2026-10-22 note says still lacks it. Changes: description: Update paragraph appended. Size: XS. Would settle it: whether cas-gc-rebuild is still a delivery target; an ASan CAS stateless run showing no MemoryTracking jump and no memory-limit failures (AC2); the CAS-432 ASan cas-s3 lane red is a separate matter.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: XS -> S (label updated). Estimate: 2–4 h + CI.
+Assessment: size XS -> S, estimate 2–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Record the allocator correction as shipped on both Antalya lines and retain a single full-run check for the historical accounting failure.
+Finding: Sanitizer allocation correction shipped on both release lines. Retain one paired tracker and stateless qualification.
+Remaining work: Replace the stale port criterion with the two verified delivery refs. Attach one full ASan CAS stateless run on the target with second-resolution `MemoryTracking` and `MemoryTrackingUncorrected` from `system.metric_log`, physical RSS and cgroup context, and both shard verdicts. Inspect large consecutive changes and correlate any unexpected total code 241 with test names. Count intentional per-query memory-limit fixtures separately.
+Links: CAS-302 owns the branch-wide sync question. CAS-432 owns shard completion and peak RSS. CAS-321.2 owns diagnostic capture. No product dependency or stabilization code commit for the current lines.
+Owner questions: 1. Does `cas-gc-rebuild` still produce a supported binary that needs #2349, or can qualification target the Antalya delivery lines only?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-222
 ---
 <!-- COMMENTS:END -->

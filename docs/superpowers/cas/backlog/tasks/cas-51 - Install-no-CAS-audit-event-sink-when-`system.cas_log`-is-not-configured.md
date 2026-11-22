@@ -4,10 +4,9 @@ title: Install no CAS audit-event sink when `system.cas_log` is not configured
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:observability'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -72,5 +78,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 ContentAddressedMetadataStorage.cpp:576-596: makeCasEventSink returns {} only for a null context; getContentAddressedLog() is checked inside the sink lambda (`if (!log) return;`), so hasEventSink stays true with the log disabled. Changes: impact:cost; label quick-win. Pointers stale: ContentAddressedMetadataStorage.cpp:570-574 and :587-589 are now ~:576-580 and ~:594-596.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 5–8 h.
+Assessment: size XS -> S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Gate sink installation on the startup configuration and prove that an early-opening disk still delivers enabled audit events.
+Finding: Gate on config presence. An early CAS disk can open before system logs exist, so a pointer check would mute enabled audit.
+Remaining work: At sink construction, use the server startup `cas_log` section-presence predicate used by `SystemLogs`. Keep weak-context delivery and its late log lookup for configured logs. Install once before pool traffic and preserve the pre-traffic setter contract.
+Links: No hard dependency. CAS-290 reduces enabled log volume. CAS-8 fixes attribution on delivered rows. Suitable for one stabilization commit with its regression.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-51
 ---
 <!-- COMMENTS:END -->

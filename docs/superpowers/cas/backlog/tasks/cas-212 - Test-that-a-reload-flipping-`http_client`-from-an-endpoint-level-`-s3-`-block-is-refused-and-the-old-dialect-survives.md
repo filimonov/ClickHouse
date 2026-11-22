@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gcs'
   - 'area:testing'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:protocol'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -71,5 +77,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 tests/integration/test_cas_gcs/test.py:1412-1432 docstring still states the test flips only the disk-level http_client and the second ETag shape prerequisite is 'deliberately not done'. Changes: none. Pointers stale: test.py:1362 (now :1412).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the fake already mints disjoint ETags, and the normal reload orders disk updates before refreshing cached endpoint settings.
+Size: S -> M (label updated). Estimate: 10–16 h.
+Assessment: size S -> M, estimate 10–16 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Fix the endpoint-settings input to configured-disk reload and qualify the first changed-config application with a wire regression.
+Finding: The fake already mints nonnumeric ETags. With a warm map, disk reload sees endpoint settings from the previous config.
+Remaining work: Supply the configured disk's S3 reload with endpoint settings parsed from the incoming configuration before the pin check. Prefer using the existing endpoint parser and shared reload plumbing with a narrowly scoped candidate snapshot for disk application. A global refresh before disk updates is smaller but publishes the new map to unrelated consumers even when the disk update throws.
+Links: No declared prerequisites. Related to the test discrimination work in `docs/superpowers/cas/PM-BACKLOG.md:130`. The regression can accompany the reload fix in one commit. Shared reload changes make it a poor standalone stabilization pick.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-212
 ---
 <!-- COMMENTS:END -->

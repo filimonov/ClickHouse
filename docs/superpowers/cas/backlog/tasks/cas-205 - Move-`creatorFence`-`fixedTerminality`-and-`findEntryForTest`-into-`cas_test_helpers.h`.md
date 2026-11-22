@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-31'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:testing'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-4
 dependencies: []
 references:
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: cas-pr1 src/Disks/tests: creatorFence, fixedTerminality and findEntryForTest are defined only in gtest_cas_ns_creation_lifecycle.cpp:33,41,46 and not referenced in gtest_cas_ref_ckpt_join.cpp or any header, so the duplication the task names is gone.. Changes: none. Pointers stale: gtest_cas_ref_ckpt_join.cpp:136,143,148 no longer hold these helpers.. Would settle it: Owner may still want the single copy moved into cas_test_helpers.h; that is not required by the stated problem..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: obsolete -> rewrite (high), CHANGED: three duplicates were removed with the frontier tests on 26.8, but both copies still serve live tests on 26.6.
+Size: XS -> S (label updated). Estimate: 1–2 h + CI.
+Assessment: size XS -> S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Retain the deduplication only as a 26.6 test maintenance item.
+Finding: 26.8 removed the only duplicate caller; 26.6 still uses the three copied helpers in both suites.
+Remaining work: Keep the current file-local scope on 26.8. If implementing on 26.6, move just the three bodies into `src/Disks/tests/cas_test_helpers.h` as inline `DB::Cas::tests` functions and qualify or import them at both existing consumers. Preserve fence-generation default 1, the explicit true/false stub and the lookup's borrowed lifetime. Keep the catalog snapshot bound to a local variable. No new test is needed.
+Links: No prerequisite, unblock or same-fix task identified. CAS-294.3 concerns production test accessors and is separate. This could be a small 26.6 stabilization commit if that line still takes test cleanup.
+Owner questions: 1. Should 26.6 take the fixture extraction, or should this close with the deletion of the duplicate on 26.8?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-205
 ---
 <!-- COMMENTS:END -->

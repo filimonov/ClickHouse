@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-69
 references:
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Backend/CasRequests.h has no clamp deadline; task note (2026-10-08) records the owner deferral; dependency CAS-69 not checked. Changes: none. Links: deferred by the owner 2026-10-08 together with CAS-343; status looks stale since 2026-10-08 is deliberate (deferral). Would settle it: status of CAS-69 (declared dependency).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: The generic clamp is absent and the declared phase-A dependency shipped on 26.8.
+Size: M (unchanged). Estimate: 12–18 h.
+Assessment: size M, estimate 12–18 h (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: defer: Keep the owner’s October 8 deferral until a measured phase-B change needs the generic clamp.
+Finding: CAS-69 shipped on 26.8. The generic clamp is still absent at fourteen engine binds plus the lane bind.
+Remaining work: Put one clamp-aware bind on `CasOperation` and route the engine and lane through it. Take the minimum with any active outer clamp and restore the prior state on normal return and exceptions. Install the holder’s policy deadline for its entire hold, and once combining exists install the applicable cap on each member’s own operation while its callback runs. Preserve an earlier lease bound and live-fence priority.
+Links: CAS-69 prerequisite shipped on 26.8. CAS-71.2 needs member clamping after its CAS-70.3 measurement gate. CAS-71.4/CAS-321.3 can freeze a known GC probe policy explicitly. CAS-343 is the independent transport deadline.
+Owner questions: 1. Keep the generic clamp deferred until combining is approved, or schedule it once a second production callback needs a shared hold deadline?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71.1
 ---
 <!-- COMMENTS:END -->

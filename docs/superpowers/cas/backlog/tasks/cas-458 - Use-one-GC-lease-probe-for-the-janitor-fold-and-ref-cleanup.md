@@ -4,15 +4,21 @@ title: 'Use one GC lease probe for the janitor, fold and ref cleanup'
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gc'
   - 'origin:review'
   - 'complexity:small'
-  - 'risk:low'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'risk:medium'
+  - 'estimate:1d'
 dependencies:
   - CAS-29.8
 priority: low
@@ -48,5 +54,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasGc.cpp:~4287-4289 cleanupRefObjects compares current_state.lease.owner/seq against adopted_lease inline, while refreshAuthority (:5394) holds the other copy of the comparison. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–7 h + CI.
+Assessment: size S, estimate 5–7 h (bucket 1d), complexity low, risk low -> medium, certainty high.
+Recommendation: stabilization PR: Share the exact lease observation and comparison while keeping the existing licence boundary and stop reasons.
+Finding: Share lease observation and preserve stop reasons. A licensed cohort can span several physical delete requests.
+Remaining work: Give `GcLease` a canonical comparison and add one shared private probe in `CasGc.cpp` taking the expected lease and the caller's `Retry`. Return held, moved or absent for a successful observation; let transport/decode exceptions reach each caller's existing handling. Have `refreshAuthority` publish true only on held and have `licenceForChunk` preserve both stop counters, logging and catalog-before-state read order.
+Links: CAS-29.8 supplied the per-life guard on 26.8 and its remaining measurements do not block this extraction. Keep acquisition and stealing changes with CAS-71 and long-round deposition with CAS-476.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-458
 ---
 <!-- COMMENTS:END -->

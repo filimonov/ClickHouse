@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:docs'
   - 'area:backend'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 references:
   - docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: spec still at Revision 13 (line 12) and names isAccessTokenExpiredError at :514, :521, :771. Changes: none. Pointers stale: ensureBlobPresent :711 and ref-lane :716 rows not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: The broad predicate still exists in the S3 transport, and the publication row describes the older marker protocol.
+Size: S (unchanged). Estimate: 3–3.5 h.
+Assessment: size S, estimate 3–3.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Specify the credential rule at each layer and state which protocol generation each inventory row describes.
+Finding: CAS uses the narrow predicate; S3 still uses the broad one. The publication inventory also mixes marker and intent generations.
+Remaining work: Revise the intro, inventory and coverage references together. Describe the frozen policy and cap, separate current intent lookup from older release behavior, and retain `HEAD` before publish and the fresh-envelope obligation. Rewrite CAS classification and credential outcome prose at :513–534, preserving the S3 buffer predicate in :762–795 and clarifying who can refresh or reissue.
+Links: Same revision as CAS-81; no implementation prerequisite. Overlaps CAS-405.6's request-window guidance and CAS-76's classification discussion. Suitable for one docs stabilization commit after the card is corrected.
+Owner questions: 1. Which revision-14 baseline should the inventory describe, the intent branch with a labeled release delta, or released 26.8 with a separate intent update? Prefer the intent baseline for this study.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-240
 ---
 <!-- COMMENTS:END -->

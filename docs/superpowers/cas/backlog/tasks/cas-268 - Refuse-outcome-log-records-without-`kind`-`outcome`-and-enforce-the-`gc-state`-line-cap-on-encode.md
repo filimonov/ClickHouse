@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gc'
   - 'area:formats'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Formats/CasGcOutcomesFormat.cpp:~110-118 kind/outcome set only when key present, no required check; Formats/CasGcStateFormat.cpp has line_cap only on the decode path (:75), none on encode. Changes: none. Pointers stale: CasGcOutcomesFormat.cpp:105-111 now ~:110-118; CasGcStateFormat.cpp:37-48 not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 3–5 h + CI.
+Assessment: size XS -> S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add the two format checks with narrow regressions and keep valid bytes identical.
+Finding: Outcome omissions still default on replay. The state writer now has two cursors and lacks the reader line cap.
+Remaining work: Track presence of each outcome field separately and throw `CORRUPTED_DATA` for either missing field. Keep enum checks, unknown-field rules and count framing. Add one omission case per field in `src/Disks/tests/gtest_cas_gc_outcomes_format.cpp` beside `RecordRequiresCompleteBlobRefAndTokenGroups` at line 95. When removing the leading `kind`, include its following comma so a JSON syntax error cannot satisfy the test.
+Links: No prerequisites. CAS-29.11 covers outcome accounting when audit rows are truncated. CAS-266 covers broader bounds, including tolerant JSON keys. Neither shares this fix. Both checks fit in one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-268
 ---
 <!-- COMMENTS:END -->

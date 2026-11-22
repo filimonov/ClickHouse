@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:lease'
   - 'origin:review'
@@ -15,6 +15,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 type: task
@@ -48,5 +56,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 docs/en/antalya/cas/configuration.md:325-345 documents the mixed-pool exposure and the pin to 30000 from code reading; no stand result (SIGSTOP scenario) in docs or tests/integration/test_cas_* (grep SIGSTOP empty). Changes: type unset -> task: a stand run. Pointers stale: the description's 120 s lease (the default is 40 s, per the title and configuration.md). Would settle it: a stand run record of the old-build-leader plus new-build-holder scenario.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the inherited 60 s pause misses the 40 s holder's admission window and can prevent the renewal from reaching the store. Intent HEAD also requires a different pool generation.
+Size: unset -> M (label updated). Estimate: 1–2 d + 2–3 h.
+Assessment: size M, estimate 1–2 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Separate the supported legacy rolling-upgrade check from the early-fence stress case and name the compatible binaries for each.
+Finding: A 60 s pause exhausts a 40 s holder before renewal can conflict. Intent HEAD requires a different pool generation.
+Remaining work: Add a standalone mixed-binary stand case, with separate roots and a fresh isolated pool. Pin leader identity and keep its observation map across rounds. Record the watched token, external fence write, the holder's actual send/renewal outcome, local pause and new epoch.
+Links: CAS-480 explains the move to 40 s. CAS-405.3 overlaps default lease qualification but has no pre-rule leader requirement. CAS-482 concerns same-root restart authority. Docs can land as one stabilization commit after the stand.
+Owner questions: 1. Should the release gate cover the 30/40 upgrade plus pin controls, or also require the explicit 120 s legacy exposure experiment?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-475
 ---
 <!-- COMMENTS:END -->

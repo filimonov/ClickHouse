@@ -6,19 +6,25 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-12 21:36'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:ci'
   - 'origin:ci'
   - 'theme:ci-stabilization'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'impact:operability'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: low
 type: bug
@@ -46,5 +52,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task notes: the same three Swarms scenarios fail on base antalya-26.8 runs 43246617309 and 43091569224; CAS-450 note 2026-11-13 says CAS-468 did not recur in run 43379266824. Changes: size unset -> small (S): fix or xfail of three scenarios; cause not investigated; risk set to low; confidence set to plausible; impact:operability; type unset -> bug: scenarios fail on the base branch, not CAS. Size: S. Would settle it: a current antalya-26.8 run showing whether the three scenarios still fail (they did not recur on 2026-11-13); a public issue link (CAS-450 AC7).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 8.5–13.5 h + CI wall time.
+Assessment: size S -> M, estimate 8.5–13.5 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Fix the two CPU scenarios' fault lifetime in the regression repository and confirm the intended wrong-cluster error with the Swarms owner.
+Finding: The later Swarms jobs were skipped. Older traces show both CPU scenarios time out before cleanup resumes the workers.
+Remaining work: Split the test work by failure mechanism and attach the public regression issue link to CAS-450. For wrong name, get the full current failure trace and retain discovery and rejection assertions. If the intended contract allows rejection during initial connection setup, update the 26.8 expectation for the confirmed path and explicitly exercise both query forms. If code 33 is required, investigate the admission versus execution change first.
+Links: Unblocks CAS-450 public issue accounting. CAS-465 is a different leaf in the same job and shares artifacts. No CAS stabilization product commit.
+Owner questions: 1. For wrong-cluster discovery, should Antalya 26.8 accept code 279 as correct rejection or require code 33 from the execution path? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-468
 ---
 <!-- COMMENTS:END -->

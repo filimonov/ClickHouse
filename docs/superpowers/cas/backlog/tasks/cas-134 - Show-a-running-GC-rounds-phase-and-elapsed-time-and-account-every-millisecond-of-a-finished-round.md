@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-02'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - 'origin:canary'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -85,5 +91,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 grep for unaccounted / current_phase / round_in_progress / phase_started in StorageSystemContentAddressedMounts.cpp and ContentAddressedGarbageCollectionLog.cpp finds nothing: no in-flight round columns, no unaccounted_ms. Changes: impact:operability. Links: blocks CAS-289.3 (task note). Would settle it: AC#3 (progress log line per interval) and AC#4 (abort record naming the phase) were not searched for..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3.5–5 days + CI.
+Assessment: size M, estimate 3.5–5 days (bucket 1w), complexity high, risk low -> medium, certainty high.
+Recommendation: do now: Add a local progress snapshot and use the same phase boundaries for accounting, watchdog output and failure attribution.
+Finding: Phase unwind rows exist. Live progress and timing totals are missing, and fold checks can throw between timers.
+Remaining work: Publish a coherent process-local snapshot of attempt ID, trigger, tentative round when known, phase and start times, plus monotonic elapsed time. Update and clear it at round/phase boundaries under short synchronization independent of the round lock. A small local GC view can stay responsive without backend requests, and should identify disks and mounts explicitly. Keep this for regular manual/scheduled attempts.
+Links: No hard prerequisite. Coordinate schema with CAS-1.2/CAS-291, deadline fields with CAS-29.10, and the watchdog recipe with CAS-4. CAS-289.3 consumes the live signal. CAS-135 improves event attribution independently.
+Owner questions: 1. Should the live surface be a dedicated process-local view, or columns on `system.cas_mounts` with a separate guarantee that snapshot queries avoid backend I/O? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-134
 ---
 <!-- COMMENTS:END -->

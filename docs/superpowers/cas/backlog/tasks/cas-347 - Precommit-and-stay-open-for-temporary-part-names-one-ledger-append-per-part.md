@@ -4,7 +4,7 @@ title: 'Precommit-and-stay-open for temporary part names: one ledger append per 
 status: To Do
 assignee: []
 created_date: '2026-10-07 21:05'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
@@ -12,6 +12,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1h'
 dependencies:
   - CAS-346
 priority: low
@@ -67,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: task note 2026-11-14: owner decision not to build this form (deviation from the upstream writer order), see CAS-485 and docs/superpowers/reports/2026-11-14-cas-promote-move-one-append-feasibility.md; the Move-based rename already landed (CAS-346). Changes: none. Links: superseded in intent by CAS-485 (a part is published twice); dependency CAS-346 done per the note. Would settle it: owner confirmation that the work is dropped rather than parked, since the note keeps a reopen formula.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: unset -> XS (label updated). Estimate: 20–40 min closure.
+Assessment: size XS, estimate 20–40 min (bucket 1h), complexity high, risk high, certainty high.
+Recommendation: close as obsolete: The owner declined changing the writer's publication point and chose CAS-487 to make each append cheaper. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Owner declined deferral. HEAD still uses precommit, promote and Move, with one ordinary create per append.
+Remaining work: Close with the owner decision in CAS-485 and retain the matching-head timing work under CAS-487. If the decision changes, first rewrite AC1 to two total appends, then qualify `[Promote(tmp), Move(tmp, final), SetPublishedAt(final)]`. Current state applies ops in order and checks both transitions, with neither emitting a manifest edge (`Pool/CasRefProtocol.cpp:347–412,616–639,781–807`).
+Links: CAS-346 delivered `Move`. CAS-485 measured and declined the combined append. CAS-487 owns the chosen cost reduction. CAS-414 covers the plain merge reorder and CAS-417 covers ambiguous rename settlement.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-347
 ---
 <!-- COMMENTS:END -->

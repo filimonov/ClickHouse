@@ -4,16 +4,22 @@ title: 'Index `PartStaging::entries` by path'
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
-  - 'complexity:trivial'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -60,5 +66,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedTransaction.h:147 `std::vector<Cas::ManifestEntry> entries`; ContentAddressedTransaction.cpp:257 still upserts with std::erase_if over it. Changes: none. Pointers stale: ContentAddressedTransaction.h:139 is :147; erase_if sites :766/:999/:1644 not re-checked (one seen at :257).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> M (label updated). Estimate: 11–17 h + CI.
+Assessment: size XS -> M, estimate 11–17 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: defer: Profile wide staging and rename first, including mostly-inline workloads where blob upload costs are less dominant.
+Finding: Exact-path scans remain in staging, moves and base merge. The encoder and digest already canonicalize output order.
+Remaining work: Use a path-keyed ordered map of staged entry plus optional copy proof, with exact membership and updates in O(log F). Keep staged path and proof in the same record. Use prefix bounds and gather old keys before projection rekeying, retaining the whole-prefix collision rule. Materialize vectors at existing publish boundaries and use indexed membership when merging the committed base.
+Links: No hard dependency. CAS-15 overlaps the committed-base merge but changes publication ordering and request counts. No known unblock. Keep this outside a stabilization PR.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-26
 ---
 <!-- COMMENTS:END -->

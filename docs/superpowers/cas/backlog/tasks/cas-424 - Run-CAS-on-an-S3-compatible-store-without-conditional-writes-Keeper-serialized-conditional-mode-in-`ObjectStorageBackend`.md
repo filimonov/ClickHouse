@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-28 08:34'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:backend'
   - 'risk:high'
@@ -15,13 +15,19 @@ labels:
   - 'confidence:plausible'
   - 'needs:spec'
   - 'needs:decision'
-  - 'complexity:large'
   - 'impact:availability'
   - roadmap
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'estimate:2w'
 milestone: m-6
 dependencies: []
 references:
@@ -84,5 +90,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Backend/CasObjectStorageBackend.h:58 Mode is still { Native, EmulatedSingleProcess }; no Keeper-serialized mode. Changes: size medium -> large (L): new backend mode, Keeper fence, spec with adversarial review, probe changes; complexity:medium looks low; impact:availability; label roadmap. Size: L. Owner question: Which S3-compatible stores (MinIO/Ceph RGW versions) are in scope? That decides whether the task is worth doing.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the feature is absent, but an ephemeral lock and read-back cannot enforce the backend contract after session loss.
+Size: L -> XL (label updated). Estimate: 4–7 d design + 15–25 d if feasible.
+Assessment: size L -> XL, estimate 4–7 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Gate any production implementation on a design that fences requests at application or keeps uncertain keys blocked until their previous mutations are conclusively settled.
+Finding: Keeper expiry releases the lock while a sent PUT or DELETE can still apply. Read-back alone cannot fence the old request.
+Remaining work: Make AC5 a separate design milestone. Model pause before send, loss after send, old request apply after successor apply, delete racing a fresh body publication, and concurrent first create through different ensembles. Prefer a storage-enforced fence wherever a target supports it. For a truly unconditional store, proceed only with an exclusive, durable mutation authority and a proof of what can release an unresolved per-key operation.
+Links: Decisions 1, 2, 4 and 7 constrain the design. CAS-284 and CAS-284.4 overlap exact-delete capability dispatch. CAS-295 overlaps safe bootstrap and CAS-117 the compatibility admission contract. CAS-276 is a separate multi-process backend effort.
+Owner questions: 1. Which provider and versions justify the first qualification, MinIO, Ceph RGW, or another named store? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-424
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:docs'
   - 'area:backend'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-0
 dependencies: []
 references:
@@ -73,5 +79,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 bucket-requirements.md has no mention of Object Lock, replication, glacier or an exclusive prefix. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add a provisioning checklist for the exclusive pool prefix and the bucket policies operators must verify.
+Finding: Both release lines omit the five policy restrictions. The scratch probe cannot certify the pool prefix or bucket policy.
+Remaining work: Add an anchored operator-preconditions subsection near the existing bucket policy material. Require one canonical bucket and exclusive, nonoverlapping prefix per pool, writable only through CAS's pool protocol and supported admin operations. Forbid expiration of completed objects, WORM/Object Lock and retention holds affecting the pool, storage-class transitions, and object-store replication into the prefix. Explain the consequence for each.
+Links: No prerequisite. Unblocks CAS-244 and DRAFT-42. CAS-245 overlaps outside writers and credential scope, and fits the same small docs commit if its full trust-boundary guidance is reviewed. Preserve CAS-119's multipart recommendation.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-243
 ---
 <!-- COMMENTS:END -->

@@ -4,7 +4,7 @@ title: Remove or reroute the eleven `CASServer*` ProfileEvents that can never mo
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'complexity:small'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Backend/CasInstrumentedBackend.cpp:114 still has the Server row of cas_event_table and 11 CASServer* events remain in src/Common/ProfileEvents.cpp. Changes: none. Pointers stale: CasInstrumentedBackend.cpp:109-112 is now :114; ProfileEvents.cpp:886-896 not rechecked. Owner question: Option A (delete the Server row and the eleven events) or option B (classify /gc/server-roots/ as Server, moving mount traffic out of CASGC*)?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h + CI.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Remove the unreachable family in one commit once the owner approves dropping its metric-log columns.
+Finding: All 11 names are unreachable. Reclassifying server roots still leaves CASServerCompareSwap without a producer.
+Remaining work: Choose A. Remove the `CasNs::Server` enumerator, decrement `CAS_NS_COUNT`, remove the matching row and externs in `CasInstrumentedBackend.cpp:56–66,114–117`, and sync the event registry and generated reference. Keep enum/row alignment for `Other` and `BlobIntent`.
+Links: Child and acceptance dependency of CAS-2. CAS-289.1/CAS-289.5 consume existing class totals. CAS-3/CAS-4 own mount and GC incident signals. A is an independent stabilization commit after the schema decision.
+Owner questions: 1. Approve A, dropping the eleven unused names and retaining GC attribution, or B, assigning the server-root subtree its own budget and migrating the dashboard? 2. If A, apply it on 26.8 and forward or both release lines?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-2.1
 ---
 <!-- COMMENTS:END -->

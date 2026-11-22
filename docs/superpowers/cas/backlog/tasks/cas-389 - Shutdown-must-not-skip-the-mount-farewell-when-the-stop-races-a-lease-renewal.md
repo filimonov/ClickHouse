@@ -4,12 +4,20 @@ title: Shutdown must not skip the mount farewell when the stop races a lease ren
 status: To Do
 assignee: []
 created_date: '2026-10-14 17:03'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:mounts'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1w'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2567'
@@ -52,5 +60,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: commit 1a9f1fe5bcd (cause-1 fix, PR B) is not in the checked branch; stopBackgroundWorkers shows no wait for an in-flight renewal in the excerpt checked. Changes: none. Links: Task has no complexity/risk labels. Would settle it: read of stopBackgroundWorkers and the renewer postCommit path on this branch to confirm cause 2 still skips the farewell.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 2–3.5 d.
+Assessment: size M, estimate 2–3.5 d (bucket 1w), complexity medium, risk high, certainty high.
+Recommendation: rewrite the task: Keep the post-send shutdown race, mark the pre-send fix shipped, and make the regression deterministic.
+Finding: Workers already join and the pre-send fix shipped. Post-send liveness still discards a committed renewal and suppresses farewell.
+Remaining work: Separate stopping future renewals from settling an in-flight renewal in `CasMountRuntime` and `MountLeaseRenewer`. Prefer a shutdown-only, lease-bounded settlement path. Close admission to new PUT attempts and remounts, but allow an already-sent attempt to return its confirmed token or finish exact-key settlement within the remaining safe budget. Keep fence generation, park, terminal lifecycle and lease gates authoritative.
+Links: CAS-388.1 shipped PR B. CAS-403 overlaps stop/remount driver state, CAS-179 owns independent ref-writer drain safety, CAS-147 covers SQL/watchdog shutdown, and CAS-296.1 needs a verified unmount outcome. No prerequisite for the narrow fix.
+Owner questions: 1. For an ambiguous in-flight renewal at stop, should shutdown spend the remaining lease-safe budget on exact settlement or leave the slot unclean promptly? The answered-success case can be fixed under either policy.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-389
 ---
 <!-- COMMENTS:END -->

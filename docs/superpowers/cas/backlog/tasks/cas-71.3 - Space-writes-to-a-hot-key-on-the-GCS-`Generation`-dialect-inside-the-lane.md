@@ -4,7 +4,7 @@ title: Space writes to a hot key on the GCS `Generation` dialect inside the lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gcs'
   - 'complexity:medium'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-6
 dependencies:
   - CAS-167
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: write_spacing_ms and last_write_end_ms absent from Backend/CasHotKeys.* and Pool/*.cpp (grep empty); the gate measurement still needs a real GCS run (CAS-172 family). Changes: impact:availability. Owner question: Is the 429 gate on the GCS catalog key a go (measure over the parallel stateless suite on the gcs lane), or is a narrower _ckpt coalescing (BACKLOG gcs.md A1) preferred?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–4 days if go.
+Assessment: size M, estimate 3–4 days (bucket 1w), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Measure catalog throttling and DDL completion on current real GCS before committing to a one-second delay.
+Finding: Only catalog updates use the lane. The old GCS run hit 429, and current pacing has no live gate result.
+Remaining work: Run the current real-GCS parallel stateless baseline with the same workers, dialect, build, prefix topology and window as the paced candidate. Capture HTTP 429 by exact key and sender, wire attempts, completed DDL, queue latency and deadline failures. Match exposure at comparable offered load and require actual catalog traffic before crediting zero 429. On a go, pass 1000 ms for `Generation` at pool construction, zero elsewhere.
+Links: CAS-71 parent. CAS-70.3 provides a queue measurement method and runs a different backend; CAS-172 is the live qualification umbrella, CAS-169 overlaps status/key attribution.
+Owner questions: 1. Is the qualification target current 26.8 only, or should 26.6 get its own catalog/checkpoint baseline? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71.3
 ---
 <!-- COMMENTS:END -->

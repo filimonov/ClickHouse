@@ -4,16 +4,22 @@ title: Refuse an encrypted disk whose delegate is a CAS disk at config load
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:mounts'
   - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'risk:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -69,5 +75,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: 95544a2caaf is in the branch (refuses at first blob part-file write, NOT_IMPLEMENTED); src/Disks/DiskEncrypted.cpp has no content-addressed/CAS reference, so no config-load refusal exists (AC1 open). Changes: none. Links: Alternative: CAS-129.1 (forward isContentAddressed) would remove both refusals; weigh before implementing.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4–7 h.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity low, risk low -> medium, certainty high.
+Recommendation: schedule: Reject the unsupported wrapper during disk configuration and document the restart impact of configurations accepted by older builds.
+Finding: Both releases reject content-file writes only. The shared config parser can reject the resolved delegate before wrapper startup.
+Remaining work: After resolving the delegate in `parseDiskEncryptedSettings`, reject `wrapped_disk->isContentAddressed` with a configuration exception naming the wrapper and immediate delegate. This uses the capability across cache/read-only aliases on current 26.8 (`src/Disks/DiskObjectStorage/DiskObjectStorageCache.cpp:21–40`, `src/Disks/ReadOnlyDiskWrapper.h:98`).
+Links: No prerequisite. CAS-129 depends on this task in the backlog, although its design can proceed independently. CAS-129.1 owns the positive encrypted CAS lifecycle and removing the guard.
+Owner questions: 1. Which lines should gain config-time rejection: 26.8/intent only, or also the maintained 26.6 line that currently fails at write time?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-112
 ---
 <!-- COMMENTS:END -->

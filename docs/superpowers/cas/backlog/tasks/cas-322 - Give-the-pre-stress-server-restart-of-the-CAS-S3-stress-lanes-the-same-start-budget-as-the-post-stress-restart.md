@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 07:43'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ci'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-8
 dependencies: []
 references:
@@ -79,5 +85,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 tests/docker_scripts/stress_runner.sh:309 restart uses start_server 10 (with a comment about ARM sanitizer + S3 + async_load_databases=false); lines :102 and :340 also use 10. Changes: none. Links: related: CAS-355 (arm_release stress restart budget), CAS-95.1. Pointers stale: stress_runner.sh :293 and :314 are now :309 and :340. Would settle it: AC2: Stress test (amd_asan_ubsan, cas s3 storage) and (amd_debug, cas s3 storage) green on a PR that draws async_load_databases=false; the 2026-11-13 note shows a stress restart budget still exceeded….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> valid (high), CHANGED: the timeout shipped on 26.8, while the named jobs and the short timeout still coexist on 26.6.
+Size: XS -> S (label updated). Estimate: 1–2 h + CI.
+Assessment: size XS -> S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Port the pre-stress call-site change to 26.6 and verify both named CAS-S3 jobs with synchronous loading.
+Finding: 26.8 enlarged the budget but lacks the CAS-S3 jobs. The 26.6 jobs still use the short budget before stress.
+Remaining work: Change 26.6 `tests/docker_scripts/stress_runner.sh:307` to `start_server 10` with a comment about synchronous loading. Keep the draw, existing readiness failure and shared helper behavior. AC1 is still unfulfilled on the named jobs.
+Links: CAS-95.1 addresses the LIST load. CAS-355 covers forceful-shutdown lease waits, which can exhaust even the larger budget. No blocking dependency or task unblocked.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-322
 ---
 <!-- COMMENTS:END -->

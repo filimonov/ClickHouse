@@ -4,10 +4,9 @@ title: Record a matched before/after benchmark of the mandatory blob HEAD
 status: To Do
 assignee: []
 created_date: '2026-08-23'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'needs:measurement'
@@ -15,6 +14,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-17
 references:
@@ -65,5 +71,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: docs/superpowers/cas/2026-08-22-unconditional-blob-publication-performance.md frontmatter: 'Target-only S41 measurements and the blocked matched performance acceptance'; section 'Baseline provenance audit' rejects the available baseline binaries. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–3 days + build time.
+Assessment: size S -> M, estimate 1.5–3 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Pair the historical pre-change binary with current HEAD for acceptance and add its immediate successor if the owner needs a protocol-change estimate.
+Finding: Task and report name different pre-change commits. HEAD drops markers, so a historical-to-HEAD run measures more than HEAD.
+Remaining work: Agree on the historical source boundary up front. Use fresh independent prefixes and exact binary IDs, matching compiler and build mode, endpoint/dialect, host limits, workload, sweep/merge quiet windows and profiling overhead. Capture at least three pairs with alternating binary order per the report. Include small pure-fresh and Wide cold-mixed/duplicate legs. Validate row counts, parts and checksums on both binaries.
+Links: CAS-17 shares the current local-staging arm and S41 resets. It is a declared dependency and can share a measurement session without waiting for the remote-staging variant. CAS-176 and CAS-487 explain other write-path deltas.
+Owner questions: 1. Which historical line defines acceptance: the task's `2649bce42db` or the August report's `5147dc4e963`? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-18
 ---
 <!-- COMMENTS:END -->

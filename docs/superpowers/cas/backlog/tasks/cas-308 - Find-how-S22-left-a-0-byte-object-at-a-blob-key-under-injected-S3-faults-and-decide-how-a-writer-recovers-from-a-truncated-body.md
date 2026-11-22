@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:38'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:write-path'
   - 'area:soak'
@@ -20,6 +20,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasPartWriteTxn.cpp:390-405 ensureBlobPresent still throws CORRUPTED_DATA on a body below the envelope length and on a logical-size mismatch, with no repair; no origin finding in RUN_HISTORY.md. Changes: none. Pointers stale: CasPartWriteTxn.cpp:408-414 now :390-405. Owner question: When a writer finds a truncated body at its blob key: refuse and report (today), or re-publish over it (changes the blob publication protocol; decision-1 forbids optimising HEAD-before-PUT away, so this needs an explicit exception)?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the failure matches an unarmed seed INSERT and the next harness commit documents zero-length HEAD forwarding and a separate PUT issue.
+Size: M (unchanged). Estimate: 2.5–4.25 d.
+Assessment: size M, estimate 2.5–4.25 d (bucket 1w), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Record the historical proxy evidence and track true short-body detection and staged-copy validation as explicit, testable cases.
+Finding: July failed before arming. The harness fixed false zero HEAD lengths and PUT framing. Current native copy ignores expected size.
+Remaining work: For AC #1, record the proxy defects in `RUN_HISTORY.md`. A targeted historical qualification, if still needed, should compare proxied HEAD versus direct HEAD, GET length/digest and token for one fixed key, keeping the prefix and evidence before cleanup. Isolate normal forwarding and each harness regression before exercising the armed modes.
+Links: CAS-124 covers reachable-body detection and CAS-33 covers edgeless retention. Neither blocks refusal coverage. Harness framing and refusal regression are separate stabilization candidates once reproduced.
+Owner questions: 1. Record refuse-and-report as the supported response (recommended), or open a separate protocol design for repairs? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-308
 ---
 <!-- COMMENTS:END -->

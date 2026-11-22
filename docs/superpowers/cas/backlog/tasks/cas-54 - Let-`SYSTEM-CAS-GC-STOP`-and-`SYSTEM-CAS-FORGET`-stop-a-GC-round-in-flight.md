@@ -4,17 +4,23 @@ title: Let `SYSTEM CAS GC STOP` and `SYSTEM CAS FORGET` stop a GC round in fligh
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'area:mounts'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGcScheduler.cpp:139-153 stop() sets state, notifies, then joins the thread; grep for stop_token/cancel in CasGcScheduler.{cpp,h}: no round-scoped stop token. Changes: none. Pointers stale: CasGcScheduler.cpp:101-119 moved to :139-153; depends in effect on the stage C1 deadline (CAS-29.10) for natural cut points.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–4.5 days.
+Assessment: size M, estimate 3–4.5 days (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: schedule: Add cooperative cancellation of scheduled rounds and define which waits the latency criterion covers.
+Finding: STOP can start a queued tick after signaling. FSCK and manual GC locks can delay the signal itself.
+Remaining work: Give each scheduled activation a fresh stop signal shared by the round and its workers. Close scheduled admission and check the signal after acquiring `gc_round_mutex`, before emitting Start. Check at exact request, retry-wait and streamed-read admission, and before enqueuing bounded fan-out. Join already-admitted work and preserve conditional-write settlement, authority/frontier checks and the original error on real I/O or decode failure.
+Links: CAS-29.10 can supply optional-work cut points but is no prerequisite for request admission. Coordinate FSCK lifecycle waits with CAS-55, policy with CAS-1.2, and the remount join window with CAS-381. Preserve the CAS-46 cleanup-debt distinction.
+Owner questions: 1. Should the bound apply to scheduled-GC quiescence, with existing waits for manual RUN, REBUILD and FSCK retained (recommended), or to whole-verb latency with those waits redesigned?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-54
 ---
 <!-- COMMENTS:END -->

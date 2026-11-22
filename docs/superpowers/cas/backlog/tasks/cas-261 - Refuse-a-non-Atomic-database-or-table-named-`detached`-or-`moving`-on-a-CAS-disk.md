@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: known-ambiguity test still pinned (src/Disks/tests/gtest_ca_wiring.cpp:253) and findPartDirComponent still scans for the reserved component (Parts/PartPathParser.cpp:186); no refusal of a detached/moving-named table found in ContentAddressed/. Changes: none. Pointers stale: PartPathParser.cpp:205-221 now ~:186+; gtest_ca_wiring.cpp:247 now :253.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2 days + gates.
+Assessment: size S -> M, estimate 1.5–2 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Reject the ambiguous path when MergeTree binds the table to CAS and cover explicit DDL that can create the same combination.
+Finding: Reserved Ordinary names misroute refs. One admission helper should cover attach, rename and explicit policy changes.
+Remaining work: Add a small MergeTree admission helper using the actual name-based table path and resolved disks. Compare the database and table components exactly with the reserved names and throw `BAD_ARGUMENTS` identifying the offending component, table and CAS disk.
+Links: CAS-242 overlaps the reserved constants but can land independently. CAS-112 shares the early-refusal principle and needs a different admission point. No strict dependency or unblocker.
+Owner questions: 1. Should this ticket also prevent a live config reload from adding CAS to an existing ambiguous table's policy, or should that receive separate work at policy installation? Recommend a separate ticket. 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-261
 ---
 <!-- COMMENTS:END -->

@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'needs:spec'
   - 'origin:2031-triage'
@@ -22,6 +21,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -86,5 +92,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGcScheduler.cpp:319 pending_reclaim.fetch_add and :548 h.pending_reclaim = pending_reclaim.load: still a process-local atomic counter. Changes: impact:operability. Pointers stale: CasGcScheduler.cpp:248 is now :319.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: both consumers still read the same process-local delta counter.
+Size: M (unchanged). Estimate: 3–4 days.
+Assessment: size M, estimate 3–4 days (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Fix the shared gauge before wiring the Grafana absolute-backlog panel, and make its seal and availability semantics explicit.
+Finding: Both surfaces integrate local deltas. The adopted seal already counts all outstanding rows per shard.
+Remaining work: Update AC1 and C5 to use the sum of `condemned_total` for the entire outstanding pipeline. Replace the delta with an optional observation scoped to one pool/disk, carrying the adopted generation/attempt and checked count. Seed it during mount/scheduler startup before the first round, reading exact `gc/state` and the seal it names. Reuse the incoming state on GC ticks and read the exact seal only for an unseen adoption, including on followers.
+Links: Implements CAS-29 C5's gauge item and CAS-1's child requirement, and unblocks the backlog panel in CAS-289.3. Coordinate scope and docs with CAS-1.2 and schema work in CAS-291. No dependency blocks implementation.
+Owner questions: 1. Confirm that `pending_reclaim` should count the whole sealed pipeline including standing intent cleanup, or should it count bodies still awaiting deletion only (which needs a separate source)? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-1.3
 ---
 <!-- COMMENTS:END -->

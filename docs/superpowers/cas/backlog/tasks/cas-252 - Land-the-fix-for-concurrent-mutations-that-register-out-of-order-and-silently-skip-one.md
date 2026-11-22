@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:upstream'
-  - 'complexity:small'
   - 'risk:medium'
   - 'touches:upstream-code'
   - 'confidence:solid'
@@ -20,6 +19,13 @@ labels:
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-5
 dependencies: []
 references:
@@ -86,5 +92,19 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: EARLIER_MUTATION_NOT_REGISTERED and mt_pause_before_mutation_registration are absent from src/ of the 26.8 worktree; fix commits were reverted (c8d14a95d3a, a04846cfdeb); StorageMergeTree::prepareMutationEntry still at StorageMergeTree.cpp:997. Changes: impact:wrong-result; upstream reference added. Pointers stale: StorageMergeTree.cpp:889, :927, :1775 moved (prepareMutationEntry now :997); 05027_mutations_register_out_of_order.sh does not exist in this tree and the 05027 prefix is taken by other tests.. Upstream: open-pr (https://github.com/ClickHouse/ClickHouse/pull/122934).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: The fix is already on intent HEAD. The remaining work is release delivery.
+Size: S -> M (label updated). Estimate: 6–10 h + CI.
+Assessment: size S -> M, estimate 6–10 h (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: do now: Deliver the upstream fix separately to the maintained release refs that still lack it and verify the lightweight-delete regression.
+Finding: Upstream #124167 is on intent HEAD only. Both local release refs still lack the mutation-order fix.
+Remaining work: Use #124167 and its existing test as the release baseline. On 26.6, adapt the final candidate-version guard and use the existing committing-holder lifetime, adding a pause hook after preparation if the test needs it. Do not import unrelated transaction, update or merge-version changes. On 26.8, deliver the existing adaptation separately if the intent series has yet to land it.
+Links: CAS-333 is the owner-confirmed duplicate. CAS-450 tracks the 26.8 CI lane. #124167 supersedes the original implementation as the delivery source. Candidate for a separate stabilization PR on each needed release line.
+Owner questions: 1. Should the 26.8 fix ship through the already prepared intent series or through its own release PR before that series?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-252
 ---
 <!-- COMMENTS:END -->

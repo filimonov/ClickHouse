@@ -4,7 +4,7 @@ title: Port the CAS S3 keep-alive recommendation to altinity/antalya-26.6
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:backend'
   - 'area:docs'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-0
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: git grep on altinity/antalya-26.6: docs/en/antalya/cas/configuration.md mentions http_keep_alive_max_requests 5 times, and 19 files under tests/integration/test_cas_*/configs/tests/config set it; 05e7fc2bdee itself is not an ancestor, so it arrived by another route. Changes: none. Links: CAS-74 decides whether the recommendation becomes a code default. Would settle it: that every S3-backed CAS disk definition (including the stateless-lane CAS storage policy) on altinity/antalya-26.6 sets both http_keep_alive_timeout and http_keep_alive_max_requests (AC2); the grep ….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the historical port shipped, but seven current 26.6 test disk definitions omit both settings.
+Size: S (unchanged). Estimate: 2–4 h.
+Assessment: size S, estimate 2–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Record the shipped port and retitle the remainder to cover CAS S3 test configs added without the recommended pair.
+Finding: The port and stateless lane shipped. Seven 26.6 CAS S3 XML disk blocks still omit both settings.
+Remaining work: Add the pair on the seven CAS S3 disk blocks in six 26.6 XML files and the corresponding blocks on 26.8, including its extra database-backup fixture. Recheck effective includes, then run the edited integration modules and existing `test_cas_s3` acceptance case in the applicable release/ASan lanes. No new behavioral test or operator doc is needed.
+Links: CAS-74 follows issue #2243 with an effective-config and non-loopback A/B study. CAS-297 tracks operator defaults. No blocking dependency. Config-only stabilization commit candidate, with a separately applicable 26.6 backport.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-283
 ---
 <!-- COMMENTS:END -->

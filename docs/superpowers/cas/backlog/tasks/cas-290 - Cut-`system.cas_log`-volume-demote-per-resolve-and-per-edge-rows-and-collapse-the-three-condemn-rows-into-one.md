@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'complexity:medium'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -83,5 +89,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1: RefResolve still emitted at Parts/PartFolderAccess.cpp:230 and Pool/CasRefLedger.cpp:414, RootAdd/RootRemove at Gc/CasGc.cpp:1711, GcRetireObserve at :2263; no opt-in level or counter substitute found at those sites. Changes: impact:cost; impact:operability. Pointers stale: CasRefLedger.cpp:339, PartFolderAccess.cpp:225, CasGc.cpp:1333/:1855/:1871 moved to :414, :230, :1711, :2263. Would settle it: Not checked whether the blob-intent rework changed the three condemn rows (indegree_zero, gc_retire_observe, blob_retire) that the task wants collapsed..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2.5–3.25 d + soak.
+Assessment: size M, estimate 2.5–3.25 d (bucket 1w), complexity medium, risk low, certainty high.
+Recommendation: schedule: Reduce default audit traffic after rebaselining the workload and agreeing which evidence the default log must preserve.
+Finding: All three condemn rows survive the intent switch. The historical mix predicts about 43% direct savings, below the 50% gate.
+Remaining work: Prefer one opt-in verbose audit switch, wired at pool configuration, with an event-type check before building the hot rows. Gate both resolve paths and only the event builder in the edge loop. Preserve resolve lock discipline, error/anomaly events, the dedicated short-body audit, and the distinct supersede, intent and delete rows.
+Links: No blocking dependency. CAS-51 owns absent-log sink cost, CAS-229 owns no-CAS-disk cost, CAS-7 tests manifest-delete parity, CAS-8 owns emitter attribution. Coordinate Drilldown text with CAS-289.1.
+Owner questions: 1. If the scoped cut misses 50% on the current build, keep the scope and use the measured reduction, or extend to another high-volume family after reviewing consumers?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-290
 ---
 <!-- COMMENTS:END -->

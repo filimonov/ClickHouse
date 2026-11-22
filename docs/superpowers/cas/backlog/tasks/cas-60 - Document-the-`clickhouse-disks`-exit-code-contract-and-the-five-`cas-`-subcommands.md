@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:docs'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies:
   - CAS-59
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 docs/concepts/features/tools-and-utilities/clickhouse-disks.mdx has 0 matches for 'cas-' or 'exit code'. Changes: none. Pointers stale: docs/en/operations/utilities/clickhouse-disks.md does not exist on this branch; the page is docs/concepts/features/tools-and-utilities/clickhouse-disks.mdx.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–2.5 h.
+Assessment: size XS -> S, estimate 1.5–2.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Update the utility reference for the shipped batch contract and all six intent HEAD commands, with migration's preflight called out.
+Finding: Utility MDX omits the shipped CAS latch and six verbs. The migration-only batch check runs before the latch.
+Remaining work: Add anchored status and CAS command sections to the current English utility reference. Describe the latch and continuation, ordinary and unknown-command diagnostics, and the status scope after startup. List the six supported verbs for the CAS build. Link the first four to the CAS debugging guide and the final two to the decommission and generation-4 migration anchors.
+Links: CAS-59 is the listed dependency, but its 26.6 residual does not block documentation of the current 26.8 behavior. CAS-61 owns any upstream behavior change. CAS-57 and CAS-58 overlap the inspection entry only.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-60
 ---
 <!-- COMMENTS:END -->

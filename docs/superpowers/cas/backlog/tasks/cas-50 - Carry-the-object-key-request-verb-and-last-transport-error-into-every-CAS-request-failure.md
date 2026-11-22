@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - 'impact:operability'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -83,5 +89,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Backend/CasRequests.cpp:557 give-up message now names verb, subject and attempt count, but GaveUp (Backend/CasWriteResult.h) still has no error text field and grep for last_error/last_exception in CasRequests.cpp finds nothing: the last transport error is still lost (AC#1, AC#3 open). Changes: impact:operability; description: Update paragraph appended. Pointers stale: CasRequests.cpp:753-793, :945-1005, :499; CasWriteResult.h:60-70; CasRequests.h:490-491 line numbers. Would settle it: Not checked: AC#2 (single-attempt control-object failure naming key and operation at CasRequests.h:490-491), AC#5 (CasRefCkpt.cpp message for GaveUp), and whether a rate-limited per-attempt log exist….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 d.
+Assessment: size S -> M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: stabilization PR: Preserve attempt diagnostics in CAS request failures while keeping all existing classifications and decisions.
+Finding: Checkpoint contention wording is gone; request failures still lose the exact key, attempt count or provider cause.
+Remaining work: Carry optional classified attempt context through the read-loop stop, failed observation and write result. Render the actual request verb, object key or batch subject, original provider error, policy/lease stop and exact count. Retain enough context to distinguish the failing PUT from a later failing settlement read. A zero-attempt admission should have no invented cause.
+Links: CAS-341 overlaps cause capture but explicitly requests changes to error propagation; keep that policy change separate and share regressions. CAS-248 shares final accounting and CAS-446 shares `GaveUp` rendering. No hard predecessor.
+Owner questions: 1. Should this task cover `CasOperation` control requests first, or also qualify lazy stream I/O, sentinel probes and the separate fresh-blob publication loop in the same delivery?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-50
 ---
 <!-- COMMENTS:END -->

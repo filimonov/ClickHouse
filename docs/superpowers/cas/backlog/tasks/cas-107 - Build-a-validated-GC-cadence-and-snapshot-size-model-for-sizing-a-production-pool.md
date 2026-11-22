@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-03'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'area:docs'
-  - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
   - 'origin:soak'
@@ -20,6 +18,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-0
 dependencies: []
 references:
@@ -77,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Task notes 2026-11-11/12 record the model T = rho*I/(1-rho), checked on otel.demo and the stand (report docs/superpowers/reports/2026-11-11-cas-defaults-review.md on branch cas-297-defaults-review); grep rho|sizing|busy share in cas-pr1 docs/en/antalya/cas: no sizing guidance (only a quick-start pointer). Changes: description: Update paragraph appended. Would settle it: whether the model covers snapshot bytes and S3 requests per day (AC #1 asks for all three); a second check against a soak run (AC #2).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: M -> L (label updated). Estimate: 5–7 working days.
+Assessment: size M -> L, estimate 5–7 working days (bucket 2w), complexity high, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Retain the historical cadence fit as a baseline and require a versioned, held-out validation of current intent GC before publishing sizing guidance.
+Finding: Historical cadence fit misses held-out RustFS by about 25%; intent sizing needs shard byte and physical request measurements.
+Remaining work: Fit a piecewise model by release/protocol and provider. Start with scheduled stable folds as `T = t_base + c·λ(I+T)`, with separate measured terms for scanned pages and lives, manifest edges, bytes read/serialized, and intent/delete work. Use `86400/(I+T)` only for that steady mode.
+Links: Inputs to CAS-297 and CAS-89, overlaps the measurements in CAS-88. Refresh coefficients after CAS-29.1, CAS-29.10 and CAS-501. CAS-85/CAS-321.2 can supply time series but are optional.
+Owner questions: 1. Is the operator target intent 26.8 with 26.6 as historical context, or support both with independent coefficients? 2. Which deployment envelope and forecast errors are acceptable for p95 round duration, snapshot bytes and daily requests?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-107
 ---
 <!-- COMMENTS:END -->

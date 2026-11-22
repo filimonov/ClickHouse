@@ -4,12 +4,10 @@ title: Count S3 throttling (429 / 503 `SlowDown`) on CAS control writes by key c
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
   - 'origin:canary'
@@ -18,6 +16,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/Common/ProfileEvents.cpp: grep for throttl / SlowDown among CAS events finds only CASRequestReissue (:1004), no per-key-class throttling counter. Changes: impact:operability.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3 days + CI.
+Assessment: size S -> M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Count answered control-write attempts by key family and validate the split against an independent stand trace.
+Finding: Generic HTTP counters see 429 and all 503s. CAS loses the status and groups the key families too broadly.
+Remaining work: Start with checkpoint, ref log, manifest, catalog, GC authority and mount-lease families plus an explicitly documented other control-write bucket. Classify the logical CAS key against `CasLayout` with its pool prefix, and carry the optional selected event through write settings and the relevant wrapped S3 requests into the HTTP request. Increment once at the existing 429/503 metric site for marked control-write requests.
+Links: CAS-2 constrains new events to a named operator action. The telemetry supports CAS-29.1 and CAS-71.4/CAS-321.3 measurement but need not wait for them.
+Owner questions: 1. Should all HTTP 503 responses count to match generic S3 accounting, or should 503 require the modeled `SlowDown` code? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-169
 ---
 <!-- COMMENTS:END -->

@@ -6,13 +6,21 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-05 13:00'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'origin:ci'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -69,5 +77,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text: AC#1 (PR 2730 merged into antalya-26.8) ticked, AC#2/#3 open; status In Progress, last update 2026-11-06 (15 days, under the 30-day staleness line). Changes: none. Would settle it: whether a backport PR to antalya-26.6 exists or merged: that branch is not in the checked worktree.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the 26.6 backport and unit evidence are present, and only the targeted TSan integration proof is open.
+Size: unset -> S (label updated). Estimate: 3–5 h + TSan.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Keep the landed backport recorded and narrow the open item to TSan verification of the two original node2 relinks.
+Finding: #2806 landed on 26.6 with green unit evidence. Its CI skipped TSan, so the two relink cases still need proof.
+Remaining work: Run those two selectors under TSan on 26.6, followed by the full relink suite if the targeted cases pass. Archive node2 logs and match the table, part and disk for each zero-byte completion, preserving the projection, attach and row checks. Repeat the original paths with GC active.
+Links: CAS-36 overlaps the shipped floor and second-cut behavior. CAS-358's proposed order differs and is independent of this verification. CAS-436 is the opposite release port. No new stabilization commit is needed for the delivered fix.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-435
 ---
 <!-- COMMENTS:END -->

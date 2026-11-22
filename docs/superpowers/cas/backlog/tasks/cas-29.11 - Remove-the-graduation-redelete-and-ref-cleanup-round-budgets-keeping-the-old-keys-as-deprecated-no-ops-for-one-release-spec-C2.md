@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:small'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-1
 dependencies:
   - CAS-29.10
@@ -104,5 +110,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: 632f1b04a7d (five budgets default to 0, configuration.md migration note) is an ancestor of the branch; task note 2026-11-12 supersedes AC #1 (keys stay). Changes: description: Update paragraph appended.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Close out the defaults and migration work and retain a test-only regression for the accounting contract under audit truncation.
+Finding: Archived successful rounds exceed 5000 and balance. The remaining regression is accounting under audit truncation.
+Remaining work: Add a case beside `CASGCRedeleteConcurrency.OutcomeBudgetCapsAuditRowsButNotDeletes`. Reuse the real-round fixture and backend seams. Drive more than 5000 pending exact-token answers in one successful fresh round with the redelete cap at zero, inject one `Gone` and one `Mismatch` after HEAD, and set a low audit-entry cap. Check the three counters, their sum, phase metrics, recorded/dropped audit counts, and survival of the replacement.
+Links: CAS-29 parent. CAS-29.10 owns bounded round time and is no prerequisite for the regression. CAS-136 is the separate fold-event stamping refinement of CAS-101. The test can be a single stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.11
 ---
 <!-- COMMENTS:END -->

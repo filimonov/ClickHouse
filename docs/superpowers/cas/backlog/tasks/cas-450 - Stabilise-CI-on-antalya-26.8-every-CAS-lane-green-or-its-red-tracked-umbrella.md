@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 10:15'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ci'
   - 'area:testing'
@@ -18,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-432
   - CAS-223
@@ -180,5 +187,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: umbrella still open per notes of 2026-11-17: five MSan/TSan cas s3 shards end at the job time limit (CAS-223), ASan cas s3 green once (CAS-432 needs a second run); task text only for the rest. Changes: impact:operability; type unset -> task: umbrella with no type set; it tracks a CI-green goal, not a single change; depends on CAS-468, CAS-469, CAS-470, CAS-471. Size: XL. Links: notes of 2026-11-12 say CAS-468..471 are not yet in the dependency list; 2026-11-17 note says PR 2831 closed CAS-434, 443, 354, 466, 480, 481, so the list needs a prune of Done items. Would settle it: a current CI run on antalya-26.8 showing which umbrella children are still red (last reading 2026-11-17, run 44084349150).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: CHANGED: November 21 evidence shows the new sanitizer matrix finishes and identifies the remaining session-warning failure.
+Size: XL (unchanged). Estimate: 2–3 d coordination + fixes.
+Assessment: size XL, estimate 2–3 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: do now: Refresh the umbrella from the November 21 PR 2917 results, retire delivered lines, and use the resulting matrix for the release-branch qualification.
+Finding: New TSan/MSan matrix finishes on PR 2917; one MSan shard remains red on the Disk session warning. Full sign-off is open.
+Remaining work: Start from the archived November 21 red list and record the run/head, full test counts, skips, BROKEN and FAIL signatures, timeout stage and artifacts for every required job. Land or account for the sharding change, qualify three complete runs with both architectures and sanitizers selected, and verify the exact `03572` and four port test results.
+Links: Time-budget owners CAS-432/223 and warning owner CAS-127 come first for the sanitizer matrix.
+Owner questions: 1. For the release sign-off, does a reproducible non-CAS red with public tracking satisfy the original umbrella criterion, or is every in-scope job required to pass as requested in the November 20 triage?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-450
 ---
 <!-- COMMENTS:END -->

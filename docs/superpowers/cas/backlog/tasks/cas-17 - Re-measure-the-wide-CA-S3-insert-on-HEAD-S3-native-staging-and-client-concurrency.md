@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-24'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -17,6 +16,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no wide-insert CA vs plain S3 baseline report found under docs/superpowers/cas or reports (name search empty); the task says the stage-1 reports were deleted. Changes: none. Would settle it: a content grep of reports for a 10M-row 30-column 500-part insert measurement on current HEAD.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Use the existing S41 full workload to measure both staging modes against plain S3 and identify which limit, if any, constrains concurrent writes.
+Finding: S41 has full scale but no remote-staging arm. HEAD uses 64 upload workers, and the Disk connection group needs measurement.
+Remaining work: Add an opt-in S41 remote-staging variant with an independent prefix, same endpoint and workload. Keep compression, partitions, merge/GC quiet window, reset policy and binary fixed. Balance the order of fresh-reset repetitions and publish individual timings, median and spread. Check row/part counts and bytes per arm.
+Links: Shares S41, artifacts and measurement controls with CAS-18. CAS-487 explains changed ref-append costs; CAS-79 and CAS-104 can reuse saturation and scratch measurements. No prerequisite code change.
+Owner questions: 1. Which endpoint is the release decision for: isolated RustFS for reproducibility only, or RustFS plus a representative remote S3 endpoint?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-17
 ---
 <!-- COMMENTS:END -->

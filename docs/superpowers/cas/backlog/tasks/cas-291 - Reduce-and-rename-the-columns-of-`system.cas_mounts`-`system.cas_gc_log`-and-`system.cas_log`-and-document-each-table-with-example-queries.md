@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
   - 'area:docs'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:decision'
   - 'impact:ux'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -77,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 StorageSystemContentAddressedMounts.cpp:46-50 still has renewal_sequence, min_active_build_sequence, gc_fenced; the file's column declarations are now more than the 20 the task counts (grep counts 26 make_shared type expressions). Changes: impact:ux; impact:operability. Pointers stale: column counts (20 / 29 / 19) are out of date: cas_mounts has grown. Owner question: Which columns of system.cas_mounts, cas_gc_log and cas_log are kept, renamed or dropped (proposal for owner approval)?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–5 d.
+Assessment: size M, estimate 3–5 d (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: needs owner decision: Approve a per-column proposal and a release compatibility policy before changing the SQL schemas.
+Finding: Physical counts are 24/31/19. GC aliases already exist, and audit at_version records a ref sequence.
+Remaining work: Write the keep/rename/drop matrix against today's SQL schema, including aliases and downstream uses. Start by protecting disk/mount identity, runtime versus slot state, retirement status, GC attempt/outcome/phase, audit correlation and configured partition/time keys. Prefer an explicit SQL name such as `ref_sequence` for `at_version` once its consumers and sentinel are checked.
+Links: CAS-1 and CAS-1.3 define health semantics, CAS-1.1 already fixes the missing-age distinction, CAS-159 overlaps listing diagnostics, and CAS-388.3 owns the retired-slot meaning.
+Owner questions: 1. After reviewing the per-column matrix, should approved renames retain legacy query aliases for one release or be a clean cut? 2. Ship on generation-4 26.8 only, or preserve a common SQL surface with 26.6 as well?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-291
 ---
 <!-- COMMENTS:END -->

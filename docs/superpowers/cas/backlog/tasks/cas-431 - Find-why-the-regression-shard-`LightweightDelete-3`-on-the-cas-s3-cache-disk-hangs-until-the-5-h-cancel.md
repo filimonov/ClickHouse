@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-04 23:11'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ci'
   - 'origin:ci'
@@ -18,6 +18,13 @@ labels:
   - 'groom-20261121:certainty-medium'
   - 'risk:low'
   - 'confidence:plausible'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 dependencies: []
 priority: high
 type: bug
@@ -72,5 +79,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21 (addendum): added risk:low, confidence:plausible.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 2–4 d diagnosis.
+Assessment: size M, estimate 2–4 d (bucket 1w), complexity medium, risk low, certainty high.
+Recommendation: do now: Capture per-scenario progress and server state before the job timeout, then use that evidence to diagnose both CAS lanes.
+Finding: Both lanes can time out. TestFlows already logs, but the shared reusable job skips upload on cancellation.
+Remaining work: Pin the server binary and regression SHA, record the selected scenario paths, and compare progress by scenario/engine on cache and plain CAS. Give the suite an earlier internal deadline with time left for bounded diagnostics and upload before the 300-minute hard stop. Collect periodically or on a no-progress threshold while nodes are alive.
+Links: No blocking task. CAS-340 shares the two lanes, but its measured slow DELETE is a completed assertion failure and has no demonstrated causal link to this cancellation. CAS-444 records that separate red.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-431
 ---
 <!-- COMMENTS:END -->

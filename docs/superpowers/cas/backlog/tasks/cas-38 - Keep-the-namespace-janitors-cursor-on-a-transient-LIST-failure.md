@@ -4,7 +4,7 @@ title: Keep the namespace janitor's cursor on a transient LIST failure
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'complexity:small'
@@ -15,6 +15,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasNamespaceJanitor.cpp:77-82: on any LIST exception the first page of a pass still writes GcMaintenanceState{} (cursor reset), transient or not; later pages keep the cursor (test ListFailureAfterTheFirstPageKeepsTheCursor in gtest_cas_namespace_janitor_batches.cpp). Changes: description: Update paragraph appended. Pointers stale: CasNamespaceJanitor.cpp:38-46 moved to :77-82.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Preserve the cursor on LIST errors and restrict reset to a demonstrably invalid persisted cursor.
+Finding: First-page LIST failures can rewind both lines. The cursor is an exclusive last key, and the rejection fixture uses a generic throw.
+Remaining work: In `CasNamespaceJanitor.cpp` and its header, drop the catch-all reset and the first-page parameter from the GC caller. Prefer a local validity check for a nonempty cursor outside the namespace listing prefix. Keep the existing decode-corruption recovery and use an exact observed-token reset for positively invalid cursor content, with the established bounded attempt, surfaced settlement failures and no deletes or retry-from-head in the same pass.
+Links: #2483 and CAS-29.9/CAS-29.9.1 own multi-page pacing and batching. Independent of those follow-ups and suitable for one stabilization commit if reset stays local.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-38
 ---
 <!-- COMMENTS:END -->

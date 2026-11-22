@@ -4,7 +4,7 @@ title: Prove `cas_log` manifest-delete rows match `cas_gc_log.manifests_deleted`
 status: To Do
 assignee: []
 created_date: '2026-08-31'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 tests/integration/test_cas_gc_bulk_delete/test.py sums manifest_deletes phase rows of cas_gc_log (:46-115) but no integration test compares them with system.cas_log manifest_delete rows; gtests (gtest_cas_gc_manifest_bulk_delete.cpp) are unit level. Changes: impact:operability. Pointers stale: CasGc.cpp:1136-1150 not rechecked. Would settle it: Did not read gtest_cas_gc_manifest_bulk_delete.cpp to see whether it asserts event count equals deletions at unit level; AC#1 asks for an integration test through the real system log queue..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4–6 h + CI.
+Assessment: size S, estimate 4–6 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Add a per-round owner-removal audit assertion to the existing bulk-delete integration fixture and correct the historical premise.
+Finding: S10 raw logs match 517 to 517 across 23 rounds. Add parity coverage for owner-removal rows, excluding orphan sweep.
+Remaining work: Use the single disk and RustFS fixture, stop merges while preparing the inserts, complete earlier background work and stop scheduled GC before dropping the table. Drive bounded synchronous rounds on the named disk and require a successful round with a multi-chunk owner-removal cohort, with wire assertions from the existing test.
+Links: CAS-98 names this task as a dependency. Its residual investigation can use GC phase rows and fsck while parity coverage is pending. CAS-46 overlaps the manifest-delete tail but owns durable retry. CAS-8 shares the dispatcher.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-7
 ---
 <!-- COMMENTS:END -->

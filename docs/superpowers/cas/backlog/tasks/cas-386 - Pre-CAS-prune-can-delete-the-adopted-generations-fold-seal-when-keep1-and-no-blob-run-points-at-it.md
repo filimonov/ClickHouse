@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 19:14'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gc'
   - 'risk:high'
@@ -17,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 ordinal: 481000
@@ -56,5 +63,24 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Gc/CasGc.cpp:1330-1345 referenced_generations holds only key_generation of fold_seal.blob_target_runs and parent_seal_runs; prune_floor = generation - keep (pruneSupersededGenerations) so keep=1 reaches the previously adopted G; state.snap_generation is never inserted explicitly. Changes: impact:availability. Pointers stale: CasGc.cpp:3766, :971-979, :1791 (now ~:1345, :1330-1340). Would settle it: whether the prune loop body skips the adopted generation by another test (loop body past the 'LIVE adopted seal still ...' comment not read).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 7–11 h.
+Assessment: size M, estimate 7–11 h (bucket 2-3d), complexity medium, risk high, certainty high.
+Recommendation: stabilization PR: Cap pre-commit pruning strictly below the parent generation and add a lost-commit all-carry regression.
+Finding: At keep=1, pre-commit prune can delete the all-carry parent seal. Rebuild also refuses it. Cap below the parent without skipping it.
+Remaining work: For AC2, pass the parent generation explicitly into the prune, preferably from `folded.fold_seal.parent_generation`, and cap the inclusive floor at parent minus one with a generation-zero guard. Keep the existing proposed-generation retention bound, keep-zero behavior, run pins and monotone budgeted progress. This leaves the adopted prefix eligible for ordinary pruning in a later round after adoption has moved.
+Links: CAS-40 overlaps on pre-CAS retention, but its independent two-leader invariant for referenced runs still needs verification. CAS-372 intersects stale-reader diagnosis and below-cursor leftovers. CAS-358 supplied the model sketch and is independent.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-386
+---
+
+author: stabilization-20261122
+created: 2026-11-22 01:01
+---
+Spec attempt 2026-11-22 (two revisions, two reviews; material in tmp/intents/stab/s06-cas386-prune-adopted-seal/). Confirmed at aee3f57053a: with gc_snapshot_generations_to_keep = 1 the pre-commit prune can delete the adopted seal's generation before the round's own gc/state commit; a round that then does not commit (lost or refused commit, kill, backend error) leaves gc/state naming a seal that is gone; first failure is the pre-fold drain (CORRUPTED_DATA 'adopted parent seal ... is missing'); rebuild refuses; there is no repair. keep 2 and 3 cannot reach it. On an idle keep-1 pool the window opens on almost every round. Two fixes were specified and both rejected in review for the same reason: each protects the seal but breaks reclamation under a small prune budget. (1) Capping the prune floor at parent_generation - 1: the hand-off skips a run-pinned parent; with a 1-object prune budget and one shard rewritten per round the backlog grows without bound. (2) Breaking the prune loop at an unpinned parent generation: one abandoned idle fold followed by sustained single-shard rewrites misses the one-shot hand-off of the next generation and the backlog again grows without bound. Conclusion: the fix needs a design of the prune / hand-off interplay (the cursor, the one-shot hand-off and the budgets together), not a local guard. Cheapest alternative, an owner decision: stop accepting keep = 1 (clamp to 2), since 2 and 3 are provably safe.
 ---
 <!-- COMMENTS:END -->

@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-18 17:13'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - local-backend
   - 'area:backend'
-  - 'complexity:small'
   - 'risk:medium'
   - 'confidence:plausible'
   - 'impact:wrong-result'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: bug
@@ -46,5 +52,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Backend/CasObjectStorageBackend.cpp:495-499 emuWrite still calls object_storage->writeObject(..., WriteMode::Rewrite) and writes in place; a temporary file plus rename exists only for blobs (emuPublishBlobAtomically, ~line 909). Changes: area set to backend; size unset -> small (S): temp file plus rename, and hide temporary names from listUnder; risk set to medium; confidence set to plausible; impact:wrong-result; type unset -> bug: a reader can see a truncated object. Size: S. Pointers stale: line numbers match (:495).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Give emulated local CAS writes atomic visibility and prove exact-token behavior before putting the fix into a stabilization PR.
+Finding: Emulated metadata writes truncate in place. Full catalog GET locks one backend only, and expiry rejects real local ETags.
+Remaining work: Factor a CAS-local staged-file publish seam for `emuWrite` and `emuPublishBlobAtomically`. Use exclusive temporary creation, the existing read-only and path checks, cancel/cleanup on any pre-rename failure, and same-filesystem publication. Reserve an unambiguous temporary name or subtree and keep it out of the logical list before token conversion, limit and cursor, including after an interrupted process.
+Links: No hard dependency. CAS-498 shares the local transport but still needs independent administrative exclusion. Keep deleted-token reclamation a separate change.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-499
 ---
 <!-- COMMENTS:END -->

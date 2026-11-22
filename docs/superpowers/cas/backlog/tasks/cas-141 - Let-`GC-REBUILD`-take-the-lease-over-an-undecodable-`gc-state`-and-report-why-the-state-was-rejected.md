@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'area:tooling'
-  - 'complexity:small'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 milestone: m-8
 dependencies: []
 references:
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGc.cpp rebuildBaseline (:4757) still decodes gc/state inside `catch (...) // NOLINT(bugprone-empty-catch)` (~:4796-4801); acquireOrRenewLease (:5434) decodes the same bytes at ~:5467 with CORRUPTED_DATA throws and no undecodable-state replacement path. Changes: none. Links: same entry path as CAS-44, CAS-142. Pointers stale: CasGc.cpp:4073-4080/:4206/:4761 moved (rebuildBaseline now :4757, acquireOrRenewLease :5434).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 3.5–5.5 days after decision.
+Assessment: size S -> M, estimate 3.5–5.5 days (bucket 2w), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Fix the dropped diagnostics independently and decide what recovery evidence is required before permitting replacement of corrupt state.
+Finding: Rebuild drops the decoder reason, then decodes again. A safe claim also needs recoverable holds and prior-request fencing.
+Remaining work: First log the object key and typed decoder error and carry a bounded diagnostic in `RebuildReport`, the SQL row, CLI output and failure message as appropriate. Propagate transport errors, unsupported formats, shard mismatches and unrelated exceptions. For the repair, prefer explicit `FORCE` with an enforced recovery precondition. Bind seal planning and the recovery-only lease claim to the same observed corrupt version.
+Links: CAS-44 owns seal discovery, CAS-144 owns live-writer exclusion, CAS-343 is relevant to outstanding-request bounds, and CAS-142 overlaps refusal diagnostics and attempt identity. CAS-145 depends on recovery for its garbage-state soak variant.
+Owner questions: 1. Should corrupt-state repair require a fenced cold/offline recovery workflow, or must online SQL repair be supported with a provable interlock? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-141
 ---
 <!-- COMMENTS:END -->

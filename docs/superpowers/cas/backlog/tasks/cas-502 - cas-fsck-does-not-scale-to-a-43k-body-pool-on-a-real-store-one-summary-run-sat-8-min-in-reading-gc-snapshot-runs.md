@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - fsck
@@ -19,8 +19,14 @@ labels:
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
-  - 'risk:low'
   - 'confidence:solid'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2w'
 dependencies: []
 priority: high
 type: bug
@@ -54,5 +60,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21 (addendum): added risk:low, confidence:solid.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4.5–7 d + stand.
+Assessment: size M, estimate 4.5–7 d (bucket 2w), complexity medium, risk low -> medium, certainty high.
+Recommendation: do now: Add phase progress and reproduce the summary delay, then parallelize the confirmed serial read paths with a bounded request budget.
+Finding: The 65,536 pages label means rows. The silent serial HEAD and intent pass is a credible source of summary delay.
+Remaining work: First emit phase starts, ends and elapsed-time progress with correct row, object, run and request units. Separate snapshot stream, retired body HEAD, pending intent validation/reread, manifest reads and verified intents. Reproduce both a fixed multi-shard seal over 65,536 rows and tens of thousands of present pending bodies under injected latency.
+Links: Reuse CAS-501's large migrated-pool fixture. Coordinate incomplete verdicts with CAS-9 and live stale-edge validation with `tmp/intents/wave6/WAVE6.md:3`. The progress-label fix can be a small stabilization commit.
+Owner questions: 1. Should a read cap initially be opt-in at one by default, or should the release select a bounded parallel default after GCS qualification?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-502
 ---
 <!-- COMMENTS:END -->

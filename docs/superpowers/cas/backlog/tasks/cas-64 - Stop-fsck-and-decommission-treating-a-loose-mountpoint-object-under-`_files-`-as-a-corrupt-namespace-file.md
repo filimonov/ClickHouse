@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:fsck'
   - 'area:formats'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'needs:decision'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-7
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Formats/CasLayout.h:361-367 mountpointObjectKey checks only a clean relative path, no _files reservation. Changes: none. Pointers stale: CasLayout.h:312-316 is now :361-367.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> obsolete (high), CHANGED: the writer still accepts the path, but namespace files and loose files now live in disjoint trees and decommission selects namespaces from the catalog.
+Size: S -> XS (label updated). Estimate: 15–30 min.
+Assessment: size S -> XS, estimate 15–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: Record the opaque-life layout as the resolution and keep the existing hard findings for malformed keys inside the namespace tree. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Fsck lists cas/ns, while loose files live in roots. Catalog-based decommission just drains the loose file under the victim claim.
+Remaining work: Record the layout-based resolution for AC1. AC2's behavior is established by the call paths, while the exact combined case lacks a fixture. If a closure regression is required, seed `p/roots/victim/_files/x` in `gtest_cas_fsck.cpp` and assert zero `lifeless_keys`, then add the same key to a clean victim drain in `gtest_cas_decommission.cpp` and assert successful retirement and removal.
+Links: No dependencies or unblocks. CAS-357 covers legacy mount-ID prefix ambiguity, a distinct issue in selecting the victim. No production fix for stabilization.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-64
 ---
 <!-- COMMENTS:END -->

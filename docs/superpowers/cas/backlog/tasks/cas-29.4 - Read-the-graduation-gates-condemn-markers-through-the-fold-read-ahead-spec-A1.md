@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:soak'
   - 'origin:canary'
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 milestone: m-1
 dependencies:
   - CAS-29.2
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: grep in cas-pr1 ContentAddressed/: confirm_condemned_marker and CASGCCondemnMarkerUnconfirmedCarry have no hits; the fold now reads decision HEADs via reads.takeHead (CasGc.cpp:2260) and standing rows use blob intents; the per-row meta marker gate this task speeds up is gone. Changes: none. Links: depends on CAS-29.2 and CAS-29.3 (29.3 itself looks obsolete). Would settle it: whether the replacement path still has a serial per-carried-row read on restart.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: M -> XS (label updated). Estimate: 0.5 h.
+Assessment: size M -> XS, estimate 0.5 h (bucket 1h), complexity low, risk medium -> low, certainty high.
+Recommendation: close as obsolete: Retire A1 for the intent line and record the already shipped 26.6 implementation with its outstanding performance measurement. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Intent GC overlaps pending body HEADs. 26.6 already overlaps marker GETs. The 100k-row stand result is unverified.
+Remaining work: Close the intent-line implementation request. If 26.6 performance acceptance still matters, retain only the measurement item. Start identical adopted runs with at least 100k eligible carried nonpending rows and a new leader, set `cas_gc_io_concurrency` to 1, 4 and the operator setting, and hold graduation budget, backend and competing load constant. Compare admitted marker GETs, `fold_reduce` wall time, throttling and outcome counts.
+Links: Child of CAS-29. CAS-29.2 supplied the round I/O pool, CAS-29.3 is superseded, and CAS-30/PR 2463 shipped legacy A1. The parent retains its stand-wide throughput goal. No stabilization code commit.
+Owner questions: 1. Should the parent retain a 26.6-only 100k-row performance check, or close the legacy measurement with A1?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.4
 ---
 <!-- COMMENTS:END -->

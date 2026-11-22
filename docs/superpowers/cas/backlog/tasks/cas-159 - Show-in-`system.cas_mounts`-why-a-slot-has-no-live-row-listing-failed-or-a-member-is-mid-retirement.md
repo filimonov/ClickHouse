@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:mounts'
   - 'area:observability'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: StorageSystemContentAddressedMounts.cpp:186-196 now falls through to a snapshot-only row with lifecycle columns when listMounts throws, but sets no listing-error marker (no listing_error column found); the mid-retirement cause is largely gone per the 2026-10-14 note (retired state). Changes: description: Update paragraph appended. Would settle it: whether the unpushed 9a branch's listing_error column landed; remaining scope is the listing-failure marker (AC1), AC2 likely moot.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h + CI.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add a nullable discovery error to the existing per-disk snapshot row and document the legacy owner-only case separately.
+Finding: Listing errors are still hidden on all three refs. Current retirement keeps a slot, but legacy owner-only records stay invisible.
+Remaining work: Append nullable `listing_error` to the current schema and output columns in `StorageSystemContentAddressedMounts`. Capture the discovery exception at the existing catch, preserve current error logging and local lifecycle and renewal data, and emit a bounded operator-safe diagnostic on the existing synthesized disk row. Successful rows, successful empty discovery, and typed no-store admission should have NULL.
+Links: CAS-388.3 supplied current retirement display. CAS-291 lists this as an input to the schema review. CAS-1.2 shares the view but owns explicit local GC health state, which should not be inferred from discovery failure.
+Owner questions: 1. Is legacy owner-only visibility still required in SQL, or should the compatibility guide and targeted operator diagnostics remain the supported path for that case?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-159
 ---
 <!-- COMMENTS:END -->

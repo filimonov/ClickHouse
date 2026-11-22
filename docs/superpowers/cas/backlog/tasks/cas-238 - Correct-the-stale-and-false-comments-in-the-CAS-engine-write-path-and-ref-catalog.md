@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
   - 'area:ref-ledger'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-4
 dependencies: []
 references:
@@ -82,5 +88,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: still present in cas-pr1: recoverRefTable in Gc/CasOrphanManifestSweep.cpp:35 and Gc/CasGc.cpp:183; CasRequestControl in src/Disks/tests/gtest_ca_wiring.cpp:2299; NOT_IMPLEMENTED claim in utils/ca-soak/configs/storage_conf_s3cache_ch1.xml:7. The 'Task 2 review' text in CasRefCatalog.cpp is no longer found, so that bullet is already done. Changes: none. Pointers stale: gtest_ca_wiring.cpp:2160 now :2299; CasGc.cpp:84 now :183; CasRefCatalog.cpp:655 bullet already fixed.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h + gates.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Correct the live comments in one comment-only commit and track the legacy protocol comments on the release refs that still contain them.
+Finding: Request and GC comments still misstate proof. Marker and checkpoint fixes apply only to refs retaining those protocols.
+Remaining work: On intent HEAD, rewrite the request header and inner-write reset comment, describe delivered pages at both GC hooks, and update the wiring test comments to describe immediate deterministic failure and compensation. Reword the XML in its master harness tree to describe the supported cache layering, preserving the config. Leave the removed sites alone on 26.8 intent.
+Links: CAS-130 can absorb overlapping provenance cleanup in the wiring test. CAS-236 also removes a dead `CasRequestControl.cpp` citation in shared S3 code. Coordinate the GC page-hook wording with CAS-237. No code prerequisite or unblocker found.
+Owner questions: 1. Which release refs should receive the comment ports, intent only, intent plus 26.8 base, or both maintained releases and intent?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-238
 ---
 <!-- COMMENTS:END -->

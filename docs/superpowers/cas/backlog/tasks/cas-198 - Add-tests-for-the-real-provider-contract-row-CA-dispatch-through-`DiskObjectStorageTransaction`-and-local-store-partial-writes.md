@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:testing'
   - 'complexity:medium'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -75,5 +81,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/Disks/tests: grep for RealProvider|ProviderContract returns no gtest file (item 1); the only DiskObjectStorageTransaction mention in gtest_ca*/gtest_cas* is a comment at gtest_ca_wiring.cpp:932 (item 2).. Changes: impact:wrong-result. Would settle it: Item 3 (truncated local blob body refused by the size check) not searched..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2.5–4.5 d.
+Assessment: size M, estimate 2.5–4.5 d (bucket 1w), complexity medium, risk low, certainty high.
+Recommendation: schedule: Add the two local regressions independently and give the shared RustFS contract cases an explicit lane.
+Finding: Native provider row and disk wrapper test remain open. Local CAS publish is atomic, but corrupt-body adoption needs a test.
+Remaining work: Supply a Native S3 factory for the existing parameterized contract and a RustFS-backed integration or soak invocation for it. Use a unique disposable prefix per case and explicitly scoped cleanup, with test failure on a missing configured endpoint or capability. Avoid counting the startup probe as the suite and exercise real observed current/stale tokens.
+Links: The source audit's CAS-065 is an audit identifier in `docs/superpowers/cas/2031-triage.md:2786`. CAS-172/172.1 cover broader live GCS qualification. CAS-284.4 covers a future batch-delete capability, separate from this suite's single-key delete.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-198
 ---
 <!-- COMMENTS:END -->

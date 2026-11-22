@@ -6,15 +6,22 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-18 13:52'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
-  - 'risk:medium'
   - 'confidence:solid'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 type: task
@@ -57,5 +64,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: ContentAddressedSettings.cpp:80 default lease 40000 (note 2026-11-17: 120 s outage goal not met by it); request_window_ms already a setting at :93 with default 120000. Changes: risk set to medium; confidence set to solid; type unset -> task: type missing; parent of measured default choices. Links: Children CAS-405.1 to .6; status In Progress, last note 2026-11-17. Would settle it: a 120 s fault-proxy run on current defaults, and the state of children .2 .4 .6.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 1.5–2.5 d qualification.
+Assessment: size M, estimate 1.5–2.5 d (bucket 2-3d), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Choose whether the two-minute availability target applies to the product defaults or a supported profile, with an explicit hard-restart budget.
+Finding: The 40 s lease still refuses writes, and 120 s request expiry leaves no recovery margin for a two-minute fault.
+Remaining work: Baseline shipped defaults in `tmp/cas405/stand/exp.py` and run the agreed profile with queries already in flight at injection. Sweep renewal and peer-GC phase for global and isolated 120 s hang, plus 503 and read stall. Record first/last client error by deadline or admission reason, epoch, pause/recovery, loss/remount counters, merge and fetch attempts, exact replicated rows, complete fsck and the independent immediate-restart/leave-dead timings.
+Links: CAS-405.2 and .6 cover wait and request budget. CAS-405.3 and CAS-480 cover shipped lease tuning. CAS-405.4 is a potential prerequisite only if a longer lease and short hard-restart SLO are both required. CAS-475 covers mixed-build rollout safety.
+Owner questions: 1. Is 120 s without client errors required at defaults, at a documented optional profile, or deferred in favor of the 60 s hard-restart budget? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-405
 ---
 <!-- COMMENTS:END -->

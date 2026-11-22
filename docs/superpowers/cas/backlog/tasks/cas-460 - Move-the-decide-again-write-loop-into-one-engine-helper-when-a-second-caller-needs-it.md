@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:write-path'
   - 'origin:review'
-  - 'complexity:small'
-  - 'risk:low'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-368
 priority: low
@@ -51,5 +57,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: the trigger has not fired: the decide-again loop (attempts_already_sent accumulation, Pool/CasRefCatalog.cpp:185-197) is still reached only through casUpdateImpl, and the only other resend_unresolved=false setter (CasRefCatalog.cpp:337) goes through casUpdateImpl too; pauseBeforeRedecide still at Backend/CasRequests.cpp:491. Changes: type feature -> chore: deferred refactor with no behaviour change; 'feature' does not fit. Links: waits for a second caller such as casAdmitEntry; depends on CAS-368.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 6–9.5 h after trigger.
+Assessment: size S -> M, estimate 6–9.5 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: defer: Keep the extraction gated on a second production operation that must regenerate the candidate after an unresolved write.
+Finding: Namespace birth remains the sole opt-out. Its redecision uses a reissue counter and does not carry spacing state.
+Remaining work: Once the second caller is identified, put the frozen bound, offset and pacing state in a backend helper that invokes one caller-supplied decision/submission per turn. Preserve the lane turn boundary, committed-by-read settlement, per-attempt provenance, catalog outcome mapping, and the distinction between an unsent read failure, a clean conflict and a sent ambiguous attempt.
+Links: Depends on the shipped CAS-368 write behavior. CAS-449 covers the erased-incarnation interleaving. CAS-456 owns delayed first application. No independent stabilization commit before the trigger.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-460
 ---
 <!-- COMMENTS:END -->

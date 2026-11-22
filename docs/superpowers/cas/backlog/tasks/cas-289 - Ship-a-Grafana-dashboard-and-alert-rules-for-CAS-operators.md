@@ -4,11 +4,10 @@ title: Ship a Grafana dashboard and alert rules for CAS operators
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'complexity:epic'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
   - 'origin:canary'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-0
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 and master utils/ca-soak: find for grafana paths outside contrib finds no CAS dashboard JSON or alert rules (only unrelated docs); children CAS-289.1 to .6 carry the work. Changes: impact:operability. Links: epic over CAS-289.1, .2, .3, .4, .5, .6; consumes the CAS-4 mapping. Would settle it: Children's progress not checked; this epic closes only when 289.1-289.6 do..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: v1 boards and an operator guide already exist in the tooling tree, and delivery, qualification and alerts remain open.
+Size: XL (unchanged). Estimate: 5–8 d v1 plus signal work.
+Assessment: size XL, estimate 5–8 d (bucket 2w), complexity high, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Track a deployable v1 for the chosen release and its alert pack as the rollout milestone, with v2 panels linked to their product signal work.
+Finding: V1 boards exist in the tooling tree. Release-compatible import, a provisioned alert pack and fault proof are open.
+Remaining work: Ship the CAS-289.1 query and documentation updates with a versioned import contract. Pin Grafana and the datasource in a soak profile under CAS-289.5, reuse the existing JSON generator and verifier, and qualify the dashboard against real healthy and faulted telemetry. Add checks for current schema, actual rendering, useful values, stale/missing data, multiple disks and cache-wrapper duplicates.
+Links: CAS-289.1 and CAS-289.2 deliver boards and alert rules, with CAS-4 and CAS-1.1/.3 feeding the rules. CAS-289.5 should qualify the v1 assets and can share fault runs with CAS-289.2. CAS-289.3 consumes CAS-1.2/.3, CAS-134/135/299/11 and CAS-289.4/.6.
+Owner questions: 1. Which product target should the published assets support: 26.8 intent release first (recommended), or release-specific bundles for both 26.6 and 26.8? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-289
 ---
 <!-- COMMENTS:END -->

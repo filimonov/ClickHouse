@@ -4,7 +4,7 @@ title: Remove the `gc/state.retired_refs` references from two GC gtest comments
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:testing'
   - 'area:gc'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 references:
   - src/Disks/tests/gtest_cas_gc_ack_floor.cpp
@@ -61,5 +67,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep retired_refs src (cas-pr1): gtest_cas_gc_round_defer.cpp:494 and gtest_cas_gc_ack_floor.cpp:82 still mention it; no other hit.. Changes: label quick-win. Pointers stale: gtest_cas_gc_ack_floor.cpp:88 is now :82. CasFsck.cpp:827 historical note no longer exists, so AC#1 now means zero hits..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS (unchanged). Estimate: 25–40 min + CI.
+Assessment: size XS, estimate 25–40 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Correct both fixture comments to describe their existing fold-seal and walk-plan inputs.
+Finding: Two stale comments remain. The fixture reads adopted runs, and deferral uses the seal summary and ref-life walk plan.
+Remaining work: Describe `currentEntryFor` as a shard-0 lookup of condemned rows from the adopted fold seal's runs. Describe `IdleRoundDefersUnderShardedGc` as idle deferral with no due entries in the adopted summary and no changed ref-life rows in the walk plan. Keep it comment-only. No new tests or user docs are needed. Confirm zero hits under `src` on the intent branch and only the historical fsck note on a release port.
+Links: No prerequisite, dependent or same-fix task found. Suitable for a small stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-138
 ---
 <!-- COMMENTS:END -->

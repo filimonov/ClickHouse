@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:replication'
   - 'area:upstream'
-  - 'complexity:small'
   - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -75,5 +81,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: StorageReplicatedMergeTree.cpp:4440-4449 on the checked branch: scheduleMergeMutateTask and scheduleCommonTask results are ignored and the function returns true. Changes: none. Pointers stale: StorageReplicatedMergeTree.cpp:4390-4432 moved to about 4440-4490. Would settle it: upstream search with function names returned no PRs (search was generic); no matching merged or open upstream change confirmed. Upstream: unverified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 8–12 h.
+Assessment: size S -> M, estimate 8–12 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Extend the upstream common-pool regression to measure attempt accounting and count at the first execution step.
+Finding: Selection still counts refused jobs on all checked refs. Upstream #132001 fixes retry delay and supplies a fixture.
+Remaining work: Keep the selection reservation, fairness splice, and assignee retry policy. Move the two field updates into one lock-protected queue operation called from `StorageReplicatedMergeTree::processQueueEntry` before the queue lambda runs (:4359–4367) and once on entry to `State::NEED_PREPARE` before the existing-part check in `ReplicatedMergeMutateTaskBase::executeImpl` (:191–211).
+Links: No backlog prerequisite or duplicate found. Upstream #132001, addressing #131617, provides the regression fixture and owns time-to-retry after refusal. Keep the accounting fix upstream-sized and decide any Antalya backport after it is qualified.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-293
 ---
 <!-- COMMENTS:END -->

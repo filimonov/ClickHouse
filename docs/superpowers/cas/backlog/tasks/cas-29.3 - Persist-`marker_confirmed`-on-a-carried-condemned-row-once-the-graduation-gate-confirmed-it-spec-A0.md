@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:trivial'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-1
 dependencies:
   - CAS-30
@@ -91,5 +97,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: Task's own 2026-11-12 note: settleEntry checks the budget before the gate so 'confirmed then budget exhausted' cannot occur; cas-pr1 Gc/*.cpp has no decision reading marker_confirmed (only copies at CasBlobInDegree.cpp:385, writes false at :544). Changes: label needs:decision. Links: depends on CAS-30 (already stated). Would settle it: owner choice: supersede, or keep blocked on CAS-30. Owner question: Supersede CAS-29.3 (premise false: no confirmed-then-budget-exhausted state), or keep it blocked on CAS-30?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: XS (unchanged). Estimate: 0.5 h.
+Assessment: size XS, estimate 0.5 h (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: Retire A0 on both checked branches because neither can carry a newly confirmed row for lack of a graduation slot. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Intent GC clears the legacy bit. On 26.6, the graduation budget is checked before the marker read.
+Remaining work: Close A0 and mark its parent-stage entry superseded for both lines. AC1's budget-exhausted state has no producer, AC2's restart GET target has no marker gate on HEAD and would bypass a live proof on 26.6, and AC3's old graduation oracle no longer describes HEAD. Keep the existing compatibility and intent-confirmation pins.
+Links: Child of CAS-29. CAS-30 is historical context and has landed on 26.6. CAS-29.4 shares the old audit symptom and owns the read-ahead disposition. CAS-29.10's proposed deadline cannot revive the old confirmed carry in the current intent state machine.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.3
 ---
 <!-- COMMENTS:END -->

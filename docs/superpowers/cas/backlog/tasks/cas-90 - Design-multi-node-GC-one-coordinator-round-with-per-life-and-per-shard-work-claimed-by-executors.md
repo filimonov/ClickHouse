@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
-  - 'complexity:epic'
   - 'risk:high'
   - 'touches:protocol'
   - 'touches:on-s3-format'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:more'
 dependencies:
   - CAS-29.10
   - CAS-29.8
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: no multi-node, claim or executor spec in docs/superpowers/specs (only 2026-09-25-cas-gc-rounds-in-minutes-design.md, 6 'multi-node' mentions, and an unrelated mount-reclaim design); AC#1 spec does not exist. Changes: none. Links: Overlaps CAS-29.8 (2026-11-11 adjudication note on cleanup licence in claims).. Pointers stale: CA/ prefix means ContentAddressed/..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL -> L (label updated). Estimate: 8–12 d for design.
+Assessment: size XL -> L, estimate 8–12 d (bucket more), complexity high, risk high, certainty high.
+Recommendation: schedule: Scope a reviewed design around resumable read-only intake first, then split the implementation and destructive delegation into gated follow-ups.
+Finding: The round has attempt isolation, but intake shuffle is in memory. The two-replica test calls two reducers sequentially.
+Remaining work: Write a design against intent GC, including a proof table for all seven constraints in section 7.
+Links: CAS-29.10 supplies the shared deadline but needs its intake wording revised. CAS-29.8's licence shipped, with its ASan readout open. CAS-29.1 and CAS-29.6 supply independent discovery and cleanup planning.
+Owner questions: 1. Should the first release stop at resumable read-only intake, or also include distributed pure reduce? 2. Should enablement require an exclusive pool upgrade, or must old binaries remain mountable in a strictly non-participating mode?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-90
 ---
 <!-- COMMENTS:END -->

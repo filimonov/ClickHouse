@@ -4,10 +4,9 @@ title: Make the weakly discriminating hot-key lane tests assert their deciding d
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:testing'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
@@ -16,6 +15,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - src/Disks/tests/gtest_cas_hot_keys.cpp
@@ -70,5 +76,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 src/Disks/tests/gtest_cas_requests.cpp:1927-1946: AConflictThatSettledAFaultKeepsTheGrowingSchedule already asserts the CASRequestReissue delta (and ConflictPause delta 0) next to the sleep bound; ABaseReadThatFailsGivesUpAsReadModifyWriteDoes still at gtest_cas_hot_keys.cpp:285.. Changes: impact:operability; description: Update paragraph appended. Pointers stale: AConflictThatSettledAFault... and CleanConflictsBeforeAFault... live in gtest_cas_requests.cpp (:1927, :1992), not the files listed; gtest_cas_hot_keys.cpp:285 unchanged.. Would settle it: Not checked which of the other bullets (CleanConflictsBeforeAFault delta asserts, AFailedEnqueue, corruption 'break again' arm, GC-erase 'exactly', distinct removal_started_round) remain open..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–10 h.
+Assessment: size S -> M, estimate 7–10 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Keep the remaining assertion work, distinguish retry classification from jitter growth, and measure the GC erase conflict on the holder that actually encounters it.
+Finding: Reissue deltas partly shipped. The GC erase test measures after the holder has already resolved its conflict.
+Remaining work: Assert +3 `CASRequestConflictPause) and +1 `CASRequestReissue` in the mixed test. For the two schedule-named tests, save and restore `thread_local_rng` and replay a fixed sequence known to distinguish flat, grown and wrongly advanced ordinals. Keep exact classifications alongside timing.
+Links: Parent CAS-70. Coordinate schedule oracles with CAS-70.2 and redo or land the GC-erase fixture before CAS-321.3/CAS-71.4 changes the contract. The independent request and lane assertion fixes could form a stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-70.6
 ---
 <!-- COMMENTS:END -->

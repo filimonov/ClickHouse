@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:write-path'
   - 'area:ref-ledger'
@@ -20,6 +20,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1w'
 milestone: m-2
 dependencies:
   - CAS-176
@@ -83,5 +89,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no combine window in Pool/CasRefLedger.cpp (flushRefBatch still carves all pending at once); task notes 2026-11-14/17 record the 26.8 numbers (queue wait 8.5 -> 15.5 ms) and that an append is now one _log PUT (18be198c7ab, PR 2831). Changes: none. Links: dependencies CAS-176 and CAS-83 are partly delivered; related CAS-487. Pointers stale: CasRefLedger.cpp:2059,:2753 line cites; 'two round trips' premise now one PUT per append. Would settle it: the window-vs-no-window measurement (AC1) against the one-PUT append; the task's premise of a four-request flush is stale.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2.5–4.25 d.
+Assessment: size M, estimate 2.5–4.25 d (bucket 1w), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Run a controlled zero-window versus short-window experiment on the current one-create append path before proposing a production setting.
+Finding: Carve is a compatible prefix and the queue timer includes service. The one-create lane still lacks a matched window experiment.
+Remaining work: Prototype a bounded, default-zero wait for a warm live ready lane with a lone ordinary item. Use the runtime CV with a monotonic fixed deadline and release the shared queue mutex while waiting. Wake when useful compatible work arrives or when admission closes. Recheck runtime, fence, removal, wedge and lease budget at exit, keep enough admission budget to send, and bypass the experiment for whole-shard, terminal, recovery and already queued work.
+Links: The measured paths from CAS-176 and CAS-83 are delivered on this HEAD, so their residual qualification need not block the spike. Share measurement with CAS-487 and coordinate the removal-load profile with CAS-286.
+Owner questions: 1. When PUTs per part improve but p99 regresses on the idle or lightly loaded control, should the result be rejected (recommended) or evaluated against a specified latency budget?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-287
 ---
 <!-- COMMENTS:END -->

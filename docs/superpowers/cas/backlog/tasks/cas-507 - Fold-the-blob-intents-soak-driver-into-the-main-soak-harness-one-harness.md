@@ -4,20 +4,26 @@ title: Fold the blob-intents soak driver into the main soak harness; one harness
 status: To Do
 assignee: []
 created_date: '2026-11-19 22:48'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - cas
   - soak
   - tests
   - 'area:soak'
-  - 'complexity:trivial'
-  - 'risk:low'
   - 'confidence:solid'
   - 'impact:operability'
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: chore
@@ -45,5 +51,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: master tree utils/ca-soak/README.md lines 10-11 list the `intents` and `combined` profiles; utils/ca-soak/soak/intents.py holds the intent-churn workload and oracle inside the main harness. Changes: area set to soak; size unset -> trivial (XS): delete the scratch harness after confirming nothing needs it; risk set to low; confidence set to solid; impact:operability; type unset -> chore: cleanup of a duplicate harness. Size: XS. Would settle it: The scratch harness tmp/intents/soak (driver.py, faults.py, bin, cfg) still exists, so 'delete the scratch harness' is not done; one fault module is not checked (tmp/intents/soak/faults.py still exis….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: The unified runtime and short proofs exist in an uncommitted working tree. Delivery, scratch runner retirement, and qualified GC-leader fault coverage remain.
+Size: XS -> M (label updated). Estimate: 2–3 days + soak.
+Assessment: size XS -> M, estimate 2–3 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Land a reproducible unified harness from a clean checkout, migrate the scratch entry point after coverage is established, and retain the archived evidence.
+Finding: Unified profiles passed short proofs in an uncommitted tree. Scratch runner remains and the required GC cut is unproven.
+Remaining work: Gather the harness changes and required imports/configs into a reviewable branch, excluding unrelated experiments and run artifacts. Port the scratch fast tuning as an explicit stand option and document equivalent commands. For a run claiming mid-intake coverage, require observed leadership, successful fault commands, takeover and resume, and record the intake phase and handoff witnesses.
+Links: CAS-505 needs cross-table workload and deterministic GC interleavings. CAS-221 needs the unified long-run evidence. CAS-511 can affect the clean drain under kills and has separate product work.
+Owner questions: 1. Which maintained branch should own the harness deliverable, the harness-bearing master lineage or an Antalya release branch that would receive a new harness tree? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-507
 ---
 <!-- COMMENTS:END -->

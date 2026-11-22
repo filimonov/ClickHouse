@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 21:18'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - ci
   - 'area:ci'
@@ -17,6 +17,14 @@ labels:
   - 'groom-20261121:unclear'
   - 'groom-20261121:certainty-low'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:unclear'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-low'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2805'
@@ -60,5 +68,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: unclear (low). Evidence: CAS-450 note 2026-11-12: CAS-465 did not occur on either architecture in run 43248330323; seen once in run 42999688750 and the Aarch64 job of the same run passed it. Changes: confidence set to speculative. Links: related: CAS-468 (three swarms scenarios failing on the base branch). Would settle it: the assertion text in the TestFlows artifact nice-new-fails.log.txt of job 130453946496 and a base-branch run showing the scenario failing.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: unclear -> unclear (low), unchanged.
+Size: unset -> S (label updated). Estimate: 4–8 h + job wall time.
+Assessment: size S, estimate 4–8 h (bucket 1d), complexity medium, risk low, certainty low.
+Recommendation: defer: Recover the archived leaf traceback and correlate it with the server logs before attributing the one-off failure or making a code change.
+Finding: Archived release and base comparisons share the harness SHA. Only the PR job fails this leaf. Traceback unavailable locally.
+Remaining work: AC1 is open. The archived job confirms upload of `nice-new-fails.log.txt` and per-node logs (`r_130453946496.txt:3034–3037,3072,3524,3736`) and GitHub artifact `13848380262` (:4654–4665,4725–4727). No local copy of that artifact or matching server logs was located. Use the leaf step, SQL/query ID or `bucket_reschedule_` comment to join the assertion to the initiator and both workers' logs. AC2 is open.
+Links: CAS-450 tracks attribution and public issue linkage. CAS-468 covers the three recurring sibling failures. It provides comparison logs and is a separate fix. No stabilization commit until the failing stage is established.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-465
 ---
 <!-- COMMENTS:END -->

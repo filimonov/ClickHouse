@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:testing'
   - 'area:ci'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: cas-pr1 tests/queries/0_stateless: only 7 files still carry no-cas-storage: 02980 x2 (s3_plain DROP), 03350, 04286, 04316, 04327, 04328. The broken-part and lost-part tests (02253-02255, 02369, 02370, 02444, 04215) and the export tests (03572 x3, 03608) no longer carry it.. Changes: impact:operability; description: Update paragraph appended. Pointers stale: '18 tests' count is out of date (now 7 files); the list in the description includes 11 already untagged..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: M (unchanged). Estimate: 12–18 h + CI.
+Assessment: size M, estimate 12–18 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Reconcile six active exclusions, seven migrations and the outstanding proof of coverage on each release line.
+Finding: Six active tags, not seven. The seven broken/lost-part tests moved to ordinary-disk integration fixtures.
+Remaining work: Recast AC1 as explicit per-fixture disposition. Record the five justified exclusions, and remove the sixth only with CAS-209's one-disk traversal proof and a successful `04286` on CAS-S3. Retrieve named actual results for all six export fixtures and `03350` on CAS-S3. Target `03350` on local CAS separately, retaining its concurrency assertion and checking detached data if a dedicated CAS regression is needed.
+Links: CAS-209 gates `04286`; CAS-279 covers related mountpoint-directory handling. CAS-277 owns emulation atomic publication, if reproduced. CAS-434 and CAS-450 cover export sanitizer history, CAS-115 documents backup coverage.
+Owner questions: 1. Should closure require CAS-native equivalents of the seven migrated filesystem cases or record those as separate coverage work?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-210
 ---
 <!-- COMMENTS:END -->

@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
-  - 'complexity:medium'
   - 'risk:low'
   - 'confidence:speculative'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 priority: medium
 type: research
@@ -44,5 +50,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text only; no sign of the integration test or doc in the task, hot reader path catalog check not re-read. Changes: size unset -> medium (M): investigation plus integration test plus doc; risk set to low; confidence set to speculative; type unset -> research: decide by flows, then pin with a test. Size: M. Would settle it: whether test_cas_replicated_relink flows can reborn a table UUID on another server.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: ordinary replica DDL stays within separate server roots even with identical UUIDs, and the exact-life stale-read contract is already documented and unit-tested.
+Size: M -> S (label updated). Estimate: 2–4 h, more with test.
+Assessment: size M -> S, estimate 2–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Record the replica ownership proof and narrow any remaining integration coverage to explicit same-UUID root isolation or a supported ownership handover.
+Finding: Relink replicas use separate roots even with equal UUIDs. Exact-life stale or absent reads already have coverage.
+Remaining work: Remove the cross-replica same-name premise. If a SQL regression is wanted, add an explicit equal UUID on two Atomic replicas to `test_cas_replicated_relink`, prove two root-qualified catalog keys during relink, drop and synchronously recreate one side, and check the surviving side's original life, rows and ref after successful GC. Assert the rebuilt replica's new local life and successful relink separately. This would cover root isolation.
+Links: CAS-479 shares warm recovery and remote GC questions, CAS-473 shares runtime capture, and CAS-377 covers source confirmation separately. No blocking dependency. A docs clarification could join an existing stabilization edit.
+Owner questions: 1. Should this card close after recording the ownership proof, or should it track a regression for equal-UUID replica isolation or a supported same-root handover?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-478
 ---
 <!-- COMMENTS:END -->

@@ -4,11 +4,9 @@ title: Make the GC round number monotonic across a lost or undecodable `gc/state
 status: To Do
 assignee: []
 created_date: '2026-09-30 14:20'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gc'
-  - 'complexity:small'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - 'touches:protocol'
@@ -17,6 +15,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-30
 references:
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasGc.cpp:805 round = state.round + 1; :5229 rebuild round = max({max_fence_round, state.round, max_gen}) + 1; no wall-clock or pool-wide floor above stored condemn_round. Changes: impact:data-loss. Pointers stale: CasGc.cpp:643/:1124/:4899-4977/:4681/:4909-4916 (now :805/:5229 ...).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the marker-deletion premise is release-only, and a clock or LIST-derived floor cannot prove the requested bound.
+Size: S -> L (label updated). Estimate: 1–2 d scoping, 7–10 d for authority.
+Assessment: size S -> L, estimate 1–2 d (bucket 2-3d), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Decide whether to pursue a marker-era backport and track generation-4 lost-state authority through CAS-44, CAS-141 and CAS-506.
+Finding: Round reset remains. CAS-30 marker deletion only applies on the release refs, and LIST cannot prove a floor.
+Remaining work: For a release backport, first reproduce absent-state recovery with a real marker stamp above the surviving observed generation floor and distinguish a queued marker job from an already-issued delete. Extend the release `gtest_cas_gc_rebuild.cpp` and `CASGcMetaWriter` newer-round and changed-after-read cases with a parked old request, an omitted generation and an independently injected clock jump.
+Links: CAS-30 shipped on the release lines. CAS-141 owns corrupt-state entry, CAS-44 owns adoption evidence, CAS-506 owns exclusive repair, and CAS-145 can exercise the resulting operator contract. Dedicated protocol or release work if approved.
+Owner questions: 1. Should the guarantee be pursued on the marker-era 26.6 and 26.8 release refs, or should those releases retain the operational rule and the remaining work move to exclusive generation-4 recovery? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-326
 ---
 <!-- COMMENTS:END -->

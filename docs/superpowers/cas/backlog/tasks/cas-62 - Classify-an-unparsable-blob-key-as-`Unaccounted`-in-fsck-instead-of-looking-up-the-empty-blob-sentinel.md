@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:fsck'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Tools/CasFsck.cpp:1471 still layout.parseBlobKey(bkey).value_or(BlobRef{}). Changes: none. Pointers stale: CasFsck.cpp:954 is now :1471.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–3 h.
+Assessment: size XS -> S, estimate 1.5–3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Give malformed listed bodies an explicit advisory classification before attempting to join them to GC rows.
+Finding: A listed, unreferenced empty body lets a malformed key borrow its GC label. The existing foreign-blob test uses a parseable key.
+Remaining work: Immediately after incrementing `unreachable`, keep the optional and handle null as `Unaccounted`, emitting the original listed key and size with a malformed-key detail reason. Only parsed refs proceed to shard coverage, token checks, and run membership. Update the false comment and describe foreign keys in the enum and CLI summary wording, which now implies all unaccounted objects may be transient (`programs/disks/CommandFsck.cpp:174–178`).
+Links: No prerequisite. CAS-33 tracks reclaiming genuine bodies with no edge. CAS-308 tracks zero-byte object publication and verification. Both are separate from key attribution. Candidate for one stabilization commit and independent release ports.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-62
 ---
 <!-- COMMENTS:END -->

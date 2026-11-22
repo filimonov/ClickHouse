@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:observability'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 programs/server/config.xml:1229-1241 and :1353-1362 still enable both logs by default; grep of master docs/superpowers/reports for a no-CAS-disk overhead measurement finds none. Changes: impact:cost. Pointers stale: config.xml:1201 and :1321 are now :1229 and :1353. Would settle it: Absence of a measurement was checked only in docs/superpowers/reports; no run was made (read-only pass)..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 3–5 h.
+Assessment: size XS -> S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: schedule: Measure the two idle flush workers and queue reservations, then record the measured cost in a follow-up if it remains.
+Finding: Both logs reserve queue space and start workers with no CAS disk. Empty periodic wakes skip INSERT and table creation.
+Remaining work: Compare fresh data paths on the same binary and config with just the two sections removed in the control. Record startup allocation and private RSS separately because reserved slots need not be resident. Count `SystemLogFlush` TIDs and per-TID wakeups/CPU over several intervals, and inspect `system.tables` plus flush traces before any manual flush. In separate runs check explicit flush and eager prepare.
+Links: CAS-51 covers an existing CAS disk with the audit log disabled. CAS-290 covers event volume with active CAS. No prerequisite or known unblock. A documentation correction can be small and self-contained. The measurement itself is research.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-229
 ---
 <!-- COMMENTS:END -->

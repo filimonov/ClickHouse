@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:ci'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-1
 dependencies:
   - CAS-29.1
@@ -73,5 +79,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Prerequisites CAS-29.1 (global ref LIST still in place, CasGc.h:1010) and CAS-29.10 (no cas_gc_round_deadline_sec in src) are not done, so the 'after B and C' re-measure cannot run yet; 2026-11-13 note records the pre-fix data (rounds 20 s to 460 s on the arm cas-s3 lane). Changes: none. Links: depends on CAS-29.1 and CAS-29.10 (already stated). Would settle it: a run after B1 and the stage C deadline; open question in the note: why the manifest LIST exceeds the 120 s window on the arm lane.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days + CI.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: defer: Preserve a matched current baseline when the lane next runs and make the closure measurement after CAS-29.1 and CAS-29.10.
+Finding: ASan baseline stayed bounded. ARM manifest LIST timed out in reduce. Global discovery and round pacing still need work.
+Remaining work: Capture a pre-change reference and run the same ASan 1/2 workload after B1 and C with fixed test list/order, workers, runner class, RustFS build/config, disk settings and comparable initial state. Retain wall-clock windows, workload throughput, GC logs, and artifacts even on a cutoff. Report successful duration versus durable round and all attempts versus elapsed time, joining by `round_id` within each disk/leader.
+Links: CAS-29.1 and CAS-29.10 are prerequisites for the closure comparison. CAS-29.13 informs physical versus logical LIST counts. CAS-447 is the earlier cleanup failure. CAS-432 and CAS-321.2 overlap artifact capture and sanitizer completion.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-47
 ---
 <!-- COMMENTS:END -->

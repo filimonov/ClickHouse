@@ -4,12 +4,11 @@ title: Measure CompleteMultipartUpload over 30 s for large blobs on RustFS and M
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
   - 'area:backend'
   - 'needs:measurement'
-  - 'complexity:small'
   - 'origin:review'
   - 'risk:low'
   - 'confidence:plausible'
@@ -17,6 +16,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: task
@@ -51,5 +57,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: the publication retry loop with per-attempt logging still exists (Pool/CasPartWriteTxn.cpp:114-122); the task has no recorded measurement and no later note. Changes: risk set to low; confidence set to plausible; type unset -> task: a measurement run, no type was set. Links: related CAS-397 (90 s window around the same publish). Would settle it: a run of a large-blob Complete slower than 30 s on RustFS and MinIO with outcome and tail latency (AC1).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: The provider measurement is still open. The window and the predicted re-upload behavior need correction.
+Size: S -> M (label updated). Estimate: 6–10 h + run time.
+Assessment: size S -> M, estimate 6–10 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Run a two-provider multipart transport experiment and record store latency, client outcome, and the cost of CAS reconciliation separately.
+Finding: No provider tail measurement found. HEAD defaults to 120 s, and a landed Complete may be adopted without re-upload.
+Remaining work: AC1 needs actual provider measurements. Use an isolated RustFS CAS disk for the transaction path and a standalone S3 blob transport fixture for MinIO unless the exact MinIO version passes the Native CAS capability probe. The existing soak assumes RustFS and records why its MinIO was excluded (`utils/ca-soak/scenarios/ASSUMPTIONS.md:9–16`).
+Links: CAS-361 shipped the creation split. CAS-397 can use the same instrumentation for occupied iteration time. CAS-343/CAS-486 cover deadline behavior.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-396
 ---
 <!-- COMMENTS:END -->

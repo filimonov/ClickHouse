@@ -4,10 +4,9 @@ title: Add the HTTP `/ping` healthcheck to `ch2` in the ca-soak compose files
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:issue'
@@ -16,6 +15,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 references:
   - utils/ca-soak/docker-compose.yml
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep -c healthcheck: docker-compose-asan.yml 0, docker-compose-tsan.yml 0; other compose files have one. Changes: label quick-win.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1–1.7 h.
+Assessment: size XS -> S, estimate 1–1.7 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Give every ClickHouse server in the effective soak configurations the same HTTP probe and make the detection bound match that policy.
+Finding: Sanitizer overlays inherit the base probe. Ten leaf servers lack it, and 45 retries defeat the one-interval criterion.
+Remaining work: Add the existing probe to the ten missing leaf services in the standalone configurations. Keep the startup dependencies and host-side recovery checks. Prefer keeping the existing retry tolerance and defining AC2 as an unhealthy transition after the configured consecutive failures, including probe timeout and scheduling.
+Links: No prerequisite or downstream blocker found. CAS-122 shares the incident and covers driver diagnostics. CAS-123 covers receiver-side confirmation diagnostics.
+Owner questions: 1. Should AC2 preserve the existing consecutive-failure tolerance, or should all probes report unhealthy after their first post-startup failure?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-121
 ---
 <!-- COMMENTS:END -->

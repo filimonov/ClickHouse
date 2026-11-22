@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:formats'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 references:
   - >-
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Formats/CasBlobEnvelopeFormat.cpp:235 object_size still commented out and unused. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 2–3 h + CI.
+Assessment: size XS -> S, estimate 2–3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Remove the unused parameter and record the decision on optional fsck sampling.
+Finding: Staging already checks the decoded offset. Its unused object length is computed, not measured.
+Remaining work: Drop the parameter from the declaration, definition, two production callers and test callers. Keep staging's equality guard and the reader's fixed offset. Retain the golden format battery and malformed padding cases (`src/Disks/tests/gtest_cas_blob_envelope_format.cpp:266,329`) and run the existing envelope, staging retag, part-write, detached-upload and publication transport suites.
+Links: No required predecessors or dependent tasks named. The API cleanup is suitable for one stabilization commit.
+Owner questions: 1. Should detailed fsck add a one-body envelope-length diagnostic (yes, or no and keep inspection as the diagnostic)?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-267
 ---
 <!-- COMMENTS:END -->

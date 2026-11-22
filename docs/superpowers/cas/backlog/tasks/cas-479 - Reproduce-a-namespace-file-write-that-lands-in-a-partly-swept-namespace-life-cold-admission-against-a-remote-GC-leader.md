@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 04:38'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:plausible'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: research
@@ -50,5 +56,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no gtest named for a partly swept life under src/Disks/tests (searched PartlySwept/PartiallySwept and the fully-swept test name: none matched by name). Changes: size unset -> medium (M): gtest for a new shape plus a decision on a catalog cut; risk set to medium; confidence set to plausible; type unset -> research: reproduce, pin, decide. Size: M. Would settle it: the fully swept gtest ColdWriterCannotWriteIntoALifeSweptByARemoteLeaderDuringItsAdmission was not found by name either; check it is still present under another name.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: both 26.8 refs now confirm the exact life after recovery, and the named full-sweep test exists under its revised name.
+Size: M -> S (label updated). Estimate: 5–8 h for 26.8 test.
+Assessment: size M -> S, estimate 5–8 h (bucket 1d), complexity medium, risk medium -> low, certainty high.
+Recommendation: rewrite the task: Keep the real partial-sweep case as a focused regression of the delivered recovery check, and track any 26.6 port with the namespace retirement work.
+Finding: Post-walk confirmation already refuses the erased life on 26.8. The exact partial-sweep fixture remains open.
+Remaining work: Extend the two-Pool fixture near `ColdWriterCannotWriteIntoALifeFullySweptByARemoteLeader`. Park after the writer has copied its first catalog response. Drop and run real remote GC with a key-specific retained-checkpoint fault, using the janitor batch tests' virtual retry clock if the injected failure retries.
+Links: CAS-378 owns local retirement and the 26.6 port assessment. CAS-478 covers a previously recovered warm handle. The focused 26.8 regression fits a standalone stabilization commit.
+Owner questions: 1. Should the remaining card cover only the 26.8 partial-sweep regression, or also require a coordinated 26.6 backport with CAS-378?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-479
 ---
 <!-- COMMENTS:END -->

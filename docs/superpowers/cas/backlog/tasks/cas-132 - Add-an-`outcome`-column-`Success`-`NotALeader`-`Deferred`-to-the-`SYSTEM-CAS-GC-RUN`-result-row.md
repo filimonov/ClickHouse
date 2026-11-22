@@ -7,7 +7,7 @@ status: To Do
 assignee:
   - '@k-morozov'
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -21,6 +21,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -81,5 +87,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/Interpreters/InterpreterSystemQuery.cpp:2543-2544 result schema still has acquired_lease and deferred and no outcome column. Changes: impact:operability; impact:ux. Pointers stale: InterpreterSystemQuery.cpp:2358-2383 is now ~:2540-2560.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4.5–7.5 h + CI.
+Assessment: size S, estimate 4.5–7.5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Append the outcome to the existing SQL row and pin its three values with a controlled two-mounter regression.
+Finding: The log already classifies all three outcomes. SQL still omits the field, and 05020 reads the wrong tail columns.
+Remaining work: Append a named `outcome` field after the compatibility columns and share the normal-return classification and its spelling with the log. Preserve the old column positions and log enum values. Handle both SQL entry paths through the common row writer.
+Links: No prerequisite. Unblocks CAS-133's separate advisory leader identity work. CAS-296 tracks the command surface and CAS-213/S47 is the operational reproduction. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-132
 ---
 <!-- COMMENTS:END -->

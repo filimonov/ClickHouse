@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-8
 dependencies: []
 references:
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/soak/pool.py:70-80: pool_size still returns (None, None) on empty stdout and in a bare `except Exception` with no log; soak/run.py:1119 still emits the 'WARNING [B152/B185] ... did not HOLD' text.. Changes: impact:operability; label quick-win. Pointers stale: pool.py :70-76 is now :72-80; run.py :1049-1054 is now ~:1119. worktree has no utils/ca-soak; checked master tree..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–2.5 h.
+Assessment: size XS -> S, estimate 1.5–2.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Add caller context and probe failure diagnostics in one harness patch, with no changes to checkpoint or throttle decisions.
+Finding: Ordinary checkpoints inherit a fault claim, and an empty du result and a parent timeout are both silent.
+Remaining work: Pass the actual checkpoint label and substage explicitly to the waiter, including post-GC recheck and failure dump. Describe the observed reads and the stability target in the warning. Mention fault recovery only where the caller supplies verified fault context. Correct the unconditional oracle claim and the parallel persistent diagnostic while preserving the predicate, returned reading and exception.
+Links: No dependency. CAS-215 shares the physical-drain caller, and CAS-63 concerns the meaning of incomplete fsck results. Suitable for one harness stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-216
 ---
 <!-- COMMENTS:END -->

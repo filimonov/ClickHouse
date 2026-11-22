@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 21:59'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - gc
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:1w'
 dependencies:
   - CAS-30
 priority: high
@@ -65,5 +71,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: cas-pr1: no reconcileMetaClean anywhere under src; Pool/CasPartWriteTxn.cpp PartWriteTxn::ensureBlobPresent (line 310) has no Condemned/Clean handling; MetaState is referenced only by Formats/CasBlobMetaFormat.* and Tools/CasMigratePool.cpp. Changes: area set to gc; size unset -> medium (M): if the premise survived: one fix plus model cfgs and tests; risk set to high; confidence set to plausible. Size: M. Links: Overlaps CAS-345 (comment-only follow-up that points here) and CAS-30; both cite the marker-based publisher path that this branch no longer has. Pointers stale: reconcileMetaClean, readModifyWrite fallback W1 in PartWriteTxn::ensureBlobPresent: not present in cas-pr1. Would settle it: Confirm the blob-intents work removed the publisher's .meta marker writes entirely (no other writer turns Condemned into Clean) and that CAS-30 residuals L1b/L2/extdrop have no equivalent in the inte….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: obsolete -> rewrite (high), CHANGED: generation 4 removes publisher reconciliation, but 26.6 and the checked 26.8 base still run it.
+Size: M (unchanged). Estimate: 3–5 days.
+Assessment: size M, estimate 3–5 days (bucket 1w), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Keep the data-loss residuals scoped to marker-protocol releases and make `extdrop` a separate proof obligation before accepting the writer rule.
+Finding: Intent HEAD removed publisher reconciliation. 26.6 and the 26.8 base still clear Condemned through both paths.
+Remaining work: On intent HEAD, close this marker-specific implementation scope and keep the existing tests and generation fence. On supported marker branches, first update and rerun the legacy model with the current CAS-30 and CAS-360 rules. Model the loaded-marker first write, the conditional absent-key create, conflict, unanswered write landing, durable removal and deposed same-round writes as separate actions.
+Links: Depends on shipped CAS-30 and the marker-branch CAS-360 behavior. CAS-331 compares marker variants; CAS-345 remains relevant only on marker branches and should avoid promising unproved closure.
+Owner questions: 1. Which marker-protocol deployments should receive a fix before intent migration (26.6 only / both 26.6 and the 26.8 marker line / neither, track the residuals until migration)?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-334
 ---
 <!-- COMMENTS:END -->

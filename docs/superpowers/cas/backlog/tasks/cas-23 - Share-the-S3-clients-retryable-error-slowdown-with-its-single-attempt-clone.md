@@ -4,11 +4,9 @@ title: Share the S3 client's retryable-error slowdown with its single-attempt cl
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:18'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -16,6 +14,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1w'
 dependencies: []
 references:
   - src/IO/S3/Client.h
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:18
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/IO/S3/Client.h:364 still a per-client mutable std::atomic<UInt64>, used at Client.cpp:980-1001; not a shared state. Changes: none. Pointers stale: none. Upstream: unverified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: sharing the atomic alone satisfies only one direction, and current slowdown does not cover every verb or the CAS admission bound.
+Size: S -> M (label updated). Estimate: 3–4.5 days + CI.
+Assessment: size S -> M, estimate 3–4.5 days (bucket 1w), complexity medium, risk low -> high, certainty high.
+Recommendation: rewrite the task: Specify bidirectional throttling feedback and budget-aware pacing, with a distinct upstreamable change for clone state.
+Finding: The clone never publishes a slowdown. Sharing a timestamp can add a wait after CAS has reserved lease room.
+Remaining work: Define the sharing scope and contributing answers. Start with one shared monotonic deadline scoped to the base and explicitly opted-in same-route clones. Update it when a qualifying response completes, even when the strategy refuses a second send. Keep delay calculation separate from the no-retry strategy and keep unrelated override clients isolated. Preserve `412` handling, the attempt count and exact settlement.
+Links: CAS-169 overlaps status classification and measurement. CAS-405.6 supplies the request-window contract. No hard backlog prerequisite. Separate the generic sharing primitive from the CAS rollout for review.
+Owner questions: 1. Should the first release pace only currently wrapped verbs, or also GET/HEAD? Use the wrapped verbs first and qualify reads separately. 2. Should contributing answers include all retryable failures or explicit provider throttles only?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-23
 ---
 <!-- COMMENTS:END -->

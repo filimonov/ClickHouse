@@ -4,7 +4,7 @@ title: Do not throw LOGICAL_ERROR from installRenewer when a stop races a remoun
 status: To Do
 assignee: []
 created_date: '2026-10-16 00:29'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:mounts'
   - 'complexity:small'
@@ -15,6 +15,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: bug
@@ -57,5 +63,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasMountRuntime.cpp:446-452 installRenewer still throws LOGICAL_ERROR unless the driver is Dormant or Parked; fix 84c1b5f43982 is on an unpushed 26.6 branch, not here. Changes: size unset -> small (S): one throw site plus a gtest with death split; risk set to low; confidence set to solid; impact:availability; type unset -> bug: type missing; behaviour wrong today. Size: S.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + gates.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Port the reviewed local cancellation fix to 26.8 and backport it to 26.6 after qualifying the current handoff and observation tests.
+Finding: Both refs still throw at install, start or redo. Local 84c1b5f also makes remount observation interruptible.
+Remaining work: Port the stop check under `driver_mutex` at install, start and remount-only redo. Use `ABORTED` for stop and preserve the invariant assertions for genuine invalid ownership. Route only the remount observation poll through a condition-variable wait that checks the sticky stop flag. Preserve the existing startup wait and do not shorten the observation threshold for a claimant that continues.
+Links: Historical patch was based on the old 26.6 review branch after #2555 and task notes name #2517 and PR B. The relevant driver states, stop flag and CV already exist on the checked refs. CAS-406 refactors the same renewal paths.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-403
 ---
 <!-- COMMENTS:END -->

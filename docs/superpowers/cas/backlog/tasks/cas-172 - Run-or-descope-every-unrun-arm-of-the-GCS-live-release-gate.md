@@ -4,17 +4,23 @@ title: Run or descope every unrun arm of the GCS live release gate
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gcs'
   - 'area:testing'
-  - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'needs:decision'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-6
 dependencies: []
 references:
@@ -64,5 +70,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: docs/superpowers/cas/2026-09-02-gcs-live-validation-ledger.md:18-19,:42-43 (file last modified 2026-09-26): gcp_oauth groups skip for lack of credentials, ambiguity arms need a TLS-terminating fault driver; children CAS-172.1, .2, .3 are the open work. Changes: none. Would settle it: status of children CAS-172.1/.2/.3 (separate tasks). Owner question: Run the gcp_oauth and TLS-ambiguity arms against real GCS (needs credentials and the fault driver) or descope them with a stated reason?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 2–3 days or 5–8 with TLS.
+Assessment: size M -> L, estimate 2–3 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: needs owner decision: Confirm the required live authentication and fault arms for the target release, then qualify that exact build.
+Finding: September proved 11 HMAC provider cases. HEAD rejects its own generation log format, and OAuth/TLS remain unqualified.
+Remaining work: Fix the shared generation helper and extend its hidden-frame regression to accept a positive prefixed generation and refuse ETag, zero and malformed inputs. For CAS-172.1, run HMAC and OAuth provider cases on the candidate, preferably first without the proxy, and record exact pytest node outcomes by auth and source SHA. Verify bucket prerequisites on the designated test bucket.
+Links: CAS-172.1/.2/.3 close the parent, CAS-348 should precede the credentialed lanes, and DRAFT-33 needs explicit keep/drop decisions for discovery and signed extra headers. CAS-71.3/CAS-169 share live traffic diagnostics.
+Owner questions: 1. Which release build(s) must be certified, and is an authorized OAuth source available for the test bucket or should OAuth remain out of release scope? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-172
 ---
 <!-- COMMENTS:END -->

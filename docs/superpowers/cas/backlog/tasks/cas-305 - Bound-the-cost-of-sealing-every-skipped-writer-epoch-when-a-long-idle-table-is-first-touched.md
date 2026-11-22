@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:54'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'touches:protocol'
   - 'confidence:solid'
   - 'needs:measurement'
@@ -18,6 +16,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1h'
 milestone: m-8
 dependencies: []
 references:
@@ -81,5 +87,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: task note: obsolete once the lazy lane tombstone lands; Pool/CasRefLedger.cpp:1309-1324 now writes one tombstone and breaks (CASRefRecoveryEpochSealed once), and Formats/CasServerRootFormats.cpp:43 carries the last_unclean_epoch marker the note names. Changes: none. Links: CAS-487 (still To Do in the backlog though its code is in the branch), CAS-387, CAS-358. Would settle it: that recovery no longer loops over every skipped epoch for a table idle across N remounts (walk loop not read end to end).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: M -> XS (label updated). Estimate: 0.5 h closure.
+Assessment: size M -> XS, estimate 0.5 h (bucket 1h), complexity low, risk medium -> low, certainty high.
+Recommendation: close as obsolete: Generation 3 eliminates the numeric-gap write amplification on 26.8. Track any requested legacy optimization separately for 26.6. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: Generation 3 jumps idle epochs with zero or one recovery tombstone per walk. The numeric seal loop remains on 26.6.
+Remaining work: Close the 26.8 item. AC1's multi-seal report loses its original trigger within a successful walk. CASRefRecoveryEpochSealed still counts committed recovery tombstones, and a walk restarted after the final checkpoint check can have left a durable write. AC2's 1/10/100-remount latency and wire measurements are unverified.
+Links: CAS-487 delivered the generation-3 mechanism, which relies on the clean-farewell contract associated with CAS-179. CAS-387 is the separate single-sequence format proposal and already treats its skipped-epoch criterion as delivered.
+Owner questions: 1. Is the old cost worth qualifying for 26.6 (open a measurement-only follow-up, or close across supported scope)?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-305
 ---
 <!-- COMMENTS:END -->

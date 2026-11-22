@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
   - 'area:fsck'
-  - 'complexity:large'
   - 'confidence:plausible'
-  - 'risk:medium'
   - 'needs:decision'
   - 'origin:noclock-audit'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -60,5 +66,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no zombie-write detector or fsck _files check found (no 'zombie' hit in Pool/CasPlainObjects.cpp or Tools/ of cas-pr1); the task text carries an open decision and no later note. Changes: none. Would settle it: owner choice between the detector-only step and the files-as-refs move; the second needs a new pool format version with a compatibility path, which decision-4 allows but does not grant. Owner question: Land the ~100-150 line detector plus fsck check now and defer files-as-refs, or commit to files-as-refs (new pool format version with a compatibility path, decision-4)?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the same-life hazard remains, but the proposed detector needs provenance, and its mutation-number test is only a heuristic.
+Size: L -> XL (label updated). Estimate: 3–5 d advisory + 7–12 d refs.
+Assessment: size L -> XL, estimate 3–5 d (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Scope advisory detection as a measured first step and record the storage decision separately.
+Finding: Same-life late writes remain possible. CAS discards store timestamps, and a mutation-number match proves no writer identity.
+Remaining work: First prototype the advisory check on an exact takeover incarnation. Capture store time from a response or token-matched observation of the takeover write, preserve optional metadata through CAS, and correlate by physical life, key and token with successor writes, including writes pending settlement. Bound the observer's work and attribution memory. Emit explicit incomplete/ambiguous coverage and rate-limited evidence, never a deletion input.
+Links: No formal dependencies. Coordinate the versioned path with CAS-117. CAS-64 is adjacent parser classification work and does not settle provenance. Separate bounded diagnostics may qualify for stabilization after the evidence contract is agreed.
+Owner questions: 1. Is best-effort advisory coverage sufficient for this release, or should the next format revision prevent late writes through file refs? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-370
 ---
 <!-- COMMENTS:END -->

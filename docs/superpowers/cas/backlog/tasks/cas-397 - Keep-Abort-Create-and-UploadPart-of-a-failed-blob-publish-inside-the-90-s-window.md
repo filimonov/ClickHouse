@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
   - 'area:backend'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:half-day'
 dependencies: []
 priority: medium
 type: bug
@@ -53,5 +59,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: CAS publish uses a single-attempt client only for some calls (ContentAddressedMetadataStorage.cpp:849 single_attempt_control_plane, CasPartWriteTxn.cpp:335 asSingleAttempt); nothing found that bounds Abort/Create/UploadPart (IO/S3/Client.h:221 abort uses the ordinary client); no brown-out test or note. Changes: confidence set to plausible; impact:availability; type unset -> bug: unbounded block outside the 90 s window under a brown-out; no type was set. Links: related CAS-396. Would settle it: which client and retry budget the blob multipart Abort/Create/UploadPart actually use on the failure path, shown by a brown-out test (AC1).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2–4 h docs or 3–5 d hardening.
+Assessment: size M, estimate 2–4 h (bucket half-day), complexity high, risk medium, certainty high.
+Recommendation: schedule: Document the existing availability limit now and use the transport deadline work to enforce a shared bound if the owner wants one.
+Finding: Create, parts and synchronous abort share the retrying client. The CAS window stops new iterations only.
+Remaining work: AC1 permits documenting the residual. Update the configuration and backend sections to say the window limits further CAS admissions, and name multipart subrequests, outstanding part completion and synchronous abort as ways one iteration can run past it. Add a brown-out counting-server case against streaming and native copy with a deliberately short test budget.
+Links: CAS-396 shares measurement infrastructure. CAS-361 deliberately preserved non-creating retries. CAS-343 and its CAS-486 multipart case supply the common transport work if enforcing a deadline. CAS-119 covers bucket lifecycle guidance.
+Owner questions: 1. Is documenting the overrun sufficient for this release, or should the upload iteration and synchronous cleanup both be held to the configured window?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-397
 ---
 <!-- COMMENTS:END -->

@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:mounts'
-  - 'complexity:trivial'
   - 'confidence:plausible'
-  - 'risk:low'
   - 'origin:noclock-audit'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no probe-vanished detector or roots/ fsck check found (grep access_check in ContentAddressed shows only skip_access_check); the pinning test CASDecommission.InFlightDeleteAfterRejoinHitsOnlyIdenticalRootsBytes exists in gtest_cas_decommission.cpp. Changes: none. Links: RS4 listed in CAS-385; same ETag ABA from the decommission side (note 2026-11-04). Would settle it: direct read of fsck sources for a roots/ debris report.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> M (label updated). Estimate: 1.5–2.5 d for diagnostics.
+Assessment: size XS -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Make the current acceptance criteria diagnostic and track store-side prevention explicitly with CAS-385.
+Finding: Rejoin clears the old UUID probe. The late-delete test bypasses disk startup, and fsck has no loose-root inventory.
+Remaining work: Keep `IDisk`'s read integrity and offset checks. Add a narrow CAS probe diagnostic for a typed missing object after successful write, including disk/path and phase. Preserve auth, transport and content-mismatch exceptions. In `CasFsck`, add bounded, advisory inventory for confirmed retired-member root objects and exact probe candidates.
+Links: CAS-388.3 delivered rejoin cleanup. CAS-385 owns the cross-life late-apply residual. CAS-357 overlaps nested-member attribution, CAS-437 covers process-local probe serialization, and CAS-279 overlaps narrow mountpoint read classification.
+Owner questions: 1. Ship detection now and keep the accepted late-apply residual, or schedule probe identity isolation as well? 2. Should root advisories appear in detailed CLI output only, or also in the SQL summary?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-371
 ---
 <!-- COMMENTS:END -->

@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:mounts'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -70,5 +76,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: MergeTreeData.cpp:2867-2870 isDiskEligibleForOrphanedPartsSearch checks only isBroken/isCustomDisk/mode, not read-only or same pool. Changes: none. Pointers stale: MergeTreeData.cpp:2405-2412 is now :2867-2874.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2 days + CI.
+Assessment: size S -> M, estimate 1.5–2 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Recognize a proven read-only alias of a policy disk's CAS namespace and keep orphan discovery for independent views.
+Finding: Orphan scan treats the observer as off-policy. Prove physical pool and server-root identity before excluding it.
+Remaining work: Add a narrow alias check in the off-policy branch before `existsDirectory`. Keep CAS comparison in a CAS helper, grounded in the known physical pool location, a nonempty validated pool UUID and `serverRootId`; the UUID is established on open (`ContentAddressedMetadataStorage.cpp:909–913,956–968`, accessor and root in `.h:373,411`). `tryFromDisk` at `.cpp:350–365` is a useful entry point.
+Links: No declared dependency or known downstream task. The standalone FSCK workflow is adjacent to CAS-56.2, which covers raw diagnostics when metadata startup itself fails.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-114
 ---
 <!-- COMMENTS:END -->

@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:upstream'
   - 'area:mounts'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
@@ -20,6 +18,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:low'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-5
 dependencies: []
 references:
@@ -77,5 +83,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Interpreters/InterpreterSystemQuery.cpp:422 still calls kill(0, SIGTERM); upstream master has the same (InterpreterSystemQuery.cpp:475); no upstream PR found. Changes: none. Pointers stale: cited :419 is now :422; BaseDaemon.cpp:673-679 not re-checked. Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 6–10 h + CI.
+Assessment: size S -> M, estimate 6–10 h (bucket 2-3d), complexity low, risk low -> medium, certainty high.
+Recommendation: do now: Send SQL shutdown only to the server PID in a standalone upstream change and test it with watchdog forwarding enabled.
+Finding: SQL still signals the group. The watchdog can relay a second SIGTERM, forcing exit before the CAS farewell.
+Remaining work: Change only the `Type::SHUTDOWN` signal target in `InterpreterSystemQuery::execute` to `::kill(::getpid(), SIGTERM)`, retaining access checks and errno propagation. This scopes the query to its server and leaves watchdog forwarding, operator-requested second signals and `SYSTEM KILL` intact. A child-sender filter would still leave group delivery to unrelated peers.
+Links: No named prerequisites. CAS-405.3 tracks mount recovery timing and CAS-134 tracks visibility of long GC rounds. A candidate for one commit in stabilization after the separate upstream fix exists.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-147
 ---
 <!-- COMMENTS:END -->

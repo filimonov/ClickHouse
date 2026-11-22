@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:lease'
   - 'origin:review'
@@ -14,6 +14,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: task
@@ -51,5 +59,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1 ContentAddressedSettings.cpp:80 mount_lease_ttl_ms default is 40000 (commit feb86da1f4a 'Default the CAS mount lease to 40 s'), not the 120 s the title and description assume. Changes: type unset -> task: a stand check; description: Update paragraph appended. Links: related CAS-482 (skip the full wait with a local lease witness). Pointers stale: 120 s default and 138 s wait in title and description. Would settle it: the stand check itself (does the server listen during the wait, supervisor start timeout, logging) was not found recorded.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged: Archived 120 s runs answer the native-port and retry questions; current-build readiness, supervisor coverage and upgrade guidance remain.
+Size: unset -> M (label updated). Estimate: 1–1.5 d.
+Assessment: size M, estimate 1–1.5 d (bucket 2-3d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Qualify startup at 40/10 and opt-in 120/10 on one current build, then document readiness and timeout behavior.
+Finding: Archived 120 s runs prove native port refusal and duplicate start. The 40 s ready time is still unmeasured on HEAD.
+Remaining work: Use the existing restart fixture shape against a current binary, with a configured disk, no unsafe bypass, and controlled GC so the predecessor slot survives for observation. Compare 40/10, 120/10 and a 120-to-40 restart. Record kill, wait lines, native/HTTP listening and first query, optional metrics/introspection if configured, readiness notification, exact reclaimed epoch and PID lifetime.
+Links: Same investigation as CAS-405.3's final-binary kill timing. CAS-480 owns the reproduced 60 s regression; CAS-482 is the shelved local witness proposal. A docs-only stabilization commit can follow the measurement.
+Owner questions: 1. Is one observation-start pair plus the reclaim line sufficient for explicitly long leases, or should the wait emit a rate-limited progress line? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-477
 ---
 <!-- COMMENTS:END -->

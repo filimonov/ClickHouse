@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-23'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:mounts'
   - 'complexity:epic'
-  - 'risk:medium'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'needs:spec'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:more'
 milestone: m-8
 dependencies: []
 references:
@@ -86,5 +92,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Parsers/ASTSystemQuery.h:172-178 lists CAS_GC_RUN/REBUILD/DROP_POOL_MEMBER/FSCK/FORGET/GC_STOP/GC_START only: no CAS_MOUNT/CAS_UNMOUNT, so the lifecycle verbs and ejection do not exist. Changes: none. Links: CAS-296.1 implements the verbs on this design; CAS-67 same shape.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL (unchanged). Estimate: 11.5–17 working days.
+Assessment: size XL, estimate 11.5–17 working days (bucket more), complexity high, risk medium -> high, certainty high.
+Recommendation: needs owner decision: Set the ejection and last-table policy before implementing the lifecycle and SQL verbs.
+Finding: Disk names and cached policies retain the old instance. Final DROP cleanup needs a pin, and FORGET is terminal.
+Remaining work: Specify admission and completion for MOUNT/UNMOUNT, explicit vs implicit holds, and the boundary after final table cleanup. Prefer a fresh CAS runtime on remount. Gate new users and policy lookups while stopping the old generation, and either retain a stable disk handle or retire its registry entry and dependent policies together. See `Context`, `DiskSelector`, `DiskFromAST`, final DROP cleanup and `CA/ContentAddressedMetadataStorage`.
+Links: Unblocks CAS-296.1 and the node-local step of CAS-433. Coordinate failure/retry state with CAS-149.1. CAS-67 documents the retained configured lease while ejection is unavailable. Split spec, explicit lifecycle and automatic last-use handling.
+Owner questions: 1. Should last completed DROP auto-unmount inline disks with no explicit pin, or require explicit UNMOUNT? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-149
 ---
 <!-- COMMENTS:END -->

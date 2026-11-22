@@ -4,16 +4,22 @@ title: Decode every live CAS object format in `cas-inspect`
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:tooling'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Tools/CasInspect.cpp has no reference to PoolMeta, RefCatalog or GcMaintenanceState decoders (grep empty); the dispatcher still ends in BAD_ARGUMENTS (:496, :513). Changes: none. Pointers stale: caInspectToJson line range :484-548 has moved (dispatch now around :491-522).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Complete typed inspection with an updated 18-format target on intent HEAD and strict key recognition.
+Finding: Intent HEAD has 18 registered types and 10 routes. Suffix dispatch can render ordinary namespace files as control records.
+Remaining work: Add the four singleton routes and typed JSON renderers. Include catalog lifecycle word, life, creator fence and removal round (`CA/Formats/CasRefCatalogFormat.h:31–90`), all pool constants including token dialect (`CA/Formats/CasPoolMetaFormat.h:28–39`), janitor cursor and heartbeat owner/sequence. Match a validated one-component server root and exact owner, epoch or mount leaf.
+Links: No prerequisite. CAS-58 overlaps the fold-seal renderer and test file but can land separately. CAS-60 overlaps the offline tools guide. CAS-321.2 could use catalog JSON for diagnostics but has no dependency on it.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-57
 ---
 <!-- COMMENTS:END -->

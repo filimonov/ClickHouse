@@ -6,13 +6,12 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-18 21:27'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:57'
 labels:
   - cas
   - gc
   - backport-26.6
   - 'area:gc'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'impact:availability'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 priority: high
 type: task
@@ -47,5 +53,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Fix fa56fc5e67c is an ancestor of cas-pr1's branch (26.8 side done). The task is the antalya-26.6 backport, which this worktree cannot show. Changes: area set to gc; size unset -> trivial (XS): one-line backport plus tests; risk set to low; confidence set to solid; impact:availability; type unset -> task: backport. Size: XS. Would settle it: Whether the one-line fix and its three tests are on antalya-26.6.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: CHANGED: local 26.6 source and test history confirm that the backport is still missing.
+Size: XS -> S (label updated). Estimate: 1–2 h + gates.
+Assessment: size XS -> S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Port the diagnostic fix and all three regressions to 26.6 in one commit.
+Finding: The zero-cursor diagnostic still aborts GC rounds on 26.6. HEAD has the one-line fix and three regressions.
+Remaining work: Port the sentinel-aware message and the three HEAD tests at `src/Disks/tests/gtest_cas_sweep_deletion_premise.cpp:218–268`: predicate class/message, cursor-page plus explicit namespace sweep, and repeated reclaiming rounds. On 26.6 the helpers `runRegularRoundReclaiming` and `seedFoldCursorForTest` already exist (`src/Disks/tests/cas_test_helpers.h:865,1255`).
+Links: No task prerequisite or named successor. Scope is 26.6 only. Keep the orphan-sweep accounting fix separate.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-500
 ---
 <!-- COMMENTS:END -->

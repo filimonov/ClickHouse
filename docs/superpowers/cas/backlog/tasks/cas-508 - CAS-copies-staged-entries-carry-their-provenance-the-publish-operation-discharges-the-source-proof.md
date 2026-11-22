@@ -6,19 +6,25 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-20 02:53'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - cas
   - writer
   - design
   - 'area:write-path'
-  - 'complexity:large'
   - groomed-20261121
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - 'risk:high'
   - 'confidence:plausible'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'estimate:more'
 dependencies: []
 priority: medium
 type: enhancement
@@ -117,5 +123,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21 (addendum): added risk:high, confidence:plausible.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: L -> XL (label updated). Estimate: 9–13 days + soak.
+Assessment: size L -> XL, estimate 9–13 days (bucket more), complexity high, risk high, certainty high.
+Recommendation: defer: Keep the owner’s post-2917 order and split typed staging, mandatory local confirmation, and the committed-part protocol change into independently qualified work.
+Finding: Typed staging and mandatory proof are open. Exact rename receipts and several proposed regressions already exist.
+Remaining work: 1. Use a path-indexed overlay with stable staging order and values for inline, shared pending payload, exact borrowed source and base removal. Derive manifest, uploads and confirmation groups from survivors, deduplicating by full `BlobRef` and preserving pending reads, overwrite order, first-use source ordering and payload ownership through commit.
+Links: Owner gates on PR 2917 landing, unverified in this offline run.
+Owner questions: 1. When an earlier destination can confirm a source that this transaction edits before a later destination publishes, should the later copy keep today's exact-source refusal or succeed using the earlier proof that covered both durable precommits? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-508
 ---
 <!-- COMMENTS:END -->

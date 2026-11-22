@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:replication'
   - 'complexity:medium'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - src/Storages/MergeTree/MergeTreePartsMover.cpp
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: docs/en/antalya/cas has no parity table (zero-copy named only in roadmap.md, index.md, design-history.md); AC1 table absent. Changes: none. Would settle it: a table with one row per site is not found; location outside docs/en/antalya/cas not searched.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 2–3 d.
+Assessment: size M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Finish the per-call-site inventory before choosing CAS-specific coordination or filing new feature gaps.
+Finding: Fetch and ownership have CAS paths. Peer MOVE and mutation coordination differ, and the per-site matrix is open.
+Remaining work: Write the version-pinned matrix with one row per call site and one per setting, including helper callers such as `getSharedDataReplica`, drop/cleanup, copy identity, export, and backup. Record the test oracle and release applicability per row. Link confirmed move and merge gaps to existing work, then search open tasks before filing any remaining mutation, backup or holder-visibility gap.
+Links: Forced relink behavior is already present. Unblocks the scope decision on CAS-103. CAS-273 covers peer-assisted MOVE, CAS-274 covers the local same-pool MOVE, and CAS-111 covers the separate forced-copy setting.
+Owner questions: 1. Which branch scope should the matrix promise, intent HEAD with a 26.6 compatibility appendix or separate full inventories for both Antalya lines?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-251
 ---
 <!-- COMMENTS:END -->

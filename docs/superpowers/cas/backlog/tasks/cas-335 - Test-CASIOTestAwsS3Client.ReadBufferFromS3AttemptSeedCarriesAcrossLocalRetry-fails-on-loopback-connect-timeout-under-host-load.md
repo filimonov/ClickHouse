@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 02:34'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:01'
 labels:
   - ci
   - tests
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 priority: low
 type: chore
@@ -52,5 +58,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Test still exists: src/IO/S3/tests/gtest_cas_aws_s3_client.cpp (ReadBufferFromS3AttemptSeedCarriesAcrossLocalRetry); no commit touching it since the cherry-pick of #2300; the file has no explicit connect timeout, so the timing knob sits in the shared client or fixture. Changes: area set to testing; size unset -> small (S): find the timeout, widen it or accept before connect; risk set to low; confidence set to plausible; impact:operability; type unset -> chore: test flake fix, no behaviour change. Size: S. Pointers stale: task cites no file path; the test is in src/IO/S3/tests, not src/Disks/tests. Would settle it: Where the loopback connect timeout is set (fixture or S3 client config) and whether any later run still flakes.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 2–4 h + sanitizer lane.
+Assessment: size S, estimate 2–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Give the loopback fixture explicit bounded timeouts and preserve its exact two-request oracle.
+Finding: The socket already listens. The unseeded first attempt uses adaptive 500 ms connect and 200 ms first-byte caps.
+Remaining work: In the fixture's `makeTestClient`, set `s3_use_adaptive_timeouts` false and choose explicit bounded connection and request values, starting at 5 s each. Preserve ephemeral ports, the dedicated pool, the exact body, the two scripted requests and both header sequences. Keep SDK retries at zero and two reader attempts. Keep production S3 timeout and retry behavior intact.
+Links: CAS-450 tracks disposition. The original gate was on the CAS-30 branch, with no implementation dependency. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-335
 ---
 <!-- COMMENTS:END -->

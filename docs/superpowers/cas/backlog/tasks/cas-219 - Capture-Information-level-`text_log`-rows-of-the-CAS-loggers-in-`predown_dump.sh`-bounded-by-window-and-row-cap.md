@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
   - 'area:tooling'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/scripts/predown_dump.sh:164-177 still selects only level IN ('Error','Fatal') from system.text_log (shape roll-up, LIMIT 200); no Information-level query in the script.. Changes: impact:operability; label quick-win. Pointers stale: same lines as cited..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 4–7 h after CAS-96.
+Assessment: size XS -> S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: schedule: Add the capped detail extract alongside CAS-96's window plumbing so normal scenario runs produce attributable artifacts.
+Finding: A Cas% filter misses scheduled GC. The dump exports error shapes, and its normal callers pass no window.
+Remaining work: Add a per-node Information extract with an explicit audited logger selector covering the dynamic GC suffix, scoped/static GC names and CAS metadata/pool names. Use the scenario's validated two-sided window and the measured stand endpoints from CAS-96. Bind those to the specimen being dumped, since reset is called by the next card.
+Links: CAS-96 is required for automatically windowed scenario acceptance. The shell extract can land with its explicit window interface first. CAS-315 concerns CI log export, and CAS-507 concerns harness delivery.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-219
 ---
 <!-- COMMENTS:END -->

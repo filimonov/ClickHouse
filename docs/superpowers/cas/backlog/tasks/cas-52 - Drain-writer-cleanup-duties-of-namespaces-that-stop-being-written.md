@@ -4,17 +4,23 @@ title: Drain writer-cleanup duties of namespaces that stop being written
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'area:gc'
   - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasPool.cpp:1867 drainWriterCleanupDuties is called only via mutateRefsAfterWriterCleanup (CasPool.cpp:2214-2379); no GC/mount/timer drain exists; CasMountRuntime.cpp:1270 shutdown warning still says 'unresolved write'. Changes: none. Pointers stale: CasPool.h:1163-1167 now ~1262-1271; CasPool.cpp:1990-2060 now ~1857-1880 and 2214+.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3.75–4.75 d.
+Assessment: size M, estimate 3.75–4.75 d (bucket 1w), complexity high, risk medium -> high, certainty high.
+Recommendation: schedule: Give idle cleanup a bounded writer-owned drain and split the farewell diagnostic into a small stabilization commit.
+Finding: The background snapshot bypasses the drain. Idle cleanup needs writer admission, and a higher floor helps rowless debris.
+Remaining work: Add a writer-owned, fairly scheduled cleanup service driven by pending duties and bounded retry admission, independent of GC leadership and off the lease renewal thread. Reuse the serialized drain and exact binding removal, with a bounded background claim and a stop check between duties. Preserve foreground ordering and yield between bounded batches so a failing namespace cannot starve other names.
+Links: CAS-311 observes dead-epoch precommits and is complementary. CAS-379/CAS-391 overlap exact life and generation capture. Coordinate shutdown with CAS-381 and request duration claims with CAS-343. No hard dependency on changing sweep eligibility.
+Owner questions: 1. Should AC1 specify a healthy-store service objective of one mount renewal period plus one admitted settlement per idle namespace, or a separately configured cleanup service interval and backlog objective?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-52
 ---
 <!-- COMMENTS:END -->

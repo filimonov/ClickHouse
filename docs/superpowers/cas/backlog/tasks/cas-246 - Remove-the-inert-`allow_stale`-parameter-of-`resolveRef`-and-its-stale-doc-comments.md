@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'area:read-path'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-4
 dependencies: []
 references:
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep -rn allow_stale over ContentAddressed/ still finds 9 hits; resolveRef at Pool/CasRefLedger.cpp:345 still has bool /*allow_stale*/. Changes: none. Pointers stale: CasRefLedger.cpp:285/:289 now :345-366.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h + gates.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Remove the unused ref-resolution arguments in one mechanical change while preserving audit and view-cache behavior.
+Finding: Remove the inert flag, preserve deferred audit, and keep Freshness for getView. Four direct-call gtest files pass the old flag.
+Remaining work: Drop the boolean from both ledger and pool APIs and pass `ResolveAudit` directly, preserving `Emit` as the default. Remove the now-redundant `Freshness` argument from ref-only facade calls in `PartFolderAccess` and their metadata/rename/stamp callers (examples at `ContentAddressedMetadataStorage.cpp:1712–1713,1775,1863` and `PartFolderAccess.cpp:608–618,724`).
+Links: No prerequisite or downstream blocker. CAS-183 shares the resolver but changes removal-latch semantics and can land independently. CAS-25 shares read callers and owns redundant path resolution.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-246
 ---
 <!-- COMMENTS:END -->

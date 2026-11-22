@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:44'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:soak'
   - 'area:testing'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -76,5 +82,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/scenarios/cards/s40_insert_dedup_outage.py:58 creates the table on node1 only; RUN_HISTORY.md:677 (2026-11-19, b92bd24789c9) still records status pass with 'quiescence failed ... s40_dedup_outage does not exist (UNKNOWN_TABLE)' on localhost:8124; framework/checkpoint.py:37 still sets result.add_inconclusive and grep finds no reader of it.. Changes: impact:operability; label quick-win. Links: Overlaps CAS-316 (framework-level fix of the same quiescence failure for S40, S43, S46); AC#3 here (add_inconclusive never read) is not covered by CAS-316.. Pointers stale: s40 card :57 is now :58..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Restore the two-replica topology and make a failed required quiescence step produce a failing verdict.
+Finding: ch2 has no S40 replica. Quiescence records only an anomaly and unused flag, so a failed checkpoint can pass.
+Remaining work: AC1: create the same DDL on every configured node and verify the intended kill target participates before starting writers or faults. Require distinct active writable replicas sharing the expected Keeper path, with bounded readiness checks. After the outage, check readiness and sync on both nodes before checking the acked-ID set on each. Keep the byte-identical retry, outage, acknowledgement and fault-execution gates.
+Links: CAS-316 overlaps end-checkpoint table discovery and can follow the common verdict change. It cannot alone satisfy the two-replica fault or verdict criteria. S39 and `tools/dl_probe.py` supply the setup pattern. No prerequisite.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-312
 ---
 <!-- COMMENTS:END -->

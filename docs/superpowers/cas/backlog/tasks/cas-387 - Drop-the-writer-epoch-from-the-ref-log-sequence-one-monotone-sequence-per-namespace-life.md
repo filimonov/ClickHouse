@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 20:55'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'touches:format'
   - 'touches:protocol'
-  - 'complexity:high'
   - 'risk:high'
   - 'confidence:plausible'
   - 'needs:decision'
@@ -22,6 +21,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:epic'
+  - 'difficulty:high'
+  - 'estimate:more'
 dependencies: []
 priority: medium
 type: enhancement
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: prev_epoch_seal / crossEpochFromSeal still present (46 occurrences under ContentAddressed/ on the checked branch); task notes say CAS-487 (generation 3) keeps the writer epoch in the key. Changes: impact:cost; impact:operability; type unset -> enhancement: improves an existing mechanism; design spec is AC1. Links: overlaps CAS-487 (lazy tombstone meets AC3); sequence after CAS-358; direction (d) of CAS-305. Would settle it: whether CAS-487 landed on this branch and changes the remaining scope. Owner question: Which transition: (a) format v2 for new lives, (b) pinned epoch constant, or (c) rebirth at first touch?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: Sparse seals are already shipped on 26.8, and generation 3+ no longer has the committed frontier that the read-ahead criterion presumes.
+Size: high -> XL (label updated). Estimate: 15–24 d split.
+Assessment: size high -> XL, estimate 15–24 d (bucket more), complexity high, risk high, certainty high.
+Recommendation: rewrite the task: Price a scalar-position protocol against today's sparse chain before committing to another format migration.
+Finding: Sparse seals already skip idle epochs. Scalar positions still need new coverage proof, migration, and a revised hint criterion.
+Remaining work: First measure residual cross-boundary GETs, cursor/hold complexity and cold load against the sparse baseline. If worth building, model a scalar position and explicit active/closed epoch in record and snapshot authority. Couple the highest proven closed epoch to the same adopted fold cursor so a clamped fold or interrupted rebuild cannot claim a future closure.
+Links: CAS-305 direction (d), with its chief cost already covered by CAS-487. Follow CAS-358's snapshot proof as the task orders; CAS-391 supplies grant epoch validation. Coordinate read-ahead with CAS-359 and old-reader admission with CAS-117/490.
+Owner questions: 1. After measuring residual cost on sparse chains, defer this protocol change or proceed with the next format generation? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-387
 ---
 <!-- COMMENTS:END -->

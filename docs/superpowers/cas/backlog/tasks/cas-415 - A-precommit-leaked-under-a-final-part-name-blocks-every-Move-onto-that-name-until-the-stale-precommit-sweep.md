@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-22 20:18'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies:
   - CAS-346
@@ -63,5 +69,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Parts/PartFolderAccess.cpp:667-670 still refuses a destination with a live precommit (CAS_OWNERSHIP_CONFLICT); no gtest for a Move onto a leaked precommit found. Changes: size medium -> small (S): state the horizon, one gtest, one decision; impact:availability. Size: S. Pointers stale: moveRefIfMatches no longer exists; the check is in moveRefExact (PartFolderAccess.cpp:667).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: destination refusal is covered, and same-epoch cleanup on intent HEAD has another path.
+Size: S (unchanged). Estimate: 5–8 h.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Document both cleanup paths and pin the exact durable binding through failed rename, successor cleanup and retry.
+Finding: Active conflict is covered. Successor sweep removes older bindings; intent HEAD also drains exact same-mount cleanup duties.
+Remaining work: AC1: state this horizon and same-mount duty path next to `moveRefExact` in `Parts/PartFolderAccess.h:339–346`. AC2: `MoveRefExactAbortsOnDestinationPrecommit` already pins refusal with a live handle and aborts it (`src/Disks/tests/gtest_cas_part_folder_access.cpp:2065–2077`). `SweepsOnlyStaleEpochPrecommitsKeepsCurrentEpoch` already pins older-epoch cleanup (`src/Disks/tests/gtest_cas_ref_writer.cpp:4021–4052`).
+Links: CAS-346 delivered Move on 26.8. CAS-186 overlaps exact-release coverage. CAS-379 and CAS-391 cover build admission and epoch binding. The contract and regression fit a stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-415
 ---
 <!-- COMMENTS:END -->

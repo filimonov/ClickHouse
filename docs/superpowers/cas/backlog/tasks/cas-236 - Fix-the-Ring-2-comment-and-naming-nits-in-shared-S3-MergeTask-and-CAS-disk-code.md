@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:upstream'
   - 'complexity:small'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-4
 dependencies: []
 references:
@@ -74,5 +80,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: on cas-blob-intents: no static_assert on DEFAULT_EXPECT_CONTINUE_MIN_BYTES in S3Defines.h (constant at :46); cas_part_folder_cache_* members still at ContentAddressedMetadataStorage.cpp:312-313; but `projection_uses_parent_transaction` is no longer in MergeTask.h. Changes: description: Update paragraph appended. Pointers stale: S3Defines.h:43 now :46; ContentAddressedMetadataStorage.cpp:307-309 now :312-313; MergeTask.h:225 member gone (nit 3 already done or removed). Would settle it: state of the S3Common.h comment nit and the 05011 no-parallel tag.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: MergeTask is fixed on 26.8, while the S3 comments, default guard and fixed test users still need attention.
+Size: S (unchanged). Estimate: 3–5 h + CI.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Make the remaining mechanical edits, keeping the S3 classifier behavior and SQL access checks intact.
+Finding: MergeTask is fixed on 26.8. S3 comments and default guard, private names, and two fixed global test users remain.
+Remaining work: Update the two S3 comment blocks, add the default assertion by the constant, and rename the three private fields and their uses to match the internal keys. Scope both test user names to `CLICKHOUSE_DATABASE` consistently and remove the tag, retaining the existing error-code assertions and reference. Run `05011_cas_gc_rebuild_access` in the parallel stateless lane and the existing CAS gtest and touched ASan gates.
+Links: No prerequisite or unblocker found. Coordinate the shared header with CAS-231, which changes classification behavior. CAS-2.2 owns the separate event text.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-236
 ---
 <!-- COMMENTS:END -->

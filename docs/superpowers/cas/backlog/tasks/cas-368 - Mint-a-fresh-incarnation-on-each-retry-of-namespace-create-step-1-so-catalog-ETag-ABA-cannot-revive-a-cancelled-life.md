@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:small'
   - 'confidence:plausible'
-  - 'risk:medium'
   - 'origin:noclock-audit'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -70,5 +76,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: 531d7c293e0 (AC1 fix) is an ancestor of the checked branch; task notes 2026-11-17 say AC2 (catalog-value model with late apply) is open. Changes: none. Links: CAS-456 holds the late-first-delivery premise; CAS-449 second scenario. Would settle it: model file for CaRefCatalogCore not located in src/Disks; AC2 state taken from the task notes.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: The writer mitigation ships on 26.8 and the explicit late-apply model remains open.
+Size: S -> M (label updated). Estimate: 2–3 d model.
+Assessment: size S -> M, estimate 2–3 d (bucket 2-3d), complexity medium, risk medium -> low, certainty high.
+Recommendation: schedule: Mark the scoped retry fix delivered and finish the catalog-value model alongside the late-delivery decision in CAS-456.
+Finding: 26.8 remints after a potentially landed send. The catalog model still assumes atomic creation and monotone token staleness.
+Remaining work: Extend `CaRefCatalogCore.tla` with a bounded explicit catalog value/token and messages that carry expected token, target row and application history. Split step 1 into send and store apply. Capture independent schedules for unresolved same-body resend, erase then redecision, a late first apply and duplicate delivery, preserving the distinction between an unused reservation and reappearance of an erased ID.
+Links: CAS-449 is the same delivered code with the second runtime regression. CAS-29.8 relies on monotonic life retirement for the per-life cleanup license. CAS-456 owns the late-first and duplicate-delivery disposition.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-368
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-25'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:upstream'
   - 'area:testing'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-5
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-blob-intents src/Storages/System/StorageSystemRemoteDataPaths.cpp:154 still carries the TODO for applyFilters; upstream master already implements ReadFromSystemRemoteDataPaths::applyFilters with a disk_name predicate (StorageSystemRemoteDataPaths.cpp:222-260), so the fix is upstream and the branch lacks it. Changes: upstream reference added; description: Update paragraph appended. Upstream: fixed-master (https://github.com/ClickHouse/ClickHouse/blob/master/src/Storages/System/StorageSystemRemoteDataPaths.cpp); needs a backport.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Backport the focused upstream pruning commit and verify both the traversal savings and the loaded CAS-S3 test before removing its exclusion.
+Finding: Upstream 5155d6867fd is absent from all target refs. Its row tests cannot prove disk pruning, and 04286 remains excluded.
+Remaining work: Port the single `applyFilters` hunk and its test using the target suite's numbering. Preserve current disk eligibility, shadow traversal and exception behavior. Add mixed-column `OR` and `AND` checks to the row cases. Prove work avoidance separately with two isolated remote disk prefixes and a test endpoint request ledger, reset after fixture setup, or the card's before/after many-disk timing with result parity.
+Links: No technical prerequisite. Unblocks the last `04286` exclusion in CAS-210. CAS-279 shares the test but concerns directory handling, whose HEAD-based traversal checks are already at `ContentAddressedMetadataStorage.cpp:1573,2047–2054`.
+Owner questions: 1. Which release lines should get the backport, 26.8 only or 26.8 and 26.6?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-209
 ---
 <!-- COMMENTS:END -->

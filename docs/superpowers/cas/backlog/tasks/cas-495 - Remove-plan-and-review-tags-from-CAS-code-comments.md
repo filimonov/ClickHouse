@@ -4,7 +4,7 @@ title: Remove plan and review tags from CAS code comments
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -15,6 +15,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies:
   - CAS-487
 priority: low
@@ -59,5 +65,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Task notes: plan/review tags removed from the touched product files in 97123265e03 (merged in 0aa837e942e); INV-* names and spec section references were kept on purpose. cas-pr1: 33 ContentAddressed source files still contain INV-* or `spec §`, which contradicts AC #1 as written. Changes: area set to docs; size unset -> small (S): comment sweep, no behaviour change; risk set to low; confidence set to solid; label needs:decision; type unset -> chore: comment cleanup; priority unset -> low: no priority set; comment hygiene; description: Update paragraph appended. Size: S. Would settle it: Owner choice: are INV-* and `spec §` references acceptable in product comments (AC #1) or must they go. Owner question: Should product comments keep INV-* names and spec section references, or must they be removed too?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged: the merged pass removed a class of citations, while bare labels and deliberately retained invariants still leave AC1 open.
+Size: S (unchanged). Estimate: 2–4 h narrow + gates.
+Assessment: size S, estimate 2–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Track the remaining plan and review labels with CAS-130, and make any removal of named invariants or spec references an explicit owner decision.
+Finding: Merged cleanup left bare B2 labels and invariant citations. CAS-130 can own the residual provenance sweep.
+Remaining work: Put the residual provenance inventory under CAS-130 and include bare probe names, revision-only and review markers in its scan. Use descriptive terms at all linked call sites, e.g. name the transaction-reduction accounting check by its purpose and keep its refusal criterion. Preserve exact-key coverage, the catalog incarnation cut, seal grammar and the no-throw installation rationale.
+Links: CAS-487 supplied the delivered baseline. Its remaining measurement does not block comment work. CAS-130 covers the shared plan/backlog sweep, including test comments. No downstream task is blocked.
+Owner questions: 1. Should product comments keep named invariants and identifiable spec citations where the rule is explained locally, or remove every `INV-*` and `spec §` citation in the agreed scope?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-495
 ---
 <!-- COMMENTS:END -->

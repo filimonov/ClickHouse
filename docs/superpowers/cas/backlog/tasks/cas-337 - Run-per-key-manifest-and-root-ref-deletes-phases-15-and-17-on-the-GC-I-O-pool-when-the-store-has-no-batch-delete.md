@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 12:20'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - gc
   - performance
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies: []
 priority: high
 type: enhancement
@@ -59,5 +65,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Gc/CasGc.cpp: Gc::removeWriteOnceOnIoPool exists (line 472, used by the janitor at 432); the per-cohort path near line 4384 still calls removeChunkWriteOnceOrOneByOne chunk by chunk (544-594), not on the I/O pool. Changes: area set to gc; size unset -> medium (M): reuse the janitor helper, plus cohort accounting, authorityHolds and A/B; risk set to high; confidence set to solid; impact:cost; type unset -> enhancement: faster existing delete phases. Size: M. Pointers stale: phase numbers 15 and 17 may have moved; helper is now Gc::removeWriteOnceOnIoPool, PR #2483 is merged. Would settle it: Confirm phases 15 and 17 are still the callers at CasGc.cpp:4384 after the phase renumbering, and the 20 ms no-batch A/B number after the change.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–6 d for dispatch.
+Assessment: size M, estimate 4–6 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: schedule: Add bounded no-batch dispatch with unchanged cohort authority and failure visibility, and link hard deadline delivery to CAS-29.10.
+Finding: Both no-batch cohorts still delete serially. The janitor queues a page and has no shared round deadline.
+Remaining work: Add bounded singleton dispatch in `Gc/CasGc.cpp`, using the existing pool/callback/join pattern. Select the known singleton capability before dispatch and leave supported batch calls on the existing path. For a previously unknown capability keep the existing explicit unsupported-result contract, with no retries through another route on transport, authorization or ambiguous errors.
+Links: CAS-29.9 supplies the janitor executor example. CAS-29.10 owns a shared deadline, CAS-29.8/CAS-447 own licence safeguards, CAS-29.6 owns ref cleanup enumeration and CAS-321.8 can host the benchmark. CAS-284 concerns conditional blob deletes.
+Owner questions: 1. Can bounded no-batch dispatch ship before the shared deadline, or must the two ship together? 2. Should qualification and delivery cover both Antalya lines, or only 26.8 intent?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-337
 ---
 <!-- COMMENTS:END -->

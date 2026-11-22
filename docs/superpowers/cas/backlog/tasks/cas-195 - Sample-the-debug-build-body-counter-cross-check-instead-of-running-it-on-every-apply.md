@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'area:testing'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - R/Pool/CasRefProtocol.cpp
@@ -61,5 +67,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefProtocol.cpp:629 (applyTxnInPlace) and :767 (admits preview) still call debugAssertBodyCounters unconditionally (defined :556). Changes: none. Pointers stale: CasRefProtocol.cpp:585 now :629, :730 now :767.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Move redundant debug cross-checks to replay and append-candidate boundaries and retain a test mode for every apply.
+Finding: Both replay paths scan every successful record in debug and sanitizers. Retain admission scans and sample replay boundaries.
+Remaining work: Keep `debugAssertBodyCounters` and run it for every `admits`. Give both replay entry points deterministic boundary checks, preferably first successful record after the base is loaded and once before a multi-record candidate is returned. A finish check still catches drift after the sampled first transaction. Use replay-local bookkeeping and a scoped test-only exhaustive policy with no production setting.
+Links: No prerequisite. CAS-78 owns writer preview costs that survive this change, CAS-192 isolates the precommit-copy cost, and CAS-191 shares the replay base boundary. This can land independently in stabilization.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-195
 ---
 <!-- COMMENTS:END -->

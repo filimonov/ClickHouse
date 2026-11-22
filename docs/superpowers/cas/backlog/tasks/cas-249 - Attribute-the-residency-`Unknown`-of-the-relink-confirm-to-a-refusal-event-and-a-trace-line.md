@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-06-07'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:replication'
   - 'area:observability'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -76,5 +82,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no `CASRelinkConfirmRefusedTableNotResident` anywhere under src on the checked branch; only SlotMoved and SlotUnreadable refusal events seen in Pool/CasPool.cpp:50-51. Changes: label quick-win. Links: fit into CAS-170.3 event merge; related CAS-123. Pointers stale: CasRefLedger.cpp:447-460 / :470 line numbers not re-checked. Would settle it: direct read of confirmExactRef rule 2 for a non-event Unknown answer.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + gate.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: needs owner decision: Decide whether to expose residency misses as a separate diagnostic series before finalizing the relink event names.
+Finding: Both residency returns are intentionally silent. Cold admission makes the empty-current arm reachable on HEAD.
+Remaining work: If approved, put both residency arms through `refuseConfirm` with one dedicated event and Trace reasons for absent slot and absent current runtime. Describe them as observed local states and give the named reader a cache/residency diagnostic alongside ordinary mount and lane health. Preserve `Unknown`, the locked memory-only lookup, the slot-read gate, and the wire contract.
+Links: CAS-170.3 owns final event grouping and depends on CAS-170.1 for the live gate. Make one naming decision with CAS-2. CAS-123 covers receiver outcomes separately.
+Owner questions: 1. Should the sender export a distinct residency counter plus Trace (recommended for comparison under churn), or keep the health series limited to lane and mount states and add Trace only?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-249
 ---
 <!-- COMMENTS:END -->

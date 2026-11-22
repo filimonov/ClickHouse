@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:fsck'
   - 'area:gc'
-  - 'complexity:medium'
   - 'risk:high'
   - 'touches:protocol'
   - 'needs:decision'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:2w'
 milestone: m-8
 dependencies: []
 references:
@@ -79,5 +85,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 fsck repair is only --fix legacy-markers (CommandFsck.cpp:43, CasFsck.h:319); no _ckpt rebuild exists. Changes: none. Links: CAS-56.4 and CAS-56 depend on this.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M -> L (label updated). Estimate: 5–8 working days.
+Assessment: size M -> L, estimate 5–8 working days (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: needs owner decision: Start with explicit offline restoration of a proven checkpoint for the same life and require independent authority before promising reconstruction without a backup.
+Finding: GC can prune genesis and older bases. Current recovery needs the checkpoint pointer, so tool repair requires trusted authority.
+Remaining work: Rewrite ACs #2 and #4 around an explicit offline restore if the owner accepts that scope. Target one exact namespace life and require trusted bytes or a trusted authority record for the last adopted checkpoint from a compatible storage cut. Validate generation, life epoch, base and predecessor witness, exact replay and the retained GC cursor's authority before writing.
+Links: Unblocks CAS-56 and CAS-56.4. Coordinate diagnosis with CAS-56.1 and keep CAS-31's pool-wide liveness design independent. No stabilization-commit candidate.
+Owner questions: 1. Is the first supported mechanism offline restore of a proven same-life checkpoint, or must it reconstruct without any trusted checkpoint backup? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-32
 ---
 <!-- COMMENTS:END -->

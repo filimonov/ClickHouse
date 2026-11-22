@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:gc'
-  - 'complexity:small'
   - 'confidence:plausible'
-  - 'risk:low'
   - 'origin:noclock-audit'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -55,5 +61,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Gc/CasGc.cpp:3590 still throws CORRUPTED_DATA 'GC bookkeeping is corrupt' for a missing parent-seal entry with no lease re-read before it; no sweep of gc/gen below snap_pruned_through found (grep shows only the prune bookkeeping at :1344-1348). Changes: none. Links: overlaps CAS-496 (soak instance of the S8 deposed-leader false CORRUPTED_DATA, different throw site CasBlobInDegree.cpp openSourceEdgeRun); overlaps CAS-386 (prune vs adopted seal). Pointers stale: S8 throw site line not cited in the task. Would settle it: the exact S8 throw site in gcctl.md and whether a lease re-read guards it on current code.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the original S8 sites are guarded on this branch, a redundant seal read leaves a narrower race, and CAS-34 owns the open inventory.
+Size: S -> M (label updated). Estimate: 6–9 h + CAS-34 inventory.
+Assessment: size S -> M, estimate 6–9 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Track the remaining regular-fold seal read race here and merge the below-cursor reporting criterion into CAS-34.
+Finding: S8 is guarded at the original sites. A second fold seal GET can still use an empty parent. CAS-34 owns the inventory.
+Remaining work: Use one validated adopted seal within `fold` for its summary, prior runs and discovery evidence. Require the same validated seal for the regular-round hand-off capture or pass the already validated same-attempt value through. Preserve failure on stable missing or malformed evidence and the existing state-movement handling for an actual read failure. Add a targeted `gtest_cas_gc_intents.cpp` barrier after the first fold seal observation.
+Links: CAS-496 shares the shipped reducer fix. CAS-34 owns the advisory count, CAS-35 the future reclaimer, and CAS-386 the adopted-seal retention invariant. CAS-40 is the separate adopted carried-run reproduction.
+Owner questions: 1. Port the shipped S8 state-version check and focused tests to 26.6 and the marker-based 26.8 line as needed, or limit this task to the intent branch?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-372
 ---
 <!-- COMMENTS:END -->

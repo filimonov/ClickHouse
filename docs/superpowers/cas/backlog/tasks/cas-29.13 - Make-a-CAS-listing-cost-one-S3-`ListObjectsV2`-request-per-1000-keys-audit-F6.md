@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:18'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:backend'
   - 'area:gc'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-1
 dependencies: []
 references:
@@ -91,5 +97,19 @@ author: grooming-20261121
 created: 2026-11-21 08:18
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: bd712122b60, e1be3807259, 0aa837e942e are ancestors of the checked branch; task notes say AC1 and AC3 delivered, AC2 (stand ratio) unmeasured. Changes: type bug -> task: fix is delivered; what remains is a measurement; description: Update paragraph appended. Size: S. Links: remaining scope is the AC2 stand measurement only. Would settle it: stand measurement of S3ListObjects per list page (AC2) and the unexplained 9.3 requests per page on otel.demo.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 4–7 h.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Retain the stand measurement and historical attribution, with a denominator that counts successful logical pages of the same prefix and round.
+Finding: The 11-request fixture passed. Archived GC phases count logical pages but omit S3 worker calls, so the stand ratio is open.
+Remaining work: Reproduce on a pinned native S3 stand with a stable ref prefix large enough for full pages. Capture effective resume size, disk/pool and round ID, and count successful logical page returns at the existing `CasOperation::forEachListedKey` page callback or use `janitor_pages` for the isolated janitor prefix (`CA/Gc/CasGc.cpp:429–464`). Match S3-side or proxy records by prefix, time and request ID.
+Links: CAS-29 parent. The shipped backend work is available to CAS-29.1 and CAS-29.6. CAS-29.9 and CAS-29.9.1 can reuse the janitor readout.
+Owner questions: 1. Must the acceptance run use the original otel.demo provider and configuration, or is an isolated native S3 stand sufficient for the current ≤1.1 target?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.13
 ---
 <!-- COMMENTS:END -->

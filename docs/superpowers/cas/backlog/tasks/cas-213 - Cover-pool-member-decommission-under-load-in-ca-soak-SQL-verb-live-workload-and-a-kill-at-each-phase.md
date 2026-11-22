@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:soak'
   - 'area:mounts'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: scenario S47 exists: utils/ca-soak/scenarios/cards/s47_decommission_under_load.py (commits 8a836721c45, e62f4adcaf9, d32aee88053, last 2026-10-17); 2026-10-16 note records full5 131/132 PASS covering AC#1-#3. Changes: none. Links: status looks stale since 2026-10-17 (last S47 commit); the description's 'no scenario uses SYSTEM CAS DROP POOL MEMBER' is stale, S47 does.. Would settle it: S47 re-run with PR A (NoWait refusal text, #2566) and PR C merged together; the cas-drop-member CLI case (CAS-213.1) is not covered.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the six-cut scenario shipped, but the newest archive is still red on the pre-PR-A binary and the intent-branch rerun remains unverified.
+Size: M (unchanged). Estimate: 1–2 d + stand.
+Assessment: size M, estimate 1–2 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Keep S47 and narrow the ticket to qualifying it on the combined product code with direct workload and recovery assertions.
+Finding: S47 covers six kill cuts. The latest archive is 139/140 on pre-A code, and overlap and intent-HEAD sign-off remain open.
+Remaining work: Update the ACs to require the current rerun rule and run S47 `A,K1..K6,N` on a single binary containing the A/C changes and the intent branch. Archive exact source and harness revisions and artifacts. Measure accepted survivor inserts and completed merges over the SQL windows selected for load coverage, and verify the refused victim never serves traffic during K2–K5.
+Links: CAS-156.3 and lifecycle PRs #2566/#2574 are in the current branch. Keep CAS-213.1's S45 CLI sweep separate. The November intent campaign calls this B4 (`tmp/intents/scen/PLAN.md:253`).
+Owner questions: 1. Is a green full S47 on the 26.8 intent build sufficient, or is the same run required on maintained 26.6 as well?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-213
 ---
 <!-- COMMENTS:END -->

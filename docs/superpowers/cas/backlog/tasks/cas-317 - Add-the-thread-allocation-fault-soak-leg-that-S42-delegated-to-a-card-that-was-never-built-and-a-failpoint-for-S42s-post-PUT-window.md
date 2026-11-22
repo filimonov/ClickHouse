@@ -6,13 +6,12 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:soak'
   - 'area:testing'
   - 'area:ref-ledger'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - 'impact:operability'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:medium'
+  - 'estimate:2w'
 milestone: m-8
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cannot_allocate_thread_fault_injection appears under utils/ca-soak only in cards/s42_alloc_faults.py (docstring) and scenarios/BACKLOG.md; src/Common/FailPoint.cpp (cas-pr1) has no CAS failpoint; CasPool.h:1136 setInstallRegionProbeForTest is still the gtest-only seam.. Changes: impact:operability. Pointers stale: CasPool.h:1055-1056 is now :1135-1136 in the cas-pr1 branch..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 4–6 d.
+Assessment: size M, estimate 4–6 d (bucket 2w), complexity high, risk low -> medium, certainty high.
+Recommendation: schedule: Give thread scheduling and deterministic ref-install recovery independent fault windows, with a shared consistency oracle.
+Finding: CAS already has failpoints. S42 needs an install-specific one and a separate expected-poison verdict.
+Remaining work: Add a separately selectable S42 leg with fresh cluster state, explicit config reload to arm and restore in cleanup, and a positive count at the scheduling injection point. Measure hits separately from ordinary pool saturation, then require activity in the intended CAS producer paths before claiming those paths covered. Reuse the acked block, per-replica, bounded progress, GC and detail-FSCK checks.
+Links: No declared prerequisite. CAS-316 overlaps post-restart quiescence, CAS-312 shares the requirement for strict replica/end-checkpoint verdicts, and CAS-166 has scheduler startup rollback coverage.
+Owner questions: 1. Should the independently measured thread and deterministic legs run by default at CI scale, or remain individually selected in a dedicated fault lane?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-317
 ---
 <!-- COMMENTS:END -->

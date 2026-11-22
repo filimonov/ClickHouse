@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:44'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:testing'
   - 'area:soak'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -63,5 +69,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: kMaxManifestOrdinal is checked at Pool/CasPartWriteTxn.cpp:644; no gtest under src/Disks/tests references it for stageManifest (only gtest_cas_gc_shard_plan.cpp:235 uses it as a modulus). Changes: none. Pointers stale: task cites CasPartWriteTxn.cpp:619-621; the check is now at :644-646.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> duplicate (high), CHANGED: CAS-509 explicitly owns the missing ordinal test and the retired S07 coverage text.
+Size: S (unchanged). Estimate: 3–5 h within CAS-509.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: merge into CAS-509: Keep S07 retired and carry the exact ordinal boundary and no-write assertions into the existing manifest-cap test task. (merge target: CAS-509; no status or dependency changed, the merge is for the owner)
+Finding: S07 already skips. CAS-509 owns the missing ordinal boundary and the retirement message.
+Remaining work: Under CAS-509, add `CASPartWriteTxn.StageManifestOrdinalCap` to `gtest_cas_part_write.cpp` next to the per-build ordinal test. Seed one fixture's private counter at the cap through a narrow friend test accessor.
+Links: CAS-509 is the same fix and already includes the S07 wording. CAS-258 owns earlier preflight of the encoded-byte limit. CAS-104 owns Wide-part connection and merge attribution and can proceed independently with a separate workload.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-313
 ---
 <!-- COMMENTS:END -->

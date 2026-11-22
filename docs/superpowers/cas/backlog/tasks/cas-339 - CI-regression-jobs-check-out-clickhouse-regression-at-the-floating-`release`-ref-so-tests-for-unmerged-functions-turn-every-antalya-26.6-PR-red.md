@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:03'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - ci
   - 'area:ci'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'impact:operability'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:obsolete'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 priority: low
 ordinal: 432000
@@ -56,5 +62,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: obsolete (medium). Evidence: The task's own note: reds vanish once the uniqApacheHLL PR merges; src/AggregateFunctions/AggregateFunctionUniqApacheHLL.cpp exists on cas-pr1 (26.8 line). Regression checkout ref comes from inputs.ref (.github/workflows/regression-reusable-suite.yml:123-124). Changes: area set to ci; size unset -> small (S): pin the ref in the caller; risk set to low; confidence set to solid; impact:operability. Size: S. Would settle it: Whether the uniqApacheHLL PR is merged into antalya-26.6 (cannot be checked from the 26.8 worktree).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: obsolete -> obsolete (high), unchanged.
+Size: S -> XS (label updated). Estimate: 20–30 min.
+Assessment: size S -> XS, estimate 20–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: The owner treated this as a temporary incident, and PR #2398 is already in the checked 26.6 release history. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: PR 2398 merged into 26.6 on October 7. Both workflows still float release, and the suite gates on version.
+Remaining work: Record the merge and close the incident. If CI maintainers want reproducibility as a separate task, pin the full regression SHA in the PR and branch callers for both architectures and define who advances it. Verify all four architecture/storage combinations of shard 1 using both the intended server artifact and the reported suite SHA. Keep ordinary suite failures visible. No server, CAS format or GC changes.
+Links: #2398 is already merged on 26.6. CAS-445 shares the floating input with a different numerical failure. CAS-450 owns the wider regression gate. No CAS dependency or stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-339
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:54'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:backend'
   - 'area:write-path'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-6
 dependencies: []
 references:
@@ -71,5 +77,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: no copy-source SSE-C header anywhere in src, no SSE-C guard or doc mention under ContentAddressed/ or docs/en/antalya/cas (grep -i 'sse.c|customer_key' hits are unrelated 'lookup key' lines). Changes: impact:operability. Pointers stale: CasObjectStorageBackend.cpp:930, ContentAddressedMetadataStorage.cpp:859-869 and S3ObjectStorage.cpp:777-782 not re-checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 7–10 h + fixture if needed.
+Assessment: size S, estimate 7–10 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Reject writable S3 staging with effective SSE-C settings before opening the pool and document the supported configuration.
+Finding: Native copy omits source SSE-C headers. The first copy may fail or reach the fresh-envelope retry. Guard mount and reload.
+Remaining work: In the existing writable-staging gate, use a non-secret SSE-C predicate on the effective S3 storage/client and return a configuration exception naming `cas_staging_backend` and `server_side_encryption_customer_key_base64`. Keep the shared copy contract intact. Check the effective merged auth candidate before installing any reload that would introduce the same invalid combination, so the previous client stays active.
+Links: No prerequisite or known duplicate. Stabilization candidate as a narrow guard with focused coverage. Generic copy-source SSE-C support would be a separate shared S3 change.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-306
 ---
 <!-- COMMENTS:END -->

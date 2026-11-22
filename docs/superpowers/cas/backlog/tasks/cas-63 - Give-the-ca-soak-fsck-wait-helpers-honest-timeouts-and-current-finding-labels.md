@@ -4,11 +4,9 @@ title: Give the ca-soak fsck wait helpers honest timeouts and current finding la
 status: To Do
 assignee: []
 created_date: '2026-07-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - quick-win
@@ -16,6 +14,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - utils/ca-soak/soak/run.py
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/soak/run.py:1067 and :1149 still default timeout_s=180.0; soak/checker.py:108,292,545 still label the residual B140. Changes: label quick-win. Pointers stale: run.py:997/:1079 moved to :1067/:1149.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Fix the deadline and result contract together so checkpoint text, metrics and failure dumps agree about what was measured.
+Finding: The 180 s settle loop allows 600 s probes. Partial or skipped fsck can still feed false green logs, fixpoint checks and metrics.
+Remaining work: Give the recovery waiter and failure dump an explicit monotonic total budget sized for the required reads. Cap each scan and poll sleep by remaining time and leave the server-side deadline inside the subprocess margin. Use summary scans for entry checks that only need dangling and status. Keep complete stable samples, persistent observed dangling, other hard findings, flapping, partial and unavailable outcomes distinguishable.
+Links: No hard prerequisite. CAS-215 and CAS-93 own measured convergence budgets. Share deadline and outcome semantics with them, keeping profile sizing separate from the basic correction.
+Owner questions: 1. At the final checkpoint, should exhausted fsck coverage fail the run, or finish with an explicit incomplete qualification verdict while preserving the workload result? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-63
 ---
 <!-- COMMENTS:END -->

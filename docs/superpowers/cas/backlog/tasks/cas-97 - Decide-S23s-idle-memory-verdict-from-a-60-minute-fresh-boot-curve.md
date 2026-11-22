@@ -4,10 +4,9 @@ title: Decide S23's idle-memory verdict from a 60-minute fresh-boot curve
 status: To Do
 assignee: []
 created_date: '2026-08-31'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -15,6 +14,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-96
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: s23_s27_misc.py:~230 still gates on MemoryTracking; no 60-minute fresh-boot curve or reclassification recorded in the task. Changes: none. Would settle it: the 60-minute fresh-boot run itself.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 9–15 h + stand time.
+Assessment: size S -> M, estimate 9–15 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Run the cold two-node baseline and a matched quiet-profiler control once S23 can archive idle-only evidence.
+Finding: A 3600 s history label is not a 60-minute curve. The card still compares two endpoints using a 64 MiB threshold.
+Remaining work: Keep the first healthy sample and uptime, record at least 60 actual elapsed minutes at minute resolution per node, and label boot identity, topology, profiler settings, GC outcomes and gaps in the attached series. Use the historical two-node topology and identical explicit-GC cadence for the first comparison. Repeat from fresh boot with the CPU/Real query profilers quiet and the global allocation trace retained.
+Links: CAS-96 precedes attribution. CAS-309 covers topology and request rates separately. CAS-101 shares an old idle artifact but studies local disk space. Harness research and a follow-up verdict change, outside product stabilization.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-97
 ---
 <!-- COMMENTS:END -->

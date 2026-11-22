@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'complexity:large'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
   - 'origin:2031-triage'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2w'
 milestone: m-1
 dependencies: []
 references:
@@ -98,5 +104,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Gc/CasGc.h:1010 RoundInput listRefPrefix; CasGc.cpp:902 comment: the round's one full enumeration of cas/ns/stream/ is still in place. Changes: description: Update paragraph appended.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the global scan is still costly, but the owner dropped the hot-life LIST and the current cursor cannot use the advertised one-GET probe.
+Size: L (unchanged). Estimate: 6–9 days after B2.
+Assessment: size L, estimate 6–9 days (bucket 2w), complexity high, risk medium -> high, certainty high.
+Recommendation: rewrite the task: Keep the no-global-LIST result and define the contract around checkpoint-grounded exact successor reads, including distinct cold and warm budgets.
+Finding: Hot scan still feeds DEFER and cleanup. Exact resume uses checkpoints and epoch links, so one GET per life is an invalid target.
+Remaining work: Split catalog/seal capture from listing and preserve the pre-fold lifecycle reconciliation and catalog identity checks. Factor the existing checkpoint/start/successor machinery into bounded per-life observations for DEFER, classing missing or conflicting authority as unproven and forcing the validating fold when needed. Preserve due debt, holds and the maximum defer window.
+Links: CAS-29 parent; coordinate CAS-29.6 first or land one B1/B2 series with independently reviewed commits. CAS-487's first-absent walk is the baseline; CAS-359's final decision rejects the old PR and references the backlink option.
+Owner questions: 1. After hot scan removal, should unexpected off-chain/malformed extra keys be diagnosed only by janitor/fsck, or must regular GC still suppress on observed malformed debris? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.1
 ---
 <!-- COMMENTS:END -->

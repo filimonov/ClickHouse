@@ -4,16 +4,22 @@ title: 'Reject `.` and `..` segments in `Layout::checkNamespace`'
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:formats'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 references:
   - >-
@@ -62,5 +68,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Formats/CasLayout.cpp has no "." or ".." comparison anywhere; checkNamespace (near :399) rejects only _files segments among reserved names. Changes: none. Pointers stale: CasLayout.cpp:322-342 moved to about :390-405.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 2–3.5 h + gates.
+Assessment: size XS -> S, estimate 2–3.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Reject exact dot segments in namespace-bearing manifest paths and correct the comments that describe validation.
+Finding: Manifest key builders still accept dot segments. Opaque ref keys bypass the check; local storage enforces its own base.
+Remaining work: Add an exact segment check in `Layout::checkNamespace` with `BAD_ARGUMENTS` and a diagnostic identifying the namespace and segment. Keep existing reserved-name and empty-segment errors. Update the declarations and definition comments, the manifest test comment, and the stale opaque-ref examples in the layout and ledger comments.
+Links: No prerequisite or duplicate identified. CAS-261 also concerns namespace admission but changes MergeTree DDL for a different ambiguity. Suitable for one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-262
 ---
 <!-- COMMENTS:END -->

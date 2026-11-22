@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:replication'
   - 'area:gc'
@@ -18,6 +18,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -53,5 +59,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text only; AC1 verdict (interleaving or excluding happens-before) not recorded. Changes: none. Would settle it: the verdict on whether a source drop plus GC can precede the destination precommit.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: intent HEAD excludes the stale-snapshot promotion on the named paths, while the two checked release refs still lack the local-copy confirmation.
+Size: S (unchanged). Estimate: 2.5–4.5 h release verdict.
+Assessment: size S, estimate 2.5–4.5 h (bucket 1d), complexity medium, risk high, certainty high.
+Recommendation: rewrite the task: Record the answered intent-branch verdict and scope any remaining investigation to release-line local copies.
+Finding: Intent HEAD confirms exact source after precommit. Both release refs still lack that guard for local republication.
+Remaining work: AC1 has a current implementation verdict. Both release refs still have interserver T2 confirmation (`DataPartsExchange.cpp:1564` on 26.6, :1607 on the 26.8 base), but local republication still decodes then calls `publishEntries` without that gate (`CA/Parts/PartFolderAccess.cpp:477–504` on 26.6, :482–535 on the 26.8 base). The hardlink confirmation helper is also absent on both release refs.
+Links: CAS-504 owns skewed folds after overlapping ownership. CAS-170 covers relink-confirm liveness. Preserve this ordering in CAS-273. The HEAD closure alone is a backlog edit; a release port needs its own scope.
+Owner questions: 1. Which release refs still need a separate local-copy audit and fix: 26.6, 26.8 base, both, or neither?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-377
 ---
 <!-- COMMENTS:END -->

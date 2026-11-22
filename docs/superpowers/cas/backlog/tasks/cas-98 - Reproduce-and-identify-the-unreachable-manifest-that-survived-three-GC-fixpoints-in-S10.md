@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-31'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:gc'
   - 'area:soak'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:repro'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies:
   - CAS-7
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: utils/ca-soak/scenarios/RUN_HISTORY.md: the only S10 --scale full run is 2026-08-31 (fail, line 595); later S10 runs (2026-11-18/19, lines 622/654/713) are dev/ci scale and pass; AC #1 (three full runs) not met. Changes: none. Would settle it: three full-scale S10 runs on current HEAD with the fsck residual recorded.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 10–18 h + full runs.
+Assessment: size S -> M, estimate 10–18 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Run three instrumented full-scale S10 repetitions and track each residual through the physical ref life, folded coverage and manifest sweep.
+Finding: The archive names the 1,650-byte manifest. Three equal fsck samples do not prove three sweep visits.
+Remaining work: Pin the binary and harness revisions, run the historical seed plus two distinct full seeds, and retain the survivor/checksum and patch-part oracles. Capture complete detailed fsck, successful round and attempt IDs, adopted seal and sweep cursor through a pass covering the exact key. For each survivor exact-read the body and match its build and publisher to the catalog life, checkpoint, ref records and mount floor.
+Links: CAS-7 is the recorded audit dependency. Reproduction and exact-key diagnosis can proceed independently using fsck and round logs. CAS-36 and CAS-46 cover neighboring sweep and post-adoption cleanup guarantees. CAS-220 delegates S10 here.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-98
 ---
 <!-- COMMENTS:END -->

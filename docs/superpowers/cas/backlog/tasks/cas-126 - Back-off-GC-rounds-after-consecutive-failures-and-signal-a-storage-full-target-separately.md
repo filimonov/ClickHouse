@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'area:observability'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-1
 dependencies:
   - CAS-46
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Gc/CasGcScheduler.cpp:371-461: consecutive_backoffs only counts follower (lease held elsewhere) ticks and is logged; no failure backoff or storage-full event found by grep. Changes: none. Links: depends on CAS-46 (already stated); 2026-11-11 note: plain retry is harmless until rounds run back to back (CAS-29.10). Pointers stale: CasGcScheduler.cpp:303/377-386/390 moved (backoff counter now :371-461). Would settle it: not checked whether a storage-full ProfileEvent exists under another name.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 12–20 h.
+Assessment: size S -> M, estimate 12–20 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: defer: Add failure pacing alongside immediate catch-up, and confirm the storage-capacity signals supported by the deployment backends before wiring the event.
+Finding: Round failures wait the plain interval. Request settlement can lose the capacity cause before the scheduler sees it.
+Remaining work: Put the failed-round streak and capped monotonic retry deadline in the scheduled worker. Clear the streak on successful leadership work, including a normal deferred round, and return to ordinary cadence when a tick establishes follower status. Gate autonomous catch-up wakes against the failure deadline and preserve STOP, terminal checks, and the independent heartbeat and leadership classification. Keep manual `RUN` synchronous.
+Links: Declared dependency CAS-46 addresses the currently one-shot post-commit manifest tail (`CA/Gc/CasGc.cpp:1465–1507`). It should precede pacing of that tail as catch-up work, but neither pacing nor diagnostics needs to modify its deletion protocol.
+Owner questions: 1. During failure backoff, should a pool-member decommission wake obey the deadline or bypass it once? Prefer honoring the deadline and retaining the request. 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-126
 ---
 <!-- COMMENTS:END -->

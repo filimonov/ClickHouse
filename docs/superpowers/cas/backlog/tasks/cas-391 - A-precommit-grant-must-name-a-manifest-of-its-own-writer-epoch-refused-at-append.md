@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-14 17:25'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:writer'
-  - 'complexity:low'
-  - 'risk:medium'
   - 'origin:review'
   - 'confidence:plausible'
   - 'impact:data-loss'
@@ -18,6 +16,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1w'
 dependencies: []
 priority: high
 type: bug
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasPartWriteTxn.cpp:742-845 precommitAdd and its append closure carry no comparison of the manifest's writer epoch with the runtime's (only requireAlive at the top, :238 message); Tools/CasFsck.cpp has no AddPrecommit epoch check. Changes: confidence set to plausible; impact:data-loss; type unset -> bug: an AddPrecommit of an older epoch can be minted after a self-remount; no type was set. Pointers stale: CasPartWriteTxn.cpp:186 now :238 area; CasRefLedger.cpp:2050, CasPool.cpp:1504, CasRefProtocol.cpp:245 not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: low -> M (label updated). Estimate: 3–4 d.
+Assessment: size low -> M, estimate 3–4 d (bucket 1w), complexity medium, risk medium -> high, certainty high.
+Recommendation: do now: Land the fresh-grant check with the remount regression, and finish the history audit before enabling CAS-358 stage 2.
+Finding: Fresh append capture can grant an old manifest. Fsck must audit generation-3 tails past the legacy frontier.
+Remaining work: For AC1 validate only actual `AddPrecommit` shapes in the append lane's per-item validation before accepting ops into the batch (`Pool/CasRefLedger.cpp:3699–3769`). Compare against the next slot's `writer_epoch`, from the same chain rule as real allocation (`Pool/CasRefProtocol.cpp:157–163`, `Pool/CasRefLedger.h:1117–1120`). Refuse that item retryably.
+Links: Share the remount test and pre-birth validation with CAS-379. CAS-391 unblocks CAS-358 stage 2 alongside the CAS-36 floor ordering and CAS-362/363 epoch prerequisites. Those two epoch fixes are recorded delivered by PR 2567 in their tasks.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-391
 ---
 <!-- COMMENTS:END -->

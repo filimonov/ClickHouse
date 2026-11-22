@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:read-path'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1d'
 milestone: m-0
 dependencies: []
 references:
@@ -77,5 +83,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: DiskObjectStorage.cpp:863 copy path now reads inline data via readInlineDataToString (the PR 2415 fix is present on the checked branch); tests/integration/test_cas_backup_s3_native_copy/test.py:402,575,587,623,704 run MOVE PARTITION ... TO DISK across disks. Changes: none. Pointers stale: DiskType.cpp:35-38 equality still ignores metadata_type (unchanged), fix went into the copy path instead. Would settle it: whether those MOVE tests go CAS -> plain s3 on the same endpoint and back with checksums (AC1), and whether any test covers a TTL move out of CAS (AC2).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the copy fix shipped on both lines, but the required same-endpoint return and TTL coverage remain open.
+Size: M -> S (label updated). Estimate: 5–8 h + CI.
+Assessment: size M -> S, estimate 5–8 h (bucket 1d), complexity medium, risk medium -> low, certainty high.
+Recommendation: rewrite the task: Track the missing same-endpoint move matrix and its regression qualification as a test-only stabilization change.
+Finding: Both lines stream CAS file bytes on exit. Same-endpoint return and TTL-to-S3 tests remain open.
+Remaining work: Extend `test_move_partition_from_cas_to_s3_disk_with_empty_arrays` with exact active `system.parts.disk_name` checks before and after each leg and a return move to `disk_cas_backup_s3`. Check ordered data or all-column fingerprints and `CHECK TABLE` on each destination. Add a same-policy TTL case in that suite.
+Links: CAS-300 delivered the common copy fix and backup tests. This test matrix is a cheap precursor to the production-scale CAS-116 move, which still owns performance and GC measurements. Suitable as one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-254
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - quick-win
@@ -18,6 +16,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - utils/ca-soak/soak/checker.py
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: soak/checker.py:119 fixpoint_timeout_s still has floor_s=300.0 and no sanitizer multiplier (grep for sanitizer/multiplier/asan/tsan in checker.py empty). Changes: label quick-win.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–10 h.
+Assessment: size S -> M, estimate 7–10 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Add measured round pacing and sanitizer configuration to the harness alongside CAS-215's deadline accounting.
+Finding: The scheduler adds round runtime to its tick. The checkpoint uses one backlog count and ignores round telemetry and sanitizer overhead.
+Remaining work: Thread a validated multiplier through the live checkpoint path, including attached stands, and record it with the run settings. Use a bounded recent sample of scheduled successful `Finish` rows for the target disk across nodes, with a scoped log flush/read timeout.
+Links: CAS-215 owns measured scan time, after-condemnation backlog and incomplete-scan semantics for the same wait. CAS-63 owns command/outer deadline consistency. No hard prerequisite for the pure helper. Share the production deadline change with CAS-215.
+Owner questions: 1. How should sanitizer pacing be configured for attached stands: an explicit multiplier, or server build detection with an explicit override?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-93
 ---
 <!-- COMMENTS:END -->

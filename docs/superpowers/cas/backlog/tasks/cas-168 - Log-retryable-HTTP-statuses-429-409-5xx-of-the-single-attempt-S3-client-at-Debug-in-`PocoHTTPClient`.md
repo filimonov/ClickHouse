@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-05'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:observability'
   - 'area:backend'
@@ -24,6 +24,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -78,5 +84,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/IO/S3/PocoHTTPClient.cpp:741 still LOG_ERROR(log, "Response status: ...") and grep single_attempt in that file finds nothing. Changes: impact:operability. Pointers stale: PocoHTTPClient.cpp:740 is now :741; :222, :240 and Client.h:374 not rechecked. Would settle it: Upstream search for SingleAttemptRetryStrategy returned no PRs, but that class may exist only in this fork, so the search says nothing about upstream.. Upstream: unverified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Demote the specified attempt-status messages on the semantic single-attempt profile and pin the severity and outcome in a transport test.
+Finding: The HTTP status branch still emits Error on both lines, after the upload and network exception sites were demoted.
+Remaining work: Cache the strategy-type predicate in the typed `PocoHTTPClient` constructor, default false for the bare config. At the generic status site select Debug for 409, 429 and 500–599 on that profile. Keep the hunk in the transport logger and leave exception, response, retry, metrics, format, and request ordering intact. In `src/IO/S3/tests/gtest_aws_s3_client.cpp` use a real response fixture.
+Links: No prerequisite. CAS-175 lists this as a dependency for the full noise reduction and owns two separate Info lines. CAS-354 is the expected-404 sibling. CAS-299 owns terminal retry accounting and CAS-402 owns harness classification.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-168
 ---
 <!-- COMMENTS:END -->

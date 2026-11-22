@@ -7,7 +7,7 @@ status: To Do
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ci'
   - 'complexity:small'
@@ -22,6 +22,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -100,5 +106,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: rewrite (high). Evidence: task note 2026-09-28 (owner review): the thread-pool-profile proposal is rejected as knob-turning; later notes through 2026-11-17 show MSan 1-3/3 and TSan 1-2/2 cas s3 shards still end at the job time limit; RCA 2026-11-13 recommends more shards (3 TSan, 6 MSan), a memory/swap sampler and a test-run limit of ~12000 s. Changes: impact:operability; description: Update paragraph appended.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S (unchanged). Estimate: 4–7 h + CI.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Retire the rejected pool-profile criteria and verify the larger, resharded lanes on the intended release line, with evidence retained when a shard overruns.
+Finding: Intent HEAD already runs 4 TSan and 6 MSan shards on large runners. Both release refs retain 2/3. New-matrix completion is unverified.
+Remaining work: Validate the four/six layout already in the generated workflows, carry it to 26.8 independently if needed, and record every shard's exit, completed/planned tests, runner RAM, shed events, test time and post-step time. Check the union of shards covers the eligible suite. Use CAS-321.2 for a forced-budget run that preserves artifacts and fails on incomplete coverage.
+Links: CAS-450 AC1 consumes the results. Coordinate timeout and dumps with CAS-321.2 / CAS-85. CAS-432 covers analogous ASan evidence. CAS-321.3, CAS-176.1, CAS-321.4 and CAS-321.6 address parity costs separately. CAS-29.2 is historical context.
+Owner questions: 1. Which delivery lines require the larger matrix: 26.8 only, or also 26.6?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-223
 ---
 <!-- COMMENTS:END -->

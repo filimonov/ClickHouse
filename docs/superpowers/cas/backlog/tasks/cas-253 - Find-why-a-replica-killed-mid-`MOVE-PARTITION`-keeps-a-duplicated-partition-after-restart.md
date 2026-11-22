@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:replication'
   - 'complexity:medium'
@@ -19,6 +19,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -71,5 +77,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task text; AC1 deterministic repro not recorded in the task. Changes: impact:wrong-result. Would settle it: a deterministic repro (failpoint between per-part moves) and a non-CA two-disk comparison.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the archived S37 workload intentionally inserted both copies of each ID and the old row-count oracle expected only one insert.
+Size: M (unchanged). Estimate: 2–3 days for qualification.
+Assessment: size M, estimate 2–3 days (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Replace the reported duplication bug with a deterministic multi-part restart qualification on CAS and a local two-disk control.
+Finding: S37 inserted 100 IDs twice. Its old oracle expected one insert, so 200 rows and 100 IDs did not demonstrate replay.
+Remaining work: Rewrite the acceptance criteria around a fresh table with two or more disjoint ID ranges and verified source placement. Use a proposed `test_cas_move_partition_restart` integration test with paired local/local and local/CAS policies. Disable TTL and merge activity for the isolated control, seed identical parts on both replicas, move on one, and supervise the exact cut with a bounded failpoint handshake tied to that query.
+Links: CAS-116 shares the physical move path and row/placement checks; its large-scale migration run is independent. No mandatory prerequisite. A separate regression commit is feasible once the cut is pinned.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-253
 ---
 <!-- COMMENTS:END -->

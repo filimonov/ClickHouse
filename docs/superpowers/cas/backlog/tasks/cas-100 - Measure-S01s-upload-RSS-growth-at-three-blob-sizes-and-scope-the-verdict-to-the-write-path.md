@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-01'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:soak'
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - utils/ca-soak/scenarios/cards/s01_s02_huge_blob.py
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: s01_s02_huge_blob.py:143-146 still verdicts on whole-server RSS growth; no three-size record in the task. Changes: none. Would settle it: the three-size measurement (ci, dev, full) and write-path share.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 12–20 h + stand time.
+Assessment: size S -> M, estimate 12–20 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Run a matched three-size matrix with a direct streaming-publication control and use it to calibrate the write-path verdict.
+Finding: S01 mixes insert and merge at 8 GiB. A sampler waiting 2 s per pass can miss the entire 512 MiB run.
+Remaining work: Keep AC1's comparable end-to-end RSS series, with repeated fresh runs on one binary and fixed row width, block/read settings, topology and multipart policy. Record the actual largest published payload, classify same-node deltas with coverage checks, and mark INSERT and merge windows separately. Use lightweight process sampling with confirmed in-window endpoints and bounded trace capture.
+Links: CAS-96's bounded capture is reusable. CAS-218 shares S01 phase marking and sampler work, with a separate scratch verdict. Keep the matrix and harness change outside product stabilization. The old #2233 comparison is historical.
+Owner questions: 1. For AC2, is phase-scoped allocation sample/byte share sufficient with a separately measured direct peak, or is exact live-byte attribution at peak required? The latter adds instrumentation work.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-100
 ---
 <!-- COMMENTS:END -->

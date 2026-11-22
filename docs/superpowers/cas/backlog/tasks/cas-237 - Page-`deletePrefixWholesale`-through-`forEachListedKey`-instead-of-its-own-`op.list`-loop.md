@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:gc'
   - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1d'
 milestone: m-4
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Gc/CasGc.cpp:203 deletePrefixWholesale (defined at :193) still calls op.list(prefix, cursor, kListPageLimit, ...) in its own loop; no forEachListedKey in it. Changes: none. Pointers stale: CasGc.cpp:3725-3750 (now ~:193-240), :1080 caller (now ~:1445), :84 page hook not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: pages are already counted and the key-only callback cannot preserve exact-budget cursor behavior.
+Size: S (unchanged). Estimate: 5–8 h + gates.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Specify page-aware reuse and preserve the exact request and cursor boundaries, or leave the current loop in place.
+Finding: Wholesale already counts pages. The key callback hides the final-page boundary needed to preserve the prune cursor.
+Remaining work: If consolidating, put the existing paging loop in a page-aware `CasOperation` walk in `Backend/CasRequests.{h,cpp}`, retain the current key-only API on top of it, and let wholesale reclaim finish or stop from the delivered page's entry count and continuation.
+Links: No dependency on CAS-29.11. Its accepted budget revision kept wholesale and hand-off controls and its remainder concerns outcome accounting. This is suitable for an isolated cleanup commit after the boundary regression exists.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-237
 ---
 <!-- COMMENTS:END -->

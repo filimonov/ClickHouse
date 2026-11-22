@@ -3,13 +3,12 @@ id: CAS-228
 title: >-
   Explain why `CaRefWriterCleanupCore` with `Builds = {}` reports a vacuously
   true violation
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:tooling'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:repro'
@@ -17,6 +16,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:done'
+  - 'deep-20261122:close-done'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:trivial'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 references:
   - docs/superpowers/models/CaRefWriterCleanupCore.tla
@@ -66,4 +72,23 @@ created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: docs/superpowers/models/2026-07-30-empty-set-survey.md:82 still shows the CaRefWriterCleanupCore counter-example without an identified mechanism; line 135 gives only the general 'never enabled holds vacuously' remark and line 156 says the jar version is not the mechanism. Changes: none. Would settle it: read survey lines 130-160 to confirm no mechanism statement for this model.
 ---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> done (high), CHANGED: the survey identifies a checker defect and records the empty model passing on the official pinned build.
+Size: S -> XS (label updated). Estimate: 10–20 min.
+Assessment: size S -> XS, estimate 10–20 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as done: The investigation and checker fix are recorded, with a current-revision regression run available as follow-up verification. (status set to Done)
+Finding: TLC 2.19 also fails the tautology. The pinned checker passed the empty model before the ownership-duty extension.
+Remaining work: Close the historical diagnosis. For a durable current-revision check, add `empty_builds` as a named green row in `run_refwcleanup.sh` alongside `safe` and keep its pinned checker and the `TlcTemporalSmoke` gate. Run this after CAS-227's per-invocation isolation if combining runner edits, and capture the current empty-config output. Preserve `Builds = {}`, the liveness assertion, and the nonempty sabotage/witness controls.
+Links: CAS-227 owns runner isolation and the README rule. CAS-196 concerns a separate production single-grant admission gap in the same ownership area. No prerequisite for closure. Optional runner change belongs with model tooling.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-228
+---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by deep grooming 2026-11-22: The investigation and checker fix are recorded, with a current-revision regression run available as follow-up verification. TLC 2.19 also fails the tautology. The pinned checker passed the empty model before the ownership-duty extension.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:high'
+  - 'estimate:1w'
 milestone: m-8
 dependencies: []
 references:
@@ -70,5 +76,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep of ContentAddressed/ in cas-pr1: local_scratch_path used only as a path (ContentAddressedMetadataStorage.cpp:292, .h:412,652); no statvfs, free-space check or mount-time scratch sweep. Changes: none. Links: attribution half is CAS-101; docs sizing half is CAS-102; related CAS-264 (S3 staging debris). Pointers stale: CA/ContentAddressedTransaction.cpp:1010,:1865 now ~:1185,:2087+.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 15–26 h.
+Assessment: size S -> M, estimate 15–26 h (bucket 1w), complexity medium, risk low -> high, certainty high.
+Recommendation: schedule: Add an advisory low-space check and reclaim scratch only after proving local ownership, with separate commits for admission and cleanup.
+Finding: Both modes can spill locally. Legacy names have no owner, and inline I/O can leak before the cleanup guard starts.
+Remaining work: Add a byte floor in `ContentAddressedSettings`, pass it through metadata storage, and share the local admission check between both spill paths. Query available bytes on the actual scratch filesystem using the `f_bavail` convention of `src/Disks/DiskLocal.cpp:291–305`. For known overflow size, compare after allowing for the whole write using overflow-safe arithmetic.
+Links: CAS-101 owns idle growth attribution and can run independently. CAS-102 owns sizing/operator guidance. CAS-264 covers remote staging and has separate epoch evidence. Guard alone can be a stabilization commit after threshold policy is settled.
+Owner questions: 1. Should the floor default to disabled until configured, or ship with a nonzero default, and if so how many bytes? 2. Should upgrade cleanup leave legacy unowned files to operators, or support an explicitly exclusive offline cleanup mode?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-125
 ---
 <!-- COMMENTS:END -->

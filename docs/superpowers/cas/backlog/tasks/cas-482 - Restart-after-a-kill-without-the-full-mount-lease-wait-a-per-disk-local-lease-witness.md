@@ -6,16 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 14:29'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:lease'
   - 'origin:ci'
-  - 'complexity:epic'
   - 'needs:decision'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:more'
 dependencies: []
 priority: high
 type: design
@@ -53,5 +60,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/: no UncleanLocalDeath, lease witness or flock (grep empty); only the CLOCK_BOOTTIME anchor at Pool/CasServerRoot.h:648,:706. Changes: label needs:decision; type unset -> design: the task body asks for model extensions and owner decisions before code. Pointers stale: description assumes a 120 s lease (default now 40 s, feb86da1f4a); memo path tmp/prbundle/wave2/restart-memo.md not checked. Owner question: Settle window 16 s or 0; self-fence before the forced exit in programs/server/Server.cpp; on by default; accept the memory-clone residual; in-process self-remount?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL -> L (label updated). Estimate: 10–17 d if reopened.
+Assessment: size XL -> L, estimate 10–17 d (bucket more), complexity high, risk high, certainty high.
+Recommendation: defer: Keep the owner's shelf decision and refresh the backlog item to point to the socket design if hard-restart latency becomes a release requirement again.
+Finding: Owner shelved the witness. The latest design uses a socket and claim record and budgets 21 s on S3.
+Remaining work: While shelved, no implementation. If reopened, rebase the design argument on the current mount and intent protocols and extend `CaMountObserveCore` (timing) and `CaCasMountCore` (lineage) before adding CAS-local record and socket ownership. Thread the certificate through `claimMountAwaitingExpiry` and its exact-token reclaim, keep unclean recovery, and record eligible startup and self-remount claims before sending.
+Links: CAS-480 reduced the default; CAS-477 measures listener/startup behavior; CAS-355 covers multi-disk startup and controlled exit; CAS-483 covers downtime already elapsed, and CAS-486/CAS-343 concern request timing.
+Owner questions: 1. Keep the November 13 shelf decision, or reopen for a named restart SLO at 40 s or an explicitly longer lease? 2. If reopened, use the spec's reserve-plus-poll window or require a separately proven shorter window? 3.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-482
 ---
 <!-- COMMENTS:END -->

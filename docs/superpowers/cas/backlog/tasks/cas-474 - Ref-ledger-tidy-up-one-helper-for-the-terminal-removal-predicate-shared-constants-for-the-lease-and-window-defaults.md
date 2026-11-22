@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
@@ -17,6 +17,12 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 type: chore
@@ -44,5 +50,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Pool/CasRefProtocol.h:282 isTerminal() already is the terminal-removal predicate; CasRefLedger.cpp uses it twice and has one remaining raw lifecycle compare. Changes: size unset -> small (S): small refactor; risk set to low; confidence set to plausible; type unset -> chore: pure refactor. Size: S. Pointers stale: 'predicate written seven times in CasRefLedger.cpp' no longer matches: a helper exists. Would settle it: whether the shared constants for lease and window defaults still need doing (not checked).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged: reuse the existing helper, update the lease premise to 40 s, and retain the seven still-duplicated call sites.
+Size: S (unchanged). Estimate: 4–6 h + gates.
+Assessment: size S, estimate 4–6 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Make mechanical predicate substitutions and share only defaults with matching semantics.
+Finding: Seven raw checks remain despite isTerminal. Share the 120 s window constant and keep disk/direct leases at 40/30 s.
+Remaining work: Replace the seven exact expressions with `isTerminal` under their current locks and keep the follow-up reads, stale-life checks and their error propagation. Use `kDefaultRequestWindowMs` in the settings declaration. Share the 10-s cadence and the 30-s direct TTL between the relevant config types while keeping the 40-s disk TTL explicit and separately named. Preserve effective configuration and wire bytes.
+Links: No prerequisite or unblock. CAS-297 owns deployment default evidence, and CAS-480 records the 120-to-40 s TTL decision. The two cleanup parts can be independent commits in a stabilization PR. No 26.6 port is needed for the 26.8 cleanup.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-474
 ---
 <!-- COMMENTS:END -->

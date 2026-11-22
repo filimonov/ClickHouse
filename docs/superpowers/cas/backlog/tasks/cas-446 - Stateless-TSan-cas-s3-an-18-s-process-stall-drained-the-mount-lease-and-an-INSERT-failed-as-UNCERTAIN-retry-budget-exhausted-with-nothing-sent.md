@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-10 22:56'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'area:mounts'
@@ -18,6 +18,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -83,5 +91,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: 06f74c43a1f is an ancestor of the checked branch and its gtests exist (src/Disks/tests/gtest_cas_part_write.cpp: StageManifestNotSentUnderDrainedLeaseSaysNotSent), so AC1 is done for the part-manifest PUT; the decommission tombstone text and the AC2 decision (default lease is now 40 s, not 120 s) remain open per the task notes. Changes: label needs:decision; description: Update paragraph appended. Links: related CAS-405.3, CAS-185, CAS-480, CAS-223. Would settle it: whether the decommission tombstone write still reports by sent_any only (Tools/CasDecommission.cpp) and the owner's re-decision between CAS-405.3 and CAS-185 at the 40 s default. Owner question: At the 40 s default lease the write window is 14 s: does a process stall of 10 s or more stay a client-visible INSERT failure (accept), or does CAS-185 (wait-for-remount) close it?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged: Manifest classification shipped, but the tombstone now uses the typed generic formatter and still lacks pause age.
+Size: unset -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Keep the narrow error-message change here and resolve the short-stall availability target through CAS-185 and CAS-405.2.
+Finding: Tombstone errors already use typed generic wording but lack pause age. An 18 s stall can still cross the 40/10 write cutoff.
+Remaining work: Reuse the fact-based manifest wording for the owner tombstone while preserving the existing exception classes and exact read-back/farewell settlement. Capture an I/O-free pause age from the same admitted mount generation when it is knowable. Cover both callers if keeping the literal age AC, and emit the cause alone when no live pause can be observed.
+Links: CAS-405.3 and CAS-480 set the restart/lease tradeoff. CAS-405.2 covers same-incarnation renewal waits, CAS-185 covers remount, CAS-353 overlaps refusal vocabulary, CAS-223 owns lane diagnosis.
+Owner questions: 1. At 40/10, accept a phase-dependent client retry after a short stall, or require a bounded wait for same-incarnation renewal and decide remount separately? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-446
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-04 16:13'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gcs'
   - 'origin:ci'
@@ -16,6 +16,14 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:half-day'
 dependencies: []
 ordinal: 533000
 ---
@@ -60,5 +68,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: tests/integration/test_cas_gcs/test.py:1207 docstring names the warm-up round before the counter reset; PR 2831 merged as 0aa837e942e (task note); AC #1, #2 delivered. Changes: label area:tests -> area:testing. Would settle it: AC #3: a recorded run of the restart variant (node.restart_clickhouse() at test start) passing after the fix.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the 26.8 fix has an archived ASan pass in suite order, but explicit restart qualification is open and 26.6 still has the old test.
+Size: unset -> S (label updated). Estimate: 1.5–2.5 h + CI.
+Assessment: size S, estimate 1.5–2.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Keep only the explicit ASan restart check for 26.8 and track the test-only 26.6 port if that line is in scope.
+Finding: 26.8 warm-up ships and suite-order ASan passed. Explicit restart A/B is open, and the 26.6 test still resets before its first write.
+Remaining work: On 26.8, record an ASan run of the named integration case with a temporary `node.restart_clickhouse` before the warm-up, and the same cold-start setup without the warm-up as the red control. Keep the standard suite-order pass alongside those results. If 26.6 is in scope, port only the `test.py` hunk of `97123265e03` and use the same matrix on that release. Preserve lazy clone construction, the wire-mode assertions, and the zero-fetch assertion.
+Links: No prerequisites. CAS-450 tracks this CI red and should reference the green ASan shard plus the restart result. A 26.6 test-only port fits one stabilization commit if requested.
+Owner questions: 1. Should 26.6 receive the test-only port, or is qualification limited to 26.8?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-430
 ---
 <!-- COMMENTS:END -->

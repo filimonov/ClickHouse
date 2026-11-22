@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'complexity:small'
@@ -16,6 +16,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - >-
@@ -71,5 +77,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: CasRequests.h:5 still includes CasHotKeys.h which includes Common/CacheBase.h (:4); CasHotKeys.cpp:40 kWaitSlice unchanged; ProfileEvents.cpp:1005 still says 'no transport fault preceded it'. Changes: none. Pointers stale: ProfileEvents.cpp:947 now :1005.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h + gate.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Make one hygiene commit and update its extern list to reflect current usage.
+Finding: The request header still imports the lane cache. Keep the live catalog extern and scope the counter to the inner write.
+Remaining work: Forward-declare `CasHotKeys` in `CasRequests.h`, define `~CasRequests` out of line beside the constructor and include `CasHotKeys.h` explicitly in the implementation and `CasPool.h`. That satisfies the request-header boundary without redesigning the pool or its other caches. Audit compilation for implicit includes and special members.
+Links: Child of CAS-70. No prerequisite. CAS-70.2 adds catalog pacing counters and CAS-70.4 changes lane entry. CAS-2 audits metric definitions and consumers. This cleanup fits one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-70.5
 ---
 <!-- COMMENTS:END -->

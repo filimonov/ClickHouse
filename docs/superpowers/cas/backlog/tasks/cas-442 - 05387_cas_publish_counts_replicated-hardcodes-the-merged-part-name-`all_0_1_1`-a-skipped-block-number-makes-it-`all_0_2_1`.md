@@ -3,10 +3,10 @@ id: CAS-442
 title: >-
   05387_cas_publish_counts_replicated hardcodes the merged part name
   `all_0_1_1`; a skipped block number makes it `all_0_2_1`
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-06 22:01'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - cas
   - ci
@@ -21,6 +21,12 @@ labels:
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:done'
+  - 'deep-20261122:close-done'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 dependencies: []
 priority: medium
 type: bug
@@ -62,4 +68,23 @@ created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: cas-pr1 tests/queries/0_stateless/05387_cas_publish_counts_replicated.sh:43 takes the merged part name from system.parts (active, level > 0). Changes: area set to testing; size unset -> trivial (XS): 26.6 copy only; risk set to low; confidence set to solid; impact:operability. Size: XS. Would settle it: The antalya-26.6 copy still has the literal per the 2026-11-06 note (cannot be checked from this worktree); no green lane run recorded.
 ---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: done -> done (high), unchanged.
+Size: XS (unchanged). Estimate: 20–35 min closure.
+Assessment: size XS, estimate 20–35 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as done: The 26.8 fix has named passes in the affected ASan shard, and the checked 26.6 release ref lacks this test and its owner-move event. (status set to Done)
+Finding: Fixed test passed affected ASan shard. Local 26.6 lacks the fixture and its owner-move event.
+Remaining work: Record the exact pass and correct the release scope in the closure. No code, test or docs change is needed. If a maintained branch with the old fixture is identified, port the existing exact-name lookup and rerun the named test on the affected ASan lane. Preserve the three counts and both move endpoints. A name glob or default part name would weaken the assertion. Keep product code and frozen store formats out of the test-only fix.
+Links: CAS-436 records PR 2805 delivery. CAS-450 AC6 can cite the named pass. CAS-411 owns broader move oracles, including the missing replica row-count check. CAS-432 tracks the separate ASan 2/2 failure.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-442
+---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by deep grooming 2026-11-22: The 26.8 fix has named passes in the affected ASan shard, and the checked 26.6 release ref lacks this test and its owner-move event. Fixed test passed affected ASan shard. Local 26.6 lacks the fixture and its owner-move event.
+<!-- SECTION:FINAL_SUMMARY:END -->

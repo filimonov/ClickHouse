@@ -4,7 +4,7 @@ title: Count hits and misses of the CAS manifest decode cache
 status: To Do
 assignee: []
 created_date: '2026-11-11 12:59'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:observability'
   - 'area:read-path'
@@ -17,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 type: enhancement
@@ -50,5 +57,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: the decode cache exists (Pool/CasManifestReader.cpp, ContentAddressedSettings.cpp) and grep of src/Common/ProfileEvents.cpp for CAS*Decode* events finds no hit, miss or eviction counter. Changes: size unset -> small (S): three counters at the cache, docs line and a gtest; impact:operability; impact:cost; label quick-win. Size: S.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–8 h + canary day.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Ship the counters and their semantics as one commit, then use the canary data to decide the budget under CAS-297 and CAS-285.
+Finding: Reader lacks decode counters. LRU already exposes per-victim callbacks, and view misses cannot measure decode reuse.
+Remaining work: Register three events in `ProfileEvents.cpp`. Count each enabled lookup at the existing `readManifestShared` probe, counting misses before I/O even when validation later throws.
+Links: No implementation dependency. Supplies CAS-285 AC1 and the evidence for CAS-297. Coordinate event ownership and reader documentation with CAS-2. CAS-285's view-miss target needs revision if it is intended to measure decode-cache benefit.
+Owner questions: 1. What warrants a higher default on the target release, a material reduction in manifest-body GETs within a fixed memory allowance or a fixed hit-rate target?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-452
 ---
 <!-- COMMENTS:END -->

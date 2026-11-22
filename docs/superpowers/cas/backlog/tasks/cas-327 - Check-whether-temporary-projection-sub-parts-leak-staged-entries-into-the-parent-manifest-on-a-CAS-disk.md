@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-30 15:03'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:write-path'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:needs-measurement'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -53,5 +59,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: question still open: ContentAddressedTransaction.cpp:1526-1531 handles the tmp_proj to .proj rename and gtest_ca_transaction.cpp:1157-1172 covers one rename, but no test or note inspects a manifest after a multi-level projection merge. Changes: none. Pointers stale: DataPartStorageOnDiskFull.cpp:63-72, DataPartStorageOnDiskBase.cpp:981-988 and MergeProjectionPartsTask.cpp:130-138 are 26.6 line cites, not rechecked. Would settle it: the manifest of a part whose projection came from a multi-level projection merge, listing whether .tmp_proj entries remain (AC1).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the live code has an intact leak path, but CAS removal now bypasses the committed-directory probe described in the task.
+Size: S -> M (label updated). Estimate: 1–1.5 d capture, 1.5–2 d fix.
+Assessment: size S -> M, estimate 1–1.5 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Capture the committed manifest for a forced multi-level spill and fix cleanup on the parent transaction if the capture confirms the static trace.
+Finding: Consumed projection spills stay in the parent staging map. Current CAS removal takes a fresh transaction and does nothing.
+Remaining work: Follow-up shape: discard consumed temporary projection paths from the parent CAS staging before publish. Use the held parent transaction and limit recursive staging removal to an exact slash-terminated `.tmp_proj` subtree for that parent. Keep the change local to temporary-projection cleanup and the CAS nested-removal branch.
+Links: No prerequisite. Coordinate with CAS-508's staging bookkeeping and preserve its projection rekey tests. CAS-347's top-level commit proposal is unrelated to nested spill disposal.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-327
 ---
 <!-- COMMENTS:END -->

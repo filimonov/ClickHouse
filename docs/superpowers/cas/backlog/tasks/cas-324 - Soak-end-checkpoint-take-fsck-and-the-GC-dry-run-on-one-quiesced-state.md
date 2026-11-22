@@ -4,16 +4,22 @@ title: 'Soak end checkpoint: take fsck and the GC dry-run on one quiesced state'
 status: To Do
 assignee: []
 created_date: '2026-09-30 09:25'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:testing'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - docs/superpowers/reports/2026-09-30-soak-s11-dryrun-subset-red-rca.md
@@ -61,5 +67,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: utils/ca-soak/scenarios/framework/checkpoint.py (master tree) quiesces, settles fsck, forces GC, then runs final fsck + dry-run; no wait on outdated-part removal and no INCONCLUSIVE-on-round-moved (grep for outdated/round_number/INCONCLUSIVE empty). Changes: none. Pointers stale: soak harness is not in the cas-pr1 worktree; checked in the master tree. Would settle it: read s46_restart_under_gc.py:63 _gc_leader to see whether it already waits with a deadline (AC #4).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Add a bounded cleanup and GC barrier to the common checkpoint, and fix S46's leader discovery separately.
+Finding: Final scans still race inactive-part cleanup and GC adoption. S46 can reuse stale leader evidence.
+Remaining work: After the final workload drain, poll inactive CAS parts including in-flight deletion across the checked pool and all replicas under one deadline. Preserve table filters for workload operations, and qualify whole-pool comparisons against all writers to that pool. Make missing node/part data an explicit verdict.
+Links: Unblocks CAS-321.8 AC4. CAS-312 shares explicit checkpoint verdict propagation and CAS-316 shares post-restart settling. The S46 wait and freshness fix can land independently as a stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-324
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-13 22:02'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:lease'
   - 'area:backend'
@@ -17,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:high'
+  - 'risk:high'
+  - 'estimate:2-3d'
 dependencies: []
 priority: high
 ordinal: 591000
@@ -49,5 +57,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Backend/CasObjectStorageBackend.cpp:~815-822 conditionalWriteSettings forces s3_force_single_part_upload only when native_token_type == Dialect::Generation, so ETag-store conditional writes can still go multipart past the fence; no per-call absolute deadline added. Changes: impact:data-loss; label needs:decision. Pointers stale: CasObjectStorageBackend.cpp:814 (now ~:817). Owner question: Which direction: absolute per-call deadline in the transport, forced single-part for every conditional CAS write, or a fence check before multipart completion?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> duplicate (high), CHANGED: CAS-343 owns the same attempt deadline and already cites the multipart case. Carry the multipart and catalog checks into its acceptance criteria.
+Size: unset -> M (label updated). Estimate: 1–2 d + 2–4 h within CAS-343.
+Assessment: size M, estimate 1–2 d (bucket 2-3d), complexity high, risk high, certainty high.
+Recommendation: merge into CAS-343: Give conditional multipart and its settlement a named regression in the transport deadline work. (merge target: CAS-343; no status or dependency changed, the merge is for the owner)
+Finding: CAS-343 owns the deadline. Multipart still needs a regression, and the GCS force flag changes ETag capacity.
+Remaining work: In CAS-343, pass one absolute control-attempt deadline from pre-dispatch admission through `TransportAccess` and the S3 buffer/client to each physical request, including create, parts, completion and redirects. Recheck authority before the irreversible completion and preserve exact-key settlement and bounded cleanup. Prefer keeping supported ETag multipart with a deadline.
+Links: CAS-343 unifies the fix and CAS-188 overlaps its region control. CAS-405.2/405.6 concern logical request windows, and CAS-341 concerns terminal stop propagation.
+Owner questions: 1. Under CAS-343, keep deadline-aware ETag multipart or qualify a separate single-PUT cap with explicit failure above it? 2. Require both a client return deadline and a last-send bound in the first patch, or deliver the last-send bound first?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-486
 ---
 <!-- COMMENTS:END -->

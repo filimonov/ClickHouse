@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 23:41'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:soak'
   - 'area:testing'
@@ -17,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: low
 type: task
@@ -55,5 +63,19 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/proxy/s3_fault_proxy.py:251 still opens a fresh http.client.HTTPConnection(UPSTREAM) per request inside a ThreadingMixIn server (:446); no connection reuse or pool.. Changes: impact:operability; label needs:decision. Owner question: Keep-alive plus process pool in the Python proxy, toxiproxy for hang/latency faults, or have latency-reporting scenarios bypass the proxy?
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 11–16 h bypass and attribution.
+Assessment: size M, estimate 11–16 h (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: schedule: Require direct or explicitly shaped store routes for performance measurements and keep the HTTP proxy for S3-specific correctness arms.
+Finding: Archived 16.93 vs 173.26 INSERT/s. Even disarmed, the proxy arm accumulated 23,796 CAS reissues versus 31 direct.
+Remaining work: Take the bypass branch of the acceptance criterion first. Audit timing and request-budget outputs from S41, GC A/B and any proxied or mixed-route card. Verify the live disk endpoint per node at startup including `--no-reset`, record explicit direct/shaped/HTTP-fault routing and pin the effective configs. Reject timing comparisons when route proof is missing and keep fault/recovery latencies labeled with their topology.
+Links: CAS-297 and CAS-107 consume valid timing evidence. CAS-321.8 already documents S11 saturation. CAS-405 and the lease children consume fault evidence. Bypass and route metadata are a harness change candidate, independent of CAS stabilization code.
+Owner questions: 1. Is direct/shaped performance plus explicitly proxy-scoped correctness sufficient, or do you also need a high-load semantic fault lane qualified against the 50% threshold?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-467
 ---
 <!-- COMMENTS:END -->

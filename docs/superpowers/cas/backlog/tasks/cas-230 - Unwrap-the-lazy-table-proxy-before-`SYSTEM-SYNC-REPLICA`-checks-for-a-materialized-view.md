@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:upstream'
   - 'area:replication'
@@ -19,6 +19,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:unclear'
   - 'groom-20261121:certainty-low'
+  - deep-grooming-20261122
+  - 'deep-20261122:obsolete'
+  - 'deep-20261122:close-obsolete'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1h'
 milestone: m-5
 dependencies:
   - DRAFT-18
@@ -68,5 +74,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: unclear (low). Evidence: InterpreterSystemQuery.cpp on cas-blob-intents (:2319, :3080) has dynamic_cast<StorageMaterializedView*> but no `unwrapTableProxy` call anywhere in the file, and upstream master's file has none either; the task says an unwrap exists for the replicated cast at :2166. No upstream PR found. Changes: none. Would settle it: whether unwrapTableProxy / StorageTableProxy exists in this branch's tree at all (task may describe the 26.6 lazy_load_tables code only). Upstream: unverified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: unclear -> obsolete (high), CHANGED: persisted materialized views have always been excluded from this lazy loader.
+Size: XS (unchanged). Estimate: 20–30 min.
+Assessment: size XS, estimate 20–30 min (bucket 1h), complexity low, risk low, certainty high.
+Recommendation: close as obsolete: The named view is loaded eagerly and the interpreter already handles a lazy replicated target. (no obsolete status exists in this backlog: status unchanged, label only)
+Finding: The lazy loader excludes materialized views on all checked refs. SYNC already resolves the lazy replicated target.
+Remaining work: Close the report with the loader evidence. If the owner wants an independent coverage task, add a new stateless SQL case in the style of `05233`. Create an explicit-target MV and a replicated target in an Atomic database with `lazy_load_tables`, detach and reattach, assert the MV engine and target `TableProxy` before the command, and use the MV name in `SYSTEM SYNC REPLICA`.
+Links: DRAFT-18 covers the broader lazy-table policy. Its decision is unnecessary for closing this premise. The generic proxy-cast backport is `5d0b2861eac`. No stabilization code commit is needed.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-230
 ---
 <!-- COMMENTS:END -->

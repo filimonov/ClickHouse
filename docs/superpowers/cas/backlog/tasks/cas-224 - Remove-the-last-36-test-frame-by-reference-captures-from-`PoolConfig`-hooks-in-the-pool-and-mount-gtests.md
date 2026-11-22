@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:testing'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:issue'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 src/Disks/tests: grep -c '_fn = \[&' gives 20 in gtest_cas_pool.cpp and 15 in gtest_cas_mount.cpp (35 total, task says 36: 18+18); the pattern still exists at both files.. Changes: impact:availability. Pointers stale: counts 20+15 instead of 18+18; some sites may have moved or been fixed..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the current 35 grep hits are all direct-runtime hooks or synchronous locals, and escaping hooks are in other suites.
+Size: S -> M (label updated). Estimate: 8–12 h + CI.
+Assessment: size S -> M, estimate 8–12 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Replace the stale two-file inventory with an audit of callbacks whose owners or workers can outlive their fixtures.
+Finding: The 35 grep hits are direct-runtime hooks or synchronous locals. Real escaping callbacks need a wider ownership audit.
+Remaining work: Inventory `PoolConfig` fields and projected mount/request settings, including aliases, named lambdas, multiline assignments, fixture `this`, raw pointers and detached setters in the affected suites. Record each owner and when it joins. Begin with the three decommission callbacks and `LeaseReleasesPoolBeforeDecrementing`.
+Links: No prerequisite. CAS-294 overlaps seam ownership and is a broader API move. A bounded fixture-only correction after the inventory is a stabilization candidate. Audit or port the same risky fixture on 26.6 if both lines are in scope.
+Owner questions: 1. Should the corrected task cover the release-bound 26.8 code only, or include a separate 26.6 test-only backport?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-224
 ---
 <!-- COMMENTS:END -->

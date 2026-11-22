@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:mounts'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:settings'
   - 'confidence:solid'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-0
 dependencies: []
 references:
@@ -79,5 +85,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedSettings.cpp:283-286 still rejects attempt_timeout_ms == 0 (must be >= 1), so no auto/derived mode; default 5000 at :92; note 2026-10-08 says the connect-cap clamp is not in 9b. Changes: none. Pointers stale: ContentAddressedSettings.cpp:84 and :245-248 are now :92 and :283-286.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: auto and clamping are open, but the 2 s trigger and fencing-doc requirement are stale, and a valid clamp needs explicit scheduling slack.
+Size: S -> M (label updated). Estimate: 2–2.5 days.
+Assessment: size S -> M, estimate 2–2.5 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Specify the derivation and a positive operating reserve, and replace the 2 s example with boundaries for the target release.
+Finding: The 2 s case already fits at 40/10. Auto is absent, and a clamp at the legal edge leaves just 4 ms of slack.
+Remaining work: Resolve the raw S3 limit and configured attempt once in `openPoolView`, before constructing the backend. Treat zero as auto only at the settings boundary and keep the effective validator strict. In auto mode allocate an envelope first (five envelopes if the owner keeps that policy), then solve attempt and cap together. With an unbounded connect request and no extra clamp, the cap equals the attempt, so their envelope is three times the attempt.
+Links: The #2517 prerequisite shipped on both local lines. CAS-297 owns defaults, CAS-353 the budget log contract, CAS-405.3/CAS-480 the renewal cadence, and CAS-343/CAS-486 the physical transport bound.
+Owner questions: 1. Preserve 5000 as the default with opt-in auto, or make auto the release default? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-154
 ---
 <!-- COMMENTS:END -->

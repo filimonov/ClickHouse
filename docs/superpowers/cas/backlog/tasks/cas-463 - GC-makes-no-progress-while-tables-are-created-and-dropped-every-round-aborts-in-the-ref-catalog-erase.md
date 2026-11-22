@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 19:20'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'area:ref-ledger'
@@ -18,6 +18,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - docs/superpowers/reports/2026-11-11-cas-defaults-review.md
@@ -96,5 +104,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 Pool/CasRefCatalog.cpp:459-503 deleteCompletedRemovingAtSnapshot (successor of completedRemovingDelete) still freezes one Retry::standard policy (op.freeze at ~:502) for the whole erase and resolution loop and gives up at the deadline; Gc/CatalogLifecycleReconciler.cpp:133 calls it per row. Changes: impact:availability; impact:cost. Links: child CAS-463.1 carries AC#2; overlaps CAS-321.3 (batch erase through the hot-key lane, same RC1 family) and CAS-71.4. Pointers stale: completedRemovingDelete is now deleteCompletedRemovingAtSnapshot.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 1–2 d + stand.
+Assessment: size M, estimate 1–2 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: do now: Rebaseline the shipped retry fix, implement the exact batched drain through CAS-321.3 with debt accounting, and leave fold-on-debt semantics to CAS-463.1.
+Finding: Archive used 60 s GC and aborted 12/13 rounds. Retry ordering shipped; prove current churn and report known debt.
+Remaining work: Run the saved two-writer workload against current HEAD with fresh pools, first matching the archived 60 s interval and then the intended 20 s case if relevant. Include a low-rate control and repeat runs. Measure round outcomes and completed erases, eligible catalog debt, foreground throughput and latency, unreachable slope under steady load and post-load reclamation. A later zero after stopping churn is insufficient.
+Links: CAS-321.3 and CAS-71.4 share the batch fix. CAS-463.1 owns continuing with known remaining debt.
+Owner questions: 1. If the batched drain passes the sustained two-writer qualification, is that sufficient for this release, or is continuing a fold with unresolved drain debt a release requirement?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-463
 ---
 <!-- COMMENTS:END -->

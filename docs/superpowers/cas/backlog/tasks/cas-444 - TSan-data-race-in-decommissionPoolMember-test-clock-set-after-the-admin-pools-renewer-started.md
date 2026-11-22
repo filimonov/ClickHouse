@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-11-10 22:23'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:ci'
   - 'origin:ci'
@@ -19,6 +19,13 @@ labels:
   - 'groom-20261121:certainty-medium'
   - 'risk:low'
   - 'confidence:solid'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 priority: high
 type: bug
@@ -66,5 +73,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21 (addendum): added risk:low, confidence:solid.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the race is fixed on both lines and a 26.8 base TSan job passed; the explicit 26.6 follow-up still needs disposition.
+Size: unset -> S (label updated). Estimate: 1–2 h + CI.
+Assessment: size S, estimate 1–2 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Record the race fix as delivered and reduce the open scope to the 26.6 setup-contract cleanup and its disposition.
+Finding: Both lines fixed the race and 26.8 base TSan passed. The 26.6 setup cleanup still needs a decision.
+Remaining work: If the 26.6 cleanup goes ahead, port the four-file setup documentation in `2f89c5db182` and reuse the existing ledger helper before `mountWritable`. Run the two decommission cases and `CASGCTeardownStop.OpenPlaneSleepReturnsAtOnceOnceTeardownBegan` in TSan and ASan.
+Links: CAS-450 AC6 can cite the archived green 26.8 base TSan job. CAS-430, CAS-440 and CAS-340 are independent reds mentioned in PR 2801 triage. The remaining 26.6 cleanup fits one commit.
+Owner questions: 1. Should 26.6 take the documented setup contract and helper reuse, or should the already-safe adapter be retained with a recorded reason to close the task?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-444
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:33'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:ref-ledger'
   - 'area:remount'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 priority: medium
 type: bug
@@ -57,5 +63,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: Pool/CasRefLedger.cpp:3015-3038 flush now reads live_epoch_fn() first, then re-checks may_mutate and superseded_by_remount (comment 'The epoch first, then the flags'), the sketched fix; introduced by 4a06eabac6c (lazy epoch tombstone). Changes: none. Pointers stale: chainLinkFor no longer exists; the deposed-lane gate is now the chain_epoch > live_epoch branch at CasRefLedger.cpp:3046. Would settle it: a test running a flush between remount steps 1 and 3 (AC1), a check that CASRefAppendSealRejected stays flat (AC2), and the reacquire path (AC3); no such gtest found by name.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: 26.8 has the fix, 26.6 retains the race, and the existing test misses the already-admitted flush cut.
+Size: S (unchanged). Estimate: 5–8 h + CI.
+Assessment: size S, estimate 5–8 h (bucket 1d), complexity medium, risk medium, certainty high.
+Recommendation: rewrite the task: Track the 26.6 ordering fix and a deterministic counter regression, and attach the reacquire check to the lease-series port.
+Finding: 26.8 samples epoch before flags. 26.6 still misclassifies the race. The current test starts after fence loss.
+Remaining work: AC1: 26.8's code addresses the cut, and `CASRefWriterTombstone.DetachedRuntimeInARemountWindowWritesNoTombstone` asserts retry-later, new epoch, old table cached and no new logs (`src/Disks/tests/gtest_cas_ref_recovery_cas_walk.cpp:3051–3108`). Its publisher starts after the fence is already lost, so it cannot establish the later gate was reached after initial admission.
+Links: CAS-487 delivered the 26.8 change. CAS-488 can reuse the park/remount fixture, but its catalog/chunk gate is later and needs its own cut. No hard prerequisite for the 26.6 fix. Small release-stabilization candidate if that line is in scope.
+Owner questions: 1. Should the small ordering fix ship on 26.6, or should the remaining work be limited to a 26.8 regression and a note for the paused lease series?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-350
 ---
 <!-- COMMENTS:END -->

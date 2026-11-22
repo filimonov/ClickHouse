@@ -4,10 +4,9 @@ title: Remove internal plan and backlog tags from source comments in one pass
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:upstream'
-  - 'complexity:medium'
   - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
@@ -16,6 +15,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-4
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: on cas-blob-intents the `B<n>` tags are mostly gone: a grep of `[Bnnn]`/`(Bnnn)` forms finds 7 files in src/programs (e.g. src/IO/S3Defines.h, src/IO/S3/PocoHTTPClient.h, src/IO/S3/tests/gtest_aws_s3_client.cpp, gtest_cas_protocol_scenarios.cpp), against ~72 in the task; ProfileEvents.cpp and ThreadStatus.h no longer carry them; `M-W` still at gtest_ca_wiring.cpp:31. Changes: description: Update paragraph appended. Pointers stale: ProfileEvents.cpp:789 and ThreadStatus.h:91 no longer match; counts (239 lines, 72 files) are out of date. Would settle it: full list of remaining plan/backlog tags (the grep covered only bracketed B-forms and one M-W check).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: M -> S (label updated). Estimate: 6–8 h + CI.
+Assessment: size M -> S, estimate 6–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Replace the stale inventory with the full remaining comment set and define the scope around comments before scheduling the sweep.
+Finding: The full scan finds 152 CAS comment lines across 44 files, including two M-W sites. Most hits use bare tags.
+Remaining work: Sweep bracketed and bare tags, including numbered probes, using descriptive names consistently where multiple sites share an invariant. Keep the exact pool identity probe in the empty-enumeration rationale (`CA/ContentAddressedMetadataStorage.cpp:1330–1359`), the own-content scope and precommit ordering in `gtest_ca_wiring.cpp:2518–2524,2580–2591`, and the HTTP threshold and caller scope.
+Links: No prerequisite, unblock or same-fix task. Prior partial sweep `8d4025dd159`. A single optional stabilization commit after comment-only review.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-130
 ---
 <!-- COMMENTS:END -->

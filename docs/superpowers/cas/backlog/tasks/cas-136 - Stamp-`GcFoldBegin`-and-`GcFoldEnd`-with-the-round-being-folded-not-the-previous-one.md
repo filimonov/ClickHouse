@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:observability'
   - 'area:gc'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-7
 dependencies: []
 references:
@@ -64,5 +70,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Gc/CasGc.cpp:994 (GcFoldBegin) and :1029 (GcFoldEnd) still set e.round = state.round while other events use new_round = state.round + 1 (:805, :868, :881, :632 ctx.new_round); comment at :951-954 says state.round is the previously adopted round until the round CAS commits. Changes: impact:operability. Pointers stale: CasGc.cpp:639,:676 are now :994,:1029; :450 is :805. Would settle it: Not confirmed that `state` has not been reassigned to the committed next state before :989 on the fold path (would make the stamp already correct)..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–2.25 h + CI.
+Assessment: size XS -> S, estimate 1.5–2.25 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Fix the two fold-event stamps and pin agreement with the successful round log across two successive folds.
+Finding: Fold changes generation and attempt only. Both audit stamps stay one behind the successful Finish on both release lines.
+Remaining work: Stamp these two events with `new_round` and preserve the current generation, defer, log delivery and durable commit semantics. Add `CASGCLog.FoldEventsMatchSuccessfulFinishRound` in `src/Disks/tests/gtest_cas_gc_log.cpp`. Capture the two sinks in the same scheduler fixture, using the heap-owned `SharedEventLog` pattern at `gtest_cas_event_log.cpp:200–217` for audit events.
+Links: No hard dependency. `CAS-29.11` shares audit provenance and owns the independent outcome-count regression. `CAS-134` covers attempt progress and abort visibility. This can land independently as one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-136
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ref-ledger'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:settings'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -69,5 +75,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: Pool/CasRefLedger.cpp:1826 is the only enforceRefTableCacheBudget call; :2001 'total -= c.weight' still unclamped; ref_table_cache_bytes only in Pool/CasPool.h:330, not in ContentAddressedSettings.cpp. Changes: impact:cost. Pointers stale: CasRefLedger.cpp:1675 now :1826, :1807 now :2001, CasPool.h:321 now :330.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2.5–3 days + CI.
+Assessment: size S -> M, estimate 2.5–3 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: The warm-growth gap is real, but the fix needs to preserve ref-lane ownership and keep full-table scans off ordinary appends.
+Finding: Only cold recovery evicts. Warm weight updates, coherent accounting and the disk setting are still open.
+Remaining work: Publish a coherent estimated weight per runtime and reconcile membership for the gauge on slot attach, eviction, invalidation, remount and ledger teardown. Reuse the idle-LRU pass after warm growth, outside state and queue locks and allocation-denied install regions. Use a cheap over-budget check to request a coalesced pass, with a bounded retry when pins prevented eviction and the pool becomes quiet.
+Links: Independent of CAS-66 if mount-time only. Coordinate the operator-default evidence with CAS-297. The clamp alone could be a stabilization commit, while the full change needs lifecycle tests.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-21
 ---
 <!-- COMMENTS:END -->

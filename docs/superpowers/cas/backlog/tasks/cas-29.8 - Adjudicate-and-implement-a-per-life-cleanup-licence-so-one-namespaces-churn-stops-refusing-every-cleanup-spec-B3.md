@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
-  - 'complexity:medium'
-  - 'risk:high'
   - 'touches:protocol'
   - 'confidence:plausible'
   - 'needs:decision'
@@ -19,6 +17,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'risk:low'
+  - 'estimate:1d'
 milestone: m-1
 dependencies:
   - CAS-29.7
@@ -95,5 +101,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: 20e4b2fd7f3 (per-namespace licence) is an ancestor of the branch; CasGc.cpp:4261 now computes catalog_etag_differs as a comparison, not a whole-pass refusal; AC #1 ticked. Changes: none. Would settle it: AC #4 (zero unchanged-row refusals on the ca-s3 lane) has no recorded run; task note says CASRefCleanup* counters still to be read from a cas s3 lane run; AC #2/#3 tests not individually verified.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the reviewed implementation and deterministic coverage shipped, and the specified ASan cas-s3 acceptance still lacks the phase evidence.
+Size: M -> S (label updated). Estimate: 4–7 h.
+Assessment: size M -> S, estimate 4–7 h (bucket 1d), complexity low, risk high -> low, certainty high.
+Recommendation: rewrite the task: Record the implementation as delivered and put the outstanding lane verification with CAS-29.7 and CAS-447.
+Finding: Per-life licensing shipped. Release ARM cas-s3 showed progress. The specified ASan phase readout is still unverified.
+Remaining work: Preserve current code and tests. Use an archived or next eligible ASan `cas s3 storage` shard 2/2 at a pinned revision. From `ref_object_cleanup` phase rows, `metric_log` and warning logs, establish positive `objects_deleted` and `chunks_under_catalog_change`, explain any unverified-authority or lease stop, check for recovery `CORRUPTED_DATA` and record largest live-life end counts with CAS-447.
+Links: Child of CAS-29. CAS-29.7's counters and CAS-449/CAS-368's incarnation fix shipped in PR 2831 with CAS-448's fsck companion. CAS-29.6 is independent. One lane readout can serve CAS-29.7 and CAS-447.
+Owner questions: 1. Does the documented release ARM cas-s3 progress plus deterministic and local stand evidence satisfy acceptance, or should the exact ASan shard readout remain required?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.8
 ---
 <!-- COMMENTS:END -->

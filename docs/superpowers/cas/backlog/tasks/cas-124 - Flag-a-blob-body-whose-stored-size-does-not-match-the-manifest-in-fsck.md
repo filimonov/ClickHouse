@@ -4,16 +4,22 @@ title: Flag a blob body whose stored size does not match the manifest in fsck
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:fsck'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -65,5 +71,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 CasFsck.h has no size-mismatch finding or field. Changes: none. Would settle it: CasFsck.cpp blob classification not read for a size comparison.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days + CI.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Add a confirmed hard size finding in both scan modes and expose it through the SQL, CLI and soak consumers.
+Finding: Both FSCK modes accept a present wrong-length body. Confirm suspect LIST metadata and original owners before a hard verdict.
+Remaining work: Retain expected logical sizes and typed original-life/ref ownership alongside unique reachable keys at the manifest walk. Compare with the persisted envelope using an underflow-safe subtraction and safely report the expected on-store byte count. Keep multiple owners and surface contradictory lengths when current owners actually disagree, including the case where the stored body matches one claim. Use LIST size for the healthy full-scan fast path.
+Links: No prerequisite. CAS-308 concerns how bad bodies arrive or are treated on publication; CAS-33 concerns bodies with no ref edge.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-124
 ---
 <!-- COMMENTS:END -->

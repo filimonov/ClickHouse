@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:replication'
   - 'area:observability'
@@ -21,6 +21,12 @@ labels:
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -72,5 +78,18 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Common/ProfileEvents.cpp:854-860 holds only the sender-side CASRelinkConfirmRefused* events; no receiver-side proven or undelivered event exists. Changes: impact:operability; label quick-win. Size: S. Pointers stale: ProfileEvents.cpp:817-821 is now :854-860; DataPartsExchange.cpp:1611-1633, :294, :308 not rechecked..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h + CI.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Count each receiver confirmation once and distinguish an explicit refusal from the absence of a usable reply while preserving queue behavior.
+Finding: Only literal unproven proves an explicit refusal. Missing or invalid replies share the current retry-later exception.
+Remaining work: Use a small local outcome at the T2 receiver boundary. After validating EOF, classify literal `yes` as proven and literal `unproven` as explicit refusal. Classify missing/unknown cookies, nonempty replies and request exceptions as no usable confirmation. Increment one receiver event per logical confirm, before promotion, and emit distinct retry-later messages that preserve the source and part plus existing exception logging.
+Links: No prerequisite. CAS-249 and CAS-170.3 own sender reason coverage and naming. Coordinate the event names with CAS-2 and the receiver view on the dashboard in CAS-289.1. One stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-123
 ---
 <!-- COMMENTS:END -->

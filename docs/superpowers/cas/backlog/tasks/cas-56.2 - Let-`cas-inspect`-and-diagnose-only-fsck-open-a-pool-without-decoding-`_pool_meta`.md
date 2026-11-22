@@ -6,17 +6,23 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:tooling'
   - 'area:fsck'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies: []
 references:
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: programs/disks/CommandCaInspect.cpp:50 still opens through `ca->store()` then pool->openRequests()/layout(); CasPool.cpp:627 passes allow_mint=!read_only, so a missing or damaged `_pool_meta` still blocks the tool. Changes: none. Pointers stale: CasPool.cpp:537 cited; the createOrValidate call is now near :618-627.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 3–4.5 working days.
+Assessment: size M, estimate 3–4.5 working days (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Implement an explicit read-only startup mode with raw key export and a bounded control-object diagnostic.
+Finding: Raw recovery needs pre-start dispatch. Migration provides a parser precedent, not a read-only backend.
+Remaining work: Add a pre-start single-command mode for explicit `cas-inspect --raw` and the diagnose-only FSCK option. Reuse the existing command splitting and option parsing before disk creation. Keep migration authority separate. Share configured key mapping and backend selection without constructing a Pool. Require read-only configuration before any mount or probe, expose only scoped read operations, and exclude `--fix` and mixed commands before dispatch.
+Links: No hard prerequisite for raw export. Coordinates with CAS-56.1 for diagnostic rendering and unblocks CAS-56.4 and CAS-56. No shared implementation with CAS-32 repair. Full change is too broad for a stabilization commit.
+Owner questions: 1. Is a control-object-only diagnostic with explicitly partial coverage sufficient when identity is unreadable (recommended), or should a separate inventory of known readable objects be in scope?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-56.2
 ---
 <!-- COMMENTS:END -->

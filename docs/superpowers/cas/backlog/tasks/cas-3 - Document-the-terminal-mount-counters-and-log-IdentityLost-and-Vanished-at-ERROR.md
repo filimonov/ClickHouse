@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:56'
 labels:
   - 'area:observability'
   - 'area:docs'
@@ -20,6 +20,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-7
 dependencies: []
 references:
@@ -74,5 +80,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 CasMountRuntime.cpp:1091-1092 and :1164-1165 still LOG_WARNING for IdentityLost and Vanished; grep of docs/en/antalya/cas/operations/monitoring.md finds no CASIdentityLost / CASDataRootVanished. Changes: impact:operability; label quick-win. Pointers stale: CasMountRuntime.cpp:971-972 and :1045-1046 are now :1091 and :1164.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:56
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 5–7 h.
+Assessment: size S, estimate 5–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Raise the two transition logs and document all seven original signals under their current names, with alert handling for planned FORGET.
+Finding: Both terminal transitions warn. The monitoring guide still needs the seven-signal action map under current names.
+Remaining work: Use `LOG_ERROR` at the two transition emitters, retaining the once-per-transition guards, message text and reason. Update the severity comment in `Pool/CasPool.cpp:1395`. Add the seven signals to the monitoring guide, reusing the stuck-removal diagnosis and tying cumulative counter deltas to `system.cas_mounts.lifecycle`, `lifecycle_reason`, `lifecycle_detail` and the server logs. Treat exclusivity as an immediate invariant alert.
+Links: No implementation prerequisite. Local 26.6 has #2517 at `9e540342644` and HEAD has the renewal implementation at `eec06c40971`.
+Owner questions: 1. Should a successful operator-requested `Vanished(forgotten)` log at error with a paging exclusion as written, or should it retain warning with AC2 explicitly limited to unexpected terminal states?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-3
 ---
 <!-- COMMENTS:END -->

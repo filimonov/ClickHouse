@@ -4,11 +4,9 @@ title: Answer CAS directory probes without an S3 LIST or catalog reads (#2439)
 status: To Do
 assignee: []
 created_date: '2026-07-06'
-updated_date: '2026-11-21 08:27'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:read-path'
-  - 'complexity:medium'
-  - 'risk:medium'
   - 'confidence:solid'
   - 'origin:otel-demo-audit'
   - 'origin:canary'
@@ -19,6 +17,14 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1d'
 milestone: m-0
 dependencies: []
 references:
@@ -79,5 +85,19 @@ author: grooming-20261121
 created: 2026-11-21 08:27
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: cas-pr1: merge 2243045e8ed (PR 2440, fix/antalya-26.6/cas-part-file-probes-no-list) is an ancestor of work/antalya-26.8/cas-blob-intents, so the part-file probe subtask (CAS-95.1) landed; CAS-95.3 (detached / table-dir probes) is still a separate open task. Changes: impact:availability; impact:cost; description: Update paragraph appended. Links: children CAS-95.1, CAS-95.2, CAS-95.3. Would settle it: No before/after S3ListObjects and CASOtherGet numbers for issue 2439 (AC#3) and no restart measurement showing LIST count independent of part count (AC#1) were found..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: M -> S (label updated). Estimate: 1 day + CAS-95.3.
+Assessment: size M -> S, estimate 1 day (bucket 1d), complexity medium, risk medium -> low, certainty high.
+Recommendation: rewrite the task: Mark the part-file fix delivered, keep native-S3 restart measurement as the verification remainder, and leave cold catalog probes to CAS-95.3.
+Finding: Part-file probes shipped. Archived cold ATTACH uses 5 S3 LISTs, but startup and cold catalog budgets remain open.
+Remaining work: Retain the existing regression and extend the yardstick with a native-S3 full restart at two part counts, constant tables/policy, and a pinned pre/post pair. Capture prefix-level HTTP requests through readiness, including `_files/` LISTs and exact catalog GETs alongside `S3ListObjects` and `CASOtherGet` (the latter also counts other keys under the same bucket of events, `Backend/CasInstrumentedBackend.cpp:118–153`).
+Links: CAS-95.1 shipped, CAS-95.2 parked by owner, CAS-95.3 owns the catalog budget and cites CAS-176/decision-5. CAS-176’s foreground append optimization leaves these cold read contracts intact. CAS-322 is the overlapping old restart symptom.
+Owner questions: 1. Is the surviving performance target the detached query’s catalog budget alone, or should CAS-95.3 also target repeated catalog GETs on disks where cleanup finds no namespace?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-95
 ---
 <!-- COMMENTS:END -->

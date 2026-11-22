@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:fsck'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-7
 dependencies:
   - CAS-9
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 ContentAddressedMetadataStorage.cpp:1217 runFsckNow still calls Cas::runFsck(*store(), detail) with no deadline or cancellation. Changes: none. Pointers stale: ContentAddressedMetadataStorage.cpp:1170-1183 is now :1205-1218.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 2–3.5 days.
+Assessment: size S -> M, estimate 2–3.5 days (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Make timeout and kill semantics explicit and deliver the incomplete-verdict change from CAS-9 with the SQL wiring.
+Finding: SQL drops a deadline-killed query after the interpreter. Several FSCK replay and stream paths bypass the tool deadline.
+Remaining work: Pass a query-scoped deadline and cancellation check from the interpreter through storage into the read-only scan. Take remaining time from query start and check again after the lifecycle lock. Extend coverage to all catalog/checkpoint reads, late revalidation, stream refill, retry waits and bounded CPU batches.
+Links: CAS-9's partial-verdict change must land first or together. CAS-54 shares the lifecycle wait and CAS-502 shares long run scans. CAS-181 and CAS-341 share request cancellation and failure propagation.
+Owner questions: 1. Should `timeout_overflow_mode=break` return a partial row and THROW retain the normal exception (recommended), or must the default THROW mode deliver a partial row as AC1 literally requests?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-55
 ---
 <!-- COMMENTS:END -->

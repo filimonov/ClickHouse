@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
-  - 'complexity:epic'
   - 'risk:high'
   - 'touches:on-s3-format'
   - 'confidence:plausible'
@@ -19,6 +18,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:high'
+  - 'estimate:2w'
 dependencies:
   - CAS-29.10
 references:
@@ -71,5 +77,19 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no spec on log-structured / incremental in-degree runs in docs/superpowers/specs (ls | grep log-structured|incremental|in-degree: empty); the fold still rewrites the whole shard run each round (CasBlobInDegree.cpp:977, see CAS-88). Changes: none. Links: depends on CAS-29.10 (already stated); related CAS-88 (same run-rewrite cost). Would settle it: task text and the file listing only; not checked whether any worklog or report holds a draft design.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XL -> L (label updated). Estimate: 7–10 d design.
+Assessment: size XL -> L, estimate 7–10 d (bucket 2w), complexity high, risk high, certainty high.
+Recommendation: schedule: Split the design into a current cost baseline and a reviewed versioned layout, with implementation estimated separately.
+Finding: Pure carry skips quiet shards. Busy shards still rewrite fully and the adopted seal allows one run per shard.
+Remaining work: Measure per-shard read/write bytes, changed keys, retired/pending rows, request count and fixed cost at matched cadence and retention. Compare today's full-shard baseline against bounded immutable delta levels with exact checksum-backed range/index lookups and against copy-on-write nonoverlapping ranges.
+Links: CAS-29.10 sets pacing and compaction constraints for final measurement. Baseline instrumentation can start sooner.
+Owner questions: 1. Which workload should set the primary crossover threshold, the current otel.demo workload or a separately specified larger target pool?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-89
 ---
 <!-- COMMENTS:END -->

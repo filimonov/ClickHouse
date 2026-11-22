@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - 'impact:wrong-result'
@@ -18,6 +16,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:duplicate'
+  - 'deep-20261122:merge'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 CasObjectStorageBackend.cpp:495-503 emuWrite still writes the final key via writeObject(Rewrite), no temp file and rename; only blobs use emuPublishBlobAtomically (:505). Changes: impact:wrong-result. Links: retired by CAS-276 if Mode::Posix lands. Pointers stale: emuWrite now at :495 (task :478), call site :881 (task :867), emuPublishBlobAtomically :505 (task :488).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> duplicate (high), CHANGED: CAS-499 owns the same write path, with the ref-catalog incident and listing requirements.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d shared.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: merge into CAS-499: Carry over the concurrent-reader acceptance criterion and implement one atomic installation path for ordinary emulated writes. (merge target: CAS-499; no status or dependency changed, the merge is for the owner)
+Finding: Same truncation path as CAS-499. A parked raw reader catches it; the same-adapter full read waits for the writer.
+Remaining work: Implement in CAS-499. Stage ordinary writes in an exclusively created sibling, keep the current read-only and path checks, and finalize before rename. Preserve the precondition, rename and token mint under the existing lock. Remove failed scratch files and surface the original error.
+Links: Same fix as CAS-499. No hard prerequisite. CAS-276 and its planning task CAS-276.1 may eventually retire the adapter. CAS-278 covers expiry, CAS-279 mountpoint reads, and CAS-276.2 the deployment contract.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-277
 ---
 <!-- COMMENTS:END -->

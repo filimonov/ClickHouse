@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 06:17'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gcs'
   - 'complexity:small'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-low'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 type: task
@@ -50,5 +56,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (low). Evidence: test exists at tests/integration/test_gcs_live/test.py:1078; helper at :548-555 filters cas_log tokens and checks numeric-domain evidence. Changes: label area:tests -> area:testing. Would settle it: whether _opaque_generation_evidence accepts the `generation:<n>` prefix; needs a live-GCS run or reading that helper.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3–5 h + live lane.
+Assessment: size S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Fix the shared generation oracle before using the credentialed GCS lanes as release evidence.
+Finding: Tagged generations fail the shared check on both releases and HEAD. The fixture accepts a bare zero.
+Remaining work: In `_opaque_generation_evidence`, require the full tagged form `generation:[1-9][0-9]*` with ASCII digits. Keep counting every selected token, retain stable digest equality across event kinds, and keep raw values inside the traceback-hidden helper. The intent identity codec has a 20-digit limit (CA/Backend/CasEtag.cpp:46–47,64–70), which can also be asserted in the intent fixture.
+Links: Unblocks CAS-172, especially CAS-172.1 and CAS-172.2. CAS-450 explicitly excludes the live gate. No product prerequisite. Suitable for a single stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-348
 ---
 <!-- COMMENTS:END -->

@@ -6,15 +6,21 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-21 08:26'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:write-path'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - groomed-20261121
   - 'groom-20261121:done'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-4
 dependencies: []
 references:
@@ -63,5 +69,19 @@ author: grooming-20261121
 created: 2026-11-21 08:26
 ---
 Grooming 2026-11-21. Verdict: done (medium). Evidence: Parts/PartFolderAccess.cpp:727-728: a key that does not resolve (or resolves to another manifest) throws throwCasOwnershipConflict before the CASRefRepoint increment at :741; task note says CAS-409 subsumes it. Changes: none. Pointers stale: PartFolderAccess.cpp:527,545 now around :727-741. Would settle it: confirm this function is the renamed repointRef and that a gtest covers the unresolved-key throw.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: done -> rewrite (high), CHANGED: the guarded primitive shipped on 26.8 and is on intent HEAD, while 26.6 still publishes and counts an unresolved ref.
+Size: XS -> S (label updated). Estimate: 2–4 h on 26.6.
+Assessment: size XS -> S, estimate 2–4 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: rewrite the task: Close the 26.8 and generation-4 scope and leave only the narrow 26.6 accounting fix if that line is still maintained.
+Finding: 26.8 and intent HEAD refuse a missing owner. 26.6 can publish it and still increment CASRefRepoint.
+Remaining work: 26.6 still falls through after an absent resolve, calls `publishEntries` with `allow_repoint`, increments the event and logs a create-shaped warning (`CA/Parts/PartFolderAccess.cpp:508,527–563` on `3876398b609`). Its sole production caller resolved an earlier view (:347 and :388 of `CA/ContentAddressedTransaction.cpp` on that ref), so this is not a normal create path, but the earlier check alone does not prove the later binding still exists.
+Links: CAS-409 delivered the exact API under CAS-346 on 26.8. CAS-83 already bypasses ordinary removal rename on both lines, so the historical F2 `delete_tmp_*` measurement is no longer the baseline for this task. CAS-15 overlaps the staged rewrite path.
+Owner questions: 1. For 26.6, should this be closed with the newer lines, fixed as accounting only, or changed to require exact-owner refusal as on 26.8?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-45
 ---
 <!-- COMMENTS:END -->

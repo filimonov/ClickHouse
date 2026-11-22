@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:backend'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:plausible'
   - 'needs:measurement'
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -72,5 +78,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/IO/S3Defines.h:16 DEFAULT_KEEP_ALIVE_MAX_REQUESTS = 100 still the default; the redo is a measurement with no result recorded in the task. Changes: impact:operability. Pointers stale: S3Defines.h default is now at :16 (task says :13). Would settle it: a recorded non-loopback run at ~430 GET/s and the otel stand's effective http_keep_alive_max_requests.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the archived run's reported GET totals exceed the target rate, and cap-only rotation does not explain the incident's socket churn.
+Size: S -> M (label updated). Estimate: 2–3 working days.
+Assessment: size S -> M, estimate 2–3 working days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Keep the non-loopback A/B and F27 attribution, and require matching connection-close rates and workload shape before crediting a port-pressure result.
+Finding: Archived GET totals imply >430/s. Cap-only rotation cannot explain incident pressure, and F27 is reset-dominant.
+Remaining work: For F27, obtain the deployed SHA and effective client pair after includes, endpoint and disk overrides; capture response keep-alive/close headers and socket lifetimes, including split by endpoint and remaining response bytes. For the A/B, use an isolated non-loopback endpoint and fresh client pool per arm.
+Links: CAS-283 owns the missing test configs and CAS-297 the default inventory. CAS-75 owns incomplete ranges; share the connection evidence and keep that fix separate. CAS-104 depends on this task and CAS-75 for the S07 full-scale follow-up.
+Owner questions: 1. Is the original reporter's dataset/topology available for the qualification, or should a compact-part FINAL fixture be the declared surrogate? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-74
 ---
 <!-- COMMENTS:END -->

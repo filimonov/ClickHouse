@@ -4,11 +4,9 @@ title: Refuse SQL-defined `metadata_type=cas` disks unless the operator opts in
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:mounts'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:settings'
   - 'confidence:solid'
   - 'origin:review'
@@ -17,6 +15,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-0
 dependencies: []
 references:
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep finds no cas_allow_unsafe_dynamic_disks anywhere in src or docs/en; RegisterDiskObjectStorage.cpp:31-36 uses custom_disk only for the remote-host-filter check, no CAS gate. Changes: impact:security. Pointers stale: RegisterDiskObjectStorage.cpp:31-37 now names custom_disk (used for RemoteHostFilterCheck); factory line 219 not rechecked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 10–14 h.
+Assessment: size S -> M, estimate 10–14 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: do now: Put the default-off server gate at the shared disk creator and verify upgrades of existing inline disks before rollout.
+Finding: Shared creator has no CAS opt-in. S3 credential hardening is separate. Persisted inline disks need restart coverage.
+Remaining work: Add restart-bound `cas_allow_unsafe_dynamic_disks` in `src/Core/ServerSettings.cpp` and reject resolved explicit CAS when `custom_disk` is set at the start of the shared object-storage creator. Test the default refusal before construction, no scratch or pool creation, no new disk registration, and no S3 traffic on an otherwise valid S3 fixture.
+Links: No hard dependency or named downstream blocker. CAS-110 owns the static experimental policy, CAS-245 the pool credential trust docs, and CAS-392 supplies restart/single-flight fixtures.
+Owner questions: 1. Is the restart-bound server setting sufficient, as the plan assumes, or should opt-in also require a dedicated grant for interactive creation with an explicit policy for metadata loading?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-108
 ---
 <!-- COMMENTS:END -->

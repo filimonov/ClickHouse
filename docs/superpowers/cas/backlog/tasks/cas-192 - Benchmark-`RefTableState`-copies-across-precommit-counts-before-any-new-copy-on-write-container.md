@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-21'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:ref-ledger'
   - 'complexity:small'
@@ -17,6 +17,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies: []
 references:
   - R/Pool/CasRefProtocol.h
@@ -62,5 +68,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: Pool/CasRefProtocol.h:321 precommits is still a plain std::set; benchmarks/benchmark_cas_ref_protocol.cpp:151-178 builds a synthetic snapshot with one precommit, no precommit-count sweep seen in grep. Changes: none. Links: feeds CAS-78 (copy-on-write option needs this number). Pointers stale: CasRefProtocol.h:254 now :321; benchmark moved to ContentAddressed/benchmarks/. Would settle it: whether the benchmark has a precommit-count sweep under a name not matching 'precommit' (grep was case-insensitive on that word only).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 4–7 h + gates.
+Assessment: size S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: schedule: Measure copy and preview costs at fixed committed cardinality before choosing the CAS-78 implementation.
+Finding: All copy cases begin with one precommit. Sweep resident binds independently of committed refs and sanitizer scan cost.
+Remaining work: Extend the synthetic fixture with an explicit count while preserving the one-precommit default for the historical series. Hold committed population fixed initially (10k) and measure 1, 100 and 10k precommits, with distinct canonical realistic names and manifest IDs, sorted rows and materialized bases. Keep fixture construction outside timing, validate actual counts and budgets, and retain the same promotion target at every point.
+Links: No prerequisite. Unblocks the representation choice in CAS-78. CAS-195 owns the full-state debug/sanitizer scan and CAS-191 shares fixtures. One independent benchmark commit is practical, with low stabilization urgency.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-192
 ---
 <!-- COMMENTS:END -->

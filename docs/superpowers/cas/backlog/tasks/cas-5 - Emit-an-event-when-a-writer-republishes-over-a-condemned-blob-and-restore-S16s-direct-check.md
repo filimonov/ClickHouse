@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-30'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
   - 'area:testing'
   - 'area:write-path'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:rewrite'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -80,5 +86,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: rewrite (medium). Evidence: Emitter exists: cas-pr1 Pool/CasPartWriteTxn.cpp:418 emits BlobReuseResurrect (outcome intent_present, counter CASBlobReuseIntentPresent), added in 61af4b01913. S16 (utils/ca-soak/scenarios/cards/s15_s18_shards_lifecycle.py:381-391) asserts adopt + resurrect > 0 together and its comment says zero reuse events is legitimate on a fast drain.. Changes: impact:operability; description: Update paragraph appended. Pointers stale: CasPartWriteTxn.cpp:462 Condemned branch; CasEvent.h:19 / CasEvent.cpp:21 line numbers; s15_s18 lines 373-388. Would settle it: AC#1 asks for the NEW etag in the row; the row carries the observed (condemned) etag in `token`, not the republished one. AC#2 (S16 asserts the resurrect count alone is nonzero) is open and conflicts….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: rewrite -> rewrite (high), unchanged.
+Size: S -> M (label updated). Estimate: 6–9 h.
+Assessment: size S -> M, estimate 6–9 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: Require S16 to prove that an observed intent led to an acknowledged fresh publication, and decide separately whether the audit needs the provider-issued token.
+Finding: The resurrection row records intent before PUT. S16 needs a pinned intent cut and an acknowledged publication check.
+Remaining work: Preserve the observed token and describe `blob_reuse_resurrect` as an intent observation. Use the acknowledged `blob_put` with `publication_reason=intent_present` as the positive S16 oracle. Add a targeted phase in an isolated pool with periodic GC stopped on all members. Run manual rounds singly (STOP permits RUN, `src/Interpreters/InterpreterSystemQuery.cpp:1146–1155`) until the fixture's exact body and corresponding intent both exist.
+Links: No hard dependency. Coordinate harness work with CAS-507 and audit consumers with CAS-290. Supports the intent qualification in CAS-505.
+Owner questions: 1. Is the required audit identity the observed old token plus an acknowledged publish row (recommended), or must the row carry the provider-issued fresh ETag? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-5
 ---
 <!-- COMMENTS:END -->

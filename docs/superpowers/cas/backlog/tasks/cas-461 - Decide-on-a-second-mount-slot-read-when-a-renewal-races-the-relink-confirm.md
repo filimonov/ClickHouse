@@ -4,7 +4,7 @@ title: Decide on a second mount-slot read when a renewal races the relink confir
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:33'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
@@ -14,6 +14,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:1d'
 dependencies:
   - CAS-365
 priority: low
@@ -58,5 +64,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: CASRelinkConfirmRefusedSlotMoved exists (Pool/CasPool.cpp, gtest_cas_confirm_exact_ref.cpp); task notes record 0/21 and 0/160 confirms and AC1 and AC2 still open. Changes: type feature -> task: a measurement plus a recorded decision, no code change decided. Links: first data point 2026-11-12 on fa1b89d1529; not repeated on 44fc40023c1; overlap-load run not done.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 3.5–5.5 h measurement.
+Assessment: size S, estimate 3.5–5.5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: needs owner decision: Keep the one-read peer confirm on the available evidence and agree on a cost threshold before commissioning an overlap run or changing the protocol.
+Finding: Peer confirm still uses one read. Local copies already repeat the full check, and both paths increment SlotMoved.
+Remaining work: Prefer recording the one-read policy. If the owner wants a current-rate check, repeat both named modules and a workload that demonstrably overlaps real renewals with peer confirms. Capture deltas only during the peer workload or tag the call path, since local copies also increment the numerator. Report peer attempts, ledger-positive attempts, own-renewal misses, genuine ownership refusals and receiver queue delays.
+Links: Uses the CAS-365 slot proof and overlaps CAS-170.3 on refusal attribution. Share measurement work where practical. No stabilization code commit is justified by current data.
+Owner questions: 1. Keep one read and close on the archived measurements, or require a controlled overlap run and set the peer retry-rate or queue-delay threshold that would justify a second read?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-461
 ---
 <!-- COMMENTS:END -->

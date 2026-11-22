@@ -6,12 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-12 21:36'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:ci'
   - 'origin:ci'
   - 'theme:ci-stabilization'
-  - 'complexity:trivial'
   - 'upstream:not-found'
   - groomed-20261121
   - grooming-20261121-changed
@@ -19,6 +18,13 @@ labels:
   - 'groom-20261121:certainty-medium'
   - 'risk:low'
   - 'confidence:solid'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-medium'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 dependencies: []
 priority: low
 type: chore
@@ -52,5 +58,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21 (addendum): added risk:low, confidence:solid.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (medium), unchanged.
+Size: XS -> S (label updated). Estimate: 1.5–3 h + CI.
+Assessment: size XS -> S, estimate 1.5–3 h (bucket half-day), complexity low, risk low, certainty medium.
+Recommendation: defer: Correct the timing claim and collect per-query runtimes from comparable release runs before raising the timeout for the failing statement.
+Finding: The 120 s limit is per query. A later 127.27 s passing test wall time disproves the reported margin calculation.
+Remaining work: From the matching plain release lanes, extract `OPTIMIZE FINAL` duration and outcome from server query logs using the test log comment and query ID. Measure the recurrence and use passing slow samples to choose a bounded limit. If the tail justifies relief, add a query-local `max_execution_time` beside `optimize_throw_if_noop` at test `:51`, keeping the 20,000-operation workload and exact reference.
+Links: No prerequisites or same fix identified. CAS-450 tracks this failure, with no evidence that CAS work is blocked by it.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-470
 ---
 <!-- COMMENTS:END -->

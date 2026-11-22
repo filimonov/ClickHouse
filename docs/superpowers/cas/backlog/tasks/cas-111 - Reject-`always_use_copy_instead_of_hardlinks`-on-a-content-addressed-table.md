@@ -4,7 +4,7 @@ title: Reject `always_use_copy_instead_of_hardlinks` on a content-addressed tabl
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:write-path'
   - 'complexity:small'
@@ -15,6 +15,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep in cas-pr1/src: always_use_copy_instead_of_hardlinks is read only in StorageReplicatedMergeTree/MutateTask/StorageMergeTree paths, no CREATE/ALTER gate in MergeTreeData; generateObjectKeyForPath still notYet at ContentAddressedTransaction.cpp:732-735. Changes: none. Pointers stale: CA/ContentAddressedTransaction.cpp:578-581 is now :732-735.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 6–8 h + CI.
+Assessment: size S, estimate 6–8 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Reject newly introduced CAS-plus-copy combinations during DDL and keep stored tables loadable so operators can clear the setting.
+Finding: The unchanged Wide clone reaches NOT_IMPLEMENTED. Direct Wide file copies now stream, and plain ATTACH/REPLACE omit the setting.
+Remaining work: Prefer a clear `SUPPORT_IS_DISABLED` DDL error naming the setting and CAS disk. Reuse a predicate over all disks in the resolved effective policy, using the `disk` versus `storage_policy` selection in `MergeTreeData.cpp:930–942`.
+Links: No declared dependencies or downstream task. CAS-108 only affects the optional inline-disk test fixture. Small separate stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-111
 ---
 <!-- COMMENTS:END -->

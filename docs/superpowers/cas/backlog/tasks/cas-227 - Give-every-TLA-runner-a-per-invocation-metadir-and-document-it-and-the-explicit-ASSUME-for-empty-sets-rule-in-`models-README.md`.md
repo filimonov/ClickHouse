@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-21 08:22'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:tooling'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:22
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: run_tlc.sh:83 derives `tlc-meta-${run_id}-${name}`; run_gclease.sh:27 and run_b140danglemerge.sh:29 still use `tlc-meta-${MODULE}-${name}` (static); models/README.md has no metadir or explicit-ASSUME convention (grep). Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–12 h + TLC.
+Assessment: size S -> M, estimate 7–12 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: schedule: Isolate state, logs and generated inputs together in the model tooling, then publish the precise empty-domain rule.
+Finding: 18 of 35 runners use static metadirs. Two others can collide via RUN_ID. Logs and generated configs also need isolation.
+Remaining work: Add one shell helper that reserves a suite directory atomically under the selected scratch/output parent and fails if allocation fails. Put per-row metadata, logs and generated configs inside it, with separate coverage/companion row paths. Preserve existing output-parent knobs, treat a caller run label as descriptive, and print the actual allocated artifact path. Preserve config selection, timeouts, checker pinning and exact expected verdicts.
+Links: No hard prerequisite. CAS-228 supplies the valid-empty-domain example. CAS-216 and CAS-63 address separate soak harness concerns. Keep the shared model tooling change in its own review outside the product stabilization PR.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-227
 ---
 <!-- COMMENTS:END -->

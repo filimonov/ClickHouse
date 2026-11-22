@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:testing'
   - 'complexity:small'
@@ -18,6 +18,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-low'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'estimate:1d'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2300'
@@ -63,5 +69,18 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (low). Evidence: Task text only: the suite is in the Altinity regression repository, outside the checked trees; the task says the only surviving trace is the error name and suite name.. Changes: impact:operability. Would settle it: A run of the statement pair on plain, CAS and cache-over-CAS policies, or a recent cas_s3_cache_atomic_insert CI report showing the error again..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: archived runs recover two concrete bad INSERT fixtures and identify the shared planner throw before the view or disk processes rows.
+Size: S (unchanged). Estimate: 4.5–7.5 h.
+Assessment: size S, estimate 4.5–7.5 h (bucket 1d), complexity medium, risk low, certainty high.
+Recommendation: rewrite the task: repair the regression fixtures and compare their actual MV and rollback outcomes across the three policies.
+Finding: Archived CAS and cached CAS both fail a 3-to-8 INSERT header check before the MV. The plain control is open.
+Remaining work: Run the two recovered cases unchanged on plain, bare CAS and cache-over-CAS with identical analyzer and transaction settings. Include a no-MV control for the unqualified three-expression insert. Fix the two dependent-table fixtures in the regression repo by supplying intended columns explicitly, following the existing helper at `atomic_insert/tests/steps.py:607–638`. Keep the circular-view behavior test distinct from the `throwIf` rollback case.
+Links: No hard dependency. CAS-480 used the same suites for a separate hard-restart failure. A regression-repository fixture commit is small after the intended oracles are established.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-281
 ---
 <!-- COMMENTS:END -->

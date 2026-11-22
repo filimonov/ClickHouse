@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:testing'
   - 'area:ci'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
@@ -20,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-4
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 src/Disks/tests/cas_test_helpers.h:468 still roots stores at std::filesystem::temp_directory_path()/cas_unit_<unique>; the only remove_all (:473) runs before creation. No teardown removal seen in that helper.. Changes: impact:operability; label quick-win. Pointers stale: cas_test_helpers.h :319/:323/:328 are now :468/:468/:473.. Would settle it: Did not check whether a fixture elsewhere removes the roots at teardown..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 4–7 h + gates.
+Assessment: size XS -> S, estimate 4–7 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Own each test root for its store's lifetime and give each gate invocation its own build-local temporary directory.
+Finding: Five factories emit cas_unit_* with no shared teardown; private gate TMPDIR also covers child aborts.
+Remaining work: Factor one CAS test-only factory for the five named producers. Create a unique directory exclusively, as in `src/Disks/tests/gtest_cas_upload_fanout.cpp:1015–1021`, with a guard already armed before constructing storage. Preserve concrete mock types and shared-pointer behavior, with a root owner whose lifetime covers every copy of the returned store and whose cleanup runs after storage destruction.
+Links: CAS-199 can use the owned fixture. CAS-226 concerns separate repo-root debris. No hard prerequisite.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-200
 ---
 <!-- COMMENTS:END -->

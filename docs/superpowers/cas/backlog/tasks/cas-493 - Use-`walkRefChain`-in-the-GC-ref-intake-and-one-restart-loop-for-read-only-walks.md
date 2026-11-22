@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:gc'
   - 'complexity:medium'
@@ -16,6 +16,12 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:high'
+  - 'estimate:1w'
 dependencies:
   - CAS-487
 priority: low
@@ -50,5 +56,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1: walkRefChain callers are Pool/CasRefProtocol.cpp:1268 and Gc/CasOrphanManifestSweep.cpp:356 only; Gc/CasGc.cpp has no walkRefChain call, so the GC ref intake still has its own walk. Changes: area set to gc; size unset -> medium (M): refactor of the GC intake walk under safety care, plus two other dedups; risk set to high; confidence set to solid; type unset -> chore: duplicate removal, no behaviour change; priority unset -> low: no priority set; refactor. Size: M. Links: Treat with CAS-492 as one refactor.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: M (unchanged). Estimate: 23–37 h.
+Assessment: size M, estimate 23–37 h (bucket 1w), complexity high, risk high, certainty high.
+Recommendation: schedule: Share read-only restart handling first, then share the chain step with incremental GC in a separately verifiable commit.
+Finding: Share chain steps and exact-life restarts. The current visitor stop can still return Terminal, which GC must guard against.
+Remaining work: Put the bounded restart policy in `CasRefProtocol`, returning distinct recovered, moved/exhausted, vanished checkpoint and budget-stop outcomes with the accepted sample. Keep errors and caller deadlines, exact-life revalidation, per-attempt observer state and sweep budget in place.
+Links: CAS-487's delivered ref chain is the prerequisite. Coordinate the read-ahead seam with CAS-491. CAS-492 can share a release train with independent commits. Keep the cut and proof rules while CAS-504 addresses cross-namespace skew.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-493
 ---
 <!-- COMMENTS:END -->

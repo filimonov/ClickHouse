@@ -6,10 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 01:00'
 labels:
   - 'area:upstream'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
@@ -18,6 +17,13 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:1d'
 milestone: m-5
 dependencies: []
 references:
@@ -67,5 +73,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/IO/S3/deleteFileFromS3.cpp:203 still maps per-key errors with S3ErrorMapper::GetErrorForName only; upstream master has the same single-mapper call (deleteFileFromS3.cpp:294), no CoreErrorsMapper. Changes: none. Pointers stale: deleteFileFromS3.cpp:201 is now :203. Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:00
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: XS -> S (label updated). Estimate: 3–5 h + upstream CI.
+Assessment: size XS -> S, estimate 3–5 h (bucket 1d), complexity low, risk low, certainty high.
+Recommendation: schedule: Submit a standalone upstream mapper fix with a regression that calls the generic batch-delete entry point.
+Finding: Generic batch delete throws UNKNOWN for AccessDenied. CAS already maps it, and the local upstream loop still needs the fix.
+Remaining work: Add the Core lookup only when the S3 lookup yields `UNKNOWN`, then apply the existing absence and throw logic to the result. Match SDK order and keep unrecognized provider codes as `UNKNOWN` with message and key intact. Add a generic gtest using the existing upstream `MockS3::Client` in `src/IO/tests/gtest_writebuffer_s3.cpp:268–324` with an SDK `DeleteObjects` result override. Use at least two keys and a batch size of two or more.
+Links: No prerequisite or unblocker. CAS-284.1 overlaps per-key parsing but needs conditional outcomes and is independent. Keep this as a standalone upstream PR and port the result through normal branch intake.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-53
 ---
 <!-- COMMENTS:END -->

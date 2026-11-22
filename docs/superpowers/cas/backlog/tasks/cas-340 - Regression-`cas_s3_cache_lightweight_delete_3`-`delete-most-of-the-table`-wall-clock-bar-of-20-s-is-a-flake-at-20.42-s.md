@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:03'
-updated_date: '2026-11-21 08:24'
+updated_date: '2026-11-22 00:59'
 labels:
   - ci
   - tests
@@ -19,6 +19,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: bug
@@ -64,5 +71,19 @@ author: grooming-20261121
 created: 2026-11-21 08:24
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: task notes 2026-11-08 and 2026-11-10: the scenario was red on PR 2806 and PR 2801 on both lanes with per-part cost ~2.7 s x 100 parts / 16 threads sitting at the 20 s bar; the fix lives in clickhouse-regression, not in this worktree. Changes: risk set to low; confidence set to solid; type unset -> bug: CI scenario red on both CAS lanes; no type was set. Links: related CAS-441 (acceptance bar), CAS-431 (LightweightDelete(3) hang). Would settle it: a recent CI run showing whether the lightweight_delete3 bar is still red after CAS-441 and the request-count work (AC2); the regression-repo bar cannot be checked here.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: unset -> M (label updated). Estimate: 10–16 h + CI.
+Assessment: size M, estimate 10–16 h (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: stabilization PR: Preserve the immediate visibility check and move the CAS timing measurement to a controlled performance run.
+Finding: Local TestFlows still enforces 20 s on both CAS modes. Raw metrics confirm 21.90/24.54 s, with per-part request counts open.
+Remaining work: In the external suite, explicitly select synchronous lightweight deletes, keep the first SELECT count oracle with no polling, and keep latency as a metric for both CAS modes. Retain bounded suite execution and put performance acceptance in a paired run with the same runner, workload and observed part counts.
+Links: CAS-441 has the distinct 2 s acceptance scenario and can reuse the measurement setup. CAS-431 owns shard cancellation and evidence capture. CAS-480 owns restart failures.
+Owner questions: 1. Should CAS retain an enforced per-engine timing bar in the shared TestFlows shard, or should the paired performance run own that threshold while the shard checks visibility?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-340
 ---
 <!-- COMMENTS:END -->

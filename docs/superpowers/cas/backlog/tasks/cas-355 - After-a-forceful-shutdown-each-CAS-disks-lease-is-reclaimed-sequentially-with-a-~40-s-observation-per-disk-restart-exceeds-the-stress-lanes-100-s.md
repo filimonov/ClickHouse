@@ -6,18 +6,24 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:lifecycle'
   - 'area:ci'
   - 'complexity:medium'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:ci'
   - 'theme:ci-stabilization'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 priority: medium
 type: bug
@@ -73,5 +79,19 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: feb86da1f4a (in branch) only changes the default lease to 40 s (ContentAddressedSettings.cpp); task note says not measured with 3+ disks. Changes: none. Links: Option (a) conflicts with CAS-487 (clean farewell must follow a lane drain); extends CAS-155. Would settle it: restart time with 3+ CAS disks after a forceful shutdown measured against the 100 s budget; whether lazy mounts are observed in parallel.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the table-defined disk serialization was fixed by CAS-392, and configured disks and CI readiness remain separate.
+Size: M (unchanged). Estimate: 2–3 d qualification.
+Assessment: size M, estimate 2–3 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Put configured-disk parallelism under CAS-155 and keep the three-disk hard-restart readiness qualification here.
+Finding: CAS-392 shipped parallel custom opens. Configured opens remain serial, and three-disk readiness at 40 s is unproven.
+Remaining work: AC1 is unproven at the new default. AC2 is covered at the custom-disk creator level, and remains open for configured disks and end-to-end loader constraints. AC3 needs a matched CAS-S3 stress run with an actual unclean prior stop. Build on `tests/integration/test_cas_mount_renewal_retry/test.py:620–679` with three real table-bearing disks, clean-stop control, hard kill, synchronous startup, and both configured and table-defined cases.
+Links: CAS-392 closed the custom-disk serialization on both lines. CAS-155 owns configured disks. CAS-322 changed the retry allowance, CAS-480 tracks the earlier default regression, and CAS-477 shares measurement and docs.
+Owner questions: 1. Should the 100 s gate cover table readiness with three configured and three table-defined disks in separate runs, or only the table-defined stress case with configured startup tracked in CAS-155?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-355
 ---
 <!-- COMMENTS:END -->

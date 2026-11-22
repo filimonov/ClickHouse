@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:read-path'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:settings'
   - 'confidence:solid'
   - 'needs:measurement'
@@ -23,6 +21,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-2
 dependencies: []
 references:
@@ -86,5 +92,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: ContentAddressedSettings.cpp:88 default still 128ULL << 20; no ManifestDecodeCache ProfileEvents in src/Common/ProfileEvents.cpp. Changes: impact:cost; impact:operability. Pointers stale: ContentAddressedSettings.cpp:80 now :88.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: the sizing and metrics work is valid, but its acceptance metric belongs to a different cache and current GC bypasses this cache.
+Size: S -> M (label updated). Estimate: 1.75–2.75 d for measured budget.
+Assessment: size S -> M, estimate 1.75–2.75 d (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Instrument the decode cache and qualify a measured per-pool budget using manifest fetches and memory as the primary outcomes.
+Finding: Decode eviction can add GETs to a view rebuild. It cannot cause that rebuild or explain current GC fold reads.
+Remaining work: Count enabled lookups as hit/miss at `CasManifestReader::readManifestShared`; make disabled behavior explicit and count overflow evictions through a CAS-local `CacheBase::onEntryRemoval` override (`src/Common/CacheBase.h:81–95,434`, `src/Common/LRUCachePolicy.h:231–264`). Define oversized insertion explicitly so its immediate removal and any displaced residents are interpretable. Keep identity checks and error propagation.
+Links: CAS-22 owns view weight and CAS-176.4 owns publish seeding. Coordinate measurements because either can change retained memory and GETs. Shares the parity objective of CAS-321.
+Owner questions: 1. Should this deliver operator sizing guidance and a measured fixed default where justified (recommended), or commit to automatic per-pool resizing after attachment?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-285
 ---
 <!-- COMMENTS:END -->

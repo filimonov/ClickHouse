@@ -6,13 +6,11 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:57'
 labels:
   - 'area:gc'
   - 'area:observability'
   - 'area:ref-ledger'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:plausible'
   - 'needs:repro'
   - 'origin:soak'
@@ -21,6 +19,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:rewrite'
+  - 'deep-20261122:rewrite-task'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -75,5 +81,19 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: cas-pr1 Pool/CasRefProtocol.cpp:338 still throws 'exact committed binding ... to remove is absent'; Gc/CasOrphanManifestSweep.cpp:637 still catches Exception around view build. Changes: impact:operability. Pointers stale: CasRefProtocol.cpp:282-288 (now :338); CasOrphanManifestSweep.cpp:600-611 (now ~:637). Would settle it: whether the _ckpt-anchored view can still meet the incoherent cut (task's own open point); needs a repro or a written argument.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:57
+---
+Deep study 2026-11-22. Verdict: valid -> rewrite (high), CHANGED: current recovery classifies moved checkpoints, but some restart paths first construct a corruption exception.
+Size: S -> M (label updated). Estimate: 1.5–2.5 days.
+Assessment: size S -> M, estimate 1.5–2.5 days (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: rewrite the task: Test the original exact-removal scenario against the current chain and qualify the known false telemetry from checkpoint movement.
+Finding: Checkpoint movement can already restart the view, but missing-base and apply exceptions count before that decision.
+Remaining work: Extend `gtest_cas_ref_protocol.cpp` with a real consecutive add/promote then exact removal, pausing across snapshot publication and cleanup. Cover both a coherent read and a vanished base with checkpoint movement, plus a stable corrupted base or invalid removal. Check the counter delta and logger source, and assert a sweep retains candidates when the view cannot be completed.
+Links: CAS-358 stage 2 removes the sweep's owner replay. The current design drops the old fold-owned-set seed, so that proposed seed is no longer a prerequisite. Fsck and rebuild still share the reader. CAS-36's floor/cut ordering stays independent.
+Owner questions: 1. If the live 26.6 line reproduces the false alarm, should it get a reader-only port or should this qualify 26.8 first?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-315
 ---
 <!-- COMMENTS:END -->

@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-21 08:17'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:observability'
   - 'area:gc'
-  - 'complexity:small'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:2031-triage'
@@ -20,6 +19,13 @@ labels:
   - grooming-20261121-changed
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:do-now'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-7
 dependencies: []
 references:
@@ -81,5 +87,19 @@ author: grooming-20261121
 created: 2026-11-21 08:09
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: StorageSystemContentAddressedMounts.cpp:50-54 lists gc_fenced, is_leader, pending_reclaim, last_success_age_seconds and no running/stopped/disabled column; CasGcScheduler.h and ContentAddressedMetadataStorage.h gcStop keep the scheduler (stop-in-place). Changes: impact:operability. Pointers stale: CA/ path prefix means ContentAddressed/; ContentAddressedMetadataStorage.cpp:1090 and :909, InterpreterSystemQuery.cpp:2681 and ContentAddressedSettings.cpp:57 not rechecked. AC#2 says asynchronous m….
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2 days.
+Assessment: size S -> M, estimate 1.5–2 days (bucket 2-3d), complexity medium, risk low, certainty high.
+Recommendation: do now: Expose the local background GC state and reconcile the metric contract before wiring the Grafana panel.
+Finding: GC policy remains implicit. Exact CurrentMetrics are node-wide, so per-disk alerts need a disk-keyed surface.
+Remaining work: Publish a cheap non-gated background-control snapshot in `ContentAddressedMetadataStorage`. Commit STOP after join and START after successful launch, retaining the last coherent state on failure. Define mounted read-only, unstarted/teardown and terminal cases explicitly, and keep leadership and lifecycle separate.
+Links: Child of CAS-1. Unblocks the GC state panel in CAS-289.3, overlaps CAS-289.4's aggregate lifecycle pattern, and informs CAS-1.4 and CAS-4. A single stabilization commit is feasible after settling the metric contract.
+Owner questions: 1. Does AC #2 require the per-disk alert series in addition to exact `CurrentMetrics` counts, or are node-wide counts plus SQL drilldown sufficient? 2.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-1.2
 ---
 <!-- COMMENTS:END -->

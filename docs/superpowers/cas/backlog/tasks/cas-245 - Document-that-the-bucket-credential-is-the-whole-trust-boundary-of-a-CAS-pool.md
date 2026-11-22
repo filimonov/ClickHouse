@@ -4,7 +4,7 @@ title: Document that the bucket credential is the whole trust boundary of a CAS 
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:docs'
   - 'complexity:small'
@@ -14,6 +14,12 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-0
 dependencies: []
 references:
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: grep for trust boundary/model under cas-pr1 docs/en/antalya/cas finds only read-path.md:70 (cache) and design-history; no pool trust section. Changes: none.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S (unchanged). Estimate: 2–3 h.
+Assessment: size S, estimate 2–3 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Put the write-credential rules beside the object-store requirements, where operators provision the pool.
+Finding: Both release lines omit the pool write-credential boundary. SQL decommission privilege protects only the SQL path.
+Remaining work: Add an anchored “Pool trust boundary” section to `bucket-requirements.md`, with a link from the prefix guidance in `index.md`. Reserve writes and deletes within each pool prefix for mutually trusted principals, grant backup, log-shipping and analytics readers only the pool read/list rights they require, and protect pool mutation credentials like cluster administrator credentials.
+Links: No prerequisite or unblocked task. CAS-243 is a natural companion in the same page and stabilization commit. CAS-108 covers SQL admission separately.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-245
 ---
 <!-- COMMENTS:END -->

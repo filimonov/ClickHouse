@@ -4,16 +4,22 @@ title: Rewrite the CAS status text that still says the on-S3 format can change f
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:docs'
-  - 'complexity:trivial'
   - 'risk:low'
   - 'confidence:solid'
   - 'origin:review'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:small'
+  - 'difficulty:low'
+  - 'estimate:half-day'
 milestone: m-0
 dependencies: []
 references:
@@ -64,5 +70,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 index.md:78-79 and roadmap.md:12,92 still say format can change cheaply / zero compatibility. Changes: none. Size: XS. Pointers stale: roadmap.md second pointer is now :92 (was :88); index.md :78-79.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the two named pages contradict the freeze, and two architecture pages need the same correction.
+Size: XS -> S (label updated). Estimate: 1–1.5 h across refs.
+Assessment: size XS -> S, estimate 1–1.5 h (bucket half-day), complexity low, risk low, certainty high.
+Recommendation: stabilization PR: Correct the compatibility policy in all four public pages in one docs commit and carry the policy correction to 26.6.
+Finding: Four pages on both lines contradict the freeze. Intent HEAD already documents an offline compatibility path.
+Remaining work: Make the existing Status section authoritative: CAS is experimental, the persistent format was fixed at `26.6.4.20001.altinityantalya`, and subsequent format changes require a new version and documented upgrade/compatibility path. Carry the version and policy into the roadmap introduction and replace its contradictory limitation. Link architecture overview to Status and qualify the storage-layout parsing paragraph with the same policy.
+Links: Decision-4 is accepted and fully read. No prerequisite. Unblocks CAS-110. CAS-117 owns any general mixed-version rollout design. CAS-247 shares `roadmap.md` but addresses command naming and evidence paths.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-109
 ---
 <!-- COMMENTS:END -->

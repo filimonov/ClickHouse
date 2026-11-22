@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-12 21:36'
-updated_date: '2026-11-21 08:25'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:ci'
   - 'origin:ci'
@@ -16,6 +16,14 @@ labels:
   - 'groom-20261121:unclear'
   - 'groom-20261121:certainty-low'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:unclear'
+  - 'deep-20261122:defer'
+  - 'deep-20261122:certainty-medium'
+  - 'complexity:small'
+  - 'difficulty:medium'
+  - 'risk:low'
+  - 'estimate:1d'
 dependencies: []
 priority: low
 ordinal: 576000
@@ -42,5 +50,18 @@ author: grooming-20261121
 created: 2026-11-21 08:25
 ---
 Grooming 2026-11-21. Verdict: unclear (low). Evidence: tmp/prbundle/wave1/ci/triage.md: one occurrence (job 131345479210), test touches no table, failed while workers shed at 82-88% server memory, not on either base run; ci2 triage shows no repeat. Changes: confidence set to speculative. Links: related: CAS-223 (MSan cas s3 shards time out, shedding). Would settle it: a second occurrence or the server log of job 131345479210 (timed-out jobs upload none).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: unclear -> unclear (medium), unchanged: shell trace narrows the failing request to KILL or DROP, but does not identify which wrote stderr or why.
+Size: unset -> S (label updated). Estimate: 4–8 h after repeat + CI.
+Assessment: size S, estimate 4–8 h (bucket 1d), complexity medium, risk low, certainty medium.
+Recommendation: defer: Correct the attribution in the ticket and reopen diagnosis on a repeat with request-level evidence.
+Finding: Trace shows KILL returns promptly and reload takes 120 s. The visible reset is unattributed between KILL and DROP.
+Remaining work: On recurrence, retain timestamp, status and response for each HTTP phase, the exact dictionary and query IDs, the target native client's completion reason, server error and query logs, and cgroup memory/OOM evidence. Prefer an inner budget with time left for artifact collection under CAS-223. Run the existing `03985_kill_query_dict_load` alone and in matched CAS-S3 and ordinary MSan shards under comparable load.
+Links: Related to CAS-223 for shard capacity and artifact retention and CAS-450 for CI tracking. Neither performance tuning nor another slow cancellation test establishes this leaf's cause. No hard dependency or unblock.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-471
 ---
 <!-- COMMENTS:END -->

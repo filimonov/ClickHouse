@@ -6,16 +6,22 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-23'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:backend'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 dependencies: []
 references:
   - >-
@@ -66,5 +72,18 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: cas-pr1 ContentAddressedTransaction.cpp:1057,1749,1752,1926 and ContentAddressedMetadataStorage.cpp:1832 still call getMountpointObject unguarded; only existsFile/getStorageObjects use mountpointObjectExists (:1573, :2052). Changes: none. Links: retired by CAS-276 if Mode::Posix lands. Pointers stale: call sites moved: ContentAddressedTransaction.cpp now :1057 :1749 :1752 :1926, MetadataStorage.cpp :1832 (task :880 :1524 :1527 :1693 :1749).
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 7–10 h.
+Assessment: size S -> M, estimate 7–10 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: stabilization PR: Make mountpoint-file probes directory-safe and give local writes onto directories a deterministic refusal.
+Finding: Five body-read sites remain. Local HEAD says absent on a directory, but create retries its conflict; 04286 is local only.
+Remaining work: Record a decision for each site (AC1). Size (:1832) should use mountpoint HEAD size and return `FILE_DOESNT_EXIST` for a directory. Reuse that same metadata in the loose-file branch of `getStorageObjects`. Move source (:1749) should read via an explicit mountpoint-file operation with directory-as-absent semantics on local; a destination regular file can still satisfy the established single-writer replay rule.
+Links: No hard prerequisite. CAS-276 may retire the local adapter, while the RustFS acceptance criterion is independent. CAS-277 / CAS-499 touch the same emulated write boundary and should preserve the same directory refusal.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-279
 ---
 <!-- COMMENTS:END -->

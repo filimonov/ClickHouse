@@ -6,11 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-21 08:19'
+updated_date: '2026-11-22 01:01'
 labels:
   - 'area:ref-ledger'
   - 'area:mounts'
-  - 'complexity:small'
   - 'confidence:solid'
   - 'risk:medium'
   - 'origin:noclock-audit'
@@ -18,6 +17,13 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:stabilization-pr'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -62,5 +68,18 @@ author: grooming-20261121
 created: 2026-11-21 08:19
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: CasRefLedger.cpp:2749 stores Faulted, then :2864-2870 logs and calls on_impossible_interference after; same order at 4344-4346 and 4380-4382. Changes: priority medium -> low: 2026-10-13 recheck in the task found no harm (a concurrent Yes is unordered against the observation); fix is cheap. Links: status of AC1 model split not checked.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 01:01
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 1.5–2.5 d.
+Assessment: size S -> M, estimate 1.5–2.5 d (bucket 2-3d), complexity medium, risk medium, certainty high.
+Recommendation: stabilization PR: Close the local fence before publishing mount-wide lane faults and pin that order in the model and gtests.
+Finding: Four mount-wide faults publish before latching. An unclassifiable occupant faults only its lane by design.
+Remaining work: Split the allocation-free, lock-safe latch from reporting in `CasRefLedger`, `Pool` and `CasMountRuntime`. Latch only after validating that the decision still belongs to this mount generation, before each of the four mount-wide `Faulted` publications. Preserve terminal-intent handling, one generation invalidation per trip and loss accounting.
+Links: CAS-150 overlaps operational loss accounting, CAS-381 overlaps ordering around fence re-arm, and CAS-68 consumes the lane state for observability. No prerequisite. The four mount-wide fault paths and their regressions fit one stabilization commit.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-380
 ---
 <!-- COMMENTS:END -->

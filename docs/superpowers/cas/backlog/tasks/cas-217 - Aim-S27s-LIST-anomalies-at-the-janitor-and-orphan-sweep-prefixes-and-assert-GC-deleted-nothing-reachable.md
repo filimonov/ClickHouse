@@ -6,12 +6,10 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-31'
-updated_date: '2026-11-21 08:20'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:soak'
   - 'area:gc'
-  - 'complexity:small'
-  - 'risk:low'
   - 'confidence:solid'
   - 'origin:soak'
   - 'impact:operability'
@@ -20,6 +18,14 @@ labels:
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2-3d'
 milestone: m-8
 dependencies: []
 references:
@@ -74,5 +80,18 @@ author: grooming-20261121
 created: 2026-11-21 08:20
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: utils/ca-soak/scenarios/cards/s23_s27_misc.py:681,695 still arms list_anomaly only on list_prefix cas/ns/stream/; the not-vacuous check (:711) is for that prefix only; no janitor or orphan-sweep prefix in the card.. Changes: impact:operability; label quick-win. Pointers stale: card lines moved from :584-589,:649 to ~:616-713. worktree has no utils/ca-soak; checked master tree..
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged.
+Size: S -> M (label updated). Estimate: 11–17 h + stand.
+Assessment: size S -> M, estimate 11–17 h (bucket 2-3d), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Give each maintenance path its own attributed fault window and verify exact survivors before the ordinary cleanup checkpoint.
+Finding: S27 misses both maintenance prefixes. Its counter can count unchanged pages, and its GC error check misses returned failures.
+Remaining work: Match the two exact decoded prefixes separately, track per-window deltas by prefix and mode, and require genuine changed responses. Use fixtures with confirmed live keys and known reclaimable debris for both paths. Require a genuinely truncated page for the token-loss case and verify the resulting logical GC page was affected. Account for the extra-key sentinel when sizing the fixture or shaping a short truncated test page.
+Links: CAS-217 unblocks CAS-220.5. CAS-29.1 removes the global target and can land before or after the retarget. Keep S22 behavior compatible and coordinate shared harness delivery with CAS-507.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-217
 ---
 <!-- COMMENTS:END -->

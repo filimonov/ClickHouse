@@ -6,11 +6,9 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-16'
-updated_date: '2026-11-21 08:23'
+updated_date: '2026-11-22 00:58'
 labels:
   - 'area:upstream'
-  - 'complexity:small'
-  - 'risk:low'
   - 'touches:upstream-code'
   - 'confidence:solid'
   - 'origin:soak'
@@ -18,6 +16,14 @@ labels:
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-high'
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:schedule'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:medium'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:1w'
 milestone: m-5
 dependencies: []
 references:
@@ -74,5 +80,18 @@ author: grooming-20261121
 created: 2026-11-21 08:23
 ---
 Grooming 2026-11-21. Verdict: valid (high). Evidence: src/Interpreters/DatabaseCatalog.cpp:1622-1632 dropTablesParallel still waits for the whole batch (runner.waitForAllToFinish) and dropTableDataTask :1690 calls it; the same shape is in upstream master (DatabaseCatalog.cpp:1809-1819, :1882-1898). Changes: none. Pointers stale: cited :1649 and :1591 are now :1690 and :1622. Upstream: not-found.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:58
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the batch barrier remains on intent HEAD and the checked upstream ref.
+Size: S -> M (label updated). Estimate: 2.5–4 days + CI.
+Assessment: size S -> M, estimate 2.5–4 days (bucket 1w), complexity medium, risk low -> medium, certainty high.
+Recommendation: schedule: Make the catalog dispatcher return after admitting per-table jobs to the existing bounded pool.
+Finding: Sync waits per UUID; the dispatcher still joins earlier batches before using idle workers. Checked upstream has the same join.
+Remaining work: Use per-table jobs with owning entries and tracked lifetime, dispatched from `dropTableDataTask` without its batch join. Submit only into available bounded capacity and leave unsubmitted entries under the catalog queue's ownership and ordering. Treat pool saturation as delayed admission and ensure a wakeup when shared-pool users free slots. Handle submission failure without losing the row or stranding its UUID.
+Links: No hard dependency. CAS-83 and CAS-321.6 address per-table CAS removal cost. CAS-223 has related MSan lane pressure. This belongs in an independent upstream patch before a downstream stabilization port.
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-84
 ---
 <!-- COMMENTS:END -->

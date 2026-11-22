@@ -6,22 +6,28 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-28 08:34'
-updated_date: '2026-11-21 08:21'
+updated_date: '2026-11-22 00:59'
 labels:
   - 'area:read-path'
   - 'area:backend'
-  - 'risk:low'
   - 'touches:settings'
   - 'confidence:plausible'
   - 'needs:spec'
   - 'needs:measurement'
-  - 'complexity:medium'
   - 'impact:cost'
   - 'needs:decision'
   - groomed-20261121
   - 'groom-20261121:valid'
   - 'groom-20261121:certainty-medium'
   - grooming-20261121-changed
+  - deep-grooming-20261122
+  - 'deep-20261122:valid'
+  - 'deep-20261122:owner-decision'
+  - 'deep-20261122:certainty-high'
+  - 'complexity:large'
+  - 'difficulty:medium'
+  - 'risk:medium'
+  - 'estimate:2w'
 dependencies: []
 references:
   - >-
@@ -77,5 +83,19 @@ author: grooming-20261121
 created: 2026-11-21 08:21
 ---
 Grooming 2026-11-21. Verdict: valid (medium). Evidence: no blob_read_endpoint anywhere in src/ on the checked branch; task is an unbuilt design needing spec and measurement. Changes: size small -> medium (M): new setting, backend routing, two-node integration test with a cache, and a measurement; the S label undersells it; impact:cost; label needs:decision. Size: M. Would settle it: repeat-read share of blob GET bytes across nodes on the stand (AC4), which decides whether to build. Owner question: The design adds a latency-only fallback (cache error retries the GET on the store) while the project rule is no fallback paths: confirm this one is allowed.
+---
+
+author: deep-grooming-20261122
+created: 2026-11-22 00:59
+---
+Deep study 2026-11-22. Verdict: valid -> valid (high), unchanged: the setting and transport split are absent, and the outage criterion needs an explicit decision.
+Size: M -> L (label updated). Estimate: 5–8 d.
+Assessment: size M -> L, estimate 5–8 d (bucket 2w), complexity medium, risk low -> medium, certainty high.
+Recommendation: needs owner decision: Measure cross-node reuse first and settle the cache outage contract before implementing the read endpoint.
+Finding: Route typed payload reads below L1. Same-hash envelopes can change, and the outage AC conflicts with the no-fallback rule.
+Remaining work: AC4 first: gather a representative trace of actual origin-bound blob payload `GET`s after L1, with node, pool, physical key, range, bytes and time. Report cross-node reusable bytes over all origin blob payload bytes and replay an eviction budget by candidate cache size. Compare range reuse, request count, origin byte amplification and latency for whole-object versus range caching. Keep the stand's log workload per decision 6.
+Links: AC4 is the prerequisite. Decisions 1, 4 and 6 apply. No direct backlog dependency or follow-on found. The pilot is roadmap work.
+Owner questions: 1. Which cache outage contract should the revised card specify, propagate the read error or grant an explicit scoped exception for resuming on origin? 2. What minimum cross-node reusable-byte share and maximum cache footprint should justify a pilot?
+Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-425
 ---
 <!-- COMMENTS:END -->
