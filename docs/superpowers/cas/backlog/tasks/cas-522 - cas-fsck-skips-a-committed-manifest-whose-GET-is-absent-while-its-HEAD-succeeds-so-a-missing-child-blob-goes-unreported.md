@@ -6,14 +6,14 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-22 11:47'
+updated_date: '2026-11-22 12:23'
 labels:
   - bug
   - fsck
   - 'impact:data-safety'
-  - 'ga-20261122:blocker'
-  - 'ga-gate:G4'
+  - 'ga-20261122:major'
 dependencies: []
-priority: high
+priority: low
 ordinal: 627000
 ---
 
@@ -34,3 +34,13 @@ To do: decide what the branch must record (a hard finding when the state is stab
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: stabilization-20261122
+created: 2026-11-22 12:23
+---
+Reachability established 2026-11-22 (spec in tmp/intents/stab/c522-fsck-manifest-get-absent/SPEC.md, citations at 07c9aa85ee4). The branch exists: the walk reads the manifest with GET (Tools/CasFsck.cpp:1230), sends a HEAD only when the GET misses (:1241), and '!head && manifestStillReferenced' skips a GET-absent / HEAD-present manifest with nothing recorded (:1254-1257). But NO protocol schedule reaches that state on a store that meets the bucket contract: a manifest is written once, before any ref names it, and is only ever deleted; a concurrent GC delete between the two requests leaves the GET present, and a delete before the GET makes the HEAD miss too. Only a store that breaks read-after-write, or a proxy answering 404 without a parsable body, produces it. So this is not a release blocker: it is an inconsistency (the server's manifest reader and GC treat a GET miss alone as missing, while fsck would call that pool clean). Proposed fix, about 10 lines, not implemented: send a GET miss through the existing ref re-resolve whatever HEAD answers and record 'dangling' if the ref still names the manifest. Priority lowered; blocker label replaced by major. Not observed anywhere.
+---
+<!-- COMMENTS:END -->

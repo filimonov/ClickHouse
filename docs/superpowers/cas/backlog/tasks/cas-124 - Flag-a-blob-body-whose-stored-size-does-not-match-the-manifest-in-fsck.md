@@ -4,7 +4,7 @@ title: Flag a blob body whose stored size does not match the manifest in fsck
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-22 12:40'
 labels:
   - 'area:fsck'
   - 'confidence:solid'
@@ -97,5 +97,11 @@ Trigger and evidence: Observed (GCS 2026-11-19, 43,227 bodies): the summary took
 Workaround today: Run `--namespace` and `--partial` in pieces; there is no overall verdict.
 This task's part: Flags a blob body whose size differs from the manifest (today truncated data counts as reachable and clean); 2 d. Other tasks of the item: CAS-502, CAS-140, CAS-9.
 Needs: Just the work.
+---
+
+author: stabilization-20261122
+created: 2026-11-22 12:40
+---
+Spec and review 2026-11-22 (tmp/intents/stab/c124-fsck-wrong-length-body/: SPEC.md pinned to 633c8b3bb1d, review-astra.out). Confirmed: fsck checks only that a body exists; the expected stored size is exact (blob_header_len + blob_size; blob_header_len for the empty blob; inline files have no object), so a present body of the wrong length passes as healthy. An over-long body is read without notice and a later insert of the same content throws CORRUPTED_DATA; the opt-in S3 staging copy publishes with no length check. Proposed: a hard finding 'wrong_length' (class, detail row, summary token appended after the existing fields, SQL column at position 27, exit 1); a LIST size only triggers one HEAD and is never a verdict; no added request for accurate matching listings. The review's verdict is 'ready with the listed changes', and the changes are substantive: the hard condition needs a surviving WITNESS (at least one re-resolved ref whose current payload claim disagrees with the observed HEAD size, kept through the late confirmation: re-using the existing owner recheck unchanged reports corruption against a correct surviving owner when the only wrong claim was dropped meanwhile); the confirmation read must be under the scan deadline; 'reachable' keeps its meaning (a mismatched present key counts once in reachable and once in wrong_length). Size with those changes: well over 100 production lines plus a SQL column. Not implemented: not observed on any stand, and larger than a stabilization story. Known limit of the proposal: in global mode a LIST that reports a healthy-looking size hides a wrong body.
 ---
 <!-- COMMENTS:END -->

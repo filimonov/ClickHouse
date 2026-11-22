@@ -4,7 +4,7 @@ title: Teach `partFileMustStayBlob` the default compressed and skip-index file n
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:34'
+updated_date: '2026-11-22 12:49'
 labels:
   - 'area:write-path'
   - 'risk:low'
@@ -94,5 +94,11 @@ Trigger and evidence: Mechanism found by reading the code; the failure was not r
 Workaround today: None recorded.
 This task's part: Teaches `partFileMustStayBlob` the default compressed and skip-index file names. Other task of the item: CAS-257.
 Needs: An experiment: count the inline bytes of the largest otel.demo parts; synthetic merge with 200 columns, 1e8 rows and skip indexes.
+---
+
+author: stabilization-20261122
+created: 2026-11-22 12:49
+---
+Verified at 633c8b3bb1d (tmp/intents/stab/c80-part-file-routing/VERDICT.md): REAL BUT NOT REACHABLE IN ORDINARY USE. `partFileMustStayBlob` (ContentAddressedTransaction.cpp:73-87) does miss `primary.cidx`, `.mrk4` / `.cmrk4` and skip-index `.idx` / `.idx2`. But a single large file cannot fail a part: a file that misses the list is buffered and, above 1 MiB, spilled to a blob (ContentAddressedTransaction.cpp:1156-1197). Only the AGGREGATE cap of 16 MiB of inline files throws LIMIT_EXCEEDED (CasPartWriteTxn.cpp:59-60, 622-639), before any durable write; reaching it needs 16 or more inline files near 1 MiB each: at default settings the count gives about 7 MiB at most; reachable only with several text indexes, index packing disabled with 17 or more indexes, or many projections. Routing is a writer-side decision (readers switch on each manifest entry's stored placement), so the format is not involved. The actual cost of the gap: about one file of RAM plus a scratch write per standalone skip-index file. A 6-line routing fix exists but does not address the failure the task claims; the real fix for the aggregate cap is size-driven (CAS-16 / CAS-257).
 ---
 <!-- COMMENTS:END -->

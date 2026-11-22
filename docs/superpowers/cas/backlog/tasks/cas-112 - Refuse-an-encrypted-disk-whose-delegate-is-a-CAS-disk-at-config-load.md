@@ -4,7 +4,7 @@ title: Refuse an encrypted disk whose delegate is a CAS disk at config load
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-22 12:49'
 labels:
   - 'area:mounts'
   - 'complexity:small'
@@ -114,5 +114,11 @@ Trigger and evidence: Issue #2213 for the `encrypted` case; the others come from
 Workaround today: None recorded.
 This task's part: Refuses an encrypted disk whose delegate is a CAS disk at config load (issue #2213); 1 d. Other tasks of the item: CAS-111, CAS-318, CAS-194, CAS-261.
 Needs: Just the work.
+---
+
+author: stabilization-20261122
+created: 2026-11-22 12:49
+---
+Verified at 633c8b3bb1d (tmp/intents/stab/c112-encrypted-over-cas/VERDICT.md): REAL, but the refusal needs SHARED code. An `encrypted` disk over a CAS disk passes configuration load and the start-up access probe (the probe writes a non-part path, which CAS stores as a plain object); CREATE TABLE, SELECT and restart work; the first INSERT, merge, fetch or mutation fails with NOT_IMPLEMENTED 'Writing content part files through an encrypted content-addressed disk is not supported' (DiskEncryptedTransaction.cpp:93-98), before anything durable is written: no data loss. The task's claim that a random IV defeats deduplication is stale (`isContentAddressed` is forwarded at DiskEncrypted.h:333). A refusal at load is about 5 lines in `parseDiskEncryptedSettings` (shared DiskEncrypted.cpp): a CAS disk gets no callback when a wrapper takes it as delegate, so no CAS-owned place can do it. Risk of refusing at load: the parser also runs on reload and start, so an existing dormant pairing would then block server start. Needs the owner's word on touching the shared file (upstream first) and on that risk.
 ---
 <!-- COMMENTS:END -->
