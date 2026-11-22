@@ -3,10 +3,10 @@ id: CAS-516
 title: >-
   Rejoining a retired server fails because the access-check object key is built
   with the wrong UUID byte order
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-22 10:34'
-updated_date: '2026-11-22 10:34'
+updated_date: '2026-11-22 10:56'
 labels:
   - bug
   - 'impact:operability'
@@ -52,5 +52,11 @@ Trigger and evidence: Public issue #2837 (https://github.com/Altinity/ClickHouse
 Workaround today: Delete the leftover access-check object by hand, as the error message says.
 This task's part: This task is the gap: no task covered issue #2837 part 2.
 Needs: Just the work (hours).
+---
+
+author: stabilization-20261122
+created: 2026-11-22 10:56
+---
+Verified at a5dd1ab98da: NOT a defect. `accessProbeKey` spells the server UUID exactly as `IDisk::checkAccess` does: CAS builds the server id from the UUID TEXT (`serverIdToU128` strips the dashes and calls `hexToU128`; `u128ToHex` returns the digits in the same order), never from the UUID's underlying 128-bit number. The string quoted in issue 2837 is `u128ToHex(UUID::toUnderType())`, a value CAS never holds; the same confusion produced the display bug in `system.cas_mounts.server_uuid`, which is fixed separately. The rejoin sequence is covered by `CASRejoin.RefusesWhileDataOfTheOldLifeRemains` with a UUID whose halves differ. The access-check object is deleted within the same call, so no persistent key is involved. The refusal 'delete it by hand' that the issue reports comes from any other object left under `roots/<srid>/`, not from the probe. Closed as filed in error; analysis in tmp/intents/stab/c516-access-check-key-uuid/SPEC.md. Left open elsewhere: a late probe written under an earlier owner uuid is not cleaned (exotic).
 ---
 <!-- COMMENTS:END -->
