@@ -24,7 +24,7 @@ import threading
 import time
 import traceback
 
-from soak import chaos, evidence, intents
+from soak import catalog_rows, chaos, evidence, intents
 from soak import harness_failures, preserve
 from soak import metrics as metrics_mod
 from soak.cluster import Node
@@ -308,6 +308,7 @@ def run_profile(args):
         if offline:
             log(f"objects left after drain (offline fsck): blobs={int(offline.get('reachable', 0)) + int(offline.get('unreachable', 0))} "
                 f"intents={offline.get('intents_listed', '?')}")
+        catalog_rows.observe_after_drain(nodes, run_dir, log)
 
         # ---- evidence -------------------------------------------------------------------------------------
         for node in nodes.values():

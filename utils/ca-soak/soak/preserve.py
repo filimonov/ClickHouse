@@ -39,9 +39,14 @@ def catalog_tsv(rows: list) -> str:
     return "\n".join(out) + "\n"
 
 
+def read_catalog_text(node, url: str = CATALOG_URL) -> str:
+    """The catalog object's text as one server returns it (trailing newline stripped by `Node.query`)."""
+    return node.query(f"SELECT * FROM s3('{url}', '{S3_USER}', '{S3_PASSWORD}', 'RawBLOB') FORMAT TSVRaw", timeout=300)
+
+
 def dump_catalog(node, run_dir: str, url: str = CATALOG_URL) -> int:
     """Writes `ref_catalog.raw` and `ref_catalog.tsv`; returns the number of rows."""
-    raw = node.query(f"SELECT * FROM s3('{url}', '{S3_USER}', '{S3_PASSWORD}', 'RawBLOB') FORMAT TSVRaw", timeout=300)
+    raw = read_catalog_text(node, url)
     with open(os.path.join(run_dir, "ref_catalog.raw"), "w") as f:
         f.write(raw + "\n")
     rows = catalog_rows(raw)

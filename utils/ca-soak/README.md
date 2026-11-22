@@ -101,6 +101,7 @@ ends the run as FAIL, with the leftover classified in `run.log` and `failures.js
 | `run.done` | written last: `RESULT=PASS|FAIL exit=N profile=... kills=... freezes=... pauses=... failures=N` |
 | `env.json` | binary, version, seeds, options, `utc_offset` (run.log is local time, server logs are UTC; the offset is also the first line of run.log) |
 | `ref_catalog.tsv`, `ref_catalog.raw` | every row of the pool's namespace catalog (namespace, state, life), read before teardown |
+| `ref_catalog_after_drain.raw` | the catalog text read right after the drain; `run.log` gets `catalog rows after drain: live L, creating C, removing R`. Informational: it changes no verdict. A `live` row after every table is gone is a leak: a `CREATE` interrupted after its namespace turned live leaves its row (open product defect). It is not a gate until the product fix lands. `n/a (<reason>)` means the catalog could not be read (the read reaches the local RustFS only) |
 | `srv<N>/system_cas_log.tsv`, `srv<N>/system_cas_gc_log.tsv` | the newest 2,000,000 rows of the last 2 hours, with column names, dumped before teardown |
 | `KEPT_FOR_ANALYSIS` | present when the drain left the pool non-empty: the stand was NOT removed; the file holds the command that removes it |
 | `metrics.db` | sqlite: `metrics` and `gc_phases` (main), `intents_samples` (one online fsck per server per minute), `faults`, `intents_counters` |
