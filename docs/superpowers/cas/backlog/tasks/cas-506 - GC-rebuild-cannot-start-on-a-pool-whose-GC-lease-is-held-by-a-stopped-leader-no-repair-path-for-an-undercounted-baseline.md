@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 16:24'
-updated_date: '2026-11-22 22:27'
+updated_date: '2026-11-23 17:11'
 labels:
   - cas
   - gc
@@ -126,5 +126,11 @@ author: owner-decision-20261122
 created: 2026-11-22 22:27
 ---
 Owner, 2026-11-22: for cas-gc-rebuild the same exclusivity as cas-migrate-pool (all servers stopped, slots fenced) is sufficient.
+---
+
+author: merge-2917-20261123
+created: 2026-11-23 17:11
+---
+PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). The follow-up is unblocked. Not started; not part of PR 2941.
 ---
 <!-- COMMENTS:END -->

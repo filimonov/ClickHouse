@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-23 11:00'
+updated_date: '2026-11-23 12:53'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -156,5 +156,17 @@ author: study-20261123
 created: 2026-11-23 11:00
 ---
 Study 2026-11-23 for the owner's requirement 'the knowledge of the chain end should serve both the ref intake and the manifest sweep; shared request very desirable, not a blocker' (tmp/intents/measure/intake/STUDY-SHARED-FRONTIER.md). REPEATED REQUESTS today, for a life on the sweep page of a deleting round: _ckpt 4 reads (intake + 3 in the sweep); tail bodies (cursor, end] 3 reads (intake, the sweep's owner replay, the sweep's removal walk): activeManifestKeys replays from the snapshot or genesis to the FIRST ABSENT key, i.e. THROUGH the cursor (CasOrphanManifestSweep.cpp:288-313), then walks (cursor, end] again (:356); the end 404 three times plus up to 8 wasted hints; adopted seal 6-7; mount body 2-3. MINIMAL FACTS: intake needs life_epoch, cursor, an absent key probed after the catalog read with its predecessor decoded; the stage-2 sweep (CAS-358) needs the floor before the catalog read, row state, P, snap(P), P.writer_epoch, adopted cursor >= P: no chain end. Shared: catalog row, _ckpt, cursor. ROUND-START RECORD fields and freshness: proven-absent key: this round only; _ckpt sample: stale P is sound; epoch boundaries: hints across rounds; snap(P): while _ckpt names P. P1 (exact probe + per-life LIST for hot lives) vs P2 (no LIST): quiet life both 2 requests and one 404 (the proof 404 cannot go); backlog B: P1 B+2+ceil(B/1000), one 404; P2 about log2(B)/2 extra 404s by galloping or up to 64 at the end with a window; K seal-only epochs: P1 K+3, P2 K+2 if each new epoch's head is decoded before any hint; P2 also loses the LIST witness that turns a lost log above the base into a hold. prev_epoch_seal points BACKWARD only ({E,1} names the tombstone that closed the previous epoch): a forward walker needs an anchor epoch (P.writer_epoch below P; the live epoch from the mount body above P; committed_through, which CAS-359 AC#9 assumed, is gone). ORDER implied by decisions on file: sweep cadence (CAS-358 stage 1; PR 2800) -> fixed round-start target from per-life probes after the catalog read with the 60 s slice and the pass-1 cap removed or raised -> this task together with CAS-29.6 (no global LIST) -> read-ahead clamp -> CAS-358 stage 2 -> CAS-29.10. Smallest first step: the fixed target within one round: no format change, not redone when the LIST goes. Needs owner approval: a target carried across rounds, a new meaning for condemn_round, CAS-387, a persisted epoch-boundary index. Document disagreements found: this task's AC#1 and description step 3 contradict its own notes; CAS-487 is To Do although part A merged; the 2026-10-14 spec still says 'to committed_through'; CAS-359 is Done while PR 2542 is open.
+---
+
+author: owner-direction-20261123
+created: 2026-11-23 12:43
+---
+Owner, 2026-11-23, on the witness for a quiet life whose first successor was lost (design: tmp/intents/frontier/SPEC-astra-r2.md section 4): paying a real extra request on every round for an extremely rare / 'impossible' case is bad; pay 'sometimes' instead: for example, if a life showed no movement for X rounds, do the LIST then. Notes for the design of slice 4 (not decided): (1) a check every X rounds is DETECTION with a latency of up to X folds, not a veto: the wrong delete of the counterexample needs two folds (intent, then delete), so it can happen inside the window; (2) cost scale for 792 quiet lives: a witness on every fold is 792 LIST pages per fold, about 46 times fewer pages than today's global enumeration (about 4,600 pages on EVERY invocation), and less than the proof probes themselves (2 exact reads per life per invocation); every X-th fold divides it by X; (3) a narrower trigger to examine: only GC's own ref-object cleanup and the namespace janitor delete _log objects, so the internal-defect case can only arise in a life whose objects GC itself just deleted: checking the witness of a life on the fold after cleanup removed objects in it would target exactly that case; unverified idea. In slice 1 the question does not arise: the global listing still supplies the veto.
+---
+
+author: owner-decision-20261123
+created: 2026-11-23 12:53
+---
+Owner decision 2026-11-23 for the release: as a temporary solution use the results of the EXISTING global listing both for exact read-ahead and for the hint of the chain end; the rework of this task (per-life probe, per-life LIST, no global listing) is postponed until after the release; the code written now must keep the hint source swappable (the walk and the proof must not depend on where the hint came from; an empty hint is a supported input).
 ---
 <!-- COMMENTS:END -->

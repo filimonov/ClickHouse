@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-23 10:04'
+updated_date: '2026-11-23 17:11'
 labels:
   - cas
   - gc
@@ -111,5 +111,11 @@ author: study-20261123
 created: 2026-11-23 10:04
 ---
 See the history study of 2026-11-23 recorded on CAS-29: the moving per-round intake target came with PR 2831; the per-record cost is older. Supersedes the framing of the parked read-ahead design: a fixed per-round target is the first question, read-ahead the second.
+---
+
+author: merge-2917-20261123
+created: 2026-11-23 17:11
+---
+PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). PR 2941 will carry a change that fixes each ref log's stopping point before the round folds it (spec docs/superpowers/specs/2026-11-23-cas-gc-frozen-intake-stop-design.md): a round completes and deletes while writers append. It does NOT change the intake rate: manifest reads stay serial (97 % of intake time); the manifest read-ahead spec was returned NOT READY twice (false corruption alarm on early decode; allocation under noexcept; scan not bounded by the epoch) and is parked here.
 ---
 <!-- COMMENTS:END -->

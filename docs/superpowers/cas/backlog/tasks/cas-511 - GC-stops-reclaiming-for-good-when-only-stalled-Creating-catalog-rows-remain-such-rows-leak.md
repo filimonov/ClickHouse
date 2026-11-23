@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-21 03:33'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-23 17:11'
 labels:
   - cas
   - gc
@@ -114,5 +114,11 @@ Consequences: An unresolved `Creating` row keeps GC from proving the pool empty,
 Exposure: Only after the last walkable namespace is gone (pool drained).
 Fix: An L change the owner put in a separate 26.8 PR.
 Effect on this task: No 26.6 port; the task continues for 26.8.
+---
+
+author: merge-2917-20261123
+created: 2026-11-23 17:11
+---
+PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). The fix (owner cancels its own `Creating` rows; commits `9ffd1974389`, `2fb7b9f2b0a`, `69d68a68ba8`) is in the stabilization series of PR 2941 (https://github.com/Altinity/ClickHouse/pull/2941), which now targets the merged base.
 ---
 <!-- COMMENTS:END -->

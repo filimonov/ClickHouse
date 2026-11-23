@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 19:14'
-updated_date: '2026-11-22 22:27'
+updated_date: '2026-11-23 11:36'
 labels:
   - 'area:gc'
   - 'risk:high'
@@ -114,5 +114,11 @@ author: owner-decision-20261122
 created: 2026-11-22 22:27
 ---
 Owner, 2026-11-22: gc_snapshot_generations_to_keep = 1 is not needed: raise the minimum to 2.
+---
+
+author: owner-decision-20261123
+created: 2026-11-23 11:36
+---
+Owner, 2026-11-23: the value 0 ('keep every generation') stays refused together with 1; whoever wants many generations sets a large number. Implemented by 22cd680a0a7 in PR 2941.
 ---
 <!-- COMMENTS:END -->

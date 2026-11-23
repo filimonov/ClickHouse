@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 11:48'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-23 17:11'
 labels:
   - cas
   - gc
@@ -70,5 +70,11 @@ Remaining work: Keep the existing matrix and publish its gate results against th
 Links: CAS-504 supplies the shipped intent-line regression. CAS-507 overlaps harness delivery and evidence. CAS-511 adds a separate decommission/catalog race worth exercising with the same hook.
 Owner questions: 1. Should the combined record-model check gate PR 2917, or be a follow-up with the existing split-model and deterministic regressions as the merge evidence?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-505
+---
+
+author: merge-2917-20261123
+created: 2026-11-23 17:11
+---
+PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). Owner question 1 is settled by the merge: the combined record-model check did not gate PR 2917; it stays a follow-up. PR 2941 adds a 64-cell planning-gap suite (`CASInterleavePlanningGap`) for the mixed cut across two lives.
 ---
 <!-- COMMENTS:END -->

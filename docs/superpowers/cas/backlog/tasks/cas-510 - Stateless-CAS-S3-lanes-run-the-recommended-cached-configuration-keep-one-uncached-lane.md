@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-20 22:22'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-23 17:11'
 labels:
   - ci
   - tests
@@ -79,5 +79,11 @@ Remaining work: Set the common XML default to `cas_s3_cache` and install a later
 Links: No declared dependency. Wait for PR 2917 to land per task. Coordinate the comparison matrix with CAS-223 and keep CAS-322's stress restart concerns separate.
 Owner questions: 1. Should AMD release be the single unsharded bare control as proposed, or should ARM release provide it to keep cached coverage on the primary AMD binary?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-510
+---
+
+author: merge-2917-20261123
+created: 2026-11-23 17:11
+---
+PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). The condition 'after PR 2917' holds: the lane configuration change can go as its own CI change. Not part of PR 2941.
 ---
 <!-- COMMENTS:END -->

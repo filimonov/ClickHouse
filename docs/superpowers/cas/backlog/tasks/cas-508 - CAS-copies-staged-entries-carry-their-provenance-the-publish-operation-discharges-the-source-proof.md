@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-20 02:53'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-23 17:11'
 labels:
   - cas
   - writer
@@ -137,5 +137,11 @@ Remaining work: 1. Use a path-indexed overlay with stable staging order and valu
 Links: Owner gates on PR 2917 landing, unverified in this offline run.
 Owner questions: 1. When an earlier destination can confirm a source that this transaction edits before a later destination publishes, should the later copy keep today's exact-source refusal or succeed using the earlier proof that covered both durable precommits? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-508
+---
+
+author: merge-2917-20261123
+created: 2026-11-23 17:11
+---
+PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). The deferral 'until PR 2917 merges' has ended. Not started. An external review of PR 2917 (https://gist.github.com/k-morozov/88adf597aac2f3015a86a08243f8aac0, finding 3) found one more defect of the same hand-synchronised bookkeeping: `CopySource` entries stay in both containers after a successful commit and are held for the new part's lifetime on the mutation-with-projection path; a 4-line fix is queued for PR 2941.
 ---
 <!-- COMMENTS:END -->
