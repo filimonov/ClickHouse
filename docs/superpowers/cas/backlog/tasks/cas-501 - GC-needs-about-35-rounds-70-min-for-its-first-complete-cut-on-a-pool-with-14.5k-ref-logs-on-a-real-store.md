@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-23 00:18'
+updated_date: '2026-11-23 10:04'
 labels:
   - cas
   - gc
@@ -105,5 +105,11 @@ author: design-20261123
 created: 2026-11-23 00:18
 ---
 Design attempt 2026-11-23, PARKED after two 'not ready' reviews (tmp/intents/stab/c-manifest-ahead/: SPEC.md r2, SPEC-r1.md, review-astra-r1.out, review-astra.out). Idea: peek at look-ahead ref-log bodies that are already hinted, decode them early and hint their manifests (read scheduling only, about 75-90 lines). Both reviews confirm the diagnosis (serial manifest GETs for consecutive single-edge logs; no second site) and that the scan can overlap reads. What a sound version still has to solve: (1) early decode of a malformed log constructs CORRUPTED_DATA: suppression works in ordinary execution but not with CLICKHOUSE_TERMINATE_ON_ANY_EXCEPTION, and worker-side diagnostics (an untaken manifest GET with an invalid incarnation, a retry deadline) are outside the thread-local scope; a non-throwing key extractor is about 110 lines; (2) noexcept / allocation paths outside the try, and a scheduling refusal that silently disappears; (3) the scan must be guarded by the current log's successor being in the same writer epoch (a seal or RemoveNamespace taken before the scanner sees it lets the scan start at a stray of the old epoch); (4) equivalence is not 'same store answers => same decisions': a faster pass can cross the slice boundary, persist a later cursor, prove a frontier and enable deletion in that round; retained speculative bodies can make an in-order decode hit MEMORY_LIMIT_EXCEEDED, recorded as BodyUndecodable against a valid log; (5) memory: manifest size is not in the ref log, only a count cap is possible (16 outstanding: 4 GiB theoretical). Predicted gain if done: 16-20 -> 60-100 ref logs per second at 80 ms; on S3 14 -> 35-55, which still does NOT open the deletion gate (logs past the listed tail get no look-ahead). The acceptance target for the pipeline is an owner decision.
+---
+
+author: study-20261123
+created: 2026-11-23 10:04
+---
+See the history study of 2026-11-23 recorded on CAS-29: the moving per-round intake target came with PR 2831; the per-record cost is older. Supersedes the framing of the parked read-ahead design: a fixed per-round target is the first question, read-ahead the second.
 ---
 <!-- COMMENTS:END -->

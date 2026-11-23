@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-23 11:00'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -144,5 +144,17 @@ Trigger and evidence: Observed on 26.8: GCS 2026-11-19 after migration: 33 round
 Workaround today: None; a manual `GC RUN` hits the same phases.
 This task's part: Replaces the global ref-prefix LIST of `cas/ns/stream/` that each round does, the cause named in issue #2429 and still present on 26.8. Needed if the measurement fails. Other tasks of the item: CAS-29, CAS-29.10, CAS-321.3, CAS-463, CAS-501.
 Needs: An experiment: one long 26.8 run under otel.demo-level load with the debt shrinking cleanly (the CAS-29 gate); if it fails, CAS-29.1 and CAS-29.10 are needed. Owner decision: the target in CAS-501 (question 4).
+---
+
+author: study-20261123
+created: 2026-11-23 10:36
+---
+2026-11-23: link with the fixed round-start frontier study recorded on CAS-29 (tmp/intents/measure/intake/STUDY-FIXED-FRONTIER.md). The per-life exact probe of this task (refLogKey(life, last_folded + 1); 404 = quiet; LIST only a hot life's stream from start-after its covered floor; LIST never consulted for the verdict) and the 'frontier proof taken at round start and frozen as the round's target' of that study are the same piece of work seen from two sides: the study assumed the global round-start listing as the hint, which contradicts the owner's direction recorded here and on CAS-359 (the global cas/ns/stream/ LIST is going away). A re-plan of this task against the post-2831 code should take the frozen target from the per-life probes (extended to the first absent key by arithmetic within an epoch and one decode per seal crossed), not from the global listing. Production fact from PR 2542 that bears on it: every remount adds a seal-only epoch to every table (3,876 such epochs on 792 streams), so the probe path must cross seals cheaply.
+---
+
+author: study-20261123
+created: 2026-11-23 11:00
+---
+Study 2026-11-23 for the owner's requirement 'the knowledge of the chain end should serve both the ref intake and the manifest sweep; shared request very desirable, not a blocker' (tmp/intents/measure/intake/STUDY-SHARED-FRONTIER.md). REPEATED REQUESTS today, for a life on the sweep page of a deleting round: _ckpt 4 reads (intake + 3 in the sweep); tail bodies (cursor, end] 3 reads (intake, the sweep's owner replay, the sweep's removal walk): activeManifestKeys replays from the snapshot or genesis to the FIRST ABSENT key, i.e. THROUGH the cursor (CasOrphanManifestSweep.cpp:288-313), then walks (cursor, end] again (:356); the end 404 three times plus up to 8 wasted hints; adopted seal 6-7; mount body 2-3. MINIMAL FACTS: intake needs life_epoch, cursor, an absent key probed after the catalog read with its predecessor decoded; the stage-2 sweep (CAS-358) needs the floor before the catalog read, row state, P, snap(P), P.writer_epoch, adopted cursor >= P: no chain end. Shared: catalog row, _ckpt, cursor. ROUND-START RECORD fields and freshness: proven-absent key: this round only; _ckpt sample: stale P is sound; epoch boundaries: hints across rounds; snap(P): while _ckpt names P. P1 (exact probe + per-life LIST for hot lives) vs P2 (no LIST): quiet life both 2 requests and one 404 (the proof 404 cannot go); backlog B: P1 B+2+ceil(B/1000), one 404; P2 about log2(B)/2 extra 404s by galloping or up to 64 at the end with a window; K seal-only epochs: P1 K+3, P2 K+2 if each new epoch's head is decoded before any hint; P2 also loses the LIST witness that turns a lost log above the base into a hold. prev_epoch_seal points BACKWARD only ({E,1} names the tombstone that closed the previous epoch): a forward walker needs an anchor epoch (P.writer_epoch below P; the live epoch from the mount body above P; committed_through, which CAS-359 AC#9 assumed, is gone). ORDER implied by decisions on file: sweep cadence (CAS-358 stage 1; PR 2800) -> fixed round-start target from per-life probes after the catalog read with the 60 s slice and the pass-1 cap removed or raised -> this task together with CAS-29.6 (no global LIST) -> read-ahead clamp -> CAS-358 stage 2 -> CAS-29.10. Smallest first step: the fixed target within one round: no format change, not redone when the LIST goes. Needs owner approval: a target carried across rounds, a new meaning for condemn_round, CAS-387, a persisted epoch-boundary index. Document disagreements found: this task's AC#1 and description step 3 contradict its own notes; CAS-487 is To Do although part A merged; the 2026-10-14 spec still says 'to committed_through'; CAS-359 is Done while PR 2542 is open.
 ---
 <!-- COMMENTS:END -->

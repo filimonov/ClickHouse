@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-12 09:50'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-23 11:04'
 labels:
   - 'area:gc'
   - 'confidence:plausible'
@@ -149,5 +149,23 @@ Finding: Both stages are open. Bounded replay still runs, and older-life keys mu
 Remaining work: Stage 1 wires the setting, tracks a monotonic deadline in `Gc` and sets it only after an adopted wrap; preserve a nonempty cursor across ownership changes. Emit `idle` and `circuit_started` and reset the deadline on successful REBUILD as appropriate (`Gc/CasGc.cpp:5261–5280`). Add S1–S8 to `gtest_cas_orphan_manifest_sweep.cpp`, including unsuccessful wrap adoption and regain versus renewal.
 Links: Stage 1 has no backlog blocker and can land independently in stabilization. Stage 2 needs the remaining CAS-36 prepass, CAS-391 on every writer plus a complete post-drain fsck audit, and delivered CAS-362/363 on every writer.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-358
+---
+
+author: note-20261123
+created: 2026-11-23 10:57
+---
+2026-11-23: https://github.com/Altinity/ClickHouse/pull/2800 ('Add a configurable interval between CAS orphan manifest sweeps', Konstantin Morozov, base antalya-26.8, OPEN, mergeable, 15 commits, last updated 2026-11-23, +1384/-34 in 31 files) implements the CADENCE stage of this task. It was not recorded here before. It departs from the 2026-10-14 decision in three points: the setting is cas_orphan_manifest_sweep_interval_sec with default 3600 (decision: manifest_sweep_interval_sec, default 86400); the schedule is DURABLE: one new field orphan_manifest_sweep_completed_at_ms in gc/state (decision: clock in leader memory, reset on lease acquire, no on-store state); a rebuild resets the schedule, lease renewal and takeover preserve it. Other behaviour: an unfinished traversal continues from manifest_sweep_cursor without waiting between pages; sweep pages run only during ordinary GC folds (the earlier sweep-driven forced folds were removed on 2026-11-23); cas_manifest_sweep_list_budget_keys = 0 pauses the traversal; new phase metrics run_orphan_manifest_sweep, orphan_manifest_sweep_page_listed, orphan_manifest_sweep_completed. An AI audit on the PR found two defects, both fixed; review still required. Not reviewed by this lane.
+---
+
+author: note-20261123
+created: 2026-11-23 11:01
+---
+2026-11-23, quick facts about PR 2800 at feb7eb58564 (read, not a review): (1) the new gc/state field orphan_manifest_sweep_completed_at_ms is used ONLY to pace the start of a traversal (orphanManifestSweepDecisionOf: StartSweep / ContinueSweep / SkipUntilIntervalElapsed / Disabled); no delete decision reads it. A clock behind the stored value gives SkipUntilIntervalElapsed, so a leader that wrote a far-future timestamp would postpone sweeps until that time (liveness of the janitor only). (2) Forward compatibility: the current gc/state decoder skips unknown keys (Formats/CasGcStateFormat.cpp:110-111, skipUnknown), so an older binary reads a state carrying the field; when an older leader rewrites gc/state it drops the field, the value reads as 0 and the next new leader starts a sweep at once: harmless. (3) The PR branch is based on the merge of PR 2831 (0aa837e942e); merged with the stabilization series (PR 2941 plus 13 local commits) it conflicts in 10 files: Gc/CasGc.cpp, Gc/CasGc.h, Formats/CasGcStateFormat.cpp and .h, Formats/README.md, ContentAddressedMetadataStorage.cpp and .h, ContentAddressedSettings.cpp, and two docs pages: whichever lands second resolves them.
+---
+
+author: study-20261123
+created: 2026-11-23 11:04
+---
+2026-11-23, addendum of the shared-frontier study (tmp/intents/measure/intake/STUDY-SHARED-FRONTIER.md section 8) on PR 2800, facts only. Departures from the 2026-10-14 decision, each a separate choice for the owner: (1) setting name orphan_manifest_sweep_interval_sec vs manifest_sweep_interval_sec; (2) default 3600 vs 86400; (3) a durable gc/state key orphan_manifest_sweep_completed_at_ms, where spec section 5 REJECTED a durable stamp because the format is frozen; (4) wall clock (now_ms_fn) compared across leaders vs an in-memory monotonic clock; (5) a takeover KEEPS the schedule vs a new leader starts a circuit at once; (6) the wait starts at the gc/state commit of the wrapping page vs at the wrap; (7) different metrics and tests (the spec's S1-S8 not mapped); (8) it also changes the SHARED decimal u64 parser for every format (overflow now rejected instead of wrapping). Effect on request volume (inferred): at the default gc interval of 60 s a busy pool with 10k manifests runs about 6 times fewer sweep pages; with 1M manifests about 6 % fewer (a 17 h traversal, then a 1 h wait): a page still reads exactly what it reads today. Stage 2 is unaffected (the PR changes WHEN a page runs, stage 2 WHAT it reads). No conflict with a round-start per-life record: pages run only in folding rounds, where the intake has already produced it. The PR's base lacks intent_sweep_cursor and gc/state generation 4 of the blob-intents line, so the two series conflict textually in CasGcStateFormat and runRegularRound. The header generation is not bumped; the PR's README says rollback to its own earlier three-field reader is unsupported.
 ---
 <!-- COMMENTS:END -->
