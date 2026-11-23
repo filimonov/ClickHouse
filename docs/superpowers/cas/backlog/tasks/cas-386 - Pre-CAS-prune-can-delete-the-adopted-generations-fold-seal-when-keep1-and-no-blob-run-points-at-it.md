@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 19:14'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:gc'
   - 'risk:high'
@@ -108,5 +108,11 @@ Trigger and evidence: Confirmed in the code (`aee3f57053a`); on an idle pool the
 Workaround today: Use a value of 2 or 3, which the report calls safe.
 This task's part: This task is the whole item: clamp `gc_snapshot_generations_to_keep` to at least 2 (one line) or redesign the interaction of cleanup and hand-over.
 Needs: Owner decision (question 8): clamp the minimum to 2 (one line) or design the interaction of cleanup and hand-over.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Owner, 2026-11-22: gc_snapshot_generations_to_keep = 1 is not needed: raise the minimum to 2.
 ---
 <!-- COMMENTS:END -->

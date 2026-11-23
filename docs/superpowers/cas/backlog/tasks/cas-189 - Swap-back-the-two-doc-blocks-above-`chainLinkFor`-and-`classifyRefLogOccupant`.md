@@ -1,10 +1,10 @@
 ---
 id: CAS-189
 title: Swap back the two doc blocks above `chainLinkFor` and `classifyRefLogOccupant`
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ref-ledger'
   - 'complexity:trivial'
@@ -91,5 +91,11 @@ Consequences: Two code comments are swapped.
 Exposure: Maintainers.
 Fix: 20-40 min.
 Effect on this task: This task is a 26.6-only comment fix with no remaining scope: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

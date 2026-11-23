@@ -3,10 +3,10 @@ id: CAS-322
 title: >-
   Give the pre-stress server restart of the CAS-S3 stress lanes the same start
   budget as the post-stress restart
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-30 07:43'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ci'
   - 'risk:low'
@@ -111,5 +111,11 @@ Consequences: The stress job restart can time out before the workload (CI).
 Exposure: CI only.
 Fix: 1-2 h.
 Effect on this task: This task is a 26.6-only CI port with no remaining scope: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

@@ -6,7 +6,7 @@ title: >-
 status: In Progress
 assignee: []
 created_date: '2026-10-18 13:52'
-updated_date: '2026-11-22 15:42'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:mounts'
   - 'confidence:solid'
@@ -97,5 +97,11 @@ author: measurement-20261122
 created: 2026-11-22 15:42
 ---
 Measurement 2026-11-22 on the stabilization series head (binary of 06a7be5aa58; local two-server stand, whole store paused with docker pause for N seconds, light steady load, 3 repetitions per length; report tmp/intents/measure/l2/RESULT.md). Settings in effect (from the server's CasRequestBudget log line): lease 40 s, renewal every 10 s, attempt timeout 5 s, safety margin 2 s, write reserve 16 s, request window 120 s (docs/en/antalya/cas/configuration.md still says a 30 s lease). Result by stall length, INSERT ok/failed and CREATE ok/failed: 2 s 1237/0, 316/0; 5 s 1252/0, 316/0; 10 s 1251/0, 318/0 (max wait 11.3 s); 20 s 1251/4, 313/3 (failures in 2 of 3 repetitions, depending on how long before the stall the last renewal ran); 40 s 1274/314, 314/41; 90 s 1142/1849, 306/308. Threshold: a 10 s stall is ridden out as a wait; 20 s is borderline; from about 14-24 s into a stall writes are REFUSED at once, not paused. What trips is the 16 s write reserve on the 40 s lease (writes stop once less than 16 s of confirmed lease remain); the 120 s request window never trips. Dominant errors, code 210: 'the operation is no longer admitted -- the mount lease has too little time left ... writes are paused and resume once the lease renewal is confirmed' (INSERT) and 'no lease budget for one more request' (CREATE). Recovery: first successful INSERT 0.03-1.4 s after the store returns (4.6 s once); at 90 s the lease expired and the same epoch was re-acquired, not fenced (both servers were stalled together, so no peer could fence). Data: every acknowledged INSERT present exactly once, no failed INSERT landed, fsck dangling 0, GC 43 successful rounds and no abort. 4 Creating catalog rows left by 352 failed CREATEs, not cleared in a 150 s drain. Not shown: throttling, slow responses, 503 bursts, a stall of one server only.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Owner, 2026-11-22: the ideal is to ride out 90 or better 120 seconds, but a longer lease lengthens the wait for a new lease after a hard restart; the 40 s lease stays for now. A move to 120 s is not excluded but is not a small fix: do not raise it again as a quick decision.
 ---
 <!-- COMMENTS:END -->

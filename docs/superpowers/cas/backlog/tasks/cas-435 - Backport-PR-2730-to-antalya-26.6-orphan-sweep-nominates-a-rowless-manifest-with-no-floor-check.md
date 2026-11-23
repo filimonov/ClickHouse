@@ -3,10 +3,10 @@ id: CAS-435
 title: >-
   Backport PR 2730 to antalya-26.6: orphan sweep nominates a rowless manifest
   with no floor check
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-05 13:00'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:gc'
   - 'origin:ci'
@@ -103,5 +103,11 @@ Consequences: The orphan sweep could remove a receiver's fresh relink manifest (
 Exposure: Replicated relink under GC; already fixed on 26.6.
 Fix: Landed on 26.6 on 2026-11-10 before the freeze (#2806, merge `4237a188e5f`).
 Effect on this task: Nothing left to port; the open TSan verification adds no code, so the task is a candidate to close; a defect found by that run would be judged again.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

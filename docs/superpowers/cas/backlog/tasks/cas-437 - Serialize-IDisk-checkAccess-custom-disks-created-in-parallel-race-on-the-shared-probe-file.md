@@ -3,10 +3,10 @@ id: CAS-437
 title: >-
   Serialize IDisk::checkAccess: custom disks created in parallel race on the
   shared probe file
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-06 15:26'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - cas
   - ci
@@ -95,5 +95,11 @@ Consequences: Tables fail to attach at startup with a probe-file error.
 Exposure: Only several differently named cache disks over one backing disk attached in parallel (seen in `test_filesystem_cache`).
 Fix: Two-file patch exists (PR 2812, already on 26.8), 1-2 h.
 Effect on this task: This task is only the 26.6 backport and has no remaining scope: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

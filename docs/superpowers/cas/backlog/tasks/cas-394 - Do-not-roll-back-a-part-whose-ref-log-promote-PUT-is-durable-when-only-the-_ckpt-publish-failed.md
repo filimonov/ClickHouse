@@ -3,10 +3,10 @@ id: CAS-394
 title: >-
   Do not roll back a part whose ref-log promote PUT is durable when only the
   _ckpt publish failed
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ref-ledger'
   - 'impact:wrong-result'
@@ -86,5 +86,11 @@ Consequences: A failed checkpoint advance after a durable promote can bring a pa
 Exposure: Needs a store failure exactly between the log PUT and the checkpoint advance.
 Fix: No 26.6 fix exists; it needs design and modelling of the engine/ledger handoff, an L effort the study calls not stabilization-sized.
 Effect on this task: 26.6 keeps the documented legacy outcome until upgrade; the 26.8 scope is closed and the rest lives in CAS-395 and CAS-393: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

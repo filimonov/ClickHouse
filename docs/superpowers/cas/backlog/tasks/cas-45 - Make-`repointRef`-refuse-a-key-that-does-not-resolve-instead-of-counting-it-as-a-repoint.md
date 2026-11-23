@@ -3,10 +3,10 @@ id: CAS-45
 title: >-
   Make `repointRef` refuse a key that does not resolve instead of counting it as
   a repoint
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:write-path'
   - 'risk:low'
@@ -96,5 +96,11 @@ Consequences: A repoint is counted and logged as a create (accounting only).
 Exposure: Standalone edits to committed parts.
 Fix: 2-4 h.
 Effect on this task: This task's remaining scope is the 26.6 accounting fix only: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

@@ -3,10 +3,10 @@ id: CAS-444
 title: >-
   TSan data race in decommissionPoolMember: test clock set after the admin
   pool's renewer started
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-10 22:23'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ci'
   - 'origin:ci'
@@ -100,5 +100,11 @@ Consequences: A test setup contract is undocumented (the race is already fixed).
 Exposure: CI only.
 Fix: 1-2 h.
 Effect on this task: The 26.6 cleanup is dropped; with no other scope the task is a candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

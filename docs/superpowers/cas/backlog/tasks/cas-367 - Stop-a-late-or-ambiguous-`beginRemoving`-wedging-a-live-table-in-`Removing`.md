@@ -1,10 +1,10 @@
 ---
 id: CAS-367
 title: Stop a late or ambiguous `beginRemoving` wedging a live table in `Removing`
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ref-ledger'
   - 'confidence:plausible'
@@ -106,5 +106,11 @@ Consequences: An ambiguous `DROP TABLE` failure can leave the table wedged in `R
 Exposure: A `DROP TABLE` that returns an ambiguous store failure.
 Fix: 26.8 fix delivered; the 26.6 port is 1-1.5 days from a draft.
 Effect on this task: The 26.8 scope is delivered and the 26.6 port is dropped; the post-remount residual lives in CAS-454: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

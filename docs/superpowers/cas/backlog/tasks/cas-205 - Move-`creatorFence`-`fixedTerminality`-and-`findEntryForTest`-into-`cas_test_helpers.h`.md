@@ -3,10 +3,10 @@ id: CAS-205
 title: >-
   Move `creatorFence`, `fixedTerminality` and `findEntryForTest` into
   `cas_test_helpers.h`
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-31'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -97,5 +97,11 @@ Consequences: Duplicated test fixtures.
 Exposure: Maintainers.
 Fix: 1-2 h.
 Effect on this task: This task is 26.6-only test maintenance with no remaining scope: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

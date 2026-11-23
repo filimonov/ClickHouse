@@ -3,10 +3,10 @@ id: CAS-59
 title: >-
   Map `clickhouse-disks --query` failures to stable exit codes instead of the
   truncated error code
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:tooling'
   - 'area:upstream'
@@ -103,5 +103,11 @@ Consequences: A batch of tool commands can exit 0 on an error code that is a mul
 Exposure: Operator tool scripting only.
 Fix: 4-7 h.
 Effect on this task: This task's remaining bug is 26.6-only: candidate to close; any 26.8 exit-code contract is a separate decision.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

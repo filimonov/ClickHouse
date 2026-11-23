@@ -3,10 +3,10 @@ id: CAS-305
 title: >-
   Bound the cost of sealing every skipped writer epoch when a long-idle table is
   first touched
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26 12:54'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ref-ledger'
   - 'touches:protocol'
@@ -114,5 +114,11 @@ Consequences: A cold access to an idle table closed old writer epochs (performan
 Exposure: Idle tables after remount.
 Fix: Closure only.
 Effect on this task: The 26.6 measurement and patch are dropped; with no other scope the task is a candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

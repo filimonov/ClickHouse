@@ -3,10 +3,10 @@ id: CAS-190
 title: >-
   Guard `nextRefTxnId` against `ref_sequence` overflow like its sibling in the
   checkpoint walk
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ref-ledger'
   - 'risk:low'
@@ -93,5 +93,11 @@ Consequences: The ref sequence wraps at 2^64 in one epoch.
 Exposure: Unreachable in ordinary traffic; only malformed metadata.
 Fix: 2-4 h guard, not written.
 Effect on this task: This task is 26.6-only hardening with no remaining scope: candidate to close.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

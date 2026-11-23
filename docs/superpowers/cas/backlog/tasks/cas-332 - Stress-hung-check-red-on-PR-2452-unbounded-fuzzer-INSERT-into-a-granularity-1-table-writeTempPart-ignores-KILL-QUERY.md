@@ -3,10 +3,10 @@ id: CAS-332
 title: >-
   Stress hung-check red on PR 2452: unbounded fuzzer INSERT into a granularity-1
   table; writeTempPart ignores KILL QUERY
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-30 20:54'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-22 22:27'
 labels:
   - ci
   - mergetree
@@ -87,5 +87,11 @@ Consequences: A fuzzed insert can tie up a stress worker (CI).
 Exposure: CI only.
 Fix: 5-8 h for 26.6.
 Effect on this task: The 26.6 fuzzer-limit port is dropped; candidate to close once the 26.8 stress result is confirmed.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->

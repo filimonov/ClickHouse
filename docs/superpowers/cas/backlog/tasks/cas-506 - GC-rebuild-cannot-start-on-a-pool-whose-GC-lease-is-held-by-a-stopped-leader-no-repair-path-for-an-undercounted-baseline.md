@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 16:24'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-22 22:27'
 labels:
   - cas
   - gc
@@ -120,5 +120,11 @@ Trigger and evidence: Observed: the rebuild refusal on a migrated pool (LEDGER 2
 Workaround today: None; only recreate the pool and move the data.
 This task's part: Makes `cas-gc-rebuild` runnable on a pool whose GC ran before: rebuild only as an exclusive `clickhouse-disks` command. Sized large, 2 weeks (7-10 d), risk high. Other tasks of the item: CAS-498, CAS-141, CAS-32, CAS-31.
 Needs: Owner decision (CAS-506 question 2: exclusivity of the repair), then the work.
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Owner, 2026-11-22: for cas-gc-rebuild the same exclusivity as cas-migrate-pool (all servers stopped, slots fenced) is sufficient.
 ---
 <!-- COMMENTS:END -->

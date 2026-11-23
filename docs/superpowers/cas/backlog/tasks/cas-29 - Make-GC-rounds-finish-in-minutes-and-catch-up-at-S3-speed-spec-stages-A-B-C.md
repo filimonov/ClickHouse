@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-25'
-updated_date: '2026-11-22 21:19'
+updated_date: '2026-11-22 23:37'
 labels:
   - 'area:gc'
   - 'complexity:epic'
@@ -132,5 +132,11 @@ author: measurement-20261122
 created: 2026-11-22 21:19
 ---
 Follow-up 2026-11-22 to the measurement above (report tmp/intents/measure/delrate/RESULT.md): the FAIL verdict of that run is largely a property of the LOCAL STORE, not of GC. Attribution of the ~25 ms per deleted object: HEAD and GET stay at 1 ms, but writes on this RustFS (one node on a shared, 87-98 % busy host disk) cost 10-60 ms: PUT 11 ms alone and 30 ms under load, a conditional DELETE 30 ms alone and 60-89 ms under load, DeleteObjects 6.7 ms per key alone and 15-18 ms under load; the store completes about 110-150 write operations per second in total, the inserts take about 104 PUT per second, which leaves about 40 deletes per second. The same code deletes 2-3 times faster once the load stops (ref_object_cleanup 41 -> 95-133 per second, manifest_deletes 31 -> 67-71, pending_deletes 34 -> 107). No throttle, sleep, Keeper call or per-object fsync in the three phases; pending_deletes is one conditional DELETE per body on the GC I/O pool (cas_gc_io_concurrency, default 16); manifest_deletes and ref_object_cleanup are batch DeleteObjects sent serially. Raising cas_gc_io_concurrency to 64 does not raise the rate (100 vs 107 per second; latency per DELETE 151 -> 632 ms): the store is the cap. So this stand cannot answer whether GC keeps up: that needs a store whose write capacity exceeds the load (a real S3 / GCS run). ONE PRODUCT-SIDE FINDING remains: under load 128 of 309 batch-delete attempts of ref_object_cleanup were aborted at the 5 s cas_attempt_timeout_ms and re-sent with the same keys (640 s of the 1,125 s phase), while the store kept deleting after the abort: a per-attempt timeout sized for single-object requests is applied to a bulk request of up to 1000 keys.
+---
+
+author: measurement-20261123
+created: 2026-11-22 23:37
+---
+Measurement 2026-11-22/23 on REAL AWS S3 (us-east-1, from a host about 145 ms away: HEAD/GET 141-147 ms, PUT 269 ms, conditional DELETE 153 ms, DeleteObjects 2.6 ms per key; binary of 06a7be5aa58; report tmp/intents/measure/s3/RESULT.md). Load: 94 ReplicatedMergeTree tables, 200 rows per insert, 564 inserts per minute for 51 min, TTL 5 min, 0 failed statements. RESULT: GC fell behind and never reached a deletion phase: objects grew linearly at about 6,200 per minute to 313k; GC deleted 0 objects in 105 minutes (load, drain and cleanup); rounds 7-11 took 958-1,558 s each and applied about 13k ref logs per round = 14 ref logs per second, every round with suppress_destructive (no deletion before a full cut of the ref logs), while the load produced about 67 ref logs per second (206k ref keys in 51 min). So on a store with real latency the limit is the FOLD'S REF INTAKE, not the delete phases (the store itself did 93 conditional DELETEs per second at width 16 and about 385 keys per second by DeleteObjects). This matches the netem rehearsal (17.6 ref logs per second at 80 ms; rate x round trip constant; 97 % of the intake waiting on manifest reads taken one at a time). Scaling by that constant, an in-region store at about 20 ms would intake about 75-100 ref logs per second: marginal against this load. Not shown: deletion rates on S3; whether the 5 s bulk-delete abort reproduces; a load at which GC keeps up; in-region latency. cas-fsck could not scan this pool inside 900 s.
 ---
 <!-- COMMENTS:END -->

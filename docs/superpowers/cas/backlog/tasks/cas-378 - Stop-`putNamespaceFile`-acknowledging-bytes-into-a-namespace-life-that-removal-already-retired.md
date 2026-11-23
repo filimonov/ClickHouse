@@ -3,10 +3,10 @@ id: CAS-378
 title: >-
   Stop `putNamespaceFile` acknowledging bytes into a namespace life that removal
   already retired
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-22 22:27'
 labels:
   - 'area:ref-ledger'
   - 'area:write-path'
@@ -99,5 +99,11 @@ Consequences: A file acknowledged under a retired namespace incarnation can be d
 Exposure: A narrow race between a cold lookup and namespace removal plus drain, found by a model audit with no field occurrence.
 Fix: PR 2570 exists, but the backport range is undecided, 1-2 days, complexity and risk rated high.
 Effect on this task: This task is only the 26.6 backport and has no remaining scope: candidate to close (26.8 is covered by CAS-436).
+---
+
+author: owner-decision-20261122
+created: 2026-11-22 22:27
+---
+Closed 2026-11-22 by the owner's decision: the whole remaining scope was a port to antalya-26.6, which is feature-frozen (only critical fixes: no workaround, severe, broad, safe).
 ---
 <!-- COMMENTS:END -->
