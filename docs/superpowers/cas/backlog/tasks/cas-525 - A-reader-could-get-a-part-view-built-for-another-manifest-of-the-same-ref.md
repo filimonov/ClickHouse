@@ -4,6 +4,7 @@ title: A reader could get a part view built for another manifest of the same ref
 status: To Do
 assignee: []
 created_date: '2026-11-23 03:17'
+updated_date: '2026-11-23 03:58'
 labels:
   - bug
   - cas
@@ -24,3 +25,13 @@ Found by code review on 2026-11-23, not observed live. The single-flight map of 
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: study-20261123
+created: 2026-11-23 03:58
+---
+Reachability study 2026-11-23 (tmp/intents/c525/STUDY.md): NOT reachable from ordinary statements. The only repoint primitive is repointRef (Parts/PartFolderAccess.cpp:745), called only from publishStaging (ContentAddressedTransaction.cpp:594) when a transaction writes or unlinks a file in an already committed part: reached by experimental BEGIN TRANSACTION (txn_version.txt), by recovery of a missing checksums.txt / columns.txt (CHECK TABLE), and by ATTACH of a detached part (which no query reads). TTL, comments, RENAME COLUMN, mutations, lightweight DELETE and OPTIMIZE all produce new part names. Secondary path: drop and re-create of the same part name (a re-fetch) with the reader mid-build across both. The manifests of one ref differ only in metadata files stored inline; data, mark and index blobs are carried forward unchanged, so a mismatched reader sees one consistent older file list and reads identical .bin / .mrk blobs: no wrong-rows path found. The stale view is not retained for later readers (the cache hit compares manifest ids and rebuilds). Worst outcome: a stale-but-consistent file list for the few queries that joined one build; in the drop-and-recreate variant possibly a typed exception. antalya-26.6 has the same ref-only single-flight (up/antalya-26.6 at dfd54edc79e, PartFolderAccess.cpp:248). Freeze criteria: not met (not severe, not broad): no 26.6 port. Fixed on 26.8 by d6f875f5ffe.
+---
+<!-- COMMENTS:END -->
