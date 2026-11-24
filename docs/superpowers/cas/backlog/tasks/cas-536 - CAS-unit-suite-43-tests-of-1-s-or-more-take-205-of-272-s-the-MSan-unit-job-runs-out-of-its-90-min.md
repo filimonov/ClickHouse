@@ -1,0 +1,28 @@
+---
+id: CAS-536
+title: >-
+  CAS unit suite: 43 tests of 1 s or more take 205 of 272 s; the MSan unit job
+  runs out of its 90 min
+status: To Do
+assignee: []
+created_date: '2026-11-24 15:39'
+labels: []
+dependencies: []
+ordinal: 641000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Release build, PR 2941 head 41f7c4935be (2026-11-24): 5188 tests, 272 s; 43 tests >= 1 s take 205 s; the other 5145 take 67 s. Slowest: CASRefWriterStalePrecommitSweep.SweepsOnlyStaleEpochPrecommitsKeepsCurrentEpoch 40.0 s; CASGCStopStart.OperatorStopPersistsAcrossTransientRecovery 21.0 s, StartAfterStopResumesBackgroundRoundsWithSameGcId 18.0 s, three scheduler self-exit tests 10.0 s each; CASGCReadAhead.AHintedUnreadyTakeIsAwaited 10.0 s (a deadlock until its 10 s guard expires: the gated read is released only after the take returns: also a correctness smell); CASOrphanManifestSweepSchedule.RejectsUnperformedOrInvalidProgress 8.7 s (from PR 2800); CASEnvelopeWiring.ProductionDispatchSelectsTheFrozenSingleAttemptClientPerVerb 7.5 s; a dozen 2.0 s deadline / drain tests. Round numbers point at real-time waits.
+CI: 'Unit tests (msan)' on PR 2941 hit its 90 min limit at test 20,872 of 26,302 (head 41f7c4935be; not a hang: 148 thread stacks, no GC frame; tmp/intents/ci-20261124/MSAN-HANG.md). The same job took 72.7 min on 528db6e88f4. In CI CAS tests were 51 % slower than on that head, non-CAS 22 %; locally the suite did not slow down between the two pushes of 2026-11-24 (264 s -> 263 s on the common tests), so the read-ahead changes do not explain it. On the previous head the job died earlier on a non-CAS test (FileCacheTest.ReserveUndoneWhenKeyDirectoryCannotBeCreated; upstream fix ClickHouse#123176 is in master only, handed to the owners of the base).
+Owner's rule: unit tests must be fast. Study in progress: tmp/intents/slow-tests/STUDY.md (per test: the wait, whether it is needed, the smallest fix, grouping by cause).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
+- [ ] #2 ASan lane green for touched suites
+- [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
+- [ ] #4 No fallback paths added; failures propagate
+<!-- DOD:END -->

@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 22:17'
+updated_date: '2026-11-24 15:38'
 labels:
   - cas
   - upstream
@@ -28,3 +29,13 @@ Commit 'Return the S3 session when a fixed-length body is fully read' (in PR 294
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: Claude
+created: 2026-11-24 15:38
+---
+2026-11-24: the study of ClickHouse#120486 confirms the direction: upstream 0eff589d24c (ClickHouse#116222) tracks body completeness per body (HTTPClientIO.cpp:326-337); our commit 1b0dfe53112 (in PR 2941) is to be dropped for upstream's files at the next sync. Uncovered upstream too: a fixed-length body abandoned while fully in the session buffer still resets the connection.
+---
+<!-- COMMENTS:END -->

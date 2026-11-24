@@ -1,0 +1,37 @@
+---
+id: CAS-535
+title: >-
+  GC fold_reduce: candidate HEAD read-ahead stops after one window of untaken
+  hints; pending-row HEADs go one at a time
+status: To Do
+assignee: []
+created_date: '2026-11-24 15:39'
+labels: []
+dependencies: []
+ordinal: 640000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Measured on real S3 2026-11-24 (one request about 141 ms; tmp/intents/measure/phases/REDUCE.md, HEAD-RCA.md, review HEAD-REVIEW-astra.md). fold_reduce is one third of long-round time after the walk was sped up.
+
+(c) Suppressed round, stand s3d round 6: 15,808 zero-candidate HEADs one at a time, 2,229 s. Cause (code-confirmed, keys not observed): topUpHeadHints (Gc/CasGc.cpp:2529-2534) hints sorted candidates while heads.size() < window; a candidate the merge never takes (an untouched parent edge survives; or the blob has a condemned parent row and settles through inline peek_head) keeps its slot; discardReservedReads (CasGc.cpp:4513) covers only pending and spared reservations. After one window (64 at width 16) of such hints nothing is admitted. CASGCReadAheadWasted = 64 exactly after that round, 0 after the clean round before. Can happen in any round, not only an incomplete one. Predates the 2026-11-24 read-ahead commits.
+Fix agreed by review: two positions in the existing sorted candidate vector: discard issued hints the ascending merge has passed, skip unissued keys already passed, keep the slot of the current ref, drain at shard end. Safe: a passed candidate has no later consumer. The HEADs themselves must stay (the token goes into the row and the intent key).
+Test: commit a baseline fold with the keep edges first; put a fresh candidate before the stale run and enough fresh ones after; count candidate HEADs on the round thread versus workers; compare condemned refs, row tokens and intent keys with width 1.
+
+(b) Complete round, stand s3e round 7: about 1,055 s = one cold HEAD round trip per pending parent row (7,817 rows). Each fresh candidate refills the window, a pending row finds no free slot, take_pending hints its own key and takes it at once. Leading explanation, not proven for every row. 'Reserve half the window' was rejected as a private cap; alternative: one admission rule over the nearest upcoming refs from candidates and the parent-row scan. First a mixed-row red test.
+Safety note from the review: an earlier pending HEAD can turn 'changed' into 'unchanged' at the decision, but the delete is conditional on the token of that same HEAD, so a replaced body is not deleted.
+
+(a) The orphan manifest sweep runs inside the fold_reduce timer: 129-210 s per complete round (budget 5,000 ref-log reads at about 28/s, about 4 in flight: why not known). PR 2800 put the sweep on an interval after these measurements; re-measure.
+
+Also: add per-phase counters of HEADs ready ahead versus awaited to the fold_reduce row (HEAD and LIST never appear in system.blob_storage_log).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
+- [ ] #2 ASan lane green for touched suites
+- [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
+- [ ] #4 No fallback paths added; failures propagate
+<!-- DOD:END -->

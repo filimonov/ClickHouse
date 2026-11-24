@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-23 17:11'
+updated_date: '2026-11-24 15:38'
 labels:
   - cas
   - gc
@@ -117,5 +117,16 @@ author: merge-2917-20261123
 created: 2026-11-23 17:11
 ---
 PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). PR 2941 will carry a change that fixes each ref log's stopping point before the round folds it (spec docs/superpowers/specs/2026-11-23-cas-gc-frozen-intake-stop-design.md): a round completes and deletes while writers append. It does NOT change the intake rate: manifest reads stay serial (97 % of intake time); the manifest read-ahead spec was returned NOT READY twice (false corruption alarm on early decode; allocation under noexcept; scan not bounded by the epoch) and is parked here.
+---
+
+author: Claude
+created: 2026-11-24 15:38
+---
+2026-11-24 measured on real S3 (two servers, 94 tables, about 66 ref-log keys/s; reports tmp/intents/measure/s3b, s3c, s3d/RESULT.md). Delivered in PR 2941 (head 41f7c4935be): frozen stop planning, 30-min intake slice, A = ref-log read-ahead up to the last record planning read present (1a46fd2f57e), C = manifest read-ahead across logs (143dc40873a; exact GETs, no cache lookup, no HEAD, no byte reservation: owner's decision).
+Walk rate, ref logs/s: no change 6-15; A alone 15-18 (manifest wait 66 ms per log = 73-78 % of the slice); A+C at cas_gc_io_concurrency 16: 51-54; at 48: 103-132. Complete rounds inside a 60 min load: 0 / 1 / 2 / 3. Deleted with A+C: width 16: 9,434 manifests, 44,032 ref objects, 0 bodies; width 48: 7,817 bodies, 54,904 manifests, 140,684 ref objects; prefix fell 360,826 -> 192,150 after the load.
+NOT reached: steady state. Rounds lengthen (width 16: 764/2232/4241 s, third cut by the slice; width 48: 281/854/1437/3205 s); objects still rising at the end of the load; no two consecutive complete rounds with body deletions inside the load. At width 16 the walk (52/s) is below ingress (66/s).
+Where round time goes now (tmp/intents/measure/phases/BREAKDOWN.md, 13,014 s of long rounds): walk 33.5 %, fold_reduce 33.5 %, planning 20.8 % (serial, about 450 s per 200 lives: CAS-532), ref_object_cleanup 6.8 %, listing 4.1 %, deletes 1 %.
+Ref-log cleanup plans 0 objects until a table has a ref snapshot (published after 256 logs): by design.
+Caveats: the phase study used cas_gc_log rows, per-minute events and code; system.blob_storage_log and system.cas_log were not dumped by the stands; two stands ran in parallel on one host.
 ---
 <!-- COMMENTS:END -->
