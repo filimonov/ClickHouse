@@ -1,0 +1,30 @@
+---
+id: CAS-530
+title: >-
+  Align the S3 session release with upstream: backport upstream 0eff589d24c
+  instead of our predicate
+status: To Do
+assignee: []
+created_date: '2026-11-23 22:17'
+labels:
+  - cas
+  - upstream
+  - 'area:io'
+dependencies: []
+priority: low
+ordinal: 635000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+Commit 'Return the S3 session when a fixed-length body is fully read' (in PR 2941) adds ReadBufferFromGetObjectResult::isFixedLengthBodyComplete (a typeid_cast to HTTPFixedLengthStreamBuf), an accessor sourceBuf on ReadBufferFromIStream and a second release branch in ReadBufferFromS3::nextImpl. Upstream commit 0eff589d24c ('Read and write HTTP bodies through ReadBuffer/WriteBuffer') removed ReadBufferFromIStream.h and makes ReadBufferFromGetObjectResult report end of stream after the last byte (its own dynamic_cast to HTTPResponseReadBuffer, or bytes read >= metadata size); ReadBufferFromS3 already releases on isStreamEof. A smaller upstream-shaped form does not exist at our base: GetContentLength is set from the header whatever the framing and has no 'was set' accessor, so a byte count cannot tell a fixed-length body from a chunked one; upstream accepts early completion for chunked responses with Content-Length and a release on bounded reads, which our tests (ChunkedBodyKeepsTodaysBehaviour, BoundedReadIsNotAffected) forbid. At the next upstream sync: take upstream's files, drop ours, and re-run the 2,400-column merge measurement (9,604 sessions before, 125 after). Also: the ReadBufferFromFileView hunk is byte-identical to upstream #118483 but upstream changed the same lines twice since (8f6e025eb34, aff22217d22). Details: tmp/intents/umbrella-2941/consistency/J-s3.md.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
+- [ ] #2 ASan lane green for touched suites
+- [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
+- [ ] #4 No fallback paths added; failures propagate
+<!-- DOD:END -->
