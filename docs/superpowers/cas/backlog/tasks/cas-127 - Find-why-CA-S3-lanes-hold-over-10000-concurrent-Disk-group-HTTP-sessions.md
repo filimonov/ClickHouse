@@ -4,7 +4,7 @@ title: 'Find why CA-S3 lanes hold over 10,000 concurrent Disk-group HTTP session
 status: To Do
 assignee: []
 created_date: '2026-07-27'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:backend'
   - 'area:ci'
@@ -113,5 +113,11 @@ Consequences: Wide merges hold thousands of S3 sessions and print warnings.
 Exposure: CAS-S3 CI lanes and wide merges.
 Fix: 3-5 h code plus qualification, shared S3 reader, risk medium.
 Effect on this task: The 26.6 port is dropped; the task continues for 26.8 and upstream.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 1b0dfe53112 'Return the S3 session when a fixed-length body is fully read'). `ReadBufferFromS3` returns the session right after a fill that completes a fixed-length body; a merge of a table with about 2,400 columns held about 2,900 sessions per `Wide` source part before. Bounded and cut requests are unchanged. Commit efdb940b0ce also bounds reads of a packed archive member (resets 8,116 to 4 on that merge). Remains: AC 1 (peak Disk-group count against the plain-S3 lane on the CI lane) and AC 2. Upstream 0eff589d24c replaces 1b0dfe53112 at the next sync (CAS-530).
 ---
 <!-- COMMENTS:END -->

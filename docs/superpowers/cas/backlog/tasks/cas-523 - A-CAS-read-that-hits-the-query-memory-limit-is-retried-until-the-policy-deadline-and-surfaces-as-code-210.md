@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 00:30'
-updated_date: '2026-11-23 03:20'
+updated_date: '2026-11-24 20:18'
 labels:
   - bug
   - cas
@@ -48,5 +48,11 @@ author: review-20261123
 created: 2026-11-23 03:20
 ---
 Accepted limitation after d6f875f5ffe (review tmp/intents/codex/review-523-fix2.out): after a leader's memory-limit failure, a follower paused between missing the retained view and taking the in-flight mutex re-reads the manifest although a sibling has meanwhile rebuilt and retained the view: one extra manifest GET in a three-way race, not a wrong result. Closing it needs 'publish before retire' plus a re-check when a retry claims leadership.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 7ce535b2bc3 'Load a cold part view under each query's own memory limit'; the earlier notes name it eb18c3d4048 and d6f875f5ffe before the series was rebuilt). The observed case is fixed: a cold manifest read that hits the query memory limit fails at once with 241, and a waiting query builds the view under its own limit. Commit c442bb925ae drops the false 'write' wording for read give-ups. Remains, as recorded above: namespace-file, mountpoint and ref-resolution reads still retry 241 to the window end, and a read-only mount keeps the S3 inner retry. Status unchanged until the owner decides whether those are in scope.
 ---
 <!-- COMMENTS:END -->

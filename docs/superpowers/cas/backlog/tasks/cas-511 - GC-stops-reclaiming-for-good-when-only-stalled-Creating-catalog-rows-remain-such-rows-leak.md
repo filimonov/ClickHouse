@@ -3,10 +3,10 @@ id: CAS-511
 title: >-
   GC stops reclaiming for good when only stalled Creating catalog rows remain;
   such rows leak
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-21 03:33'
-updated_date: '2026-11-23 17:11'
+updated_date: '2026-11-24 20:18'
 labels:
   - cas
   - gc
@@ -120,5 +120,11 @@ author: merge-2917-20261123
 created: 2026-11-23 17:11
 ---
 PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). The fix (owner cancels its own `Creating` rows; commits `9ffd1974389`, `2fb7b9f2b0a`, `69d68a68ba8`) is in the stabilization series of PR 2941 (https://github.com/Altinity/ClickHouse/pull/2941), which now targets the merged base.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26. The GC leader cancels a `Creating` row whose creator's mount slot proves it terminal (commit d3d9d1c15c9 'Cancel a stalled Creating catalog row whose creator is gone', counter `CASGCStalledCreatingCancelled`; `cas-fsck` lists every `Creating` row as `stalled_creating` or `creating_unproven`; the slot verdict is memoized within a drain). A live server cancels its own idle rows too (commit c246c7f73d7, see CAS-512). The per-tick catalog read and the visibility leftovers moved to CAS-531. `Live` rows with no table stay with CAS-515.
 ---
 <!-- COMMENTS:END -->

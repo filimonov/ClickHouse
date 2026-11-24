@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 10:15'
-updated_date: '2026-11-23 17:11'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:ci'
   - 'area:testing'
@@ -207,5 +207,11 @@ author: merge-2917-20261123
 created: 2026-11-23 17:11
 ---
 PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). CI of PR 2941 at `528db6e88f4` (2026-11-23): reds not shown caused by the series: Grype x2, regression `settings` snapshot x2, `04218_limit_by_partitions_independently` on ARM, `clickhouse_keeper_failover` (docker port clash). Undetermined: Integration tests (amd_asan_ubsan, db disk, old analyzer, 6/8) ran 1.78x slower and hit time limits; Stateless (amd_msan, cas s3 storage, parallel, 6/6) killed at the 14400 s job limit with 2312 of 2315 tests done, no test failed (relates to CAS-432). A rerun of both shards settles them.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+https://github.com/Altinity/ClickHouse/pull/2941 merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (head 41f7c4935be). It carries the fixes for CAS-62, CAS-136, CAS-404, CAS-511, CAS-512, CAS-513, CAS-525 and the stalled-row, `cas-fsck` and S3 read changes recorded on those tasks. Two follow-up commits are not in it: d052eea7ef0 (CAS-535 part c) and f1eead38b8d (CAS-536), on local branch work/antalya-26.8/cas-gc-followup-1.
 ---
 <!-- COMMENTS:END -->

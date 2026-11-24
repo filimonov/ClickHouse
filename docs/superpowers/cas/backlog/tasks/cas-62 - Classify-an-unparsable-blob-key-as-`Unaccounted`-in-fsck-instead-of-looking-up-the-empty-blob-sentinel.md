@@ -3,10 +3,10 @@ id: CAS-62
 title: >-
   Classify an unparsable blob key as `Unaccounted` in fsck instead of looking up
   the empty-blob sentinel
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:fsck'
   - 'risk:low'
@@ -85,5 +85,11 @@ Finding: A listed, unreferenced empty body lets a malformed key borrow its GC la
 Remaining work: Immediately after incrementing `unreachable`, keep the optional and handle null as `Unaccounted`, emitting the original listed key and size with a malformed-key detail reason. Only parsed refs proceed to shard coverage, token checks, and run membership. Update the false comment and describe foreign keys in the enum and CLI summary wording, which now implies all unaccounted objects may be transient (`programs/disks/CommandFsck.cpp:174–178`).
 Links: No prerequisite. CAS-33 tracks reclaiming genuine bodies with no edge. CAS-308 tracks zero-byte object publication and verification. Both are separate from key attribution. Candidate for one stabilization commit and independent release ports.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-62
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit f72f06b4d94 'Classify an unparsable blob key as Unaccounted in cas-fsck'). An unparsable key under `blobs/` is `Unaccounted` before any lookup; five gtests in `gtest_cas_fsck.cpp` cover the empty-blob, no-state and unread-snapshot cases; the shared key parser returns no value only for invalid syntax.
 ---
 <!-- COMMENTS:END -->

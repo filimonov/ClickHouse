@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-13 19:14'
-updated_date: '2026-11-23 11:36'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:gc'
   - 'risk:high'
@@ -120,5 +120,11 @@ author: owner-decision-20261123
 created: 2026-11-23 11:36
 ---
 Owner, 2026-11-23: the value 0 ('keep every generation') stays refused together with 1; whoever wants many generations sets a large number. Implemented by 22cd680a0a7 in PR 2941.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 6d1cc67d70c 'Refuse cas_gc_snapshot_generations_to_keep 0 and load 1 as 2'; the earlier note names it 22cd680a0a7 before the series was rebuilt). By the owner decision the fix is the setting, not the prune rule: `0` is refused at load, `1` loads as `2` with a warning, and the prune treats a `PoolConfig` value of 1 as 2. `CASGCRetention.KeepOneActsAsTwoAndKeepsAdoptedSealThroughLosingRound` covers AC 1 for that rule. Remains: AC 3 (the TLA+ model of generations and the pre-CAS prune). The prune still derives `referenced_generations` from run placement only; with keep 2 the floor stays below the adopted generation.
 ---
 <!-- COMMENTS:END -->

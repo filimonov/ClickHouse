@@ -3,9 +3,10 @@ id: CAS-513
 title: >-
   CAS unit tests leave their directories in /tmp: 12,500 leftover cas_unit_*
   directories exhausted the inodes of the temporary filesystem
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-22 02:28'
+updated_date: '2026-11-24 20:18'
 labels:
   - tests
   - quick-win
@@ -30,3 +31,13 @@ To do: create the per-test directory through one RAII helper that removes it on 
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: Claude
+created: 2026-11-24 20:18
+---
+Delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 44d5f2ea3a5 'Remove the working directories of CAS unit tests when each test ends'). The storage object a test helper hands out owns its directory and removes it when the last owner is destroyed, also after a failed test; only the creating process removes it, so a death-test child does not delete the parent's directory. Not covered: the directory of a re-executed death-test child that exits through `std::_Exit`.
+---
+<!-- COMMENTS:END -->

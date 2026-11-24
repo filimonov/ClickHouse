@@ -4,7 +4,7 @@ title: 'Make fsck report which checks did not run, and fail `clean` on a partial
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:fsck'
   - 'area:observability'
@@ -106,5 +106,11 @@ Trigger and evidence: Observed (GCS 2026-11-19, 43,227 bodies): the summary took
 Workaround today: Run `--namespace` and `--partial` in pieces; there is no overall verdict.
 This task's part: Makes `cas-fsck` report which checks did not run and not call a partial scan clean (today an interrupted run exits 0 with no findings); 2-3 d. Other tasks of the item: CAS-502, CAS-140, CAS-124.
 Needs: Just the work.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit ca228d7e1a4 'Fail a cut-short cas-fsck scan and name the phase that was running'). AC 1 for the CLI: a `--partial` scan cut by its deadline exits non-zero with `TIMEOUT_EXCEEDED` and still prints `partial=1`; stateless test `05488`. Remains: AC 2 (per-family checked markers), AC 3 (a scoped run says it is scoped), AC 4, and `FsckReport::clean` for the SQL path.
 ---
 <!-- COMMENTS:END -->

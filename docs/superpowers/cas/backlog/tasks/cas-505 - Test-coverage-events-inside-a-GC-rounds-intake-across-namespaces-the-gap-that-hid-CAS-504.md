@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 11:48'
-updated_date: '2026-11-23 17:11'
+updated_date: '2026-11-24 20:18'
 labels:
   - cas
   - gc
@@ -76,5 +76,11 @@ author: merge-2917-20261123
 created: 2026-11-23 17:11
 ---
 PR 2917 (deletion intents, format generation 4) merged into `antalya-26.8` on 2026-11-23 as `9be3ad607ce` (https://github.com/Altinity/ClickHouse/pull/2917). Owner question 1 is settled by the merge: the combined record-model check did not gate PR 2917; it stays a follow-up. PR 2941 adds a 64-cell planning-gap suite (`CASInterleavePlanningGap`) for the mixed cut across two lives.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+https://github.com/Altinity/ClickHouse/pull/2941 merged into antalya-26.8 on 2026-11-24 as 5d403850d26. It carries the `CASInterleavePlanningGap` suite (commit fef9834806b 'Test GC planning gaps at read-ahead widths 1 and 16', with `GetHookBackend` `armAfterGet`, `holdGet`, `releaseHeldGet`) and the `RoundPointForTest::AfterDiscovery` point with two guards (commit 953d635de9d 'Add a GC round point after intake setup and guards for the read path'). The scope listed above is otherwise unchanged.
 ---
 <!-- COMMENTS:END -->

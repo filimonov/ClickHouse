@@ -3,10 +3,10 @@ id: CAS-243
 title: >-
   State in `bucket-requirements.md` what may not run on a pool's bucket:
   expiration, Object Lock, storage-class moves, replication, other writers
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:docs'
   - 'area:backend'
@@ -105,5 +105,11 @@ Trigger and evidence: `bucket-requirements.md` lists only versioning, soft delet
 Workaround today: None; the user learns only after the loss. The fix is 3-5 h of text.
 This task's part: States in `bucket-requirements.md` what may not run on the bucket (expiration, Object Lock, storage-class moves, replication, other writers); small, 1 d. Other task of the item: CAS-245.
 Needs: Just the work.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 1a7bd8566c6 'Document what must not run on a CAS pool's bucket and who holds it'). `bucket-requirements.md` lists expiration, Object Lock and retention, storage-class transitions, replication, versioning and other writers with what breaks, says CAS cannot see the bucket policies and the operator verifies them, and keeps the `AbortIncompleteMultipartUpload` rule.
 ---
 <!-- COMMENTS:END -->

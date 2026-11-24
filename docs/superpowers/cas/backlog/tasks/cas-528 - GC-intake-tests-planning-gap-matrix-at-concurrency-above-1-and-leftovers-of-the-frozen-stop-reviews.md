@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 20:18'
-updated_date: '2026-11-23 22:36'
+updated_date: '2026-11-24 20:18'
 labels:
   - cas
   - gc
@@ -38,5 +38,11 @@ author: fixwave-20261123
 created: 2026-11-23 22:36
 ---
 2026-11-23: priority raised by two reviewers: the planning-gap cells ran only at gc_io_concurrency 1 while production uses 16. Being done in the review wave (branch of stream s8): the 64 cells at width 1 and at width 16 in two schedules (the second life's hinted first-key answer still outstanding / already served when the event runs), plus a test that at width 16 no ref-log GET, read-ahead included, is issued before the round's catalog read (a quiet life's stop is the result of a hinted read).
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+2026-11-24: item 1 (the planning-gap cells ran only at gc_io_concurrency 1) is delivered: fef9834806b in PR 2941 (merged as 5d403850d26) runs the cells at read-ahead widths 1 and 16. The other leftovers of this task are not covered by it.
 ---
 <!-- COMMENTS:END -->

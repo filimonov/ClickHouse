@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-22 18:03'
+updated_date: '2026-11-24 20:18'
 labels:
   - cas
   - fsck
@@ -93,5 +93,11 @@ author: measurement-20261122
 created: 2026-11-22 18:03
 ---
 Measurement 2026-11-22 (same stand and pool as the CAS-501 note; report tmp/intents/measure/l3/RESULT.md), read from the new per-phase progress lines. With no added delay: summary 22.9 s, --detail 22.8 s, --verify-intents 40.3 s; the dominant phase in every mode is the head-check of retired bodies: 17.2 s for 33k bodies (1,930 per second), then 'verifying blob intents' 17.8 s (1,870 per second). At an 80 ms round trip the head-check runs at 6.1 bodies per second, about 163 ms per body (two round trips each, serial): about 93 minutes for this pool's summary scan; 'walking refs' takes 161.7 s for 15 live refs (0.7 s locally); verify-intents 12.2 intents per second (about 39 min for 28k). So the scan time on a real store is the serial per-body HEAD: the candidate for bounded parallelism. Longest silent stretches at 80 ms: 161.7 s in 'walking refs', 40.8 s between head-check ticks, 163 s before the first intent tick: the ticks are by item count and too sparse at 160 ms per item (a time-based tick would help). A scan cut by --timeout 200 --partial exits 1 with TIMEOUT_EXCEEDED and a partial=1 summary line, and the soak harness records it as a skipped gate. Defect seen: the deadline error text names the NEXT phase, not the running one ('checking pending rows' during the head-check; 'reading blob intents' during 'verifying blob intents').
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26: progress only. Commit c3edc7a7380 'Print start, tick and end lines per cas-fsck phase, with units' gives each request-heavy phase a start line, ticks by item count and an end line with count, unit and seconds. Commit ca228d7e1a4 makes a cut-short scan fail and names the running phase. Commit 0ffffdf9a49 stops a false error from a `_ckpt` GC just removed. Remains: bounded parallel reads for the serial retired-body `HEAD`, intent and manifest passes (the speed part), and a time-based tick.
 ---
 <!-- COMMENTS:END -->

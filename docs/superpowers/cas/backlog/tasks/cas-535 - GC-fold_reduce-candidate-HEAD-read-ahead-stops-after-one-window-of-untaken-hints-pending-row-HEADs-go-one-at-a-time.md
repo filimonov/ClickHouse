@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-24 15:39'
+updated_date: '2026-11-24 20:18'
 labels: []
 dependencies: []
 ordinal: 640000
@@ -35,3 +36,19 @@ Also: add per-phase counters of HEADs ready ahead versus awaited to the fold_red
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: Claude
+created: 2026-11-24 19:38
+---
+2026-11-24: PR 2941 merged into antalya-26.8 as 5d403850d26 (head 41f7c4935be). Not in it: c138c66a926 (candidate HEAD read-ahead fix, CAS-535 part c) and b0fb702cc1a (unit suite 272 s -> about 100 s, CAS-536); both sit on local branch work/antalya-26.8/cas-gc-followup-1, gated in release and ASan, reviewed, waiting for a new PR.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Correction: after the merge of PR 2941 the follow-up commits on local branch work/antalya-26.8/cas-gc-followup-1 are d052eea7ef0 (candidate HEAD read-ahead fix, part c) and f1eead38b8d (CAS-536). The hashes c138c66a926 and b0fb702cc1a in the note above were the commits before the branch was rebuilt on the merge.
+---
+<!-- COMMENTS:END -->

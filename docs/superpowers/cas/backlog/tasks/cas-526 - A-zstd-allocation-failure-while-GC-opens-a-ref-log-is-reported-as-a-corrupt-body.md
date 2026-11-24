@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 20:18'
+updated_date: '2026-11-24 20:18'
 labels:
   - cas
   - gc
@@ -29,3 +30,13 @@ openObject (Formats/CasTextFormat.cpp) maps a failed one-shot ZSTD_decompress to
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 2b94ac8a4aa 'Fail GC record and manifest decodes on errors other than bad bytes'). Planning, the walk, `resolveRefCursorSuccessor` and the orphan sweep hold or retain only on `isMalformedStoredRecordError`; any other error fails the operation. Remains: `openObject` in `Formats/CasTextFormat.cpp` still maps a zstd allocation failure to `CORRUPTED_DATA`, so this case still reads as a bad body.
+---
+<!-- COMMENTS:END -->

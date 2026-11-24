@@ -3,10 +3,10 @@ id: CAS-136
 title: >-
   Stamp `GcFoldBegin` and `GcFoldEnd` with the round being folded, not the
   previous one
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -83,5 +83,11 @@ Finding: Fold changes generation and attempt only. Both audit stamps stay one be
 Remaining work: Stamp these two events with `new_round` and preserve the current generation, defer, log delivery and durable commit semantics. Add `CASGCLog.FoldEventsMatchSuccessfulFinishRound` in `src/Disks/tests/gtest_cas_gc_log.cpp`. Capture the two sinks in the same scheduler fixture, using the heap-owned `SharedEventLog` pattern at `gtest_cas_event_log.cpp:200–217` for audit events.
 Links: No hard dependency. `CAS-29.11` shares audit provenance and owns the independent outcome-count regression. `CAS-134` covers attempt progress and abort visibility. This can land independently as one stabilization commit.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-136
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 8ea160884bd 'Stamp GC fold begin and end events with the round they belong to'). `gc_fold_begin` and `gc_fold_end` carry `state.round + 1`; `CASGCLog.FoldBoundariesCarryTheCommittedRound` checks them against the `Finish` row; the docs say which events carry which number.
 ---
 <!-- COMMENTS:END -->

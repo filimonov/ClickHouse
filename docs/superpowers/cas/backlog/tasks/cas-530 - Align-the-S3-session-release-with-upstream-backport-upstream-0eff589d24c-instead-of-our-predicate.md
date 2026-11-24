@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 22:17'
-updated_date: '2026-11-24 15:38'
+updated_date: '2026-11-24 20:18'
 labels:
   - cas
   - upstream
@@ -37,5 +37,11 @@ author: Claude
 created: 2026-11-24 15:38
 ---
 2026-11-24: the study of ClickHouse#120486 confirms the direction: upstream 0eff589d24c (ClickHouse#116222) tracks body completeness per body (HTTPClientIO.cpp:326-337); our commit 1b0dfe53112 (in PR 2941) is to be dropped for upstream's files at the next sync. Uncovered upstream too: a fixed-length body abandoned while fully in the session buffer still resets the connection.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+https://github.com/Altinity/ClickHouse/pull/2941 merged into antalya-26.8 on 2026-11-24 as 5d403850d26: commit 1b0dfe53112 is now on antalya-26.8 and is dropped for upstream's files at the next sync.
 ---
 <!-- COMMENTS:END -->

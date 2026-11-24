@@ -4,7 +4,7 @@ title: Let `SYSTEM CAS GC STOP` and `SYSTEM CAS FORGET` stop a GC round in fligh
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:gc'
   - 'area:mounts'
@@ -95,5 +95,11 @@ Remaining work: Give each scheduled activation a fresh stop signal shared by the
 Links: CAS-29.10 can supply optional-work cut points but is no prerequisite for request admission. Coordinate FSCK lifecycle waits with CAS-55, policy with CAS-1.2, and the remount join window with CAS-381. Preserve the CAS-46 cleanup-debt distinction.
 Owner questions: 1. Should the bound apply to scheduled-GC quiescence, with existing waits for manual RUN, REBUILD and FSCK retained (recommended), or to whole-verb latency with those waits redesigned?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-54
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 0fcd9957ab8 'Give the GC ref intake 30 minutes, report progress, stop on request'). `SYSTEM CAS GC STOP` and `SYSTEM CAS FORGET` end a background round's ref intake at its next step or final poll; that round then deletes nothing. Not covered: a manual `SYSTEM CAS GC RUN` is not interrupted, so `GC STOP` still waits for it; the other phases of a round are not cut; AC 1 to 4 are not proven by a slowed-backend test for the whole round.
 ---
 <!-- COMMENTS:END -->

@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:57'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-24 20:18'
 labels:
   - gc
   - bug
@@ -105,5 +105,11 @@ Trigger and evidence: Issue #2211 for the `GC RUN` case; the rest from the task 
 Workaround today: None recorded.
 This task's part: The CAS read retry loop retries `MEMORY_LIMIT_EXCEEDED` until the deadline and rethrows it as code 210; 4-5 d. Other tasks of the item: CAS-132, CAS-133.
 Needs: Just the work.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26. Commit 7ce535b2bc3 'Load a cold part view under each query's own memory limit' makes the first read of a cold manifest fail at once with its own code instead of 53 retries ending in 210 (part b, memory limit, for that one read site only). Commit c442bb925ae 'Say request, not write, when a CAS read or probe gives up' changes the give-up wording of reads to `CAS request did not complete (...)`; code 210 stays. Remains: rethrowing the last underlying exception (part a, AC 4), cancel and `max_execution_time` between attempts (AC 5), the bounded reissue of total-level 241 (AC 6), and the other read sites.
 ---
 <!-- COMMENTS:END -->

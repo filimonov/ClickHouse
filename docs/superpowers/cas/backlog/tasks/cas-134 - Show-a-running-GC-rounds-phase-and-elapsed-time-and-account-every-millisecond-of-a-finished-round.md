@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-02'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:observability'
   - 'area:gc'
@@ -105,5 +105,11 @@ Remaining work: Publish a coherent process-local snapshot of attempt ID, trigger
 Links: No hard prerequisite. Coordinate schema with CAS-1.2/CAS-291, deadline fields with CAS-29.10, and the watchdog recipe with CAS-4. CAS-289.3 consumes the live signal. CAS-135 improves event attribution independently.
 Owner questions: 1. Should the live surface be a dedicated process-local view, or columns on `system.cas_mounts` with a separate guarantee that snapshot queries avoid backend I/O? 2.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-134
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26. Commit 0fcd9957ab8 logs `CAS GC ref intake planned` and `... progress` lines during the ref intake (the part of AC 3 for that phase). Commit bc069526de7 adds per-source read, wait and apply time to the `fold_ref_intake` row of `system.cas_gc_log`. Remains: AC 1 (round and phase in flight in a system table), AC 2 (`unaccounted_ms`), AC 4, and progress lines for the other phases.
 ---
 <!-- COMMENTS:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-404
 title: Show the server uuid in system.cas_mounts the way the uuid file writes it
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-17 03:43'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:mounts'
   - 'complexity:trivial'
@@ -75,5 +75,11 @@ Finding: Both release lines still swap halves. Archived text-codec patch has a r
 Remaining work: In `StorageSystemContentAddressedMounts::read`, construct the column value with `parseFromString<UUID>(Cas::u128ToHex(...))` as in the local patch. Leave the numeric ID, lease/owner formats and identity comparisons intact. Keep audit hex stable. Clarify in `docs/en/operations/system-tables/cas_mounts.md:26` that real lease rows use UUID-file ordering.
 Links: No prerequisite or unblock. One stabilization commit. The S47 diagnostic and system-table consumers benefit directly.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-404
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit c5b14f9cf40 'Show system.cas_mounts.server_uuid as the uuid file writes it'). New `casServerIdToUuid` parses the id with the codec it was built from; `CASListMounts.ServerUuidRendersAsTheUuidFile` and stateless test `05487_cas_mounts_server_uuid` use an asymmetric uuid. On-store bytes are unchanged.
 ---
 <!-- COMMENTS:END -->

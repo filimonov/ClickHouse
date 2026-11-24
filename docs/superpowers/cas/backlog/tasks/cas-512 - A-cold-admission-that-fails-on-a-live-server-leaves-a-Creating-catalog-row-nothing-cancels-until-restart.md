@@ -3,10 +3,10 @@ id: CAS-512
 title: >-
   A cold admission that fails on a live server leaves a Creating catalog row
   nothing cancels until restart
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-21 22:02'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-24 20:18'
 labels:
   - bug
   - gc
@@ -54,5 +54,11 @@ Trigger and evidence: Observed: 23 such rows in 12 h under faults. The leak is c
 Workaround today: None recorded.
 This task's part: A cold admission that fails on a live server leaves a `Creating` row nothing cancels until restart. The report names it with the missing task for `Live` rows. A first fix was reviewed twice and withdrawn.
 Needs: Owner decision, then the work (estimated 2-5 d).
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit c246c7f73d7 'Cancel an idle Creating catalog row on the mount that created it'). On every GC scheduler tick a writable mount cancels up to 16 of its own idle `Creating` rows by exact-row conditional write, then reads the pool's terminal state again; counter `CASOwnCreatingCancelled`; stateless test `05489`. The design differs from the withdrawn failure-site cleanup: it runs on the scheduler tick, not at the failure site, so a row can wait up to one tick. The cost of one catalog read per tick is CAS-531 item 1.
 ---
 <!-- COMMENTS:END -->

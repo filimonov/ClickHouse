@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:gc'
   - 'area:tooling'
@@ -88,5 +88,11 @@ Finding: Missing seal looks empty. Confirm absence against gc/state before repor
 Remaining work: Add a typed snapshot result to `DeletePreview` for healthy, no baseline, missing adopted seal and unread. Classify absent state and generation zero as no baseline. For a positive generation, retain the exact seal key and generation/attempt on absence. Route absence through the existing state-token confirmation and bounded retry before reporting corruption. Keep per-shard refusal distinct from a pool-wide missing seal.
 Links: No prerequisite. CAS-12 shares the result and CLI formatting. CAS-324 overlaps the convergence consumer and its handling of incomplete previews. Suitable as one stabilization commit if the read-only behavior and output compatibility are covered.
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-143
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit 2e2bd21fd10 'Fail cas-gc-dryrun when the adopted fold seal is missing'). An adopted fold seal absent between two matching `gc/state` tokens is `CORRUPTED_DATA` (exit 1); an absent seal under a moved `gc/state` is read again; the output has `snapshot=none|adopted`; gtests in `gtest_cas_fsck.cpp` and `test_cas_ref_snaplog` cover the exit status. Remains: the per-shard candidate counts of AC 1 (left out on purpose as scope creep) and a check of the CLI description of AC 3.
 ---
 <!-- COMMENTS:END -->

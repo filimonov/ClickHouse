@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-24 15:38'
+updated_date: '2026-11-24 20:18'
 labels:
   - cas
   - gc
@@ -128,5 +128,17 @@ NOT reached: steady state. Rounds lengthen (width 16: 764/2232/4241 s, third cut
 Where round time goes now (tmp/intents/measure/phases/BREAKDOWN.md, 13,014 s of long rounds): walk 33.5 %, fold_reduce 33.5 %, planning 20.8 % (serial, about 450 s per 200 lives: CAS-532), ref_object_cleanup 6.8 %, listing 4.1 %, deletes 1 %.
 Ref-log cleanup plans 0 objects until a table has a ref snapshot (published after 256 logs): by design.
 Caveats: the phase study used cas_gc_log rows, per-minute events and code; system.blob_storage_log and system.cas_log were not dumped by the stands; two stands ran in parallel on one host.
+---
+
+author: Claude
+created: 2026-11-24 19:38
+---
+2026-11-24: PR 2941 merged into antalya-26.8 as 5d403850d26 (head 41f7c4935be). Not in it: c138c66a926 (candidate HEAD read-ahead fix, CAS-535 part c) and b0fb702cc1a (unit suite 272 s -> about 100 s, CAS-536); both sit on local branch work/antalya-26.8/cas-gc-followup-1, gated in release and ASan, reviewed, waiting for a new PR.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Correction: after the merge of PR 2941 the candidate HEAD read-ahead fix is d052eea7ef0 on local branch work/antalya-26.8/cas-gc-followup-1, not c138c66a926 as the note above says. The unit-suite commit is f1eead38b8d.
 ---
 <!-- COMMENTS:END -->

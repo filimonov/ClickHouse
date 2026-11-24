@@ -4,7 +4,7 @@ title: A superseded GC leader reports CORRUPTED_DATA for a run its successor del
 status: To Do
 assignee: []
 created_date: '2026-11-16 14:29'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-24 20:18'
 labels:
   - 'area:gc'
   - 'origin:soak'
@@ -75,5 +75,11 @@ Consequences: A superseded GC leader logs `CORRUPTED_DATA` after an ordinary lea
 Exposure: GC leader changes.
 Fix: 0.5-1 day per release port.
 Effect on this task: The 26.6 port is dropped; the task continues for 26.8.
+---
+
+author: Claude
+created: 2026-11-24 20:18
+---
+Partly delivered in PR 2941, merged into antalya-26.8 on 2026-11-24 as 5d403850d26 (commit e375d78cb55 'Classify an absent adopted run by one gc/state probe before raising'). The fold reads `gc/state` once before raising: a moved state ends the round `ABORTED`; `cas-gc-dryrun` and `cas-fsck` keep the absence as a refusal; an absent run under unchanged or unreadable state still raises `CORRUPTED_DATA`. Remains: the severity of the scheduler's log line for a leader that lost authority was not checked or changed.
 ---
 <!-- COMMENTS:END -->
