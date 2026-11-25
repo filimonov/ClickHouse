@@ -466,6 +466,10 @@ is no ceiling; `once()` is a flag; there is no `GaveUp::Attempts`. Ninety second
 can be said aloud, and the user statement waits that long under throttling rather than failing
 faster. That is the decision, and there is one class of wait.
 
+> **Note, 2026-11-26.** This holds for one request: its window is its only bound. A loop of requests is
+> bounded by counts (`GaveUp::Why::Attempts` exists for that), never by a deadline shared between its
+> requests. The rule and its reasons are in the `Retry` doc comment in `CasRetry.h`.
+
 **`once` means one write attempt.** The resolve read that follows an ambiguous or refused write is
 part of settling that one attempt, not a second attempt: `slotOccupy`'s contract — `Created` costs
 one request, `Occupied` costs two (the create, then the resolve `GET`) — is exactly `create` under
@@ -987,6 +991,8 @@ constructed with `request_timeout == object_storage_attempt_timeout_ms`.
 **The deadline is the only bound.** Under zero-latency 429s, `standard` keeps reissuing until the
 ninety-second deadline and gives up with `GaveUp{Deadline}`, never earlier; `once` sends one write
 and no sleep, and its conflict costs exactly one resolve read.
+
+> **Note, 2026-11-26.** True for one request; loops of requests are capped by counts (see the note above).
 
 **Backoff as a distribution.** Over a thousand series on fake clocks, `sleep ∈ [0, min(cap, base·2ⁿ)]`
 with a mean near half the ceiling; without jitter the test is red.
