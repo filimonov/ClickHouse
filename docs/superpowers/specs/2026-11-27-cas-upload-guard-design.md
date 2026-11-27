@@ -9,196 +9,222 @@ doc_type: 'guide'
 
 # CAS upload guard: stop and throttle a body upload at the socket {#cas-upload-guard}
 
-Draft 5, 2026-11-27. Folds in the consult `tmp/intents/gaps/B-UPLOAD-GUARD-astra.md`. The owner chose this variant
-(guard only, no upstream backport) on 2026-11-27; a trial of a minimal backport of the merge cancellation predicate
+Draft 8, 2026-11-28. Rewritten after the reviews `tmp/intents/gaps/UPLOAD-GUARD-REVIEW-r1-astra.md` (correctness) and
+`UPLOAD-GUARD-REVIEW-r1-sol.md` (simplicity); rounds 2 and 3 (`UPLOAD-GUARD-REVIEW-r2-astra.md`, `UPLOAD-GUARD-REVIEW-r3-astra.md`) folded in. The owner chose the variant (guard only, no upstream backport) and the
+three simplifications of this draft on 2026-11-27. A trial of a minimal backport of the merge cancellation predicate
 follows as a separate experiment and is not part of this design.
 Target: a separate pull request built on the commits of https://github.com/Altinity/ClickHouse/pull/2970
 (head `989b0f1536f`), base `antalya-26.8`.
-Paths: `CA/` = `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`, `T/` = `src/Disks/tests/`.
-"Measured" means the throwaway spikes of 2026-11-27 (`tmp/intents/gaps/STUDY-UPLOAD-STOP.md`); everything else is read
-from the code and not run.
+Paths: `CA/` = `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`, `T/` = `src/Disks/tests/`,
+`TX` = `CA/ContentAddressedTransaction.cpp`.
+"Measured" means the throwaway spikes of 2026-11-27 (`tmp/intents/gaps/STUDY-UPLOAD-STOP.md`); they ran a different
+implementation (guard on blob bodies only). Everything else is read from the code and not run.
 
 ## Decision {#decision}
 
-CAS passes its own `IThrottler`, the upload guard, with every body it uploads. The guard has two independent parts:
+CAS puts a throttler into the `WriteSettings` of the part bodies it uploads: blob bodies, the staged part manifest and
+S3 staging objects.
 
-- **Bandwidth**, for every body: `max_remote_write_network_bandwidth`, `max_remote_write_network_bandwidth_for_server`
-  and the user network limits apply to CAS uploads. Today they are ignored (CAS-572).
-- **Stop**, only where a part write can be abandoned: the bodies of a part that is being built. `KILL QUERY` and
-  `max_execution_time` end such an upload in flight, not after it.
+- **Bandwidth**, for each of these bodies: `max_remote_write_network_bandwidth`,
+  `max_remote_write_network_bandwidth_for_server` and the user network limits apply. Today they are ignored (CAS-572).
+- **Stop**, only for a part being built: `KILL QUERY` and `max_execution_time` (when it is set to throw) end the
+  upload while it is in flight. The throttler is then wrapped by the upload guard, which checks the query's stop
+  around each call. One exception: with S3 staging a data file is uploaded while it is written, and that upload is
+  stopped also when the file goes into an existing part (`#s3-staging`).
 
-No shared code changes. No format change, no new setting. No rule of its own for merges: a merge is stopped through
-its thread group's cancellation predicate, which this base does not have yet and a newer upstream base has.
+No shared code changes. No format change, no new setting. No rule for merges or server shutdown: a merge is stopped
+through its thread group's cancellation predicate. On this base that predicate never throws for a merge (its context
+has no process list element); a newer upstream base gives it a task cancellation verdict.
 
 ## Problem {#problem}
 
-- A part's blob bodies are uploaded in one phase, at the transaction commit
-  (`ContentAddressedTransaction::precommitAndUpload`). The query or merge pipeline is over by then.
+- A part's blob bodies are uploaded in one phase, at the transaction commit (`precommitAndUpload`). The query or merge
+  pipeline is over by then.
 - Inside that phase a query's stop is consulted only before a blob's publication (`PartWriteTxn::ensureBlobPresent`).
   With fewer blobs than upload threads every blob is already in flight.
 - Measured on a 2 MB/s link: `KILL QUERY` 119 s into a 740 MB `INSERT` ended it 265 s later;
   `max_execution_time = 120` ended it at 385 s (`tmp/soak-2970/phase1/REPORT.md`).
-- Server stop: a killed `INSERT` that keeps uploading holds its connection, so after `shutdown_wait_unfinished` the
-  server exits forcefully, with no table or disk shutdown and no final flush of system logs.
-- `ObjectStorageBackend::blobPublicationWriteSettings` builds `WriteSettings` without `remote_throttler`, so a CAS
+- A killed `INSERT` that keeps uploading holds its connection, so after `shutdown_wait_unfinished` the server exits
+  forcefully, with no table or disk shutdown and no final flush of system logs.
+- `ObjectStorageBackend::blobPublicationWriteSettings` builds `WriteSettings` without `remote_throttler`: a CAS
   `INSERT` of 10 MB under a 1 MB/s limit takes 0.17 s.
 
 ## How the hook works today {#hook}
 
-Facts the design rests on, all in shared code that stays unchanged:
+Shared code, unchanged:
 
 - `WriteBufferFromS3` puts `write_settings.remote_throttler` into the thread's scope around `UploadPart` and around the
-  single `PutObject`, and nowhere else. `CreateMultipartUpload`, `CompleteMultipartUpload` and `AbortMultipartUpload`
-  run without it.
+  single `PutObject`, and nowhere else. The multipart control calls run without it.
 - The HTTP session hands the thread's throttler to the socket and drops it when the connection goes back to the pool.
   A connection with a half-sent body is not returned to the pool.
 - `SocketImpl::throttleSend` calls `throttle(amount, max_block_ns)` when the socket's send budget runs out, with at
   least 32 KiB per call, and credits the budget whatever the call returns.
 - `Throttler::throttle` states that throwing from its blocking call is safe and is there for query cancellation.
-  Upstream's own throttler throws `LIMIT_EXCEEDED` on the same path.
-- `PocoHTTPClient` rethrows a `DB::Exception` raised inside a request as it is: no SDK retry.
+- `PocoHTTPClient` rethrows a plain `DB::Exception` raised inside a request as it is. A query's stop throws plain
+  `DB::Exception`s (`QUERY_WAS_CANCELLED`, `TIMEOUT_EXCEEDED`).
 - A cancelled `WriteBufferFromS3` waits for its part tasks and sends `AbortMultipartUpload`.
 
 ## Design {#design}
 
-### The guard {#guard}
+Four small pieces, all in `CA/`.
 
-A class in `CA/Backend/` that implements `IThrottler` and holds an optional inner throttler and an optional stop
-check.
+### 1. The guard {#guard}
 
-- `throttle(amount, max_block_ns)`: run the stop check; call the inner throttler with the allowance it was given; run
-  the stop check again.
-- The allowance is passed unchanged. A shorter one would weaken the limit: the socket credits the whole refill after
-  one call, so at 100 KiB/s a 32 KiB refill needs 312 ms and a 200 ms cap would let about 160 KiB/s through.
-- A stop is seen at the next refill: within one refill's wait, which is `amount / rate`.
-- The guard is built on the thread that starts the upload and is called on S3 upload threads. It keeps what it needs
-  by value and reads no thread-local state when called.
+`ThrottlerPtr makeUploadGuard(ThrottlerPtr bandwidth, std::function<void()> stop)`:
+
+- without a stop it returns `bandwidth` itself, which may be null: a body that is only throttled uses the caller's
+  throttler directly;
+- with a stop it returns a wrapper: `throttle(amount, max_block_ns)` runs the stop, calls `bandwidth` (if any) with
+  the same arguments, runs the stop again. The other `IThrottler` methods forward. A guard with a stop and no `bandwidth` returns false
+  from `throttle` and reports no limit: `isThrottling` false, `getAvailable` the maximum, `getMaxSpeed` and
+  `getMaxBurst` 0.
+
+The allowance is passed unchanged: the socket credits the whole refill after one call, so a shorter wait would let
+more bytes through than the limit allows. A stop is therefore seen at a send-budget refill, after whatever wait the
+limiters impose. This design promises no bound in seconds.
+
+### 2. The stop check {#stop-check}
+
+`std::function<void()> uploadStopCheck()` in `CA/Backend/CasOwner`, called on the thread that publishes:
+
+- empty inside `OwnerScope::owed` or `shared`, on a thread with no group, and when the group's throwing predicate
+  is an empty function;
+- otherwise a callable that calls the group's throwing cancellation predicate, taken from
+  `ThreadGroup::getSharedData`, and holds the `ThreadGroupPtr`. For a query this throws what `throwIfQueryStopped`
+  throws at a scan head. For a merge or a mutation the callable exists and never throws on this base.
+
+It owns everything it uses, so it may be called from S3 upload threads and may outlive the scope that built it.
+Background owners are not part of it: none of them builds a part, and their checks borrow state that must not
+escape.
+
+### 3. Who may be stopped {#who}
+
+A thread-scoped marker, `UploadStopScope`, carries the stop check of the build being published.
+
+- `ContentAddressedTransaction::publishStaging` opens it, with `uploadStopCheck()`, in one place: the branch that
+  publishes a new build (`TX`, the branch that ends in `promoteBuild`). The branch that repoints an existing ref does
+  not open it.
+- `fanOutBlobUploads` reads it on the publishing thread before it dispatches and opens the same scope in every worker
+  task. It also reads whether the publisher is inside `owed` or `shared` and opens the same `OwnerScope` in the task,
+  added to whatever the worker thread already has, so the worker's existing checks before a publication and after a
+  failed one see what the publisher's would. The publisher's background owner check is not carried: no background
+  owner builds a part.
+- The scope ends when `precommitAndUpload` returns: the promote needs no stop.
+- `PartWriteTxn::ensureBlobPresent` and `PartWriteTxn::stageManifest` read `UploadStopScope::current()` when they build
+  a body's throttler. Outside a scope it is empty and the body is only throttled.
+
+What falls where:
+
+| Work | Scope open | Why |
+|---|---|---|
+| The result part of an `INSERT`, a merge, a mutation; a part fetched by bytes; a `FREEZE` shadow; a foreground move; the first publication of a `text_index_tmp` scratch and the part that replaces it: every new build that the transaction promotes | yes | the operation fails with an ordinary error and nothing names the build yet |
+| A write onto a committed part or onto an existing scratch: the scratch build and the manifest that `repointRef` restages | no | transaction commit and rollback rewrite `txn_version.txt` this way and must finish |
+| Manifests staged in `CA/Parts/PartFolderAccess.cpp`: relinks, renames across namespaces | no | not a build of the transaction |
+| Anything published inside `OwnerScope::owed` or `shared` | open but empty | `uploadStopCheck` returns nothing there |
+
+The existing check before a blob's publication and the handling of a failed attempt in `ensureBlobPresent` are not
+changed.
+
+### 4. How a body gets its throttler {#carrier}
+
+`BodyGuardScope(key, throttler)`: a thread-scoped binding of one object key to one throttler, with
+`BodyGuardScope::forKey(key)` returning the throttler for exactly that key and null otherwise.
+
+- `ensureBlobPresent` opens it around the streaming `publish` of a blob, with
+  `makeUploadGuard(source.remote_throttler, UploadStopScope::current())`. A server-side copy opens none.
+- `stageManifest` opens it around `stagingPutIfAbsent`, with
+  `makeUploadGuard(DB::getWriteSettings().remote_throttler, UploadStopScope::current())`.
+- `ObjectStorageBackend` reads `forKey` in exactly two places, where it builds the `WriteSettings` of a body: the
+  conditional create in `write` and the streaming branch of `publish`.
+
+No signature changes. The binding relies on the engine calling the backend synchronously on the same thread, which
+holds for every verb today. The settling read of a create runs inside the scope but takes the read path, which never
+consults it; a body resent after a credential refresh is the same key and gets the same throttler.
 
 ### Bandwidth: the throttler travels with the file {#which-throttler}
 
 `writeFile` receives `WriteSettings` from the caller, and the remote write those settings describe is deferred to
-commit. The staging record of a pending blob (`PartStaging::PendingBlob`) keeps the caller's optional
-`WriteSettings::remote_throttler`. A hardlink or a move of a staged entry copies the record and the throttler with it;
-equal hashes are uploaded once and charged once. A plain S3 disk and a CAS disk then throttle the same operation by
-the same object: an `INSERT`, a merge and a mutation by their operation's settings, a move by its caller's, a restore
-by the table's. A fetch passes no throttler (it throttles its incoming copy), so its upload is not throttled, as on a
-plain S3 disk.
+commit. `PartStaging::PendingBlob` keeps the caller's `WriteSettings::remote_throttler`, null included, and
+`uploadPendingBlobs` copies it into `BlobSource::remote_throttler`. A hardlink or a move of a staged entry copies the
+record. Equal content is uploaded once, with the first record's throttler.
 
-A body with no file of its own (the staged manifest, a blob spilled from inline entries) takes the throttler of the
-publishing thread's context.
+Each writer keeps the limit a plain S3 disk gives it: the main `INSERT` its query's, a merge or mutation its task's,
+an explicit move its caller's, an automatic move the server's, a restore the table's. A fetch passes none and
+throttles its incoming copy. Taking the throttler from the publishing thread instead would change these (checked by
+the simplicity review).
 
-### Stop: opt-in for a part being built {#stop-check}
-
-The stop is not a property of the guard. The code that publishes passes a stop check only when the work can be
-abandoned and redone:
-
-| Publication | Stop check |
-|---|---|
-| Blob bodies and the staged manifest of a part being built (`precommitAndUpload` of a new ref) | yes |
-| A write of an S3 staging object while a part file is written | yes |
-| A standalone write onto a committed part: the restaged manifest of `repointRef` | no, bandwidth only |
-| Anything inside `OwnerScope::owed` or `shared` | no, bandwidth only |
-
-Why the third row: transaction commit and rollback rewrite `txn_version.txt` on every part they touch
-(`MergeTreeTransaction.cpp`, `VersionMetadataOnDisk.cpp`). On a CAS disk that is a standalone write: it stages a new
-manifest and repoints the part. A killed query's rollback must finish; cutting it there would be the server
-termination the stop design of pull request 2970 keeps out.
-
-The stop check itself is a new helper in `CA/Backend/CasOwner`. It returns a callable that can be called from any
-thread and throws the verdict of the owner of the calling thread's work:
-
-1. The background owners in scope, as `throwIfBackgroundStopped` reports them.
-2. The thread group's throwing cancellation predicate, captured from `ThreadGroup::getSharedData` when the upload
-   starts. For a query this is the verdict `throwIfQueryStopped` throws at a scan head. The helper keeps the group
-   alive.
-
-### What a stop leaves behind {#after-stop}
-
-A cut body is a failed publication attempt whose write may have landed.
-
-- `ensureBlobPresent` already handles a failure under a stopped owner: the background verdict first, then the query's
-  veto; no further publication of that blob is started.
-- A single `PutObject` cut mid-body creates no object. One cut after its last byte left may create it: the caller sees
-  a failure either way. For a blob that is unreferenced debris for GC; nothing adopts it without the `HEAD` and the
-  intent check that run today.
-- Parts of a multipart upload are invisible until `CompleteMultipartUpload`, which the guard does not cover; the
-  cancelled buffer aborts the upload. If the abort fails, an incomplete multipart upload stays in the bucket, as after
-  any failure today.
-- The part write then abandons its build: the precommit is removed and the query gets its own stop error.
-- No correctness argument depends on a throttled body finishing within the mount lease or a request window.
-
-### The staged manifest {#manifest}
-
-`PartWriteTxn::stageManifest` writes the manifest before the precommit, through `stagingPutIfAbsent`.
-
-- A manifest whose precommit never happened is cleaned by existing code: the orphan manifest sweep removes the body,
-  and stale precommits are swept too.
-- The engine's handling of a failed sent write is unchanged: an owed read of the exact key settles it; matching bytes
-  confirm success, anything else ends the call without a resend. The fence check after the write stays.
-- Carrier: an optional parameter of the engine's `create`. The engine hands it to the backend inside the
-  `TransportAccess` token of each physical write attempt; the settling read builds its own token without it.
-  `Backend::write` keeps its signature (136 classes derive from `Backend`). Not a scope around `stagingPutIfAbsent`,
-  which would also cover the settling read.
-- The stop check is passed for a part being built and omitted for a standalone write, per the table above.
+The staged manifest has no writer of its own and takes the publishing thread's settings.
 
 ### S3 staging {#s3-staging}
 
-With `cas_staging_backend = s3` the body goes out while the part file is written, through the staging sink
-(`ContentAddressedTransaction.cpp`, where the sink calls `writeObject`). Measured without the guard: no throttle
-applies, and a `KILL` waits about 140 s.
+With `cas_staging_backend = s3` the body goes out while the part file is written, through the sink that `writeFile`
+creates (`TX`, the `writeObject` call for `StagingBackend::S3`). Measured without a guard: no throttle applies, and a
+`KILL` waits about 140 s.
 
-- The guard goes into the `WriteSettings` of that `writeObject`, with the caller's throttler and the stop check. The
-  sink's transport defaults and its fence check before finalize stay.
-- A later streamed republication of the staged object is a blob publication and carries the guard. The server-side
-  copy sends no body and carries none.
-- After a cut: a registered staging key is deleted by the transaction; a `PUT` or a completion that landed with its
-  reply lost can leave a visible object until the mount-start sweep; a lost create reply or a failed abort can leave
-  an incomplete multipart upload, which that sweep does not see.
+The sink is created with default `WriteSettings` whose only populated field is
+`remote_throttler = makeUploadGuard(settings.remote_throttler, uploadStopCheck())`. Its other defaults and its fence
+check before finalize stay. A later streamed republication of the staged object is a blob publication and is covered
+by piece 4; the server-side copy sends no body.
 
-### What never carries the guard {#never}
+The sink is decided when the buffer is opened, before the transaction knows whether the part exists. It carries the
+stop wherever the writing thread's `uploadStopCheck` is not empty, also for a data file written into a committed
+part. That is deliberate: the sink carries a data file (`partFileMustStayBlob`: column data, marks, `primary.idx`,
+`data.packed`) while its writer is still producing it, and a stop is one more write failure for that writer. The
+small files that commit and rollback rewrite are staged inline and never open the sink.
 
-Ref log, catalog, mount lease, GC state, seals, deletes and every read: owner transitions and their bounded cleanup.
-A throttled lease renewal would fence the mount. A test fixes this: the `WriteSettings` of a control request carry no
-throttler. One qualification: with `http_client = gcp_oauth` a token request can run inside the upload's thread scope
-and be throttled with it; the measured GCS run used `gcs_hmac`.
+### What is not covered {#never}
+
+- Ref log, catalog, mount lease, GC state, seals, deletes, the multipart control calls: never throttled, never
+  stopped by this design. A throttled lease renewal would fence the mount.
+- Reads: the upload guard is never on a read. A read keeps whatever read throttler its `ReadSettings` carry today.
+- Files that are not part files (verbatim namespace files, loose table files): unchanged.
+- Requests the S3 client sends by itself inside the upload's thread scope share the body's throttler: an OAuth token
+  request with `http_client = gcp_oauth`, a region discovery `HeadBucket` on a cold client. The measured GCS run used
+  `gcs_hmac`.
+
+## What a stop leaves behind {#after-stop}
+
+A cut body is a failed attempt whose write may have landed. A stop does not promise that the part is abandoned.
+
+- Blob: `ensureBlobPresent` already handles a failure under a stopped query: no further publication of that blob, the
+  query's error propagates and the build is abandoned. Removing its precommit is best effort, as today: if that
+  fails, the mount keeps the cleanup duty. A body that landed is unreferenced debris for GC; nothing adopts it without
+  the `HEAD` and the intent check that run today.
+- Staged manifest: the engine settles a failed sent write by reading the exact key. Matching bytes confirm the
+  create, and the build goes on; a part with no blob left to upload may then commit. An absent key ends as
+  retry-later, different bytes as `CORRUPTED_DATA`, both without a resend. An unnamed manifest that landed is removed
+  by the orphan manifest sweep. The fence check after the write stays.
+- Multipart: parts are invisible until `CompleteMultipartUpload`, which carries no guard; the cancelled buffer aborts
+  the upload. If the abort fails, an incomplete multipart upload stays in the bucket, as after any failure today.
+- S3 staging: the transaction deletes a registered staging key, best effort; a write that landed with its reply lost
+  can leave a visible object until the mount-start sweep.
+- No correctness argument depends on a throttled body finishing within the mount lease or a request window.
 
 ## Merges, mutations and server shutdown {#shutdown}
 
-This pull request adds no rule for them.
+No rule for them here.
 
-- A merge or mutation on this base has no cancellation predicate on its thread group, so its upload runs to the end,
-  as today. Server shutdown and `SYSTEM STOP MERGES` wait for it.
+- A merge or mutation on this base has no task cancellation in its thread group's predicate (the predicate looks for
+  a process list element and finds none), so its upload runs to the end, as today. Server shutdown waits for it; `SYSTEM STOP MERGES` returns while it continues.
 - A rule of our own was measured and rejected: stopping a merge's upload when `IsServerShuttingDown` is set makes the
-  merge loop, because the flag is set before storages cancel their merges and `ABORTED` carries no backoff (20
-  restarts of one merge in a 20 s window).
-- Upstream installs a latched predicate on the group before any thread attaches
-  (https://github.com/ClickHouse/ClickHouse/pull/113939). On a base that has it, a cancelled merge reaches the guard
-  through rule 2 of the stop check with no change to CAS code.
-- Queries killed by a shutdown are stopped like any killed query. A killed `INSERT` then ends within seconds, so the
-  server leaves through the orderly path and the final flush of system logs runs.
+  merge loop (20 restarts of one merge in a 20 s window), because the flag is set before storages cancel their merges
+  and `ABORTED` carries no backoff.
+- Queries killed by a shutdown are stopped like any killed query.
 
 ## After the move to a newer base {#base-move}
 
-Nothing here is redone. Two things are added, each with a test; [three checks](#tripwires) make sure they are:
+Nothing is redone.
 
-1. A regression test that a cancelled merge's upload is cut (shutdown, `SYSTEM STOP MERGES`).
-2. Upstream's `ThreadStatus::QueryCancellationBlocker` marks work that must not be interrupted. The stop check is
-   then also omitted when a blocker is active on the publishing thread before the fan-out. The opt-in rule above
-   already keeps the known cases (transaction commit and rollback) out; the blocker covers what upstream adds later.
-
-### How the base move cannot skip them {#tripwires}
-
-Three checks that fire by themselves on a base that has the upstream work:
-
-1. **Build.** `CasOwner.cpp` holds two `static_assert`s on the absence of upstream's symbols:
-   `ThreadStatus::QueryCancellationBlocker` and `ThreadGroup::setQueryCancellationPredicates`. Each message says what
-   to do and names this section. The build of the new base stops there until the stop check respects the blocker and
-   the assert is removed.
-2. **Test.** The integration module has the test "SIGTERM while a background merge uploads: the process exits within
-   15 s" marked `xfail(strict=True)` with the reason "no merge cancellation predicate on this base". On a base with
-   the predicate it passes, and a strict `xfail` that passes fails the run until the mark is removed.
-3. **Backlog.** Task CAS-577 lists the two additions and the user docs sentence to remove ("a merge's upload is not
-   stopped"). It is a dependency of the base move task.
+- **The cancellation blocker.** `uploadStopCheck` tests at compile time whether the nested type
+  `ThreadStatus::QueryCancellationBlocker` exists. When it does, the selected branch calls its static `isActive` and
+  returns nothing while a blocker is active on the publishing thread. On this base the type is absent and the branch
+  compiles to nothing. A base that has the type without `isActive` fails to compile in that branch.
+- **Merges.** Upstream installs a cancellation predicate on the merge's thread group
+  (https://github.com/ClickHouse/ClickHouse/pull/113939); `uploadStopCheck` reads the group's predicate, so a
+  cancelled merge reaches the guard with no change. One `static_assert` in `CasOwner.cpp` on the absence of
+  `ThreadGroup::setQueryCancellationPredicates` stops the build of such a base and names task CAS-577: add the test
+  that a cancelled merge's upload is cut, check that the predicates upstream installs stay valid for as long as the
+  stop check holds the group, and remove the sentence about merges from the user docs.
 
 ## Approaches considered {#approaches}
 
@@ -206,77 +232,114 @@ Three checks that fire by themselves on a base that has the upstream work:
 |---|---|
 | Check the stop between chunks of the body copy | requests in flight run to their end; throttling there would pace the buffer, not the wire |
 | Check cancellation in `PocoHTTPClient` | shared code; it would also cut the cleanup requests of a killed query |
-| Stop every upload, or every merge's upload, on `IsServerShuttingDown` | cuts the final flush of system logs; makes merges loop (measured) |
-| Backport the upstream predicate and blocker first (six commits, +233 -15, applied in a scratch tree) | shared MergeTree code on a base that is about to be replaced; needs the fork's export predicate reconciled; not a safe general backport without upstream pull requests 128185 and 127813; removed again at the base move |
-| The guard with an opt-in stop, picked | cuts a body in flight and throttles at the wire through an extension point upstream built for cancellation; survives the base move unchanged |
+| Stop uploads on `IsServerShuttingDown` | cuts the final flush of system logs; makes merges loop (measured) |
+| Backport the upstream predicate and blocker first | shared MergeTree code on a base about to be replaced; not a safe general backport without upstream pull requests 128185 and 127813; removed again at the base move |
+| Explicit parameters: a flag in the upload request, an options struct for the manifest, a field in `BlobPublishRequest`, a `create` overload, a field in `TransportAccess` | six signatures change for what two scopes carry |
+| The throttler of the publishing thread instead of the file's | wrong limit for an asynchronous move, a projection and a fetch |
 
 ## Compatibility {#compat}
 
 - Installations that set the remote write bandwidth limits or the user network limits get slower CAS writes: the
   limits start to apply. The changelog says so.
-- Control requests are not throttled, so a low limit cannot fence a mount.
-- A body with a hung store ends as today, by the socket timeout: the guard runs between sends, not inside a blocked
-  one.
+- A body with a hung store ends as today, by the socket timeout: the guard runs between sends.
 
 ## Tests {#tests}
 
-In the order the implementation follows. Each fails before its step.
+Unit, `T/gtest_cas_upload_guard.cpp`. Fixture for tests 5 to 9: an object storage fake that records the
+`WriteSettings` of each `writeObject` and `copyObject` and, when asked, calls a recorded `remote_throttler` once
+while the body is written, as the socket would (extend `FakeGenerationObjectStorage` of
+`T/gtest_cas_s3_staging.cpp` or put the tests beside it). Streamed blob bodies need a mount of the fake with local
+staging; the sink test and the copy check need S3 staging. A guard wraps its limiter, so "reaches limiter A" means
+that calling the recorded throttler raises A's byte count and no other's. Limiter identity is checked while the
+query is alive; the stop after it is killed.
 
-Unit, `T/gtest_cas_upload_guard.cpp`:
-1. `GuardWithoutInnerAndWithoutStopPasses`.
-2. `GuardForwardsTheAmountAndTheAllowanceUnchanged`.
-3. `GuardThrowsTheStopBeforeAndAfterTheInnerCall`.
-4. `StopCheckCarriesTheQueryVerdictToAnotherThread`: built on a thread of a killed query, called on a plain thread.
-5. `ACutBodyUnderAStoppedQueryStartsNoSecondPublication` and `ABackgroundVerdictWinsOverTheCutBodysError`: an in-memory
-   backend whose `publish` calls the guard it was given.
-6. `ThePendingBlobKeepsTheWritersThrottlerAcrossHardlinkAndMove`, `EqualHashesAreChargedOnce`.
-7. `ControlRequestsCarryNoThrottler`: the settings of every control write and read.
-8. `APartBuildPassesTheStopAndAStandaloneWriteDoesNot`: the manifest of a new ref gets a stop check, the restaged
-   manifest of `repointRef` gets the throttler only; the same inside `owed`.
-9. `ACutStagedManifestIsSettledAndNotResent`: settlement with matching, absent and conflicting bytes.
-10. `NoOtherConditionalWriteCarriesTheGuard`.
-11. `TheStagingSinkCarriesTheGuard`.
+1. `GuardForwardsAndStops`: no stop gives the bandwidth throttler back (null gives null); with a stop the wrapper
+   forwards the amount and the allowance unchanged and throws the stop before and after the inner call; a guard with
+   a stop and no limiter stops and reports no limit.
+2. `StopCheckIsEmptyWhereWorkMustFinish`: inside `owed`, inside `shared`, on a thread with no group; a thread that
+   adopted the publisher's `owed`.
+3. `StopCheckCarriesTheQueryVerdictAndKeepsTheGroup`: built on a killable query's thread (`T/cas_killable_query.h`),
+   called on another thread after the kill; after the fixture released its own references a `weak_ptr` to the group
+   stays alive as long as the check does.
+4. `BodyGuardScopeMatchesTheExactKeyOnly`: `forKey` inside the scope, another key, after the scope, nested scopes.
+5. `EachBodyCarriesItsOwnLimiterAndTheStopOnlyInANewBuild`: two blob files written with distinct limiters and one
+   manifest. Each blob body reaches its own limiter and the manifest the publisher's. In a new build each throws the
+   query's verdict once the query is killed; in a write onto a committed part, inside `owed` and inside `shared`
+   they only forward. Every other `writeObject` of the same commit (ref log, lease, catalog) and the server-side copy
+   of an S3-staged blob have a null `remote_throttler`.
+6. `TheFanOutCarriesTheStopToItsWorkers`: several blobs through the real fan-out; the query is killed after a worker
+   entered its publication, and the fake then calls that body's throttler: that call throws the query's verdict and
+   no second publication of the blob starts. The test fails if the fan-out stops carrying the scope. A second arm
+   with the publisher inside `owed`: the worker's body throttler does not throw and every blob is published.
+7. `TheLimiterFollowsTheFile`, each arm on a fresh payload: a file hardlinked or moved into another part, published
+   from the destination alone, reaches the source file's limiter; equal bytes written twice into one local-staged
+   part with different limiters give one body in that publication, charged to the first.
+8. `AManifestCutByAStopIsSettledByItsKeyAndNotResent`: an all-inline part; the stop arrives at the finalization of
+   the first manifest write, after the store took the bytes or before, by arm. Matching bytes at the key: the commit
+   completes. Absent: retry-later. Different bytes: `CORRUPTED_DATA`. In every arm one read of the exact key and one
+   write of it. Separately, with a live query: a manifest resent after a successful credential refresh carries the
+   throttler on both writes.
+9. `TheStagingSinkCarriesTheGuardAndKeepsItsDefaults`: the caller's settings carry a limiter and one other
+   non-default field; the sink's settings differ from default `WriteSettings` only in `remote_throttler`; it reaches
+   the writer's limiter and throws the verdict of a killed query, also for a data file written into a committed
+   part; writing `txn_version.txt` under S3 staging opens no sink.
 
-Integration, `tests/integration/test_cas_upload_guard/` (RustFS or MinIO; the throttle makes the upload slow):
-1. A CAS `INSERT` of 10 MB under `max_remote_write_network_bandwidth = 1000000` takes at least 8 s and the throttler
-   counters move. The same under the server-wide limit, and with `cas_staging_backend = s3`.
-2. Sustained rate at 100 KiB/s with concurrent uploads under one shared limit stays within the limit.
-3. `KILL QUERY` 3 s into an `INSERT` that needs 30 s under the limit: the query ends within 5 s with code 394; no part;
-   a repeat of the `INSERT` succeeds. The same with `max_execution_time`, and with S3 staging.
-4. A killed transactional `INSERT`: after `KILL` during the upload and the rollback, the server is up and the parts'
-   version metadata is the rolled-back one.
-5. SIGTERM while an `INSERT` uploads: the process leaves through the orderly path, and a query logged right before
-   the signal is in `system.query_log` after the restart.
-6. Under a server-wide limit of 100 KiB/s and an upload longer than the mount lease, the mount stays live and a small
-   `INSERT` into another table commits.
+Integration, added to `tests/integration/test_cas_request_window/test.py`, with a new disk whose
+`cas_staging_backend` is `s3` and a node with a server-wide limit and a short `shutdown_wait_unfinished`:
 
-All of these run in the default lane and in the "db disk" lane.
+1. `test_upload_is_stopped_in_flight`, parametrized by staging backend (local, s3) and by stop (`KILL QUERY`,
+   `max_execution_time`): one fresh incompressible body paced by `max_remote_write_network_bandwidth` so that it
+   needs over 60 s. The stop is issued after the query's remote write throttler counter in `system.processes` passed
+   a threshold above the burst, with most of the body still to send. The timeout is set at submission so that at the
+   deadline the body still needs more than 30 s, and the test requires the progress before the deadline. The query
+   ends within 20 s of the stop (timed from before the `KILL`, or from the deadline), with code 394 for the kill and
+   159 for the timeout; no part; the repeated `INSERT` without a limit succeeds.
+2. `test_limit_applies_and_the_mount_stays_live`: a server-wide limit, concurrent `INSERT`s of distinct incompressible
+   bodies: the wall time is at least (bytes minus one second of burst) over the limit; while uploads are active
+   across more than one lease period the mount's renewal sequence in `system.cas_mounts` advances in the same epoch;
+   the lease is pinned in the test's config.
+3. `test_killed_transaction_rolls_back_during_a_paced_upload`: the shape of the existing
+   `test_killed_implicit_transaction_insert_rolls_back`: one implicit-transaction `INSERT` with a tiny first part and
+   a large paced second part. After the first part is visible with `creation_csn = 0` a counter baseline is taken;
+   the kill lands in the paced upload of the second part; the first part's version metadata is the rolled-back one
+   and the server is up.
+4. `test_sigterm_during_insert_upload_is_orderly`: `shutdown_wait_unfinished` below the upload's remaining time;
+   SIGTERM to the exact server PID while the paced body is going out; the PID exits; the log gained the exact
+   connections-closed success line and "Shut down storages.", no "Will shutdown forcefully" and no `<Fatal>` line;
+   the node restarts.
+
+Red evidence has two parts. On the tree before this change the tests end at the progress gate, because the body has
+no limiter: that proves the missing pacing. With the limiter and without the stop the kill tests pass the gate and
+miss the 20 s bound: that proves the stop.
+The module must pass in the default lane and in the "db disk" lane.
 
 ## Scope {#scope-out}
 
 Out of this pull request:
 - Stopping the upload of a merge or mutation (after the base move, or CAS-570).
-- Moves and fetches: no cancellation predicate upstream either.
-- `max_remote_read_network_bandwidth` for CAS reads: not checked whether it applies.
+- Moves and fetches started in the background: no cancellation predicate upstream either.
 - A stop during the wait for a response.
 - The error lines of `TaskTracker::safeWaitAll` for cut part tasks (CAS-576).
 
 ## Measured {#measured}
 
-Spikes of 2026-11-27, guard on blob bodies only (`tmp/intents/gaps/SPIKE-UPLOAD-GUARD-2.patch`).
+Spikes of 2026-11-27 with a guard on blob bodies only, a 200 ms wait cap and a shutdown-flag rule
+(`tmp/intents/gaps/SPIKE-UPLOAD-GUARD-2.patch`). They show that the hook works, not what this design will measure.
 
 | Question | Result |
 |---|---|
 | RustFS, 2 MB/s link | `KILL` 60 s into a 740 MB `INSERT`: ends in 3.1 s with code 394, both multipart uploads aborted, no part |
 | GCS (real bucket, `gcs_hmac`) | 10 MB under a 1 MB/s limit: 9.95 s. `KILL` 14 s into a 100 MB `INSERT`: ends in 0.5 s, the multipart upload is aborted, the repeated `INSERT` commits. `cas-fsck`: dangling 0 |
 | S3 staging | not covered by a guard on blob publication: 0.47 s for 10 MB under 1 MB/s; `KILL` ends the `INSERT` about 140 s later |
-| Log lines | one `<Error>` with a stack trace per cut part task; no SDK retry of a cut request (34 failed requests, 34 URLs) |
+| Log lines | an `<Error>` with a stack trace for cut part tasks (26 lines for one part write); 34 failed requests with 34 distinct URLs in one run |
 | Shutdown-flag rule for merges | loops: 20 and 18 restarts in a 20 s window |
 
 ## Not established {#limits}
 
-- The guard on the staging sink and on the staged manifest: not spiked.
-- Delivery of a fixed-length body's buffered tail after the guard is cleared at teardown: read from the code by the
-  consult, not reproduced.
+- Delivery of a fixed-length body's buffered tail after the throttler is dropped at teardown, and a reconnect on the
+  first keep-alive write: read from the code by the consult, not reproduced. Both make "a cut write may have landed"
+  the rule above.
 - With AWS client-side monitoring enabled, an exception through the SDK may skip a per-request cleanup hook: read
-  from the code by the consult, not reproduced. Whether any deployment enables that monitoring was not checked.
+  from the code, not reproduced. Whether any deployment enables that monitoring was not checked.
+- Whether a blob fan-out ever runs with its publisher inside `owed` or `shared`. The design is correct either way:
+  the scope is then open with an empty check.
