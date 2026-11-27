@@ -3585,3 +3585,73 @@ SETTINGS storage_policy='ca', min_bytes_for_wide_part=0, min_rows_for_...(171 mo
 - **Run:** 20261119T030305_S39_seed20261118
 - **Observed:** scenario raised: not enough values to unpack (expected 2, got 1)
 
+## S13-20261127T045458-1: forced GC left 2 orphan object(s): {'unreachable:_manifests': 2}. If explicit GC
+
+- **Logged (UTC):** 2026-11-27T05:02:20
+- **Severity:** suspected-bug
+- **Run:** 20261127T045458_S13_seed20261127
+- **Observed:** forced GC left 2 orphan object(s): {'unreachable:_manifests': 2}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S13-20261127T045458-2: S13 residual unreachable=2 after forced GC; classified by prefix={}
+
+- **Logged (UTC):** 2026-11-27T05:02:20
+- **Severity:** suspected-bug
+- **Run:** 20261127T045458_S13_seed20261127
+- **Observed:** S13 residual unreachable=2 after forced GC; classified by prefix={}
+
+## S38-20261127T052718-1: forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC
+
+- **Logged (UTC):** 2026-11-27T05:31:43
+- **Severity:** suspected-bug
+- **Run:** 20261127T052718_S38_seed20261127
+- **Observed:** forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S39-20261127T053143-1: scenario raised: S39 requires at least 533s; requested 300s. The minimum covers 
+
+- **Logged (UTC):** 2026-11-27T05:31:59
+- **Severity:** suspected-bug
+- **Run:** 20261127T053143_S39_seed20261127
+- **Observed:** scenario raised: S39 requires at least 533s; requested 300s. The minimum covers two complete short pulses, the past-TTL long fault, bounded remount/post-clear write recovery, and final fsck/cleanup.
+
+## S40-20261127T053159-1: quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table
+
+- **Logged (UTC):** 2026-11-27T05:39:22
+- **Severity:** suspected-bug
+- **Run:** 20261127T053159_S40_seed20261127
+- **Observed:** quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s40_dedup_outage does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) | sql=SYSTEM SYNC REPLICA s40_dedup_outage
+
+## S40-20261127T053159-2: forced GC left 2 orphan object(s): {'unreachable:_manifests': 2}. If explicit GC
+
+- **Logged (UTC):** 2026-11-27T05:39:22
+- **Severity:** suspected-bug
+- **Run:** 20261127T053159_S40_seed20261127
+- **Observed:** forced GC left 2 orphan object(s): {'unreachable:_manifests': 2}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S46-20261127T055046-1: quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table
+
+- **Logged (UTC):** 2026-11-27T05:53:21
+- **Severity:** finding
+- **Run:** 20261127T055046_S46_seed20261127
+- **Observed:** quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s46_restart_1 does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) | sql=SYSTEM SYNC REPLICA s46_restart_1
+
+## S13-20261127T064012-1: forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC
+
+- **Logged (UTC):** 2026-11-27T06:47:44
+- **Severity:** suspected-bug
+- **Run:** 20261127T064012_S13_seed20261127
+- **Observed:** forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S13-20261127T064012-2: S13 residual unreachable=1 after forced GC; classified by prefix={}
+
+- **Logged (UTC):** 2026-11-27T06:47:44
+- **Severity:** suspected-bug
+- **Run:** 20261127T064012_S13_seed20261127
+- **Observed:** S13 residual unreachable=1 after forced GC; classified by prefix={}
+
+## S47-20261127T064830-1: scenario raised: timed out
+
+- **Logged (UTC):** 2026-11-27T07:52:29
+- **Severity:** suspected-bug
+- **Run:** 20261127T064830_S47_seed20261127
+- **Observed:** scenario raised: timed out
+

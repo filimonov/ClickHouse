@@ -720,3 +720,58 @@ Every attempted scenario run is appended here (newest at the bottom). `run_dir` 
 | 2026-11-19T05:52:56 | S07 | 20261118 | ci | 900s | inconclusive | b92bd24789c9 | 20261119T054847_S07_seed20261118 |  |
 | 2026-11-19T07:55:27 | S12 | 20261118 | ci | 900s | pass | b92bd24789c9 | 20261119T075348_S12_seed20261118 |  |
 | 2026-11-19T08:02:52 | S23 | 20261118 | ci | 900s | pass | b92bd24789c9 | 20261119T075636_S23_seed20261118 |  |
+| 2026-11-27T04:32:25 | S01 | 20261127 | dev | 300s | inconclusive | 9f3926354ad6 | 20261127T043203_S01_seed20261127 |  |
+| 2026-11-27T04:32:53 | S02 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T043225_S02_seed20261127 |  |
+| 2026-11-27T04:33:49 | S03 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T043253_S03_seed20261127 |  |
+| 2026-11-27T04:34:30 | S04 | 20261127 | dev | 300s | inconclusive | 9f3926354ad6 | 20261127T043349_S04_seed20261127 |  |
+| 2026-11-27T04:37:30 | S05 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T043430_S05_seed20261127 |  |
+| 2026-11-27T04:38:27 | S06 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T043730_S06_seed20261127 |  |
+| 2026-11-27T04:38:50 | S07 | 20261127 | dev | 300s | skipped | 9f3926354ad6 | 20261127T043827_S07_seed20261127 |  |
+| 2026-11-27T04:50:41 | S08 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T043850_S08_seed20261127 |  |
+| 2026-11-27T04:51:21 | S09 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T045041_S09_seed20261127 |  |
+| 2026-11-27T04:51:52 | S10 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T045121_S10_seed20261127 |  |
+| 2026-11-27T04:53:36 | S11 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T045152_S11_seed20261127 |  |
+| 2026-11-27T04:54:58 | S12 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T045336_S12_seed20261127 |  |
+| 2026-11-27T05:02:20 | S13 | 20261127 | dev | 300s | fail | 9f3926354ad6 | 20261127T045458_S13_seed20261127 | forced GC left 2 orphan object(s): {'unreachable:_manifests': 2}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK. |
+| 2026-11-27T05:05:05 | S14 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T050220_S14_seed20261127 |  |
+| 2026-11-27T05:08:05 | S15 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T050505_S15_seed20261127 |  |
+| 2026-11-27T05:09:13 | S16 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T050805_S16_seed20261127 |  |
+| 2026-11-27T05:09:44 | S17 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T050913_S17_seed20261127 |  |
+| 2026-11-27T05:10:27 | S18 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T050944_S18_seed20261127 |  |
+| 2026-11-27T05:10:55 | S19 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051027_S19_seed20261127 |  |
+| 2026-11-27T05:11:28 | S20 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051055_S20_seed20261127 |  |
+| 2026-11-27T05:11:56 | S21 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051128_S21_seed20261127 |  |
+| 2026-11-27T05:12:40 | S22 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051156_S22_seed20261127 |  |
+| 2026-11-27T05:15:39 | S23 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051240_S23_seed20261127 |  |
+| 2026-11-27T05:16:29 | S25 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051539_S25_seed20261127 |  |
+| 2026-11-27T05:17:04 | S26 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051629_S26_seed20261127 |  |
+| 2026-11-27T05:17:42 | S27 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051704_S27_seed20261127 |  |
+| 2026-11-27T05:18:22 | S28 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051742_S28_seed20261127 |  |
+| 2026-11-27T05:18:48 | S29 | 20261127 | dev | 300s | inconclusive | 9f3926354ad6 | 20261127T051822_S29_seed20261127 |  |
+| 2026-11-27T05:19:57 | S30 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051848_S30_seed20261127 |  |
+| 2026-11-27T05:20:34 | S31 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T051957_S31_seed20261127 |  |
+| 2026-11-27T05:21:02 | S32 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T052034_S32_seed20261127 |  |
+| 2026-11-27T05:21:38 | S33 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T052102_S33_seed20261127 |  |
+| 2026-11-27T05:23:03 | S34 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T052138_S34_seed20261127 |  |
+| 2026-11-27T05:24:12 | S35 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T052303_S35_seed20261127 |  |
+| 2026-11-27T05:25:40 | S36 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T052412_S36_seed20261127 |  |
+| 2026-11-27T05:27:18 | S37 | 20261127 | dev | 300s | fail | 9f3926354ad6 | 20261127T052540_S37_seed20261127 |  |
+| 2026-11-27T05:31:43 | S38 | 20261127 | dev | 300s | fail | 9f3926354ad6 | 20261127T052718_S38_seed20261127 | forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK. |
+| 2026-11-27T05:31:59 | S39 | 20261127 | dev | 300s | fail | 9f3926354ad6 | 20261127T053143_S39_seed20261127 | S39 requires at least 533s; requested 300s. The minimum covers two complete short pulses, the past-TTL long fault, bounded remount/post-clear write recovery, and final fsck/cleanup. |
+| 2026-11-27T05:39:22 | S40 | 20261127 | dev | 300s | fail | 9f3926354ad6 | 20261127T053159_S40_seed20261127 | quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s40_dedup_outage does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) / sql=SYSTEM SYNC REPLICA s40_dedup_outage |
+| 2026-11-27T05:43:42 | S41 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T053922_S41_seed20261127 |  |
+| 2026-11-27T05:46:28 | S42 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T054342_S42_seed20261127 |  |
+| 2026-11-27T05:48:40 | S43 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T054628_S43_seed20261127 |  |
+| 2026-11-27T05:49:19 | S44 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T054840_S44_seed20261127 |  |
+| 2026-11-27T05:50:46 | S45 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T054919_S45_seed20261127 |  |
+| 2026-11-27T05:53:21 | S46 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T055046_S46_seed20261127 | quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s46_restart_1 does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) / sql=SYSTEM SYNC REPLICA s46_restart_1 |
+| 2026-11-27T06:21:15 | S47 | 20261127 | dev | 300s | fail | 9f3926354ad6 | 20261127T055321_S47_seed20261127 |  |
+| 2026-11-27T06:22:28 | S48 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T062115_S48_seed20261127 |  |
+| 2026-11-27T06:25:12 | S37 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T062335_S37_seed20261127 |  |
+| 2026-11-27T06:40:10 | S39 | 20261127 | dev | 900s | pass | 9f3926354ad6 | 20261127T062513_S39_seed20261127 |  |
+| 2026-11-27T06:47:44 | S13 | 20261127 | dev | 300s | fail | 9f3926354ad6 | 20261127T064012_S13_seed20261127 | forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK. |
+| 2026-11-27T06:48:29 | S04 | 20261127 | dev | 300s | pass | 9f3926354ad6 | 20261127T064744_S04_seed20261127 |  |
+| 2026-11-27T07:52:29 | S47 | 20261127 | dev | 2700s | fail | 9f3926354ad6 | 20261127T064830_S47_seed20261127 | timed out |
+| 2026-11-27T07:53:57 | S01 | 20261127 | ci | 900s | pass | 9f3926354ad6 | 20261127T075249_S01_seed20261127 |  |
+| 2026-11-27T07:54:28 | S29 | 20261127 | ci | 900s | pass | 9f3926354ad6 | 20261127T075357_S29_seed20261127 |  |
+| 2026-11-27T07:56:15 | S04 | 20261127 | ci | 900s | pass | 9f3926354ad6 | 20261127T075428_S04_seed20261127 |  |

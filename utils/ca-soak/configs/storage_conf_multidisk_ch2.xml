@@ -42,7 +42,7 @@
                         <disk>ca</disk>
                     </cas>
                 </volumes>
-                <move_factor>0.1</move_factor>
+                <move_factor>0</move_factor>
             </ca_local>
 
             <ca_local3>
@@ -56,7 +56,7 @@
                         <disk>ca</disk>
                     </cas>
                 </volumes>
-                <move_factor>0.1</move_factor>
+                <move_factor>0</move_factor>
             </ca_local3>
         </policies>
     </storage_configuration>

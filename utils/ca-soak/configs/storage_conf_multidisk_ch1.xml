@@ -65,12 +65,10 @@
                         <disk>ca</disk>
                     </cas>
                 </volumes>
-                <!-- Free-space-triggered background moves are NOT the mechanism under test here (a
-                     container filesystem has abundant free space at dev/ci scale, so a move_factor
-                     trigger would rarely fire deterministically); a small nonzero value is kept only
-                     so the setting is present/documented. S37 drives moves deterministically via
-                     max_data_part_size_bytes + TTL MOVE + explicit ALTER, not by exhausting disk space. -->
-                <move_factor>0.1</move_factor>
+                <!-- 0 turns off free-space-triggered background moves: they are not under test, and on a
+                     host whose disk is over 90% full they move every part off `local1` right after the
+                     insert. S37 drives moves through max_data_part_size_bytes, TTL MOVE and explicit ALTER. -->
+                <move_factor>0</move_factor>
             </ca_local>
 
             <!-- S37's 3-disk leg: `hot` is a 2-disk JBOD (local1, local2) so a merge whose source
@@ -87,7 +85,7 @@
                         <disk>ca</disk>
                     </cas>
                 </volumes>
-                <move_factor>0.1</move_factor>
+                <move_factor>0</move_factor>
             </ca_local3>
         </policies>
     </storage_configuration>
