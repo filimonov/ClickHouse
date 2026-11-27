@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
+updated_date: '2026-11-27 17:16'
 labels:
   - 'area:upstream'
   - 'touches:upstream-code'
@@ -43,3 +44,9 @@ Listed as a known, accepted item in `/home/mfilimonov/workspace/ClickHouse/cas-p
 - [ ] #2 A task submitted through `threadPoolCallbackRunner` from a masked scope is masked too
 - [ ] #3 Outside the mask the S3 client behaves as today
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-27: upstream master now has the mask this task asks for: ThreadStatus::QueryCancellationBlocker (while alive, isQueryCanceled is false and throwIfQueryCanceled does nothing in the thread; ThreadPool carries it into scheduled jobs). https://github.com/ClickHouse/ClickHouse/pull/130818 (merged 2026-11-12) holds it in WriteBufferFromS3::abortMultipartUpload, the multipart abort of copyS3File, DiskObjectStorageTransaction::undo and IMergeTreeDataPart::removeIfNeeded, as MergeTreeData::Transaction::rollback already does. Related upstream: 128185 (stop the other S3 reads of a failed merge or mutation), 127813. None of this is in antalya-26.8 (grep QueryCancellationBlocker: 0). The task becomes a backport plus the CAS finalizers that should hold the blocker.
+<!-- SECTION:NOTES:END -->
