@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:ref-ledger'
   - 'complexity:small'
@@ -62,6 +62,8 @@ Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred item
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `decide` is 2026-06-03 (87be5558142); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970: "until the deadline" is now the queue-wait window: `CasHotKeys::submit` ends the wait at the window of `policy` taken at entry (`cas_request_window_ms`, 120 s by default). The wait checks background owners every 200 ms (`kOwnerStopSlice`); a killed query does not end it. The self-wait still lasts one window, so the immediate failure is still wanted.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

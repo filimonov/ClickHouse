@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-02 05:58'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:mounts'
   - 'area:requests'
@@ -83,6 +83,8 @@ Study: `tmp/issue-2431/ux/q2-request-deadline.md` (phase table with file, functi
 2026-10-12 noclock audit (docs/superpowers/cas/2026-10-12-late-request-audit/objects/transport.md): unbounded within one attempt today — trickling response, `100-continue` + slow body, conditional multipart writes (`FoldSeal`/`GcOutcomes` up to 256 MiB, ≤18 requests under one 16 s reserve), two redirect loops of up to 11 resends (`Client::doRequest`, Poco 307), reconnect-and-rewrite in `HTTPClientSession::write`; no `SO_LINGER{1,0}` or `TCP_USER_TIMEOUT` anywhere, so the kernel sends buffered bytes after abort. Design: `mount_fence.deadline_boot_ms` already exists; hook via `IHTTPSessionDataHooks::atStart` (check before every send, clamp timeout, linger+user-timeout at the boundary), combined hook because `PooledConnection::sendRequest` overwrites hooks; ~170 lines in `src/`, nothing in `base/poco`. Counter `CASTransportSendAfterDeadline` first, then abort. Would let us drop `E` as the reserve unit and both `validateCasRequestBudget` inequalities (keep `P + M < L`); writes until ~27 s instead of 14 s. Open: thread-local scope misses parallel `publish`/`stream`; clamped timeout vs `SSL_write`; Linux-only `TCP_USER_TIMEOUT`.
 
 2026-11-13: re-found independently by the codex review of the self-fence spec (master/tmp/prbundle/wave2/review/sf-r1-codex.out, findings 1-2); see CAS-486 for one case not listed here: a conditional write that goes multipart on an ETag store (`CasObjectStorageBackend.cpp:810-814` forces single-part only for generation-token stores). The self-fence design (docs/superpowers/specs/2026-11-13-cas-mount-self-fence-short-wait-design.md) no longer depends on the envelope: its marker is certified by an observed zero of in-flight mount-plane mutations.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 makes this task also the owner of stop latency during a stall. A query's stop and a background owner's stop are checked only between attempts; an attempt in flight is never interrupted, and there is no bound on how long a call takes to return after a stop (`docs/en/antalya/cas/operations/troubleshooting.md#stopping-cas-work`). The 26.6 s from `KILL QUERY` to the end of a stalled query (CAS-524 measurement) is the length of one such attempt.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

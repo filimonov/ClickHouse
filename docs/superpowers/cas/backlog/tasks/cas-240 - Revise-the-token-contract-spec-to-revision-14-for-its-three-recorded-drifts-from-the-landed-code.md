@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:docs'
   - 'area:backend'
@@ -67,6 +67,8 @@ Provenance: BACKLOG/docs-and-cleanup.md#minor (spec drift ensureBlobPresent, spe
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-04 (f51cf398a1f, by 'spec-drift-ref-lane-once')
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 changes the first drift: `CasOperation::freeze` and `Retry::asSingleAttempt` are removed, and `PartWriteTxn::ensureBlobPresent` publishes with `Retry::once()` per publication, capped at 8 publications. The spec's `:711` row (`op.publish(…, Retry::once())`) may now match the code; check it against the 8-publication cap before revising. The other two drifts are unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

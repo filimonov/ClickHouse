@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-20 02:53'
-updated_date: '2026-11-23 17:11'
+updated_date: '2026-11-27 00:30'
 labels:
   - cas
   - writer
@@ -108,6 +108,8 @@ Appendix: the design consult's text for steps 3 and 4 (gpt-6.2-astra, 2026-11-20
    `gtest_ca_transaction.cpp` covers one confirmation for many files, borrowed-file chains, refusal after an actual source rewrite, projection rekeying, overwritten borrows, and payloads split between parts (995, 1029, 1063, 1210, 1242, 1357, 1395). `TheSecondPartThatNamesAStagedBodyChecksItAndDoesNotUploadIt` (1475) protects writer reuse. Add a self-hardlink followed by committed-part rename, a second part borrowing the same renamed source, and a two-destination test that observes both precommits at the single confirmation. Keep `gtest_cas_gc_round_interleave.cpp`’s `CopyAndDropKeepEveryNamedBody` (799) as the end-to-end GC check. Its hardlink path renames the *destination*, so it does not cover (b) (469–472).
 
 Two more instances of the same staging bookkeeping class, seen on 2026-11-20 and NOT fixed in PR 2917 (no production caller reaches them): (1) `removeRecursive` on a projection subdirectory of a staged part does nothing to that part's staged or committed files: if the caller keeps the part, the files stay; (2) a projection re-key (`.tmp_proj` to `.proj`) onto a `.proj` name that the COMMITTED part already holds merges the two directories: the guard added in PR 2917 checks staged entries only. Step 3 (one container whose value carries its provenance, removals recorded in the same structure) should make both impossible; add tests for them.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 does not touch the known leftover above: `CasRefLedger::confirmPinnedRef` still blocks on `rt.state_mutex` (`std::lock_guard wait_for_holder`) between its try-lock passes, and a killed query does not end that wait (a query's stop never ends a wait, `Backend/CasOwner.h`). Fix direction from the stop design: on a failed try-lock return a transient refusal as `confirmExactRef` does instead of blocking; the four state-lock tests in `src/Disks/tests/gtest_cas_part_folder_access.cpp` change with it.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

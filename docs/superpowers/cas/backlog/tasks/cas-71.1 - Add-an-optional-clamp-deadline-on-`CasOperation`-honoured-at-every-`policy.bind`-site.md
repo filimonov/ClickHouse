@@ -3,10 +3,10 @@ id: CAS-71.1
 title: >-
   Add an optional clamp deadline on `CasOperation` honoured at every
   `policy.bind` site
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-27 00:28'
 labels:
   - 'area:ref-ledger'
   - 'complexity:medium'
@@ -89,3 +89,9 @@ Owner questions: 1. Keep the generic clamp deferred until combining is approved,
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-71.1
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed as obsolete, not done. PR https://github.com/Altinity/ClickHouse/pull/2970 makes a deadline shared between the requests of one loop the wrong design: every request binds its own `cas_request_window_ms` window, and a loop ends on a count or an owner's stop (`Retry` doc comment in `Backend/CasRetry.h`). A lane clamp honoured by nested reads is such a shared deadline. The hot-key lane already follows the new rule: the queue wait ends at the window of `policy` taken at entry, and the base read and the write each bind their own (`CasHotKeys::submit`). `CasOperation::freeze` and `Retry::asSingleAttempt` are removed. The only cross-request bound left is `Retry::outside_cap_ms`, set through `cappedAt` by a caller with its own deadline (an offline tool's `--timeout`), never by a loop. Accepted cost: a nested read inside a hold can run its own full window.
+<!-- SECTION:FINAL_SUMMARY:END -->

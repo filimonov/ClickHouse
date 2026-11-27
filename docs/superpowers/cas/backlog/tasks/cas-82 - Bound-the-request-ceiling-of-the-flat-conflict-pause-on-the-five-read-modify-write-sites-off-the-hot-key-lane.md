@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-27 00:29'
 labels:
   - 'area:backend'
   - 'area:ref-ledger'
@@ -67,6 +67,8 @@ Provenance: tmp/task-1-review.md item 5 (hot-key lane task 1 review, 2026-09-04)
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `standard` is 2026-06-07 (996d156fdfb); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 replaces the time ceiling with a count. The read-modify-write loops in `CasRequests.cpp` end after `kCasMaxDecisions` (100) decisions with `NETWORK_ERROR` "did not converge" (`Backend/CasRetry.h`); there is no shared 90 s deadline, each request binds its own window. The ceiling per call is therefore about 100 conditional `PUT`s plus their settling reads and up to 100 flat pauses of 0-200 ms, whatever the window. AC1's measurement still decides whether 100 is acceptable for the five off-lane sites; the description's "about 900 iterations in 90 s" no longer applies.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

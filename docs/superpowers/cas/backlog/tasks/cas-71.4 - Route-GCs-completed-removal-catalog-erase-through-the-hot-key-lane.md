@@ -4,7 +4,7 @@ title: Route GC's completed-removal catalog erase through the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-27 00:29'
 labels:
   - 'area:gc'
   - 'complexity:medium'
@@ -66,6 +66,8 @@ Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 4. Verified 2026-09
 First recorded: 2026-09-26 (b1c34d03479, by 'hot-key-lane-phase-b item 4')
 
 2026-11-11 defaults review: the catalog erase outside the lane stops GC completely under steady CREATE/DROP (12 of 13 rounds aborted in run `ddl16`); see the new bug task filed today for the numbers.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970: the prerequisite "the clamp reaches the `gc/state` refresh" is gone with CAS-71.1, closed as obsolete. Every request of the erase binds its own window; the loop in `CasRefCatalog::deleteCompletedRemovingAtSnapshot` ends after `kCasMaxDecisions` (100) erases. The rest of this task (lane conversion, `FencedOut`/`EntryChanged` carry the cut) is unchanged; see the CAS-321.3 note of today.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

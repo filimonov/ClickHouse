@@ -4,7 +4,7 @@ title: Decide on a deadline for the local waits of a namespace drop
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:47'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-27 00:29'
 labels:
   - 'area:ref-ledger'
   - 'origin:review'
@@ -51,6 +51,8 @@ A namespace drop has waits with no deadline. `dropNamespaceImpl` waits for the w
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-12: input from the final review of the late-request bundle. The drop freezes one 90 s policy at entry, and `ensureRefTableRecovered` plus the lane-drain wait run inside that window. The first `DROP` of a cold table with a long unfolded ref log can therefore end with retry-later on elapsed time alone, with nothing sent; the lane reopens and the retry succeeds because recovery is then resident. `AWaitLongerThanTheWindowEndsTheDropAndLeavesTheLaneOpen` pins the wait case; no test pins the recovery case. The review proposed starting the window after recovery. Declined in the bundle: the behaviour self-heals and the choice belongs to this decision. Measure real recovery time on a long log before deciding.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 removes the CAS-69 freeze (`CasOperation::freeze`): each request of a drop binds its own window, and no wait spends a window. The 2026-11-12 case (a cold first `DROP` ending on elapsed time with nothing sent) is gone; `CASRefWriterNamespaceRemoval.AWaitLongerThanTheWindowEndsTheDropAndLeavesTheLaneOpen` now asserts the drop succeeds. In `CasRefLedger::dropNamespaceImpl` the wait for another removal attempt and the lane-drain wait use `Cas::waitStoppable`: only a background owner ends them (server shutdown for an `Atomic` table's removal by the catalog's drop worker); a killed query does not, by the rule in `CasOwner.h`. The `publish_settle_cv` wait is unchanged. AC2 still holds by code: after a sent `Live -> Removing` write the lane stays closed until the `DROP` is retried.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

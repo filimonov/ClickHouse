@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-18 21:13'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:mounts'
   - 'complexity:medium'
@@ -50,6 +50,12 @@ Review simplification 6 of https://github.com/Altinity/ClickHouse/pull/2517: the
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 adds owner checks to `CasOperation`'s write loop: after a failed attempt a query's stop vetoes the resend, and a background owner in scope ends the loop with `ABORTED` (`Backend/CasOwner.h`). Mount renewal is outside every owner stop, and pool teardown reaches it only through liveness. Moving the until-definitive renewal loop into `writeLoop` must keep it that way: run it under `OwnerScope::shared` or on a thread with no owner, and keep `gate`, `Liveness` and renewal free of owner checks.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

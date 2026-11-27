@@ -4,7 +4,7 @@ title: Let `KILL QUERY` and `max_execution_time` interrupt CA waits on a query t
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-27 06:02'
 labels:
   - 'area:read-path'
   - 'area:ref-ledger'
@@ -61,6 +61,12 @@ Provenance: BACKLOG/ref-protocol.md#no-query-cancellation-checks (2031-triage CA
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (7fd5127203d, by 'no-query-cancellation-checks')
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 does NOT meet AC1, by design. A query's stop is consulted only after a failed attempt and at the heads of CAS-owned scans; it never ends a wait (`Backend/CasOwner.h`). `Cas::waitStoppable` checks background owners only, so a query blocked in part-folder single flight (`CachedPartFolderAccess`, `future.get`) or a ref-lane follower wait stays blocked after `KILL QUERY`. What changed under those waits: a killed leader's failed request is not retried, and a cold-build leader that stopped publishes `LeaderStopped`, so its followers build again. `recovery_retry_budget_ms` is gone; recovery is capped at 8 walks. AC1 now needs an owner decision: it contradicts the rule that a query stop never ends a wait. AC2 holds.
+
+2026-11-27 measurement on the PR 2970 build (tmp/soak-2970/phase1/REPORT.md, Q3; out/S3_kill/, out/S3_met/): a stop does not interrupt an in-flight blob body. KILL QUERY at 119 s into a 740 MB INSERT through a 2 MB/s link ended the query 265 s later; max_execution_time=120 ended it at 385 s. Almost the whole part was uploaded and then abandoned; the client got the stop error and cleanup was clean (precommit removed, multipart upload aborted). Stop latency equals the remaining time of the requests in flight (up to 64 streams started before the stop). This is the stated behavior of PR 2970 (a stop is consulted after a failed attempt and before a blob's publication, never inside a request). Open: whether a body upload should be cut by the query's stop, which needs the S3 client's cancellation and a decision on the unknown outcome of the cut PUT.
+
+2026-11-27 study of the upload stop (tmp/intents/gaps/STUDY-UPLOAD-STOP.md): the whole part is uploaded at commit, where the only query check is before a blob's publication. Proposed CAS-only fix (A1): check the query's stop and IsServerShuttingDown between chunks of the blob body copy (copyBlobPayloadVerified) and cancel the write buffer. Server stop today: an uploading INSERT makes the server exit forcefully after shutdown_wait_unfinished (no CAS unmount); an uploading merge or move blocks Context shutdown for the rest of its upload.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

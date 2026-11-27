@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:upstream'
   - 'area:mounts'
@@ -74,6 +74,8 @@ Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (F17, one of the 
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-26 (83949645ce7, by 'audit F17')
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 adds CAS behaviour that needs a graceful shutdown: the catalog's drop worker stops an `Atomic` table's namespace removal when `IsServerShuttingDown` is set (`ContentAddressedTransaction::removeRecursive`, `tableRemovalResumesAfterRestart`), and the removal finishes after the restart. A double `SIGTERM` ends the process without that. The integration test `test_cas_request_window::test_shutdown_hands_atomic_drop_to_restart` sends one `SIGTERM` to the server PID for this reason.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

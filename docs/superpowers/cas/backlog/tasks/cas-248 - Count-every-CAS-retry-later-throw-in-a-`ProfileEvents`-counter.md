@@ -4,7 +4,7 @@ title: Count every CAS retry-later throw in a `ProfileEvents` counter
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:observability'
   - 'complexity:small'
@@ -66,6 +66,8 @@ Provenance: BACKLOG/docs-and-cleanup.md#retry-later-no-profile-event (umbrella r
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (3c7cd13190e, by 'retry-later-no-profile-event')
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 adds retry-later throw sites that the counter must cover: `throwDidNotConverge` (the count caps on decisions, catalog submissions and recovery walks) and `throwUnresolved` (a sent write whose outcome stays unknown). A label per stop reason (window, count cap, lease, unresolved, owner stop) is now cheap, since each exit is a distinct site.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

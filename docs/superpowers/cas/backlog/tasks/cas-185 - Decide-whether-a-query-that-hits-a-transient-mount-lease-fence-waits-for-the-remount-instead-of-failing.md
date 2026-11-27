@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:mounts'
   - 'area:write-path'
@@ -67,6 +67,8 @@ Provenance: BACKLOG/ref-protocol.md#cas-transient-lease-fence-surfaces-to-client
 First recorded: 2026-09-04 (bbe9972e7a1, by 'cas-transient-lease-fence-surfaces-to-clients')
 
 2026-10-08: decision deferred by the owner.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970: a wait for the remount on a query thread is a wait, and under the rule in `Backend/CasOwner.h` a query's stop never ends a wait; only background owners do, through `Cas::waitStoppable`. If this task chooses a wait, it must also choose whether `KILL QUERY` and `max_execution_time` end it, and say so against that rule. Mount renewal and remount themselves are outside every owner stop.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 19:20'
-updated_date: '2026-11-22 13:53'
+updated_date: '2026-11-27 00:29'
 labels:
   - 'area:gc'
   - 'area:ref-ledger'
@@ -98,6 +98,8 @@ Evidence: `tmp/prbundle/measure/runs/{R1b_before_churn,R2b_after_churn}/{gc_all_
 2026-11-13: PR https://github.com/Altinity/ClickHouse/pull/2831 (branch head a3967637843, draft, not merged). Commits e3d8bf5e1c5 "Pause a conflicted catalog erase before its resolution read" and fa02e75843e "Report the erases of a pre-fold drain that throws" cover: #1 only a unit stand-in (a conflicted erase now sends an ETag read after its pause); #3 the `deleted` metric of the `pre_fold_ref_drain` phase is filled on every exit, also when the drain throws. Still open: #1 stand criterion, `ddl16` not rerun on this head; #2 a contended erase can still abort the fold, because a fold with a `Removing` row left behind contradicts `DrainBeforeDecision` of `CaRefPreFoldDrainCore.tla`, owned by CAS-463.1 (model configuration first); #3 reports erases done but no count of erases left. Evidence on the head tree: `CAS*` gtests 3052 passed (release) and 3056 (ASan), 59 of 59 `*_cas_*` stateless tests.
 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. `e3d8bf5e1c5` pauses a conflicted erase before its resolution read and `fa02e75843e` reports erases of a pre-fold drain that throws. Open: `ddl16` rerun and the non-aborting fold (CAS-463.1).
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 removes the mechanism in the description: no loop freezes a policy (`CasOperation::freeze` is gone). The erase loop in `CasRefCatalog::deleteCompletedRemovingAtSnapshot` now runs at most `kCasMaxDecisions` (100) erases, each erase and resolution read with its own window and a growing `Retry::backoff` pause between erases, so the option "a fresh bound per namespace" is in. The "after zero attempt(s)" refusal of a spent shared window cannot recur. Unverified: AC1 (rounds succeed under `ddl16`) needs a rerun; a drain that loses 100 races still aborts the round (AC2, CAS-463.1).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

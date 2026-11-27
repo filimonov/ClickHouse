@@ -1,0 +1,40 @@
+---
+id: CAS-560
+title: Decide whether the removal-admission flags get named transitions
+status: To Do
+assignee: []
+created_date: '2026-11-27 00:34'
+updated_date: '2026-11-27 00:34'
+labels:
+  - 'area:ref-ledger'
+  - 'origin:review'
+  - 'confidence:solid'
+  - 'complexity:small'
+  - 'risk:low'
+  - 'needs:decision'
+dependencies: []
+references:
+  - 'https://github.com/Altinity/ClickHouse/pull/2970'
+  - >-
+    /home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md
+  - >-
+    /home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5fix-brief.md
+priority: low
+type: chore
+ordinal: 665000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+`RefTableRuntime` in `Pool/CasRefLedger.h` carries four removal-admission flags (`removal_admission_closed`, `removing_observed`, `removal_write_may_land`, `removal_attempt_active`) written in `CasRefLedger::dropNamespaceImpl`, `CasRefLedger::namespaceLife` and `CasRefLedger::latchRemovingLocked`. A proposal is to put each transition (close for removal, latch may-land, reopen after a proven `Live`) behind a named function so each flag has one writer.
+
+It was not done in PR 2970: each transition needs its own write, so named wrappers would add one-use members without reducing the write sites. Record the decision; do it only together with a change that touches these flags (CAS-544, CAS-542, CAS-454).
+
+Reported in `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md` (item C1, reverted).
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The decision is recorded in this task; if taken, each removal-admission flag is written by one named transition and existing removal tests pass unchanged
+<!-- AC:END -->

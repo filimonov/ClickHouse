@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 00:30'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-11-27 00:29'
 labels:
   - bug
   - cas
@@ -28,6 +28,12 @@ Seen in CI on 2026-11-23: https://github.com/Altinity/ClickHouse/pull/2941, job 
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 answers this task's "not checked" point: after a failed attempt a killed or timed-out query's retry is not sent, and the call ends with that attempt's own exception (`Backend/CasOwner.h`). Query-level `MEMORY_LIMIT_EXCEEDED` is not a stop and is still retried to the end of the request window on the namespace-file, mountpoint and ref-resolution reads.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

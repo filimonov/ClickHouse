@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:gc'
   - 'complexity:large'
@@ -92,6 +92,8 @@ First recorded: 2026-08-04 (9c1f6e8a741, by 'gc-budgets-need-a-deadline')
 CAS-487 makes the GC ref intake observe a time bound, and a namespace not walked to its end within the bound is treated as unproven. This conflicts with C1 ("never cut the intake of every live life"). Spec ordering also asks this task to land before the intake commit of CAS-487, but it depends on CAS-29.6, which depends on CAS-29.1.
 
 The GC ref intake of CAS-487 uses a fixed time slice `kRefIntakeBudgetMs` (60 s), because no round deadline exists yet. Pass 1 (one read window per namespace) is not cut by it. After a GC leader change every cursor is resolved cold, with sequential `GET`s.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 states the allowed shape of this deadline (`Retry` doc comment in `Backend/CasRetry.h`): a time budget may decide only whether the next pass starts, as `kRefIntakeBudgetMs` does for the ref intake, never as one deadline shared by the requests inside a pass. `cas_gc_round_deadline_sec` checked by `remaining()` before each window or chunk fits that; passing it to requests as a `Retry` bound does not. `SYSTEM CAS GC STOP` now ends the pre-fold drain of a scheduled round through a background owner (`Gc::runRegularRound`); C1's cut points are where a later stop could also be checked (CAS-54).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-27 00:30'
 labels:
   - cas
   - ci
@@ -66,6 +66,8 @@ PR 2577 @74562b9f124, job `RegressionTestsRelease / CASS3CacheAlter (attach, 3)`
 2026-11-11 PR https://github.com/Altinity/ClickHouse/pull/2805 @3fa3a01203b (run 42921139681): `RegressionTestsAarch64 / CASS3CacheAlter (attach, 3)` failed 2 leaf scenarios of 3427. One `INSERT` got `CAS _ckpt for namespace ...: gave up at the policy deadline after zero attempt(s)` at 03:03:39 job time (one such line in the job log); the other scenario prints only `AssertionError`. The job was green on the previous run of the PR (42864462634). RustFS log not checked for this run.
 
 2026-11-11: PR 2805 head `2f89c5db182`, CI run 42999688750 (triage: tmp/pr2805/run_42999688750/triage.md). Aarch64 `cas_s3_cache_alter_attach_3`: 19 leaf scenarios failed (2 in run 42921139681), all under `/alter/attach partition/part 3/`, same error: `Code: 210 ... CAS write could not be committed (read of 'data/cas/ref_catalog': gave up at the policy deadline after 14 attempt(s))`. Job wall time 2 h 17 min.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 (26.8 only): each request binds a fresh window, which a writable open refuses at or below twice the attempt envelope, so the "gave up at the policy deadline after zero attempt(s)" refusal of a window spent by earlier requests no longer occurs there. The 26.6 lane keeps the shared deadline. AC1 and AC2 are unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

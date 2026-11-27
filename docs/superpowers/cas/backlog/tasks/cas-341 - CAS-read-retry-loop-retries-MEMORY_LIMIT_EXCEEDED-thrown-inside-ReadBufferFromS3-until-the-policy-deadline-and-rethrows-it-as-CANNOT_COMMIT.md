@@ -7,7 +7,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:57'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-11-27 00:29'
 labels:
   - gc
   - bug
@@ -71,6 +71,8 @@ The memory-tracker level is only in the exception text today; if no structured f
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-13: PR https://github.com/Altinity/ClickHouse/pull/2831 @a3967637843, run 43379266824, job 131765755569 (Stateless tests arm_binary, cas s3 storage, parallel): 04023_rollup_totals_memory_limit FAIL after 113 s: expected server error 241 but got 210, 'CAS write could not be committed (read of cas/manifests/.../000001.zst ... at the policy deadline after 51 attempt(s))'. The only failure of the job (13643 passed). With the request window at 120 s (was a fixed 90 s) the masked retry now runs longer before it gives up.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 covers the cancel half of part (b) and nothing else. A killed or timed-out query (`QUERY_WAS_CANCELLED`, `TIMEOUT_EXCEEDED` of `max_execution_time`) is consulted after each failed attempt: the retry is not sent and the call ends with the failed attempt's own exception (`Backend/CasOwner.h`; on S3 the client already substitutes the query's exception). A query-level `MEMORY_LIMIT_EXCEEDED` is not a stop, so reads other than the cold manifest read still retry it to the end of the request window. Part (a) is unchanged: a give-up at the window still throws `NETWORK_ERROR` (210) without the last attempt's error. Part (c) is unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

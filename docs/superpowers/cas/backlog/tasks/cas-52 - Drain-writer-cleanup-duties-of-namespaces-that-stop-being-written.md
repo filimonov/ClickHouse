@@ -4,7 +4,7 @@ title: Drain writer-cleanup duties of namespaces that stop being written
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-27 00:36'
 labels:
   - 'area:write-path'
   - 'area:gc'
@@ -70,6 +70,8 @@ Provenance: BACKLOG/operability-and-introspection.md#writer-cleanup-single-drain
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-22 (8b9cd77b94e, by 'writer-cleanup-single-drain')
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 changes the drain this task extends. A refused insert into a closed lane no longer leaves a duty (`RefAdmissionRefusedException` in `PartWriteTxn::precommitAdd`), and the waits for the lane and for writer-cleanup duties in a drop use `Cas::waitStoppable`. Two residuals where a duty meets a closed lane and blocks every retried `DROP` are filed as CAS-544; a fix there (terminal removal discharges the duties of the admitted life) touches the same `Pool::drainWriterCleanupDuties`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

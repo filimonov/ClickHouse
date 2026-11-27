@@ -4,7 +4,7 @@ title: Combine queued same-key submissions into one write in the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-27 00:28'
 labels:
   - 'area:ref-ledger'
   - 'complexity:large'
@@ -64,6 +64,8 @@ Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 1. Verified 2026-09
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-26 (b1c34d03479, by 'hot-key-lane-phase-b item 1')
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 changes the premises. CAS-71.1 is closed as obsolete: no member needs a clamp, because every request binds its own `cas_request_window_ms` window and `CasOperation::freeze` is gone. The eligibility rule "bound deadline not earlier than the leader's" has no shared deadline to compare; compare the policy fields instead (`single_attempt`, `resend_unresolved`, `attempt_spacing_ms`, lease bound). A combined write serves several callers, so it must run under `OwnerScope::shared` like the ref-log flush leader (`CasRefLedger::runRefQueueLeader`): one member's kill must not fail the others. A member whose write was sent and stays unresolved keeps its `NETWORK_ERROR` (210) exit (`CasOwner.h`).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

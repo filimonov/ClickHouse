@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-19 16:24'
-updated_date: '2026-11-23 17:11'
+updated_date: '2026-11-27 00:30'
 labels:
   - cas
   - gc
@@ -74,6 +74,8 @@ CORRECTION 2026-11-19 (code read at 8f6a63403b7, not yet tested): the GC lease I
 OWNER 2026-11-19, on scope item 5: the SQL command did ship in 26.6, and that does not matter: CAS is experimental, not GA. No compatibility stub, no 'backward incompatible change' changelog line for removing it. Item 5 is closed.
 
 OWNER 2026-11-20: 'Аварийного восстановления GC на пуле с историей нет вовсе - это надо чинить. Но в followup.' Confirmed as a follow-up PR right after PR 2917; evidence: the integration test `test_gc_rebuild_force_on_a_pool_with_gc_history` shows both forms refuse; the GC's corrupt-bookkeeping messages now say that no repair is available in this build.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 adds query-stop handling to the SQL rebuild that this task removes: the two fold-seal catches in `Gc::rebuildBaseline`'s seal reads call `rethrowIfStoppedOwnersFailure`, and `src/Disks/tests/gtest_cas_gc_rebuild.cpp` gains `CASGCRebuild.KilledRebuildIsNotUndecodableSeal` and `CASGCRebuild.KilledRebuildGivesBackClaimedLease`. When the rebuild becomes a `clickhouse-disks` command, retarget those tests to the tool's deadline or delete them. The catches still turn any other read failure into "UNDECODABLE ... recreate the pool"; that defect is filed separately today.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

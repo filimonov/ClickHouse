@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:backend'
   - 'area:upstream'
@@ -50,6 +50,12 @@ Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/R
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 adds integration tests that depend on this decision: `tests/integration/test_cas_request_window/configs/storage_conf_stop.xml` and `storage_conf_gc.xml` set `use_adaptive_timeouts` to false, so a first attempt the fault proxy holds gets the full attempt timeout instead of a short adaptive one. A first-attempt fuse timeout is still reissued at once (`Retry::attempt_spacing_ms` doc). Whatever this task decides, keep those configs consistent with it.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

@@ -4,7 +4,7 @@ title: Measure CompleteMultipartUpload over 30 s for large blobs on RustFS and M
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:write-path'
   - 'area:backend'
@@ -49,6 +49,12 @@ Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/R
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970: no window bounds the blob loop any more. `PartWriteTxn::ensureBlobPresent` is capped at `max_publication_attempts` (8) publications, each one `Retry::once()` request with its own window and a `Retry::backoff` pause between them; "about 3 stalled attempts exhaust the 90 s window before the cap of 8" no longer applies. A killed query ends the upload before the next publication with the previous publication's error. AC1 is unchanged.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

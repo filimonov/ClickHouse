@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 16:16'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-27 00:36'
 labels:
   - 'area:ref-ledger'
   - 'complexity:large'
@@ -62,6 +62,8 @@ Provenance: tmp/noclock/drafts/prep/367/REVIEW.md (needs verification).
 CAS-487 does not deliver this task: Part B was split off. When Part B lands, the terminal record is written first, so a late `Live -> Removing` catalog write is harmless and no format change is needed. A write from an older build remains a residual (spec sections 5 and 8).
 
 2026-11-17: PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) keeps `removal_write_may_land` and adds `removing_observed` (c821aece830). A `beginRemoving` that lands after a remount leaves the row `Removing` under an open lane until a restart, a remount, a retried `DROP` or the GC leader's next round (accepted residual, d0e2d1a80bd). fc82bf0d80b latches a `Removing` row at the recovery confirmation.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 keeps the lane closed after ANY sent `Live -> Removing` write that failed, not only one with an unknown outcome, until the `DROP` is retried or the disk is restarted. A second way to lose that latch without a remount is filed as CAS-542: GC's `CasRefLedger::reconcileCatalogCut` on a stale catalog cut detaches the closed runtime while the write is in flight. A durable fix here should cover both.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

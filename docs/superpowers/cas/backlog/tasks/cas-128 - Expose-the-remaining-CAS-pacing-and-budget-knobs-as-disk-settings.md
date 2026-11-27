@@ -4,7 +4,7 @@ title: Expose the remaining CAS pacing and budget knobs as disk settings
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-27 00:29'
 labels:
   - 'area:mounts'
   - 'touches:settings'
@@ -70,6 +70,8 @@ First recorded: 2026-08-21 (2583e3427aa, by 'pool-pacing-knobs-no-config-surface
 2026-10-08: 9b is ready locally (branch `fix/antalya-26.6/cas-operator-budget-contract`): one `CasLeaseThresholds` value drives admission, the mount line and `system.cas_mounts`; synonym `cas_mount_lease_ms`; derivation printed at mount. Opens after https://github.com/Altinity/ClickHouse/pull/2517 merges.
 
 2026-11-12 defaults review: `snapshot_log_count_threshold` (256) now has a measured pool-wide effect: it sets the number of ref-log keys every GC round lists per table (see the CAS-29.1 note of today). Expose it; do not change the value before CAS-29.1. Report v2: docs/superpowers/reports/2026-11-11-cas-defaults-review.md on branch cas-297-defaults-review (f9ec0861aff); run data master/tmp/cas297/runs; binary PR 2805 @41d4a78eeb9.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 removes `recovery_retry_budget_ms`: ref-table recovery is capped at `kCasMaxRecoveryWalks` (8) walks (`Backend/CasRetry.h`, `CasRefLedger::ensureRefTableRecovered`). `recovery_retry_initial_backoff_ms` and `recovery_retry_max_backoff_ms` stay in `Backend/CasRequestBudget.h` and pace those walks. Drop the budget from the list of knobs. The deep-study finding "the request window already sets recovery time" no longer holds: recovery time is 8 walks, each request with its own window.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

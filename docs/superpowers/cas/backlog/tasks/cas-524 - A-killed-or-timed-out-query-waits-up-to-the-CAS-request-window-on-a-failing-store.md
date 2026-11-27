@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 01:06'
-updated_date: '2026-11-23 04:54'
+updated_date: '2026-11-27 00:29'
 labels:
   - cas
   - needs-repro
@@ -27,6 +27,12 @@ Found while tracing CAS-523 (tmp/intents/stab/c523/SPEC.md), not observed live y
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 covers the engine retry loops that the 2026-11-23 measurement did not reach: after a failed attempt a killed query's retry is not sent, and the pause before a retry notices the stop within 200 ms (`sleepUnlessQueryStops`, `kOwnerStopSlice`). It does not change what was measured: an attempt in flight is never interrupted (`docs/en/antalya/cas/operations/troubleshooting.md#stopping-cas-work`), so the 26.6 s after a kill during a stall stays; that bound belongs to CAS-343. A dead client is not addressed.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

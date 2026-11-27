@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-27 00:29'
 labels:
   - 'area:fsck'
   - 'confidence:solid'
@@ -70,6 +70,8 @@ Provenance: BACKLOG/operability-and-introspection.md#lifecycle-verbs-wait-out-un
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (b2a38f0b611, by 'lifecycle-verbs-wait-out-uncancellable-scans')
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 leaves this task open. The `SYSTEM CAS FSCK` scan has no scan head (`Backend/CasOwner.h`): a killed query only stops the retry of a failed request. The walk of that namespace then fails; the failure is recorded as a finding and the scan continues, unless it is the query's stored cause or `TIMEOUT_EXCEEDED`, which the catch in the walk rethrows. AC1-AC3 are unchanged. Also open, from the stop design: `runFsck` treats any escaping `TIMEOUT_EXCEEDED` as its own `--timeout` (`Tools/CasFsck.cpp`); the PR's `Retry::Bound::Source::OutsideCap` names a refusal by the tool's cap, but `GaveUp` still folds it into `Source::Policy`, so the give-up does not carry it.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

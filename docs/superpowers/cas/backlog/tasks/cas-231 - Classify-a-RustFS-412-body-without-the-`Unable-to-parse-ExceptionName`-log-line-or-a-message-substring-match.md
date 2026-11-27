@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-27 00:36'
 labels:
   - 'area:backend'
   - 'area:upstream'
@@ -69,6 +69,8 @@ Provenance: BACKLOG/docs-and-cleanup.md#minor [RUSTFS-ERROR-XML]; narrowed: the 
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-15 (db28579459a, by 'RUSTFS-ERROR-XML')
+
+2026-11-27: The same substring arm sits in `S3Exception::isPreconditionFailed` (`src/IO/S3Common.cpp`), which has no HTTP status to decide by: any `S3Exception` whose message contains `PreconditionFailed` is read as a `412`. PR https://github.com/Altinity/ClickHouse/pull/2970 left it as shared code; after that PR a misread `412` no longer reopens a removal lane, so the consequence is a misclassified conflict. Fix both predicates together.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

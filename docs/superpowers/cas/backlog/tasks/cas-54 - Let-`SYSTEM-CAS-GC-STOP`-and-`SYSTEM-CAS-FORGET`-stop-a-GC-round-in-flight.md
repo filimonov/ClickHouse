@@ -4,7 +4,7 @@ title: Let `SYSTEM CAS GC STOP` and `SYSTEM CAS FORGET` stop a GC round in fligh
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-11-27 00:30'
 labels:
   - 'area:gc'
   - 'area:mounts'
@@ -72,6 +72,8 @@ Provenance: BACKLOG/operability-and-introspection.md#lifecycle-verbs-wait-out-un
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `CasGcScheduler` is 2026-06-14 (169f255b9a5); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 covers part of this task. `SYSTEM CAS GC STOP` now ends the pre-fold catalog drain of a scheduled round at its next background check: `Gc::runRegularRound` installs `OwnerScope::background` on the scheduler's stop signal, the drain throws `ABORTED`, and the round is recorded `Stopped` in `system.cas_gc_log`; the cleanup of this mount's own `Creating` rows stops the same way (`CasRefLedger::cancelIdleOwnCreatingRows`). The phases after the drain still run to the end of the round, and `SYSTEM CAS FORGET` stops nothing. Open: AC1 for the later phases, AC2, and AC4. The round-scoped stop token this task asks for exists for the drain only; extending the same background scope to later phases is the natural next step.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
