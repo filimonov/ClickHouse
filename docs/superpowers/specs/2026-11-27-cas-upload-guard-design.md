@@ -9,8 +9,10 @@ doc_type: 'guide'
 
 # CAS upload guard: stop and throttle a body upload at the socket {#cas-upload-guard}
 
-Draft 8, 2026-11-28. Rewritten after the reviews `tmp/intents/gaps/UPLOAD-GUARD-REVIEW-r1-astra.md` (correctness) and
-`UPLOAD-GUARD-REVIEW-r1-sol.md` (simplicity); rounds 2 and 3 (`UPLOAD-GUARD-REVIEW-r2-astra.md`, `UPLOAD-GUARD-REVIEW-r3-astra.md`) folded in. The owner chose the variant (guard only, no upstream backport) and the
+Draft 9, 2026-11-28. Rewritten after the reviews `tmp/intents/gaps/UPLOAD-GUARD-REVIEW-r1-astra.md` (correctness) and
+`UPLOAD-GUARD-REVIEW-r1-sol.md` (simplicity); rounds 2 and 3 (`UPLOAD-GUARD-REVIEW-r2-astra.md`, `UPLOAD-GUARD-REVIEW-r3-astra.md`) folded in. Draft 9 follows the whole-branch review of the implementation
+(`cas-pr1/tmp/guard-final-review/UMBRELLA.md`): the staged part manifest is no longer part of the design, and the
+fan-out does not carry `owed` or `shared`. The owner chose the variant (guard only, no upstream backport) and the
 three simplifications of this draft on 2026-11-27. A trial of a minimal backport of the merge cancellation predicate
 follows as a separate experiment and is not part of this design.
 Target: a separate pull request built on the commits of https://github.com/Altinity/ClickHouse/pull/2970
@@ -22,8 +24,8 @@ implementation (guard on blob bodies only). Everything else is read from the cod
 
 ## Decision {#decision}
 
-CAS puts a throttler into the `WriteSettings` of the part bodies it uploads: blob bodies, the staged part manifest and
-S3 staging objects.
+CAS puts a throttler into the `WriteSettings` of the part bodies it uploads: blob bodies and S3 staging objects. The
+staged part manifest is not one of them: it stays a control request (see `#manifest`).
 
 - **Bandwidth**, for each of these bodies: `max_remote_write_network_bandwidth`,
   `max_remote_write_network_bandwidth_for_server` and the user network limits apply. Today they are ignored (CAS-572).
@@ -105,25 +107,24 @@ A thread-scoped marker, `UploadStopScope`, carries the stop check of the build b
   publishes a new build (`TX`, the branch that ends in `promoteBuild`). The branch that repoints an existing ref does
   not open it.
 - `fanOutBlobUploads` reads it on the publishing thread before it dispatches and opens the same scope in every worker
-  task. It also reads whether the publisher is inside `owed` or `shared` and opens the same `OwnerScope` in the task,
-  added to whatever the worker thread already has, so the worker's existing checks before a publication and after a
-  failed one see what the publisher's would. The publisher's background owner check is not carried: no background
-  owner builds a part.
+  task. A publisher inside `owed` or `shared` has an empty check, and its workers get that empty check by value.
+  The owner flags themselves are not carried to the workers: no `owed` or `shared` scope encloses a blob fan-out in
+  this tree.
 - The scope ends when `precommitAndUpload` returns: the promote needs no stop.
-- `PartWriteTxn::ensureBlobPresent` and `PartWriteTxn::stageManifest` read `UploadStopScope::current()` when they build
-  a body's throttler. Outside a scope it is empty and the body is only throttled.
+- `PartWriteTxn::ensureBlobPresent` reads `UploadStopScope::current()` when it builds a body's throttler. Outside a
+  scope it is empty and the body is only throttled.
 
 What falls where:
 
 | Work | Scope open | Why |
 |---|---|---|
 | The result part of an `INSERT`, a merge, a mutation; a part fetched by bytes; a `FREEZE` shadow; a foreground move; the first publication of a `text_index_tmp` scratch and the part that replaces it: every new build that the transaction promotes | yes | the operation fails with an ordinary error and nothing names the build yet |
-| A write onto a committed part or onto an existing scratch: the scratch build and the manifest that `repointRef` restages | no | transaction commit and rollback rewrite `txn_version.txt` this way and must finish |
-| Manifests staged in `CA/Parts/PartFolderAccess.cpp`: relinks, renames across namespaces | no | not a build of the transaction |
+| A write onto a committed part or onto an existing scratch: the blob bodies of the scratch build | no | transaction commit and rollback rewrite `txn_version.txt` this way and must finish |
 | Anything published inside `OwnerScope::owed` or `shared` | open but empty | `uploadStopCheck` returns nothing there |
 
 The existing check before a blob's publication and the handling of a failed attempt in `ensureBlobPresent` are not
-changed.
+changed. One exception to the table: the S3 staging sink takes its stop when the buffer is opened and is stopped as
+any failed write of its writer, also for a data file written into a committed part (`#s3-staging`).
 
 ### 4. How a body gets its throttler {#carrier}
 
@@ -132,14 +133,11 @@ changed.
 
 - `ensureBlobPresent` opens it around the streaming `publish` of a blob, with
   `makeUploadGuard(source.remote_throttler, UploadStopScope::current())`. A server-side copy opens none.
-- `stageManifest` opens it around `stagingPutIfAbsent`, with
-  `makeUploadGuard(DB::getWriteSettings().remote_throttler, UploadStopScope::current())`.
-- `ObjectStorageBackend` reads `forKey` in exactly two places, where it builds the `WriteSettings` of a body: the
-  conditional create in `write` and the streaming branch of `publish`.
+- `ObjectStorageBackend` reads `forKey` in exactly one place, where it builds the `WriteSettings` of a body: the
+  streaming branch of `publish`.
 
 No signature changes. The binding relies on the engine calling the backend synchronously on the same thread, which
-holds for every verb today. The settling read of a create runs inside the scope but takes the read path, which never
-consults it; a body resent after a credential refresh is the same key and gets the same throttler.
+holds for every verb today.
 
 ### Bandwidth: the throttler travels with the file {#which-throttler}
 
@@ -153,7 +151,19 @@ an explicit move its caller's, an automatic move the server's, a restore the tab
 throttles its incoming copy. Taking the throttler from the publishing thread instead would change these (checked by
 the simplicity review).
 
-The staged manifest has no writer of its own and takes the publishing thread's settings.
+### The staged manifest is left alone {#manifest}
+
+The staged part manifest gets no throttler and no stop. Draft 8 gave it both; the implementation showed two costs.
+
+- A stop thrown inside the manifest create is a failed sent write. The engine settles it by reading the key, and an
+  absent key ends the query with the retry-later `NETWORK_ERROR`, not with `QUERY_WAS_CANCELLED`. The guard's stop
+  runs on the first send of a request, so a query killed shortly before its commit would end that way.
+- `stageManifest` serves relinks, repoints, transaction commit and rollback and attaches from fetched bytes. A
+  binding there paced all of them with the thread's limiter and could stop none.
+
+A manifest is small: data files are never inline and an oversized inline candidate spills to a blob. Pacing it
+changes no bandwidth figure, and cutting it saves nothing. After a `KILL` the manifest create finishes as before and
+the query stops at the first blob.
 
 ### S3 staging {#s3-staging}
 
@@ -190,10 +200,12 @@ A cut body is a failed attempt whose write may have landed. A stop does not prom
   query's error propagates and the build is abandoned. Removing its precommit is best effort, as today: if that
   fails, the mount keeps the cleanup duty. A body that landed is unreferenced debris for GC; nothing adopts it without
   the `HEAD` and the intent check that run today.
-- Staged manifest: the engine settles a failed sent write by reading the exact key. Matching bytes confirm the
-  create, and the build goes on; a part with no blob left to upload may then commit. An absent key ends as
-  retry-later, different bytes as `CORRUPTED_DATA`, both without a resend. An unnamed manifest that landed is removed
-  by the orphan manifest sweep. The fence check after the write stays.
+- Staged manifest: not cut by this design. The manifest of an abandoned build is removed by the orphan manifest
+  sweep, as before.
+- First send on a reused connection: Poco's `HTTPClientSession::write` catches an exception from the first write of a
+  keep-alive request, reconnects and writes again. A stop thrown there surfaces from the second write, after one
+  extra connection. If the reconnect fails, a network error replaces the stop, and the existing check after a failed
+  attempt ends the query.
 - Multipart: parts are invisible until `CompleteMultipartUpload`, which carries no guard; the cancelled buffer aborts
   the upload. If the abort fails, an incomplete multipart upload stays in the bucket, as after any failure today.
 - S3 staging: the transaction deletes a registered staging key, best effort; a write that landed with its reply lost
@@ -256,30 +268,26 @@ query is alive; the stop after it is killed.
 1. `GuardForwardsAndStops`: no stop gives the bandwidth throttler back (null gives null); with a stop the wrapper
    forwards the amount and the allowance unchanged and throws the stop before and after the inner call; a guard with
    a stop and no limiter stops and reports no limit.
-2. `StopCheckIsEmptyWhereWorkMustFinish`: inside `owed`, inside `shared`, on a thread with no group; a thread that
-   adopted the publisher's `owed`.
+2. `StopCheckIsEmptyWhereWorkMustFinish`: inside `owed`, inside `shared`, on a thread with no group.
+   `AMergeThreadGroupGetsAStopThatNeverThrows`: on a thread attached to a merge's thread group the stop does not
+   throw.
 3. `StopCheckCarriesTheQueryVerdictAndKeepsTheGroup`: built on a killable query's thread (`T/cas_killable_query.h`),
    called on another thread after the kill; after the fixture released its own references a `weak_ptr` to the group
    stays alive as long as the check does.
 4. `BodyGuardScopeMatchesTheExactKeyOnly`: `forKey` inside the scope, another key, after the scope, nested scopes.
-5. `EachBodyCarriesItsOwnLimiterAndTheStopOnlyInANewBuild`: two blob files written with distinct limiters and one
-   manifest. Each blob body reaches its own limiter and the manifest the publisher's. In a new build each throws the
-   query's verdict once the query is killed; in a write onto a committed part, inside `owed` and inside `shared`
-   they only forward. Every other `writeObject` of the same commit (ref log, lease, catalog) and the server-side copy
-   of an S3-staged blob have a null `remote_throttler`.
+5. `EachBodyCarriesItsOwnLimiterAndTheStopOnlyInANewBuild`: two blob files written with distinct limiters. Each
+   blob body reaches its own limiter. In a new build each throws the query's verdict once the query is killed; in a
+   write onto a committed part, inside `owed` and inside `shared` they only forward. Every other `writeObject` of
+   the same commit (the part manifest, ref log, lease, catalog) and the server-side copy of an S3-staged blob have a
+   null `remote_throttler`.
 6. `TheFanOutCarriesTheStopToItsWorkers`: several blobs through the real fan-out; the query is killed after a worker
    entered its publication, and the fake then calls that body's throttler: that call throws the query's verdict and
-   no second publication of the blob starts. The test fails if the fan-out stops carrying the scope. A second arm
-   with the publisher inside `owed`: the worker's body throttler does not throw and every blob is published.
+   no second publication of the blob starts. The test fails if the fan-out stops carrying the scope.
 7. `TheLimiterFollowsTheFile`, each arm on a fresh payload: a file hardlinked or moved into another part, published
    from the destination alone, reaches the source file's limiter; equal bytes written twice into one local-staged
-   part with different limiters give one body in that publication, charged to the first.
-8. `AManifestCutByAStopIsSettledByItsKeyAndNotResent`: an all-inline part; the stop arrives at the finalization of
-   the first manifest write, after the store took the bytes or before, by arm. Matching bytes at the key: the commit
-   completes. Absent: retry-later. Different bytes: `CORRUPTED_DATA`. In every arm one read of the exact key and one
-   write of it. Separately, with a live query: a manifest resent after a successful credential refresh carries the
-   throttler on both writes.
-9. `TheStagingSinkCarriesTheGuardAndKeepsItsDefaults`: the caller's settings carry a limiter and one other
+   part with different limiters give one body in that publication, charged to the first; an inline candidate larger
+   than the inline cap becomes a blob that reaches its writer's limiter.
+8. `TheStagingSinkCarriesTheGuardAndKeepsItsDefaults`: the caller's settings carry a limiter and one other
    non-default field; the sink's settings differ from default `WriteSettings` only in `remote_throttler`; it reaches
    the writer's limiter and throws the verdict of a killed query, also for a data file written into a committed
    part; writing `txn_version.txt` under S3 staging opens no sink.
@@ -341,5 +349,6 @@ Spikes of 2026-11-27 with a guard on blob bodies only, a 200 ms wait cap and a s
   the rule above.
 - With AWS client-side monitoring enabled, an exception through the SDK may skip a per-request cleanup hook: read
   from the code, not reproduced. Whether any deployment enables that monitoring was not checked.
-- Whether a blob fan-out ever runs with its publisher inside `owed` or `shared`. The design is correct either way:
-  the scope is then open with an empty check.
+- A stop with no bandwidth limit on a real socket has no integration test: the module's proxy reads a whole request
+  before it holds it and cannot slow a body. The stand measurement on a rate-shaped proxy covers it.
+- A limit low enough for the store's idle timeout to close a connection mid-body (below about 1.6 KB/s): not run.
