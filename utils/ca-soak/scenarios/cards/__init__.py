@@ -22,3 +22,11 @@ from . import s45_decommission_hidden_removing  # noqa: F401
 from . import s46_restart_under_gc  # noqa: F401
 from . import s47_decommission_under_load  # noqa: F401
 from . import s48_copies_under_gc  # noqa: F401
+from . import s53_ddl_storm_shared_catalog  # noqa: F401
+from . import s49_kill_insert_mid_upload  # noqa: F401
+from . import s50_timeout_insert_mid_upload  # noqa: F401
+from . import s51_restart_mid_upload  # noqa: F401
+from . import s52_server_write_limit  # noqa: F401
+from . import s54_stop_merges_mid_upload  # noqa: F401
+from . import s55_kill_mutation_mid_upload  # noqa: F401
+from . import s56_restart_mid_merge_upload  # noqa: F401
