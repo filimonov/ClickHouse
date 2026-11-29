@@ -9,7 +9,7 @@ doc_type: 'guide'
 
 # Stopping the upload of a merge, a mutation, a fetch or a move on a CAS disk {#cas-merge-upload-stop}
 
-Draft 8, 2026-11-29 (reviews five to eight folded: `MERGE-STOP-REVIEW-r5-sol.md` to `-r8-sol.md`; review closed). Adds fetches and moves (`#fetch-move`, from the consults `FETCH-MOVE-STOP-CONSULT-astra.md` and `FETCH-MOVE-STOP-CONSULT-2-astra.md`; decided by the owner on 2026-11-29). After four reviews under `tmp/intents/gaps/`: `MERGE-STOP-REVIEW-r1-astra.md` (three
+Implemented 2026-11-29 on branch `work/antalya-26.8/cas-upload-guard` (pull request 2974); the section `#as-built` at the end lists where the code departed from this text. Draft 9, 2026-11-29 (reviews five to eight folded: `MERGE-STOP-REVIEW-r5-sol.md` to `-r8-sol.md`; review closed). Adds fetches and moves (`#fetch-move`, from the consults `FETCH-MOVE-STOP-CONSULT-astra.md` and `FETCH-MOVE-STOP-CONSULT-2-astra.md`; decided by the owner on 2026-11-29). After four reviews under `tmp/intents/gaps/`: `MERGE-STOP-REVIEW-r1-astra.md` (three
 blockers in the port set of draft 1), `MERGE-STOP-REVIEW-r2-astra.md` (port set and order confirmed, seven
 corrections) and `MERGE-STOP-REVIEW-r3-sol.md` (one blocker: port 1 exposes a CAS cleanup defect; a semantic
 conflict in port 8; the blocker must follow work into pool threads) and `MERGE-STOP-REVIEW-r4-sol.md` (no
@@ -543,3 +543,19 @@ failure attributable to the ports and no comparison run on the base.
 - The conflict of port 1 with the CAS relink path was read, not resolved.
 - Sanitizer builds and the full stateless lanes with the set.
 - The behaviors listed under "Not covered" in `#tests`.
+
+## As built {#as-built}
+
+The implementation followed this design. Differences and facts learned on the way:
+
+- **Relink veto** (`#cas-changes` item 4). After `SYSTEM STOP FETCHES`, and after a shutdown's lasting cancellation, the recursive byte fetch already throws before it sends a request. The veto matters for a stop the recursion would not see at once: one inherited from a parent group (a killed `FETCH PARTITION`, a fetch inside a merge task) or latched for the attempt.
+- **Fetch cleanup.** The handler also runs for `QUERY_WAS_CANCELLED` (a fetch run by a killed query), under a `QueryCancellationBlocker`; a failure of the cleanup is logged and the cancellation propagates.
+- **Port 10.** Upstream's `memory_tracker` initializer of the contextless root constructor (no peak-memory log line when the group dies) came from a later upstream change; it is included with port 11.
+- **Exports.** A running export step is not cancelled at shutdown: a direct `EXPORT PART` keeps its manifest in memory and would not be resumed.
+- **`thread_group` fields** in the fetch and move list entries were dropped: nothing read them; the call sites hold the group.
+- **`getThrowingCancellationPredicate`** throws `LOGICAL_ERROR` for a group with no installed predicate.
+- **Tests** (`#tests`, `#fetch-move-cas-tests`). The oracle is not "the body outlasts two deadlines": after the signal the test lifts the proxy's pace, and a cut sender shows fewer bytes than `Content-Length` while an uncut one completes (a correct cut was otherwise seen up to 60 s late, behind bytes queued in the kernel). Bodies are 8 MiB. Measured: the body is cut about 0.1 s after `STOP` or `KILL MUTATION`, 0.3 to 0.6 s after `DROP` or `DETACH`; SIGTERM exits in 1.4 to 2.6 s. The fetch and move body-cut cases live in `test_cas_request_window` (it has the proxy), with a local-disk source; only the relink test is in `test_cas_replicated_relink`. The default set that CI runs has one or two variants per signal; `CAS_CUT_FULL_MATRIX=1` runs all of them. The integration case for a failed attach was removed (a once-per-process failpoint cannot be reserved for the fetch); the unit test stays.
+- **Listings.** On a CAS disk a temporary fetch or move entry is not listed before its commit, so the "nothing left" assertions show that no temporary part was published.
+- **Left as upstream has it:** `MergeTreeBackgroundExecutor::drainPendingTasks` allocates inside a scope guard; the final `assertEOF` of a byte fetch sits outside the cleanup handler.
+- **Size.** Ports: +508/-69 lines of product code. The fetch-and-move commit: +291/-47 (the estimate above was 65 to 115).
+
