@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-22 12:40'
 labels:
+  - 'user-impact:low'
   - 'area:fsck'
   - 'confidence:solid'
   - 'origin:review'

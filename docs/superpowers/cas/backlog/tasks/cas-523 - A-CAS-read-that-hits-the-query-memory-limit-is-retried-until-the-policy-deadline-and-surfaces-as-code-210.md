@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-23 00:30'
 updated_date: '2026-11-27 00:29'
 labels:
+  - 'user-impact:medium'
   - bug
   - cas
   - ga-blocker-candidate

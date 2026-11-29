@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-18 21:27'
 updated_date: '2026-11-22 10:07'
 labels:
+  - 'user-impact:medium'
   - cas
   - gc
   - backport-26.6

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-10-12 11:51'
 updated_date: '2026-11-22 10:34'
 labels:
+  - 'user-impact:low'
   - 'area:mounts'
   - 'confidence:plausible'
   - 'origin:noclock-audit'

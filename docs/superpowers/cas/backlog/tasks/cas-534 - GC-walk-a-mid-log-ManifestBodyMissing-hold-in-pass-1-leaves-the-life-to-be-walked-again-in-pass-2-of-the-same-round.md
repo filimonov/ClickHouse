@@ -4,7 +4,8 @@ title: Avoid walking a held namespace twice in one GC round
 status: To Do
 assignee: []
 created_date: '2026-11-24 09:29'
-labels: []
+labels:
+  - 'user-impact:low'
 dependencies: []
 ordinal: 639000
 ---

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-11 17:47'
 updated_date: '2026-11-27 00:29'
 labels:
+  - 'user-impact:medium'
   - 'area:ref-ledger'
   - 'origin:review'
   - groomed-20261121

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-19 10:38'
 updated_date: '2026-11-24 20:18'
 labels:
+  - 'user-impact:medium'
   - cas
   - gc
   - performance

@@ -4,7 +4,8 @@ title: "Investigate janitor test failures on a slow ASan shard"
 status: To Do
 assignee: []
 created_date: '2026-11-24 15:39'
-labels: []
+labels:
+  - 'user-impact:none'
 dependencies: []
 ordinal: 643000
 ---

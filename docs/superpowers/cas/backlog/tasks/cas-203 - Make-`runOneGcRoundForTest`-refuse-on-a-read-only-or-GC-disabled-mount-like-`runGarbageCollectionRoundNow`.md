@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-08-21'
 updated_date: '2026-11-22 01:00'
 labels:
+  - 'user-impact:none'
   - 'area:gc'
   - 'area:testing'
   - 'risk:low'

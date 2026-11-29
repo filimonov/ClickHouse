@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-27 05:21'
 updated_date: '2026-11-27 05:21'
 labels:
+  - 'user-impact:none'
   - 'area:soak'
   - 'area:gc'
   - 'origin:soak'

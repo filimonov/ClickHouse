@@ -4,7 +4,8 @@ title: Capture evidence that GC keeps up in soak runs
 status: To Do
 assignee: []
 created_date: '2026-11-24 15:39'
-labels: []
+labels:
+  - 'user-impact:none'
 dependencies: []
 ordinal: 642000
 ---

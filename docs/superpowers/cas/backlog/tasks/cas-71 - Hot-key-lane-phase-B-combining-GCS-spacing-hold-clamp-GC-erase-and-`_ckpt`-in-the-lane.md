@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-09-04'
 updated_date: '2026-11-22 10:08'
 labels:
+  - 'user-impact:medium'
   - 'area:ref-ledger'
   - 'complexity:epic'
   - 'risk:high'

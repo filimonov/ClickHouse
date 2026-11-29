@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-22 10:33'
 labels:
+  - 'user-impact:high'
   - 'area:upstream'
   - 'risk:medium'
   - 'touches:upstream-code'

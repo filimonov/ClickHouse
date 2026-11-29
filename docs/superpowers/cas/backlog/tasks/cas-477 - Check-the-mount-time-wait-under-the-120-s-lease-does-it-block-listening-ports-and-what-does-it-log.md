@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-13 03:02'
 updated_date: '2026-11-22 00:58'
 labels:
+  - 'user-impact:medium'
   - 'area:lease'
   - 'origin:review'
   - groomed-20261121

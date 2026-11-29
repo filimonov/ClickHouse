@@ -4,7 +4,8 @@ title: "Export CAS diagnostics from CI jobs"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
-labels: []
+labels:
+  - 'user-impact:none'
 dependencies: []
 priority: medium
 ordinal: 693000

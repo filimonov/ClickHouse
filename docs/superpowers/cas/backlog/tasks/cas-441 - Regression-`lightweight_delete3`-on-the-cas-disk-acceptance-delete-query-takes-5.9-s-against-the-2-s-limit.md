@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-06 22:01'
 updated_date: '2026-11-22 01:01'
 labels:
+  - 'user-impact:none'
   - cas
   - ci
   - regression

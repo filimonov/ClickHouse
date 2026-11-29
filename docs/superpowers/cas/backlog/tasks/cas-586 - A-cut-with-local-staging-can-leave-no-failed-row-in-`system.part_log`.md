@@ -4,7 +4,8 @@ title: "Record a failed part log row when a staged upload stops"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
-labels: []
+labels:
+  - 'user-impact:medium'
 dependencies: []
 priority: low
 ordinal: 691000

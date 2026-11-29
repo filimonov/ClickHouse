@@ -5,6 +5,7 @@ status: To Do
 assignee: []
 created_date: '2026-11-27 00:32'
 labels:
+  - 'user-impact:medium'
   - 'area:gc'
   - 'area:ref-ledger'
   - 'origin:review'

@@ -4,7 +4,8 @@ title: "Prevent a failed finalize from leaving a deleted upload source"
 status: To Do
 assignee: []
 created_date: '2026-11-25 03:42'
-labels: []
+labels:
+  - 'user-impact:medium'
 dependencies: []
 ordinal: 644000
 ---

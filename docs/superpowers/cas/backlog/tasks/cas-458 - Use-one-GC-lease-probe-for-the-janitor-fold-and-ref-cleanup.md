@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-11 17:18'
 updated_date: '2026-11-22 01:01'
 labels:
+  - 'user-impact:none'
   - 'area:gc'
   - 'origin:review'
   - 'complexity:small'

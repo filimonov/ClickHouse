@@ -7,6 +7,7 @@ assignee:
 created_date: '2026-07-13'
 updated_date: '2026-11-22 01:00'
 labels:
+  - 'user-impact:none'
   - 'area:gc'
   - 'complexity:large'
   - 'confidence:solid'

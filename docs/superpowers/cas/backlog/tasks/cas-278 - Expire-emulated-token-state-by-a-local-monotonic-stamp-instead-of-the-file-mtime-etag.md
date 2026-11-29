@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-08-21'
 updated_date: '2026-11-22 01:01'
 labels:
+  - 'user-impact:medium'
   - 'area:backend'
   - 'confidence:solid'
   - 'origin:2031-triage'

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-20 02:53'
 updated_date: '2026-11-27 00:30'
 labels:
+  - 'user-impact:medium'
   - cas
   - writer
   - design

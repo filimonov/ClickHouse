@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-08-21'
 updated_date: '2026-11-22 10:07'
 labels:
+  - 'user-impact:medium'
   - 'area:write-path'
   - 'complexity:medium'
   - 'touches:protocol'

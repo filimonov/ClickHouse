@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-23 22:36'
 updated_date: '2026-11-23 23:23'
 labels:
+  - 'user-impact:medium'
   - cas
   - gc
   - followup

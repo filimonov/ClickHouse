@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-19 16:24'
 updated_date: '2026-11-27 00:30'
 labels:
+  - 'user-impact:medium'
   - cas
   - gc
   - rebuild

@@ -4,7 +4,8 @@ title: Share ref-log reads between GC and the orphan sweep
 status: To Do
 assignee: []
 created_date: '2026-11-24 08:43'
-labels: []
+labels:
+  - 'user-impact:high'
 dependencies: []
 ordinal: 638000
 ---

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-07-15'
 updated_date: '2026-11-27 00:36'
 labels:
+  - 'user-impact:low'
   - 'area:backend'
   - 'area:upstream'
   - 'touches:upstream-code'

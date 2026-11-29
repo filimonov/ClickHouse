@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-14 10:18'
 updated_date: '2026-11-22 00:57'
 labels:
+  - 'user-impact:none'
   - cas
   - performance
   - ref-ledger

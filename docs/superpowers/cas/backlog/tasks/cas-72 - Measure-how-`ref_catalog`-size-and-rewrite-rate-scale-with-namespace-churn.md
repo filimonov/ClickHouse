@@ -7,6 +7,7 @@ assignee:
 created_date: '2026-07-31'
 updated_date: '2026-11-29 21:58'
 labels:
+  - 'user-impact:none'
   - 'area:ref-ledger'
   - 'risk:low'
   - 'confidence:plausible'

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-10-01 02:34'
 updated_date: '2026-11-22 01:01'
 labels:
+  - 'user-impact:none'
   - ci
   - tests
   - 'theme:ci-stabilization'

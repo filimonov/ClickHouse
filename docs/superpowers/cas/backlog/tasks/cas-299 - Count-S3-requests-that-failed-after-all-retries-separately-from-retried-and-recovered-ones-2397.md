@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-09-26 12:37'
 updated_date: '2026-11-22 00:57'
 labels:
+  - 'user-impact:medium'
   - 'area:observability'
   - 'area:upstream'
   - 'complexity:medium'

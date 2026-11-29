@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-10-01 12:20'
 updated_date: '2026-11-22 00:57'
 labels:
+  - 'user-impact:medium'
   - gc
   - performance
   - 'area:gc'

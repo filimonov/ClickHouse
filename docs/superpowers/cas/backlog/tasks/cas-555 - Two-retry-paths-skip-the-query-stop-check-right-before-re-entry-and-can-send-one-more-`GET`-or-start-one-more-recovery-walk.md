@@ -5,6 +5,7 @@ status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
 labels:
+  - 'user-impact:low'
   - 'area:backend'
   - 'area:ref-ledger'
   - 'origin:review'

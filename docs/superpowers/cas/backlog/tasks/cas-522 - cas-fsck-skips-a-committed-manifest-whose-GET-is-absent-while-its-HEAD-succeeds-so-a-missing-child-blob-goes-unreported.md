@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-22 11:47'
 updated_date: '2026-11-22 12:23'
 labels:
+  - 'user-impact:low'
   - bug
   - fsck
   - 'impact:data-safety'

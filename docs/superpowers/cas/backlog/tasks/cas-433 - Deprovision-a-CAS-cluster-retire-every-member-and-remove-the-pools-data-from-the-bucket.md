@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-05 09:45'
 updated_date: '2026-11-22 00:59'
 labels:
+  - 'user-impact:low'
   - 'area:mounts'
   - 'area:gc'
   - 'area:docs'

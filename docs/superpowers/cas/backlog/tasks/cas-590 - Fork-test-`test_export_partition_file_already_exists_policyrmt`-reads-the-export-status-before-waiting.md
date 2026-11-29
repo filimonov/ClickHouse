@@ -4,7 +4,8 @@ title: Wait for export status in `test_export_partition_file_already_exists_poli
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
-labels: []
+labels:
+  - 'user-impact:none'
 dependencies: []
 priority: low
 ordinal: 695000

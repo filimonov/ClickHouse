@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-23 01:06'
 updated_date: '2026-11-29 21:58'
 labels:
+  - 'user-impact:medium'
   - cas
   - needs-repro
 dependencies: []

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-20 22:22'
 updated_date: '2026-11-23 17:11'
 labels:
+  - 'user-impact:none'
   - ci
   - tests
   - 'area:ci'

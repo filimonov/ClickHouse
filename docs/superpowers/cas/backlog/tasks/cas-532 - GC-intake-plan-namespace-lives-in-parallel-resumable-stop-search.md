@@ -5,7 +5,8 @@ status: To Do
 assignee: []
 created_date: '2026-11-24 08:13'
 updated_date: '2026-11-24 15:38'
-labels: []
+labels:
+  - 'user-impact:medium'
 dependencies: []
 ordinal: 637000
 ---

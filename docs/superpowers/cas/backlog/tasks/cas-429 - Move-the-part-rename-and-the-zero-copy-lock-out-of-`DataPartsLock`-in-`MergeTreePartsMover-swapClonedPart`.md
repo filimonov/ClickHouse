@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-04 11:34'
 updated_date: '2026-11-22 10:33'
 labels:
+  - 'user-impact:medium'
   - 'area:moves'
   - 'area:upstream'
   - perf

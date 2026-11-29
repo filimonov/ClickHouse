@@ -4,7 +4,8 @@ title: "Stop a foreground OPTIMIZE upload when its query is killed"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
-labels: []
+labels:
+  - 'user-impact:medium'
 dependencies: []
 priority: high
 ordinal: 689000

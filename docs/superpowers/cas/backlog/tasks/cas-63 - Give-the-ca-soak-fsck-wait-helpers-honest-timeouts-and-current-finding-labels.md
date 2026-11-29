@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-07-26'
 updated_date: '2026-11-22 01:00'
 labels:
+  - 'user-impact:none'
   - 'area:soak'
   - 'confidence:solid'
   - 'origin:2031-triage'

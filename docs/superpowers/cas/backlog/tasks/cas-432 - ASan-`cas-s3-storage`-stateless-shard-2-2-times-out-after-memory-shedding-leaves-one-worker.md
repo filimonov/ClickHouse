@@ -7,6 +7,7 @@ assignee: []
 created_date: '2026-11-04 23:11'
 updated_date: '2026-11-22 00:57'
 labels:
+  - 'user-impact:none'
   - 'area:ci'
   - 'origin:ci'
   - 'theme:ci-stabilization'

@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-11-18 17:13'
 updated_date: '2026-11-22 10:34'
 labels:
+  - 'user-impact:medium'
   - cas
   - local-backend
   - 'area:backend'

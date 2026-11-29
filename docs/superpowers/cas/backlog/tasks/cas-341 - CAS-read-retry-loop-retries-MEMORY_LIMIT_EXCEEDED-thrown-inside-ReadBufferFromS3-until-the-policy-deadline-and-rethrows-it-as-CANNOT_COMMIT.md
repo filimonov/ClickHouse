@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-10-01 17:57'
 updated_date: '2026-11-27 00:29'
 labels:
+  - 'user-impact:medium'
   - gc
   - bug
   - ci

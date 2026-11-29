@@ -4,7 +4,8 @@ title: "Check cancellation of uploads on other replicas"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
-labels: []
+labels:
+  - 'user-impact:medium'
 dependencies: []
 priority: medium
 ordinal: 690000

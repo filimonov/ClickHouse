@@ -6,6 +6,7 @@ assignee: []
 created_date: '2026-10-14 17:03'
 updated_date: '2026-11-22 10:34'
 labels:
+  - 'user-impact:low'
   - 'area:mounts'
   - groomed-20261121
   - 'groom-20261121:valid'

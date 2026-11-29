@@ -4,7 +4,8 @@ title: "Prevent time-zone lookups from blocking S3 writes"
 status: To Do
 assignee: []
 created_date: '2026-11-28 23:58'
-labels: []
+labels:
+  - 'user-impact:medium'
 dependencies: []
 priority: high
 ordinal: 688000

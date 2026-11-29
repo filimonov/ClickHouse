@@ -4,7 +4,8 @@ title: "Fix MSan CI timeouts on static builder runners"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
-labels: []
+labels:
+  - 'user-impact:none'
 dependencies: []
 priority: medium
 ordinal: 692000
