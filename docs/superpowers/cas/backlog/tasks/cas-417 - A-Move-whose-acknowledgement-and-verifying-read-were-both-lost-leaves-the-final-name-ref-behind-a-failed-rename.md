@@ -1,8 +1,6 @@
 ---
 id: CAS-417
-title: >-
-  A Move whose acknowledgement and verifying read were both lost leaves the
-  final-name ref behind a failed rename
+title: "Resolve an ambiguous part rename before rollback"
 status: To Do
 assignee: []
 created_date: '2026-10-22 23:27'
@@ -38,9 +36,20 @@ ordinal: 520000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`moveRefExact` appends the Move through `appendRefOps`. The ledger already does a resolve-before-reissue read inside the attempt, so a landed write that is readable is reported as success; only when the PUT acknowledgement AND that read are lost does the lane wedge and the call throw write-retry-later (`NETWORK_ERROR`) although the record is durable. `MergeTree` then treats the rename as failed: the in-memory part keeps `tmp_*`, rollback renames `tmp_*` to `delete_tmp_*` (the source is gone, `moveDirectory` returns silently), and after a restart the final-name ref loads as a real part (replicated: detached as unexpected) — rows of an INSERT that reported an error appear.
+**Problem.** A failed part rename may have succeeded in the ref ledger. After restart, its rows may appear despite an insert error.
 
-A completion check inside `moveRefExact` (mirroring `republishRef`'s NETWORK_ERROR branch) does not help: `resolveRef` is an in-memory read of a lane that is still wedged, so it sees the pre-Move state; the wedge is settled only by the next append (`resolveWedgeOnce`). Candidate designs: (a) the one-shot disk transaction that performed the rename records `{dst, expected}` and its destructor runs `dropRefIfMatches(dst, expected)` best-effort once the lane recovers; (b) a ledger-level settlement call a caller may invoke after an ambiguous append; (c) MergeTree-side reconciliation of an unexpected final-name ref against the part log. Needs a fault test with `LatchedChunkFaultBackend` (`Mode::LandedThenLost`) at the transaction level — today only `CASPartFolderAccess.MoveRetryAfterAmbiguousAppendIsIdempotent` covers the facade. Source: third umbrella review of `feature/cas-disk-transactions` (2026-10-23, major 2).
+**Example.** The store loses both the `Move` reply and the verifying read.
+
+**Goal.** Test the rollback and settle the exact outcome without leaving an unintended final reference.
+
+**Details.**
+- `moveRefExact` appends a Move through `appendRefOps`. The ledger reads before reissuing. If it can read a landed write, it reports success.
+- If both the PUT acknowledgement and the verifying read are lost, the lane wedges. The call throws write-retry-later (`NETWORK_ERROR`) even if the record is durable.
+- `MergeTree` treats the rename as failed. The in-memory part retains `tmp_*`; rollback tries to rename it to `delete_tmp_*`. The source is gone, so `moveDirectory` returns silently. After restart, the final-name ref can load as a real part; a replicated table detaches it as unexpected. Thus rows of an INSERT that reported an error may appear.
+- A completion check in `moveRefExact`, like the `republishRef` `NETWORK_ERROR` branch, cannot settle this. `resolveRef` reads the wedged lane in memory and sees the pre-Move state. The next append settles the wedge through `resolveWedgeOnce`.
+- Options: (a) the one-shot disk transaction records `{dst, expected}` and its destructor calls `dropRefIfMatches(dst, expected)` best-effort once the lane recovers; (b) expose a ledger settlement call after an ambiguous append; (c) reconcile an unexpected final-name ref against the part log in `MergeTree`.
+- Add a transaction-level fault test with `LatchedChunkFaultBackend` and `Mode::LandedThenLost`. `CASPartFolderAccess.MoveRetryAfterAmbiguousAppendIsIdempotent` currently covers the facade.
+- Source: third umbrella review of `feature/cas-disk-transactions` (2026-10-23, major 2). The user-visible outcome remains unproven.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

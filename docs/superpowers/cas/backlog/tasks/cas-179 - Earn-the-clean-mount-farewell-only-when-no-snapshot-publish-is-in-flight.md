@@ -1,6 +1,6 @@
 ---
 id: CAS-179
-title: Earn the clean mount farewell only when no snapshot publish is in flight
+title: "Withhold a clean farewell while snapshot writes are unsettled"
 status: To Do
 assignee: []
 created_date: '2026-08-24'
@@ -41,14 +41,19 @@ ordinal: 236000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The clean farewell certifies that no in-flight conditional write of this incarnation can land after it (comment at `R/Pool/CasPool.cpp:1011-1017`).
-`drainRefLanesForShutdown` (`R/Pool/CasRefLedger.cpp:1979-2037`) waits only on `pending` and `leader_active`, never on `pending_snapshot_publishes`, and a publisher writes a snapshot and `_ckpt`.
-`~Pool` (`CasPool.cpp:1026`) and the FORGET path (`:1181-1190`) earn the farewell from that drain alone.
-The storage teardown drains detached work first, but proceeds on timeout (`R/ContentAddressedMetadataStorage.cpp:1018-1026`), and FORGET does not drain it at all.
-The old lifetime hazard (a detached publisher as the last `Pool` owner) is fixed by `e69b4d3c26f`; this is what remains.
-The wait to transplant exists twice in the same file (`:1838`, `:4319`); bound it by the same `wait_budget_ms`.
+**Problem.** A server can mark its mount clean while a snapshot write is still in flight.
 
-Provenance: BACKLOG/ref-protocol.md#shutdown-drain-misses-snapshot-publishes (opus review NV-9), rewritten after e69b4d3c26f. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+**Example.** During `FORGET`, a parked publisher can outlive the clean farewell.
+
+**Goal.** Drain snapshot publishers within the shutdown budget and withhold the farewell if a write may still land.
+
+**Details.**
+- The clean farewell certifies that no in-flight conditional write of this incarnation can land after it (comment at `R/Pool/CasPool.cpp:1011-1017`). `drainRefLanesForShutdown` (`R/Pool/CasRefLedger.cpp:1979-2037`) waits only on `pending` and `leader_active`, never on `pending_snapshot_publishes`, and a publisher writes a snapshot and `_ckpt`. `~Pool` (`CasPool.cpp:1026`) and the FORGET path (`:1181-1190`) earn the farewell from that drain alone.
+- The storage teardown drains detached work first, but proceeds on timeout (`R/ContentAddressedMetadataStorage.cpp:1018-1026`), and FORGET does not drain it at all.
+- The old lifetime hazard (a detached publisher as the last `Pool` owner) is fixed by `e69b4d3c26f`; this is what remains.
+- The wait to transplant exists twice in the same file (`:1838`, `:4319`); bound it by the same `wait_budget_ms`.
+- Provenance: BACKLOG/ref-protocol.md#shutdown-drain-misses-snapshot-publishes (opus review NV-9), rewritten after e69b4d3c26f.
+- Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,9 +1,7 @@
 ---
 id: CAS-230
-title: >-
-  Unwrap the lazy table proxy before `SYSTEM SYNC REPLICA` checks for a
-  materialized view
-status: To Do
+title: "Correct the lazy materialized-view sync report"
+status: Done
 assignee: []
 created_date: '2026-08-22'
 updated_date: '2026-11-22 00:59'
@@ -38,17 +36,28 @@ ordinal: 288000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`trySyncReplica` casts to `StorageMaterializedView` without `unwrapTableProxy` (`src/Interpreters/InterpreterSystemQuery.cpp:2160`) and unwraps
-only for the replicated cast (`:2166`), on both branches. With `lazy_load_tables` an unmaterialized MV stays a `StorageTableProxy`, so the MV branch
-is skipped and the verb misreports the MV as not replicated instead of syncing its target. Not CAS code; the `lazy_load_tables` class.
+**Problem.** This report claimed a lazy materialized view could be mistaken for a non-replicated table.
 
-Provenance: BACKLOG/testing-and-ci.md#sync-replica-lazy-mv-proxy (opus-review triage T11); verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1. Siblings: u09-oper-c lazy-proxy-* tasks.
+**Example.** It predicted `SYSTEM SYNC REPLICA` would skip a view and fail to sync its target.
+
+**Goal.** Document why this reported path cannot occur.
+
+**Details.**
+- The original premise is false in the current fork: `DatabaseOrdinary::shouldLazyLoad` excludes materialized views at `src/Databases/DatabaseOrdinary.cpp:457`.
+  The target is loaded by `castStorage` at `src/Interpreters/InterpreterSystemQuery.cpp:2325`.
+  The earlier proposed fix is unnecessary.
+
+- Historical report: `trySyncReplica` casts to `StorageMaterializedView` without `unwrapTableProxy` (`src/Interpreters/InterpreterSystemQuery.cpp:2160`) and unwraps only for the replicated cast (`:2166`), on both branches.
+  With `lazy_load_tables` an unmaterialized MV stays a `StorageTableProxy`, so the MV branch is skipped and the verb misreports the MV as not replicated instead of syncing its target.
+  Not CAS code; the `lazy_load_tables` class.
+
+- Historical report: Provenance: BACKLOG/testing-and-ci.md#sync-replica-lazy-mv-proxy (opus-review triage T11); verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1. Siblings: u09-oper-c lazy-proxy-* tasks.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `SYSTEM SYNC REPLICA` on an unmaterialized lazy MV syncs its replicated target table
-- [ ] #2 A stateless test covers a lazy database with an MV over a replicated table
+- [ ] #1 Verify `SYSTEM SYNC REPLICA` loads a lazy replicated target of an eagerly loaded materialized view
+- [ ] #2 If coverage is desired, test a lazy database with a materialized view over a replicated table
 <!-- AC:END -->
 
 ## Definition of Done
@@ -62,6 +71,8 @@ Provenance: BACKLOG/testing-and-ci.md#sync-replica-lazy-mv-proxy (opus-review tr
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, `DatabaseOrdinary::shouldLazyLoad` excludes materialized views (`src/Databases/DatabaseOrdinary.cpp:457-459`); `trySyncReplica` loads the target (`src/Interpreters/InterpreterSystemQuery.cpp:2325`).
+
 First recorded: 2026-08-22 (512e55b5bc7, by 'sync-replica-lazy-mv-proxy')
 
 2026-10-22, on `feature/cas-disk-transactions` @ 7a16106160c (19 commits on PR Altinity/ClickHouse#2579 head e612f2f6c94, antalya-26.8): 26.8 replaced `unwrapTableProxy` by `castStorage<T>(table, DeferredTable::Load)` (the fork's SYSTEM-command uses were reverted to it). `trySyncReplica` (`InterpreterSystemQuery.cpp:2317`) still does a raw `dynamic_cast<StorageMaterializedView *>` before the `castStorage<StorageReplicatedMergeTree>` call, so the defect stands; the fix is `castStorage<StorageMaterializedView>(table, DeferredTable::Load)`.

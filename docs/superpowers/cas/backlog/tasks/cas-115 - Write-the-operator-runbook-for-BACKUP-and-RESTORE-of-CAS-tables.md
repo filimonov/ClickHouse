@@ -1,6 +1,6 @@
 ---
 id: CAS-115
-title: Write the operator runbook for BACKUP and RESTORE of CAS tables
+title: Complete and verify the CAS backup and restore runbook
 status: In Progress
 assignee:
   - '@k-morozov'
@@ -38,14 +38,21 @@ ordinal: 153000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Basic `BACKUP`/`RESTORE` works on CAS (server-side copy fix PR #2415, tests PR #2437) and `clickhouse-backup` embedded mode
-is verified (roadmap §1), but `docs/en/antalya/cas/` has no backup page: operations holds only debugging, migration,
-monitoring and troubleshooting, and `roadmap.md:94` describes the unimplemented snapshot/mirror design. The feature cannot be
+**Problem.** The backup page lacks a complete verified procedure for every supported restore path.
+
+**Example.** An operator cannot find a `clickhouse-backup` embedded-mode recipe on the page.
+
+**Goal.** Provide executable backup and restore procedures tested on a current build.
+
+**Details.**
+
+- Basic `BACKUP`/`RESTORE` works on CAS (server-side copy fix PR #2415, tests PR #2437) and `clickhouse-backup` embedded mode
+is verified (roadmap §1), but the former claim that `docs/en/antalya/cas/` had no backup page is stale: `operations/backup.md` now exists. Earlier, operations held only debugging, migration, monitoring and troubleshooting, and `roadmap.md:94` describes the unimplemented snapshot/mirror design. The feature cannot be
 called operationally supported without it.
 
-Provenance: BACKLOG/operability-and-introspection.md#b198-backup-restore-runbook ([B198]); verified 2026-09-26 against dd0ed2f263a.
+- Provenance: BACKLOG/operability-and-introspection.md#b198-backup-restore-runbook ([B198]); verified 2026-09-26 against dd0ed2f263a.
 
-Update 2026-11-21: The page now exists as operations/backup.md. Remaining: clickhouse-backup embedded mode is not covered there, and AC #2 (commands copied from a run on a current build) is unproven.
+- Update 2026-11-21: The page now exists as operations/backup.md. Remaining: clickhouse-backup embedded mode is not covered there, and AC #2 (commands copied from a run on a current build) is unproven.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

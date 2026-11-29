@@ -1,6 +1,6 @@
 ---
 id: CAS-6
-title: 'Wire an emitter for `CasEventType::GcAnomaly` or remove it'
+title: Resolve the unused GC anomaly event name
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -39,12 +39,19 @@ ordinal: 12000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`GcAnomaly` exists only in `CA/Primitives/CasEvent.h:29` and its string mapping `CasEvent.cpp:46` on both branches; no call
+**Problem.** The GC anomaly event name has no producer. An operator looking for those events could find none even when anomalies occur.
+
+**Example.** `system.cas_log` never receives a `gc_anomaly` row from the current implementation.
+
+**Goal.** Either emit and test the event or remove its unused name. Keep the existing anomaly counts available.
+
+**Details.**
+- Current `cas-pr1` references are `CA/Primitives/CasEvent.h:30` and `CA/Primitives/CasEvent.cpp:49`; no emitter was found under `src/`.
+- `GcAnomaly` exists only in `CA/Primitives/CasEvent.h:29` and its string mapping `CasEvent.cpp:46` on both branches; no call
 site constructs one. A reader of `system.cas_log` looking for anomaly rows will never find any, which is the trap S16 fell
 into with `BlobReuseResurrect`. GC anomalies (fold clamps) are already counted in `cas_gc_log.anomalies`, so emitting one row
 per anomaly is optional. Decide which, then make the vocabulary honest.
-
-Provenance: BACKLOG/operability-and-introspection.md#gc-anomaly-never-emitted (deep-verification batch-006); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#gc-anomaly-never-emitted (deep-verification batch-006); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

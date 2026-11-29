@@ -1,8 +1,6 @@
 ---
 id: CAS-285
-title: >-
-  Size the manifest decode cache for the node's part count instead of a fixed
-  128 MiB
+title: Size the manifest cache for the number of parts
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -49,7 +47,14 @@ ordinal: 357000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the canary `CASManifestDecodeCacheBytes` sat at its 128 MiB cap all week with 1.9-3.3k entries on a node with ~1,700 parts
+**Problem.** A fixed-size manifest cache can evict entries on nodes with many parts.
+
+**Example.** A canary stayed at its 128 MiB limit for a week.
+
+**Goal.** Measure cache effectiveness and choose a suitable size.
+
+**Details.**
+- On the canary `CASManifestDecodeCacheBytes` sat at its 128 MiB cap all week with 1.9-3.3k entries on a node with ~1,700 parts
 of 7-17 KB manifests, plus the other replica's manifests read by GC (audit F25). Part-folder view rebuilds on merges (F9, 2.9 per merge)
 come partly from this eviction.
 Default: `manifest_decode_cache_bytes = 128ULL << 20` (`CA/ContentAddressedSettings.cpp:80`, `CA/Pool/CasPool.h:77`); the entry cap
@@ -59,7 +64,7 @@ cannot be read today.
 Options: raise the default, or size it from the local part count with a floor and a ceiling.
 Neighbours: CAS-22 (part-folder view weight), CAS-176.4 (seed the view after commit).
 
-Provenance: umbrella-roadmap.md section 2 bullet 'Manifest decode cache'; filed 2026-09-26 (user decision). Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+- Provenance: umbrella-roadmap.md section 2 bullet 'Manifest decode cache'; filed 2026-09-26 (user decision). Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

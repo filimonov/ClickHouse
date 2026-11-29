@@ -1,8 +1,6 @@
 ---
 id: CAS-308
-title: >-
-  Find how S22 left a 0-byte object at a blob key under injected S3 faults, and
-  decide how a writer recovers from a truncated body
+title: "Investigate truncated blob objects and decide how writers recover"
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:38'
@@ -42,13 +40,23 @@ ordinal: 387000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S22 (injected `503`/`429`/slow faults through the S3 fault proxy, run `20260707T064805_S22_seed20260707`) failed an ordinary INSERT with `CORRUPTED_DATA`: the object at `blobs/f2/f2123bb7…` had size 0, below the blob envelope length. The next run on the same binary passed and no later record explains who wrote the 0-byte object.
-The refusal is still in place on both branches (`CA/Pool/CasPartWriteTxn.cpp:408-414`, `ensureBlobPresent`). It fails closed, but nothing repairs the body: every later write of the same content fails the same way.
-The body has no edge, so GC never revisits it (CAS-33), and the bad object stays until someone deletes it by hand.
-Candidate origins: the writer's own PUT cut short by the proxy's slow mode, a RustFS commit of a truncated upload, or a staging path that publishes an empty file.
-Any repair that re-PUTs over the bad body changes the blob publication protocol, so it needs a decision first (decision-1: HEAD-before-PUT is not to be optimised away).
+**Problem.** An insert encountered an empty blob and failed.
 
-Provenance: utils/ca-soak/scenarios/BACKLOG.md#S22-20260707T064805-1. Related: CAS-124 (fsck size check), CAS-33 (edge-less bodies never revisited). Verified 2026-09-26 against 66087be0ffb (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** Fault-injection run `20260707T064805_S22_seed20260707` returned `CORRUPTED_DATA` for a 0-byte object.
+
+**Goal.** Find the cause and decide how to handle a truncated existing blob.
+
+**Details.**
+- S22 (injected `503`/`429`/slow faults through the S3 fault proxy, run `20260707T064805_S22_seed20260707`) failed an ordinary INSERT with `CORRUPTED_DATA`: the object at `blobs/f2/f2123bb7…` had size 0, below the blob envelope length.
+- The next run on the same binary passed and no later record explains who wrote the 0-byte object.
+- The refusal is still in place on both branches (`CA/Pool/CasPartWriteTxn.cpp:408-414`, `ensureBlobPresent`).
+- It fails closed, but nothing repairs the body: every later write of the same content fails the same way.
+- The body has no edge, so GC never revisits it (CAS-33), and the bad object stays until someone deletes it by hand.
+- Candidate origins: the writer's own PUT cut short by the proxy's slow mode, a RustFS commit of a truncated upload, or a staging path that publishes an empty file.
+- Any repair that re-PUTs over the bad body changes the blob publication protocol, so it needs a decision first (decision-1: HEAD-before-PUT is not to be optimised away).
+- Provenance: utils/ca-soak/scenarios/BACKLOG.md#S22-20260707T064805-1.
+- Related: CAS-124 (fsck size check), CAS-33 (edge-less bodies never revisited).
+- Verified 2026-09-26 against 66087be0ffb (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

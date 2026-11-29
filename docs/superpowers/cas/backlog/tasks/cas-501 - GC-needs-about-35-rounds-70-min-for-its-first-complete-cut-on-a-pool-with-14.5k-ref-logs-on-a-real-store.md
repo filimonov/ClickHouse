@@ -1,8 +1,6 @@
 ---
 id: CAS-501
-title: >-
-  GC needs about 35 rounds (70 min) for its first complete cut on a pool with
-  14.5k ref logs on a real store
+title: "Measure first GC completion on large migrated pools"
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
@@ -38,7 +36,23 @@ ordinal: 606000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Real GCS, pool `ca_live_20260902_r1` after `cas-migrate-pool` (43,227 bodies, 14,511 ref logs): every GC round logged `destructive work SUPPRESSED this pass — ... frontier INCOMPLETE (2 of 4 namespace(s) proven; unproven: intake_slice_cut=2)`. `fold_ref_intake` stops at 60 s per round and applies 361-467 ref logs (about 7 per second); rounds took 70-219 s (average 109 s). After 33 rounds / 73 min 13,843 of 14,511 logs were applied and no body had been deleted; 27,211 rows were condemned with confirmed intents. The suppression is correct (an incomplete cut must not delete); the cost is the intake rate. Not measured: whether intake reads ref logs one at a time (the rate suggests serial GETs at about 140 ms each). To do: measure intake concurrency; read ahead ref logs on the GC I/O pool; decide whether the 60 s slice should scale. Evidence: `tmp/intents/cloud/round2/gcs/ca_live_20260902_r1/` (`gc_rounds.tsv`, server logs). Not a regression of the blob-intents change; it decides how long a large migrated pool waits for its first reclaim.
+**Problem.** A large migrated pool can wait a long time before garbage collection (GC) reclaims anything.
+
+**Example.** A GCS run applied 13,843 of 14,511 reference logs in 33 rounds without deleting a body.
+
+**Goal.** Measure current intake throughput and first reclaim time on a comparable pool.
+
+**Details.**
+- The 60 s slice in this historical run is now 30 min (`kRefIntakeBudgetMs`), and current code has read-ahead. Remeasure before choosing further changes.
+- Historical evidence and scope: Real GCS, pool `ca_live_20260902_r1` after `cas-migrate-pool` (43,227 bodies, 14,511 ref logs): every GC round logged `destructive work SUPPRESSED this pass — ... frontier INCOMPLETE (2 of 4 namespace(s) proven; unproven: intake_slice_cut=2)`. `fold_ref_intake` stops at 60 s per round and applies 361-467 ref logs (about 7 per second); rounds took 70-219 s (average 109 s). After 33 rounds / 73 min 13,843 of 14,511 logs were applied and no body had been deleted; 27,211 rows were condemned with confirmed intents.
+
+The suppression is correct (an incomplete cut must not delete); the cost is the intake rate.
+
+Not measured: whether intake reads ref logs one at a time (the rate suggests serial GETs at about 140 ms each).
+
+The original proposal was to measure intake concurrency, read ahead ref logs on the GC I/O pool, and decide whether the 60 s slice should scale. Evidence: `tmp/intents/cloud/round2/gcs/ca_live_20260902_r1/` (`gc_rounds.tsv`, server logs).
+
+Not a regression of the blob-intents change; it decides how long a large migrated pool waits for its first reclaim.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

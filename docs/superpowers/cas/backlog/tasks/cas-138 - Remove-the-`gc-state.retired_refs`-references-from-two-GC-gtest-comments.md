@@ -1,6 +1,6 @@
 ---
 id: CAS-138
-title: Remove the `gc/state.retired_refs` references from two GC gtest comments
+title: "Correct obsolete garbage collection test comments"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -35,15 +35,22 @@ ordinal: 180000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`retired_refs` was deleted with the `RetiredSet` family in `37813b4ea75` (retired-in-snapshot T7). Two test comments still
-describe lookups through it: `src/Disks/tests/gtest_cas_gc_ack_floor.cpp:88` and `src/Disks/tests/gtest_cas_gc_round_defer.cpp:494`.
+**What.** Two test comments refer to a deleted garbage collection structure.
 
-Provenance: residue found while verifying BACKLOG/gc.md [retired-refs-map-staleness] (dropped as obsolete). Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
+**Why.** The comments still mention `retired_refs` after the `RetiredSet` family was removed.
+
+**Goal.** Describe the current fixture inputs.
+
+**Details.**
+- Current correction: the first comment is at `gtest_cas_gc_ack_floor.cpp:82`, and the second is at `gtest_cas_gc_round_defer.cpp:495`. The historical `CasFsck.cpp:827` note is absent; the current expected result is zero hits.
+- `retired_refs` was deleted with the `RetiredSet` family in `37813b4ea75` (retired-in-snapshot T7). Two test comments still describe lookups through it: `src/Disks/tests/gtest_cas_gc_ack_floor.cpp:88` and `src/Disks/tests/gtest_cas_gc_round_defer.cpp:494`.
+
+- Provenance: residue found while verifying BACKLOG/gc.md [retired-refs-map-staleness] (dropped as obsolete). Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `git grep retired_refs -- src` returns only the historical note in `CasFsck.cpp:827` or nothing
+- [ ] #1 `git grep retired_refs -- src` returns no hits; the old exception was the historical note at `CasFsck.cpp:827`
 <!-- AC:END -->
 
 ## Definition of Done

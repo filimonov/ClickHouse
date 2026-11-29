@@ -1,6 +1,6 @@
 ---
 id: CAS-129
-title: 'Design CAS under the encrypted disk wrapper, including dedup scope per key'
+title: Design encrypted CAS disks and their deduplication scope
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,9 +39,17 @@ ordinal: 167000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Roadmap §1 milestone "Encrypted disks". No implementation on either branch. Two facts decide the design: `DiskEncrypted`
+**Problem.** An encrypted CAS disk cannot write ordinary content part files today.
+
+**Example.** A part-file write raises `NOT_IMPLEMENTED`.
+
+**Goal.** Specify encryption, deduplication, key rotation, and compatibility.
+
+**Details.**
+- `DiskEncrypted.h:333` now forwards `isContentAddressed`; the older claim below that the wrapper hides it is false. `DiskEncryptedTransaction.cpp:93-100,125` rejects content writes and creates a random IV for rewrites.
+- Historical context (corrected above where needed): Roadmap §1 milestone "Encrypted disks". No implementation on either branch. Two facts decide the design: `DiskEncrypted`
 mints a random IV per rewrite (`src/Disks/DiskEncryptedTransaction.cpp:106-111`) while CAS hashes the bytes it receives,
-so dedup vanishes entirely; and the wrapper hides `isContentAddressed`. The design must choose dedup scope and key/hash
+so dedup vanishes entirely; and the wrapper previously hid `isContentAddressed`. The design must choose dedup scope and key/hash
 derivation (per-encryption-key scope was the original direction) and fit decision-4 (new format version if the envelope changes).
 
 Provenance: BACKLOG/operability-and-introspection.md#b17-encryption-at-rest ([B17]); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.

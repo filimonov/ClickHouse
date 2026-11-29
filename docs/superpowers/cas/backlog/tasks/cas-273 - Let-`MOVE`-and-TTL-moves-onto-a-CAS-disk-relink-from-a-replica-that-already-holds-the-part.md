@@ -1,8 +1,6 @@
 ---
 id: CAS-273
-title: >-
-  Let `MOVE` and TTL moves onto a CAS disk relink from a replica that already
-  holds the part
+title: Reuse replica data when moving parts to CAS
 status: To Do
 assignee: []
 created_date: '2026-09-03'
@@ -37,16 +35,15 @@ ordinal: 338000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Zero-copy `MergeTreePartsMover::clonePart` tries `tryToFetchIfShared` before copying (`src/Storages/MergeTree/MergeTreePartsMover.cpp:241-263`).
-A CA destination never takes that branch (`supportZeroCopyReplication()` is false for CAS, `DiskObjectStorage.h:54-58`), so
-when every replica hits `TTL ... TO VOLUME 'cas'` at about the same time, each one reads, hashes and uploads the same part;
-the losers pay the full cost and dedup away. Wanted: a CA hook at the same seam that reuses the fetch path's
-`getRelinkOffer`/`confirmExactRef` exchange (`src/Storages/MergeTree/DataPartsExchange.cpp:282`, `:432`) and adopts through
-`prepareAdoptFromManifest`, with a byte-clone fallback.
-Open: replica discovery (no cross-server index of ref holders), and whether the N-replica race needs an upload stagger.
-Builds on `b794a1517dd`. `same-pool-move-carry-refs` is the local leg.
+**Problem.** Replicas can upload the same part separately when moving it to CAS.
 
-Provenance: BACKLOG/replication.md#move-to-ca-relink-from-replica; listed as known-missing by #zero-copy-parity-audit. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** Two replicas reach `TTL ... TO VOLUME 'cas'` together and both upload the part.
+
+**Goal.** Design a safe way to reuse a part already held by another replica.
+
+**Details.**
+- Zero-copy `MergeTreePartsMover::clonePart` tries `tryToFetchIfShared` before copying (`src/Storages/MergeTree/MergeTreePartsMover.cpp:241-263`). A CA destination never takes that branch (`supportZeroCopyReplication()` is false for CAS, `DiskObjectStorage.h:54-58`), so when every replica hits `TTL ... TO VOLUME 'cas'` at about the same time, each one reads, hashes and uploads the same part; the losers pay the full cost and dedup away. Wanted: a CA hook at the same seam that reuses the fetch path's `getRelinkOffer`/`confirmExactRef` exchange (`src/Storages/MergeTree/DataPartsExchange.cpp:282`, `:432`) and adopts through `prepareAdoptFromManifest`, with a byte-clone fallback. Open: replica discovery (no cross-server index of ref holders), and whether the N-replica race needs an upload stagger. Builds on `b794a1517dd`. `same-pool-move-carry-refs` is the local leg.
+- Provenance: BACKLOG/replication.md#move-to-ca-relink-from-replica; listed as known-missing by #zero-copy-parity-audit. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

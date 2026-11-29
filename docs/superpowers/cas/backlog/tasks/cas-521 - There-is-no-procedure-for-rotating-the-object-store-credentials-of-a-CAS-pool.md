@@ -1,6 +1,6 @@
 ---
 id: CAS-521
-title: There is no procedure for rotating the object store credentials of a CAS pool
+title: "Document how to rotate CAS object store credentials"
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:35'
@@ -19,13 +19,16 @@ ordinal: 626000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-No procedure exists for rotating the store credentials. Because CAS settings are not applied on `SYSTEM RELOAD CONFIG` (CAS-66), rotation means restarting every server, but this is written nowhere.
+**Problem.** Operators have no CAS-specific procedure for rotating object store credentials.
 
-Trigger: any scheduled or emergency credential rotation.
+**Example.** During emergency rotation, an operator must decide how to restart the pool without losing access.
 
-What would close it: a runbook that states the order (new key valid on both sides, rolling restart, old key removed) and its limits; it must also say that the bucket credential is the pool's trust boundary (CAS-245).
+**Goal.** Publish and test the rotation sequence and its limits.
 
-Not known: what happens to mount leases during a rolling restart with the new key.
+**Details.**
+- CAS-66 tracks CAS settings not applied by `SYSTEM RELOAD CONFIG`; the earlier review inferred a restart of every server. Verify the credential provider's behavior before prescribing that for every configuration.
+- Describe a new key valid on both sides, rolling restarts and removal of the old key. Explain the bucket credential trust boundary (CAS-245).
+- The effect on mount leases during rolling restart with the new key is not known.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

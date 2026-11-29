@@ -1,8 +1,6 @@
 ---
 id: CAS-212
-title: >-
-  Test that a reload flipping `http_client` from an endpoint-level `<s3>` block
-  is refused and the old dialect survives
+title: "Test endpoint-level reload protection for the token dialect"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,15 +36,19 @@ ordinal: 269000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The token-dialect pin is checked in `S3ObjectStorage::applyNewSettings` against the fully merged settings
-(`src/Disks/DiskObjectStorage/ObjectStorages/S3/S3ObjectStorage.cpp:1113`, check at `:1159-1161`). The only test,
-`test_a_reload_that_would_flip_the_token_dialect_is_refused` (`tests/integration/test_cas_gcs/test.py:1362`), flips the disk-level key,
-which a disk-section-only guard would also refuse; its docstring says so. A dialect flip leaves persisted tokens uncomparable.
-Prerequisite: the fake GCS mints numeric ETags and rejects a numeric `If-Match` as "a generation, not an ETag" (`gcs_mocks/server.py:365`),
-so it needs a second, non-numeric ETag shape kept apart from the generation domain.
-An absent key is not a flip: settings merge through `updateIfChanged`, so only an explicitly different value flips the dialect.
+**What.** Test that endpoint-level `http_client` changes cannot flip a mounted CAS disk’s token dialect.
 
-Provenance: BACKLOG/testing-and-ci.md#gcs-endpoint-level-reload-regression; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Why.** Existing coverage changes the disk-level setting and does not prove that endpoint-level changes are rejected.
+
+**Goal.** Verify that a rejected reload leaves the original request dialect in use.
+
+**Details.**
+- The token-dialect pin is checked in `S3ObjectStorage::applyNewSettings` against the fully merged settings (previously `src/Disks/DiskObjectStorage/ObjectStorages/S3/S3ObjectStorage.cpp:1113`, check at `:1159-1161`; now `S3ObjectStorage.cpp:1225-1246`).
+  The only test, `test_a_reload_that_would_flip_the_token_dialect_is_refused` (`tests/integration/test_cas_gcs/test.py:1362`), flips the disk-level key, which a disk-section-only guard would also refuse; its docstring says so. A dialect flip leaves persisted tokens uncomparable.
+  Prerequisite: the fake GCS mints numeric ETags and rejects a numeric `If-Match` as "a generation, not an ETag" (`gcs_mocks/server.py:365`), so it needs a second, non-numeric ETag shape kept apart from the generation domain.
+  An absent key is not a flip: settings merge through `updateIfChanged`, so only an explicitly different value flips the dialect.
+
+- Provenance: BACKLOG/testing-and-ci.md#gcs-endpoint-level-reload-regression; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

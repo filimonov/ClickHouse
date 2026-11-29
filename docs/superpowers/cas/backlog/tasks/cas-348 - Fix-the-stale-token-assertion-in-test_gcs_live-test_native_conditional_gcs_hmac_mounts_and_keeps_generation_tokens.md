@@ -1,8 +1,6 @@
 ---
 id: CAS-348
-title: >-
-  Fix the stale token assertion in test_gcs_live
-  test_native_conditional_gcs_hmac_mounts_and_keeps_generation_tokens
+title: "Fix the live GCS generation-token assertion"
 status: To Do
 assignee: []
 created_date: '2026-10-08 06:17'
@@ -35,7 +33,17 @@ ordinal: 442000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The live-GCS test asserts the old `cas_log.token` shape; since 2026-09-05 the column holds `generation:<n>`. The test mounts, inserts, merges and drops correctly and fails only on its last assertion. Found on 2026-10-08 while running the acceptance of the lease series PR 6 (absence per verb); an A/B with the base classifier fails the same way, so it is pre-existing. One-line test fix.
+**What.** Fix the live GCS test’s generation-token assertion.
+
+**Why.** The test rejects the token format that CAS now emits.
+
+**Goal.** Make the assertion accept valid generation tokens and pass against real GCS.
+
+**Details.**
+- The live-GCS test asserts the old `cas_log.token` shape; since 2026-09-05 the column holds `generation:<n>`.
+  The test mounts, inserts, merges and drops correctly and fails only on its last assertion.
+  Found on 2026-10-08 while running the acceptance of the lease series PR 6 (absence per verb); an A/B with the base classifier fails the same way, so it is pre-existing.
+  One-line test fix.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

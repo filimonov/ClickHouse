@@ -1,9 +1,8 @@
 ---
 id: CAS-339
 title: >-
-  CI: regression jobs check out clickhouse-regression at the floating `release`
-  ref, so tests for unmerged functions turn every antalya-26.6 PR red
-status: To Do
+  Regression tests failed before `uniqApacheHLL` was available
+status: Done
 assignee: []
 created_date: '2026-10-01 17:03'
 updated_date: '2026-11-22 00:59'
@@ -32,7 +31,18 @@ ordinal: 432000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Observed 2026-10-01 on PR #2463 (also any PR on antalya-26.6 after 05:10Z): cas_aggregate_functions_1 and cas_s3_cache_aggregate_functions_1 fail on release and aarch64 because clickhouse-regression commit 57cff3f90a added uniqApacheHLL coverage, and the function exists only in the open PR #2398. 3194 UNKNOWN_FUNCTION failures per variant, everything else passes or is XFail; #2455 ran on regression 1029b41ba4 and passed. Evidence: tmp/ci-2463/rca.md. Fix: pin the regression checkout to a commit (bump deliberately) or make the regression suite gate new-function tests on the server version; until then every antalya-26.6 PR shows these two reds.
+**Problem.** Regression tests failed because they used a function missing from the server. The reported `uniqApacheHLL` premise no longer applies to the current CAS tree.
+
+**Example.** On 2026-10-01, PR #2463 produced 3194 `UNKNOWN_FUNCTION` failures per variant.
+
+**Goal.** Keep regression tests compatible with the server they test.
+
+**Details.**
+- The incident affected any antalya-26.6 PR after 05:10Z. `cas_aggregate_functions_1` and `cas_s3_cache_aggregate_functions_1` failed on release and aarch64.
+- `clickhouse-regression` commit `57cff3f90a` added `uniqApacheHLL` tests while the function was only in open PR #2398. Other tests passed or were XFail.
+- PR #2455 passed with regression commit `1029b41ba4`. Evidence: `tmp/ci-2463/rca.md`.
+- The proposed options were pinning the regression checkout and deliberately updating it, or gating new-function tests on server version. The checkout floated at `release`.
+- The current CAS tree registers `uniqApacheHLL` in `src/AggregateFunctions/AggregateFunctionUniqApacheHLL.cpp:162`. The deep study reports PR #2398 merged into 26.6 on October 7.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -52,6 +62,8 @@ Observed 2026-10-01 on PR #2463 (also any PR on antalya-26.6 after 05:10Z): cas_
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the missing-function premise is gone in the current CAS tree; `src/AggregateFunctions/AggregateFunctionUniqApacheHLL.cpp:162` registers `uniqApacheHLL`; the `antalya-26.6-20261008` ref also registers it at `src/AggregateFunctions/AggregateFunctionUniqApacheHLL.cpp:135`.
+
 2026-10-01 owner: not ours — the clickhouse-regression maintainers own the release ref; the reds disappear once PR #2398 (uniqApacheHLL) merges. Kept only as the explanation for cas_aggregate_functions_* reds on antalya-26.6 PRs in the meantime.
 <!-- SECTION:NOTES:END -->
 

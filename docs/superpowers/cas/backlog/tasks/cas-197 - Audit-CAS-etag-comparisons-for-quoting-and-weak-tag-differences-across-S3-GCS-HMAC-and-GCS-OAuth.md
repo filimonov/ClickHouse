@@ -1,8 +1,6 @@
 ---
 id: CAS-197
-title: >-
-  Audit CAS etag comparisons for quoting and weak-tag differences across S3, GCS
-  HMAC and GCS OAuth
+title: "Check ETag forms across S3 and GCS"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -36,14 +34,23 @@ ordinal: 254000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A compatibility review against entity-tag grammar was flagged on 2026-09-02 and never filed; its scope was not recorded.
-`PersistedEtag::matches` compares renderings textually (`R/Backend/CasEtag.h:85-88`), and `isIncarnationValue` accepts any non-empty, non-`*`, comma-free value (`R/Backend/CasEtag.cpp:10-27`). Nothing normalizes quotes or a `W/` prefix.
-Questions: does each store return the same quoting on HEAD, GET and PUT responses? Can any return a weak tag? Do persisted tokens in manifests survive a store that changes quoting?
-Persisted tokens are on-S3 format: a normalization change falls under decision-4.
+**What.** Compare the entity tags returned by supported object stores.
 
-Provenance: BACKLOG/ref-protocol.md#entity-tag-grammar-compat-watch (from random/todo.md item 14). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+**Why.** The parser now handles strong quoted tags and rejects weak tags, but the provider matrix is unverified.
 
-Update 2026-11-21: CasEtag.cpp now handles quoting and the W/ prefix (see CasEtag.cpp:49-129), so the premise that nothing normalizes them is out of date. Re-scope to the remaining question: record per backend the etag form on HEAD, GET, PUT and If-Match responses (S3, GCS HMAC, GCS OAuth) and check the new parser against each.
+**Goal.** Record each provider response and check it against the parser.
+
+**Details.**
+- A compatibility review against entity-tag grammar was flagged on 2026-09-02 and never filed; its scope was not recorded.
+- The old review found that `PersistedEtag::matches` compares renderings textually (`R/Backend/CasEtag.h:85-88`), and that `isIncarnationValue` accepted any non-empty, non-`*`, comma-free value (`R/Backend/CasEtag.cpp:10-27`).
+- The old claim that nothing handles quotes or a `W/` prefix is stale: the current parser handles strong quoting and rejects weak tags.
+- Questions: does each store return the same quoting on HEAD, GET and PUT responses?
+- Can any return a weak tag?
+- Do persisted tokens in manifests survive a store that changes quoting?
+- Persisted tokens are on-S3 format: a normalization change falls under decision-4.
+- Provenance: BACKLOG/ref-protocol.md#entity-tag-grammar-compat-watch (from random/todo.md item 14). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+- Update 2026-11-21: CasEtag.cpp now handles quoting and the W/ prefix (see CasEtag.cpp:49-129), so the premise that nothing normalizes them is out of date.
+- Re-scope to the remaining question: record per backend the etag form on HEAD, GET, PUT and If-Match responses (S3, GCS HMAC, GCS OAuth) and check the new parser against each.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,9 +1,7 @@
 ---
 id: CAS-357
-title: >-
-  Nested server-root ids let `floorForNamespace` judge one root's builds by
-  another root's mount floor
-status: To Do
+title: Prevent nested server roots from using another member’s GC floor
+status: Done
 assignee: []
 created_date: '2026-10-12 09:50'
 updated_date: '2026-11-22 00:58'
@@ -41,6 +39,19 @@ ordinal: 451000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A proposed lookup could have judged a nested server root by another member's garbage collection (GC) floor. That could allow a live blob to be deleted.
+
+**Example.** If `a/b` mounted after the root listing, the proposed lookup could use the unrelated floor for `a`.
+
+**Goal.** Prevent the unsafe lookup and nested mount IDs. Preserve this trace for future changes.
+
+**Details.**
+- The proposed listed-root lookup was abandoned. Current `mountLeaseForNamespace` reads each prefix directly (`CA/Gc/CasOrphanManifestSweep.cpp:49-69`).
+- `validateServerRootId` rejects `/` before mounting (`CA/Pool/CasServerRoot.h:88-103`). This prevents new and existing slash-bearing IDs from mounting. Legacy objects may remain; `CAS-157` records the broader ownership concern.
+- The proposed regression tests in #2 and #4 were not found. The specific omitted-listed-root premise is gone, so they are not required to close this abandoned change.
+
+Historical analysis:
+
 `floorForNamespace` (`Gc/CasOrphanManifestSweep.cpp`) resolves a namespace's mount floor by trying every `/`-prefix of the namespace, longest first, and taking the first mount body that answers. Server-root ids may contain `/`; `validateServerRootId` (`Pool/CasServerRoot.h`) and `serverRootSubtreeEmpty` (`Pool/CasServerRoot.cpp`) do not forbid one id being a `/`-prefix of another: `a` first, then `a/b`, is accepted (the reverse is refused because `a`'s owned prefix `a/` matches `a/b`'s catalog rows). When the longer root's mount is not consulted, the lookup falls through to the shorter root's mount and judges the namespace's builds against an unrelated `writer_epoch` / `min_active_build_sequence` (epochs are per server root), and `prefixEligibleUnder` reports a live build retired.
 
 Reachability before PR #2542: only while `a/b` has no `/mount` body at GET time. A member that has written a ref log has a mount (writes are gated on it), and the key is deleted only by the decommission tail after the catalog holds no victim namespaces, so a live writer could not reach it from GC.
@@ -79,6 +90,8 @@ The ban on nested ids was already proposed, not decided, in CAS-157 (2031-triage
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the listed-root lookup was abandoned and `validateServerRootId` rejects slash-bearing IDs (`Pool/CasServerRoot.h:88-103`); `mountLeaseForNamespace` probes prefixes directly (`Gc/CasOrphanManifestSweep.cpp:49-69`). Legacy orphaned data remains a separate concern.
+
 2026-10-12: PR 2542 is not merged (CAS-359), so the listed-roots fall-through this task describes is not in the tree. Without the PR the fold's dead-precommit path reads `a/b`'s own mount, and the fall-through is reachable only after `DROP POOL MEMBER` (CAS-157). Priority lowered from Critical to Medium; the durable fix stays CAS-157's nesting ban. Keep this task as the record of the fold-path trace in case a listed-roots floor lookup is attempted again.
 
 2026-10-14: partly addressed: new ids cannot nest (PR A https://github.com/Altinity/ClickHouse/pull/2566). Existing nested pools and the fsck part remain open.

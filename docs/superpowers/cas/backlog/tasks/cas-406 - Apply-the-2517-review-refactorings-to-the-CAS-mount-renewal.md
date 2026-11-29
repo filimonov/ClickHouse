@@ -1,6 +1,6 @@
 ---
 id: CAS-406
-title: 'Apply the #2517 review refactorings to the CAS mount renewal'
+title: "Simplify the mount renewal code after review"
 status: To Do
 assignee: []
 created_date: '2026-10-18 20:59'
@@ -31,9 +31,18 @@ ordinal: 509000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Follow-up to https://github.com/Altinity/ClickHouse/pull/2517 (approved by k-morozov with refactoring comments, no behaviour change). (1) rename MountLeaseRenewer::renewUntilDefinitive to renewUntilResolved; (2) say in the name or comment of Retry::untilLeaseSafe that its bound is an absolute lease deadline; (3) replace the bool until_definitive in MountLeaseRenewer::renewOn with a policy, as CasOperation::writeLoop does, and derive the Retry choice from it; (4) handle WriteResult alternatives with an exhaustive std::visit so a new alternative fails to compile; (5) rename the open_requests plane to lease_requests; (6) rename Retry::attempt_spacing_ms / kDefinitiveAttemptSpacingMs to reissue_interval_ms. CasMountRuntime.cpp:620 (requests used inside methods are not obvious): no concrete proposal; leave and answer on the PR.
+**What.** Apply the remaining review comments to mount renewal code.
 
-Update 2026-11-21: Remaining scope: item 5 (open_requests -> lease_requests) is already done in Pool/CasMountRuntime.h; items 1, 3, 6 (renewUntilDefinitive, until_definitive flag, kDefinitiveAttemptSpacingMs) still present as of this pass; items 2 and 4 not checked.
+**Why.** The request plane and retry policy are currently selected in several places.
+
+**Goal.** Make the routing and result handling clearer without changing behavior.
+
+**Details.**
+- The runtime already calls the plane `lease_requests`; the renewer still calls it `open_requests`.
+- Earlier task title: 'Apply the #2517 review refactorings to the CAS mount renewal'.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Follow-up to https://github.com/Altinity/ClickHouse/pull/2517 (approved by k-morozov with refactoring comments, no behaviour change). (1) rename MountLeaseRenewer::renewUntilDefinitive to renewUntilResolved; (2) say in the name or comment of Retry::untilLeaseSafe that its bound is an absolute lease deadline; (3) replace the bool until_definitive in MountLeaseRenewer::renewOn with a policy, as CasOperation::writeLoop does, and derive the Retry choice from it; (4) handle WriteResult alternatives with an exhaustive std::visit so a new alternative fails to compile; (5) rename the open_requests plane to lease_requests; (6) rename Retry::attempt_spacing_ms / kDefinitiveAttemptSpacingMs to reissue_interval_ms. CasMountRuntime.cpp:620 (requests used inside methods are not obvious): no concrete proposal; leave and answer on the PR.
+- Update 2026-11-21: Remaining scope: item 5 (open_requests -> lease_requests) is already done in Pool/CasMountRuntime.h; items 1, 3, 6 (renewUntilDefinitive, until_definitive flag, kDefinitiveAttemptSpacingMs) still present as of this pass; items 2 and 4 not checked.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

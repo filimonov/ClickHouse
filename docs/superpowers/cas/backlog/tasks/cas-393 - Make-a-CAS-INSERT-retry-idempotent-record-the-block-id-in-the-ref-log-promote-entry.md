@@ -1,8 +1,6 @@
 ---
 id: CAS-393
-title: >-
-  Make a CAS INSERT retry idempotent: record the block id in the ref-log promote
-  entry
+title: Make CAS insert retries safe after an uncertain commit
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
@@ -34,12 +32,17 @@ ordinal: 491000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A CAS INSERT whose ref-log commit has an unknown outcome (PUT without a definite answer) can only answer the client with an error; a client retry then duplicates the rows if the write landed. non_replicated_deduplication_window does not help: the local dedup log is written before the CAS commit and is not tied to its outcome, so a failed write leaves its block id and the retry is skipped (acknowledged loss), while dropping the id on failure turns a landed write into a duplicate.
+**Problem.** An insert can return an error after its CAS commit may have landed. A retry can duplicate rows or skip rows that were never committed.
 
-Design direction: store the insert block id (or insert_deduplication_token) as an optional field of the ref-log promote entry, so it is durable exactly when the insert is. Recovery replays entries and rebuilds the window of recent block ids; the window moves into the snapshot/_ckpt so compaction does not lose it; N = non_replicated_deduplication_window. On a retry: run recovery first (resolves the unknown outcome), then check the block id: present -> success without insert, absent -> insert. For CAS tables the local dedup log becomes a cache or is disabled. Not in the part manifest: parts are content-addressed and outlive the insert (relink, merge).
+**Example.** With `non_replicated_deduplication_window` enabled, a failed commit can leave a block id in the local deduplication log. The retry then reports a duplicate even if no part was durable.
 
-Open questions: does the 26.6.4 ref-log parser ignore unknown keys (format frozen; see CAS-328; downgrade must keep working); async inserts; ReplicatedMergeTree on CAS (Keeper already dedups).
-Reproduction and analysis: tmp/dupcheck/REPORT.md (CAS base fef96d50e69).
+**Goal.** Tie durable deduplication to final part publication so a retry can safely resolve the earlier outcome.
+
+**Details.**
+- The original proposal below puts the id in the promote entry. Promote publishes a temporary ref, so final-name publication needs the binding instead. Review the whole transaction and snapshot design.
+- Historically, a CAS INSERT whose ref-log commit has an unknown outcome (PUT without a definite answer) can only answer the client with an error; a client retry then duplicates the rows if the write landed. `non_replicated_deduplication_window` did not help in the historical reproduction: the local dedup log is written before the CAS commit and is not tied to its outcome, so a failed write leaves its block id and the retry is skipped (acknowledged loss), while dropping the id on failure turns a landed write into a duplicate.
+- The original design direction was to store the insert block id (or insert_deduplication_token) as an optional field of the ref-log promote entry, so it is durable exactly when the insert is. Recovery replays entries and rebuilds the window of recent block ids; the window moves into the snapshot/_ckpt so compaction does not lose it; N = non_replicated_deduplication_window. On a retry: run recovery first (resolves the unknown outcome), then check the block id: present -> success without insert, absent -> insert. For CAS tables the local dedup log becomes a cache or is disabled. Not in the part manifest: parts are content-addressed and outlive the insert (relink, merge).
+- Open questions included whether the 26.6.4 ref-log parser ignores unknown keys (format frozen; see CAS-328; downgrade must keep working); async inserts; ReplicatedMergeTree on CAS (Keeper already dedups). Reproduction and analysis: tmp/dupcheck/REPORT.md (CAS base fef96d50e69).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

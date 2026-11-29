@@ -1,6 +1,6 @@
 ---
 id: CAS-462
-title: Decide on a deadline for the local waits of a namespace drop
+title: Decide whether namespace drop waits need deadlines
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:47'
@@ -30,7 +30,15 @@ ordinal: 566000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A namespace drop has waits with no deadline. `dropNamespaceImpl` waits for the write lane to drain, for another removal attempt to end (`removal_attempt_active`, added by CAS-367) and, after the terminal append, for pending snapshot publishers to settle (`publish_settle_cv`, `CasRefLedger.cpp`). CAS-69 freezes one retry policy for the object-store requests that lead to the removal decision; it charges these waits against the window and does not cut them short. Decide whether a wait needs its own deadline, and what a waiter that gives up may conclude about the lane.
+**Problem.** A namespace drop can wait without a deadline for local work. A stuck owner or publisher can leave the drop waiting.
+
+**Example.** `DROP` waits for an active removal, a write lane to drain, or snapshot publishers to settle. These waits have no individual deadline.
+
+**Goal.** Decide the contract for each wait and preserve safe ownership of the closed lane.
+
+**Details.**
+- The historical CAS-69 frozen 90 s policy no longer applies. PR 2970 gives each request its own `request_window_ms`; local waits do not spend that window.
+- A namespace drop has waits with no deadline. `dropNamespaceImpl` waits for the write lane to drain, for another removal attempt to end (`removal_attempt_active`, added by CAS-367) and, after the terminal append, for pending snapshot publishers to settle (`publish_settle_cv`, `CasRefLedger.cpp`). CAS-69 formerly froze one retry policy for the object-store requests that lead to the removal decision. It charged these waits against the window and did not cut them short; PR 2970 replaced that policy. Decide whether a wait needs its own deadline, and what a waiter that gives up may conclude about the lane.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

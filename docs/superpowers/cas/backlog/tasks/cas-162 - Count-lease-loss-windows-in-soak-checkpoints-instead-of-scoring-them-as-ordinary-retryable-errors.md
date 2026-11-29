@@ -1,8 +1,6 @@
 ---
 id: CAS-162
-title: >-
-  Count lease-loss windows in soak checkpoints instead of scoring them as
-  ordinary retryable errors
+title: Report lease-loss windows in soak checkpoints
 status: To Do
 assignee: []
 created_date: '2026-08-20'
@@ -39,13 +37,17 @@ ordinal: 208000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`soak/cluster.py` classifies "mount lease not held" (210) as retryable (`utils/ca-soak/soak/cluster.py:24-28`, `:199-218`),
-so a soak rides through a #2243-style lease loss and scores it recoverable. Lease loss without a store outage is a live
-theme (issues #2332, #2421, #2243); the harness should make it visible.
-Add a checkpoint detector that counts `TransientNotLive` windows and mount-lease keeper errors, from `system.cas_log` mount
-events or `metric_log`, and reports them in the scenario verdict.
+**What.** Count lease-loss windows and mount-lease keeper errors during a soak.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#issue-2243-port-exhaustion-lease (housekeeping: soak-harness blind spot); verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild).
+**Why.** The harness treats lease refusal as retryable, so availability gaps can be hidden in its verdict.
+
+**Goal.** Report each node’s window count and total duration.
+
+**Details.**
+- `soak/cluster.py` classifies "mount lease not held" (210) as retryable (`utils/ca-soak/soak/cluster.py:24-28`, `:199-218`), so a soak rides through a #2243-style lease loss and scores it recoverable.
+- Lease loss without a store outage is a live theme (issues #2332, #2421, #2243); the harness should make it visible.
+- Add a checkpoint detector that counts `TransientNotLive` windows and mount-lease keeper errors, from `system.cas_log` mount events or `metric_log`, and reports them in the scenario verdict.
+- Provenance: BACKLOG/mounts-and-lifecycle.md#issue-2243-port-exhaustion-lease (housekeeping: soak-harness blind spot); verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

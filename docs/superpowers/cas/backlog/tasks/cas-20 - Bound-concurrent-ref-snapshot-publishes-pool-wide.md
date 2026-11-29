@@ -1,6 +1,6 @@
 ---
 id: CAS-20
-title: Bound concurrent ref-snapshot publishes pool-wide
+title: "Limit concurrent reference snapshots across the pool"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -34,11 +34,20 @@ ordinal: 26000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The single-in-flight gate on background snapshot publishes is per table: `CasRefLedger::admitSnapshotPublishUnderStateLock` (`R/Pool/CasRefLedger.cpp:4140`) checks `pending_snapshot_publishes == 0` on one runtime. Each admitted publish spawns a detached `ThreadFromGlobalPool` (`Pool::tryDispatchDetached`, `R/Pool/CasPool.cpp:1038`).
-An ingest wave crossing the trigger (256 log entries / 1 MiB) on N tables starts N concurrent whole-namespace re-encodes at once. Fail-soft (retried on the next trigger, per-table backoff), not a correctness item.
-A claimed pending-count leak here does not exist (closed by `829ad698ef6`).
+**Problem.** Many tables can publish reference snapshots at once and compete for resources.
 
-Provenance: BACKLOG/performance.md#snapshot-publish-fanout-unbounded (2031-triage CAS-051). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** An ingest wave pushes N tables over the 256-entry or 1 MiB trigger and starts N encodes.
+
+**Goal.** Limit concurrent snapshot work and allow deferred tables to make progress.
+
+**Details.**
+- The single-in-flight gate on background snapshot publishes is per table: `CasRefLedger::admitSnapshotPublishUnderStateLock` (`R/Pool/CasRefLedger.cpp:4140`) checks `pending_snapshot_publishes == 0` on one runtime.
+- Each admitted publish spawns a detached `ThreadFromGlobalPool` (`Pool::tryDispatchDetached`, `R/Pool/CasPool.cpp:1038`).
+- An ingest wave crossing the trigger (256 log entries / 1 MiB) on N tables starts N concurrent whole-namespace re-encodes at once.
+- Fail-soft (retried on the next trigger, per-table backoff), not a correctness item.
+- A claimed pending-count leak here does not exist (closed by `829ad698ef6`).
+- Provenance: BACKLOG/performance.md#snapshot-publish-fanout-unbounded (2031-triage CAS-051).
+- Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

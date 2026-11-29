@@ -1,8 +1,6 @@
 ---
 id: CAS-154
-title: >-
-  Derive the CAS attempt timeout from the lease budget and clamp the connect cap
-  instead of refusing the mount
+title: 'Derive safe CAS attempt and connect timeouts from the lease'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -42,21 +40,24 @@ ordinal: 197000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The operator sets TTL, renew period, `attempt_timeout_ms` (default 5000, at least 1: `CA/ContentAddressedSettings.cpp:84`,
-`:245-248`) and margin; the connect cap is `min(connect_timeout_ms, attempt)`. The mount refuses when
-`period + 2 x (attempt + 2 x cap) + margin >= TTL`, so a disk with `connect_timeout_ms >= 2 s` under the old defaults cannot mount.
-Found in the PR #2300 run-3 triage; interim fix pins `connect_timeout_ms` 1000 in the `test_cas_s3` config.
-Proposal: `attempt_timeout_ms = 0` means auto = `(TTL - period - margin)/5 - 2 x cap` (five attempts fit the renewal window);
-clamp the connect cap to the lease budget with one Warning at mount; show the effective cap in `system.cas_mounts` and the
-"budget in effect" log line; document the fencing latency (observation = TTL + TTL/20 + period/2; GC fence-out =
-TTL + TTL/20 + period).
+**Problem.** Some combinations of lease and connection timeouts make a CAS disk refuse to mount. Operators must calculate a compatible budget themselves.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#mount-lease-budget-derived-timeout; verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** The PR #2300 run-3 triage used `connect_timeout_ms` 1000 in `test_cas_s3` as an interim fix.
+
+**Goal.** Let the disk derive an attempt timeout and connect cap that fit the lease with useful scheduling slack. Show operators the effective values.
+
+**Details.**
+- Operators set the TTL, renewal period, margin, and `attempt_timeout_ms`. The attempt default is 5000 ms and must be at least 1 (`CA/ContentAddressedSettings.cpp:84`, `:245-248`; now `ContentAddressedSettings.cpp:93,298`). The connect cap is `min(connect_timeout_ms, attempt)`.
+- The mount refuses `period + 2 x (attempt + 2 x cap) + margin >= TTL` when background renewal is enabled. The original report said `connect_timeout_ms >= 2 s` cannot mount under the old defaults. This is not true at the current 40 s TTL and 10 s period.
+- Proposed: `attempt_timeout_ms = 0` selects auto: `(TTL - period - margin)/5 - 2 x cap`, so five attempts fit the renewal window. Solve attempt and cap together and reserve positive scheduling slack. Clamp the connect cap to the lease budget and log one Warning at mount.
+- Show the effective cap in `system.cas_mounts` and the "budget in effect" log line. The latter already includes the cap in `Backend/CasRequestBudget.cpp:107`.
+- Document fencing latency: observation = TTL + TTL/20 + period/2; GC fence-out = TTL + TTL/20 + period. The current migration docs already state the GC formula; check the observation formula before changing docs.
+- Provenance: `BACKLOG/mounts-and-lifecycle.md#mount-lease-budget-derived-timeout`. Verified 2026-09-26 against `b1c34d03479` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A disk with `connect_timeout_ms` of 2 s or more mounts with a clamped cap and one Warning
+- [ ] #1 A disk with an oversized `connect_timeout_ms` mounts with a safe clamped cap and one Warning
 - [ ] #2 `attempt_timeout_ms = 0` selects the derived value, and the effective value is visible in `system.cas_mounts`
 - [ ] #3 The configuration docs state both fencing-latency formulas
 <!-- AC:END -->

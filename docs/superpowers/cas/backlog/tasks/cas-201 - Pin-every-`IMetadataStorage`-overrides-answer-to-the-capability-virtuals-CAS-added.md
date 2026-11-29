@@ -1,8 +1,6 @@
 ---
 id: CAS-201
-title: >-
-  Pin every `IMetadataStorage` override's answer to the capability virtuals CAS
-  added
+title: Test metadata storage capability answers
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -38,13 +36,26 @@ ordinal: 258000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-CAS added capability virtuals with a `false` default to `IMetadataStorage` (`src/Disks/DiskObjectStorage/MetadataStorages/IMetadataStorage.h`):
-`tryCreateWriteBuffer` (`:125`), `transactionIsStagingOverlay` (`:331`), `supportsAtomicFileWrites` (`:335`), `supportsTransactionalMutableFiles` (`:377`).
-Seven classes override the interface (Plain, ContentAddressed, Local, Cache, PlainRewritable, Web, `MetadataStorageWithPathWrapper`);
-only Local, Plain and PlainRewritable have gtest files. A wrapper that forgets to forward a capability silently changes MergeTree's write path
-for the wrapped disk. Pinning the answers is cheaper than unit-testing each override in full, which is upstream scope.
+**What.** Check the capability answers of each metadata storage implementation.
 
-Provenance: BACKLOG/testing-and-ci.md [imetadatastorage-override-coverage-gap], reframed from 'unit-test every override'; verified 2026-09-26 against 8b87aa15d21.
+**Why.** A wrapper that fails to forward an answer can change the write path without a test detecting it.
+
+**Goal.** Check the answers for each implementation and wrapped CAS storage.
+
+**Details.**
+- CAS originally added capability virtuals with a `false` default to `IMetadataStorage` (`src/Disks/DiskObjectStorage/MetadataStorages/IMetadataStorage.h`): `tryCreateWriteBuffer` (`:125`), `transactionIsStagingOverlay` (`:331`), `supportsAtomicFileWrites` (`:335`), `supportsTransactionalMutableFiles` (`:377`).
+  The earlier inventory listed seven classes that override the interface (Plain, ContentAddressed, Local, Cache, PlainRewritable, Web, `MetadataStorageWithPathWrapper`);
+  only Local, Plain and PlainRewritable have gtest files.
+  A wrapper that forgets to forward a capability silently changes MergeTree's write path for the wrapped disk.
+  Pinning the answers is cheaper than unit-testing each override in full, which is upstream scope.
+
+- Provenance: BACKLOG/testing-and-ci.md [imetadatastorage-override-coverage-gap], reframed from 'unit-test every override';
+  verified 2026-09-26 against 8b87aa15d21.
+
+- Current correction: `transactionIsStagingOverlay` was removed. `appliesOperationsEagerly` replaced it (`IMetadataStorage.h:340`);
+  CAS returns true.
+  The current interface also has a memory implementation (`MetadataStorageFromMemory.h:87`);
+  re-inventory all implementations.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

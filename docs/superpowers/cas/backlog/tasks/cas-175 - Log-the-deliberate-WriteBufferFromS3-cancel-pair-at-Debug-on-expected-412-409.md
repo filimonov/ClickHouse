@@ -1,6 +1,6 @@
 ---
 id: CAS-175
-title: Log the deliberate WriteBufferFromS3 cancel pair at Debug on expected 412/409
+title: Quiet expected S3 cancellation messages
 status: To Do
 assignee: []
 created_date: '2026-09-26 07:42'
@@ -41,14 +41,23 @@ ordinal: 228000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the canary every expected conditional-write outcome (412 dedup, 409 two replicas on one `_ckpt`) prints three lines: the `AWSClient: Response status` line (CAS site, task `single-attempt-status-log-level`) plus `WriteBufferFromS3: Nothing to abort` (`src/IO/WriteBufferFromS3.cpp:475`) and `WriteBufferFromS3 was canceled`; ~3k lines per day, more than half of the server log (audit F28, roadmap section 3). The cancel pair is a deliberate CAS cancel, not an error: log both at Debug when the write was cancelled by a conditional-write outcome. Upstream-touching change: keep the hunk minimal and portable (fork patch rules).
+**Problem.** Expected conditional writes add cancellation messages to the server log.
 
-Provenance: umbrella-roadmap.md section 3 (log noise on conditional writes) + audit F28; no topic file carried it (u12 review, 2026-09-26).
+**Example.** A deduplication response of `412` can produce `Nothing to abort` and `WriteBufferFromS3 was canceled`.
+
+**Goal.** Log expected cancellations at Debug while preserving real failure diagnostics.
+
+**Details.**
+- On the canary every expected conditional-write outcome (412 dedup, 409 two replicas on one `_ckpt`) prints three lines: the `AWSClient: Response status` line (CAS site, task `single-attempt-status-log-level`) plus `WriteBufferFromS3: Nothing to abort` (`src/IO/WriteBufferFromS3.cpp:475`) and `WriteBufferFromS3 was canceled`; ~3k lines per day, more than half of the server log (audit F28, roadmap section 3).
+  The cancel pair is a deliberate CAS cancel, not an error: log both at Debug when the write was cancelled by a conditional-write outcome.
+  Upstream-touching change: keep the hunk minimal and portable (fork patch rules).
+- Provenance: umbrella-roadmap.md section 3 (log noise on conditional writes) + audit F28; no topic file carried it (u12 review, 2026-09-26).
+- Current code logs both cancellation messages at Information, not Warning or Error (`WriteBufferFromS3.cpp:306-310,492`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An expected 412/409 conditional write leaves no Warning/Error line from WriteBufferFromS3
+- [ ] #1 An expected 412/409 conditional write logs both `WriteBufferFromS3` cancellation messages at Debug, not Information
 - [ ] #2 A real upload failure still logs the abort at its current level
 - [ ] #3 The otel.demo server log drops the WriteBufferFromS3 pair from its top lines
 <!-- AC:END -->

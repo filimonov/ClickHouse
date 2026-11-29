@@ -1,6 +1,6 @@
 ---
 id: CAS-184
-title: Fire the anomaly policy when a ref-log append finds an unreadable occupant
+title: "Keep the ref lane recoverable when occupant classification fails"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -34,17 +34,24 @@ ordinal: 241000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The "occupant unreadable" arm sets the lane `Faulted` and counts `CASRefAppendOccupantUnreadable` (`R/Pool/CasRefLedger.cpp:3814-3818`) but never calls `on_impossible_interference`.
-The sibling foreign-occupant arm does (`:3868-3874`), which triggers the automatic remount. The unreadable arm alone leaves a `Faulted` lane that needs an operator.
+**Problem.** A temporary error while classifying a ref-log conflict can block writes until remount.
 
-Provenance: BACKLOG/ref-protocol.md#lane-residuals-2031-cas-017 residual 2. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792 (counter at :3777 there).
+**Example.** A conflict occupant is read, but classification fails; the lane becomes `Faulted`.
 
-Update 2026-11-21: The arm no longer sets `Faulted`: it wedges the lane (`CasRefLedger.cpp:3208-3213`, `:4306-4311`) and the next attempt's read decides. The open question is whether a persistently unreadable occupant ever reaches `on_impossible_interference`; the task needs that restated before work.
+**Goal.** Keep the exact attempt wedged for a later read. Report proven interference through the anomaly policy.
+
+**Details.**
+- Historical description below: the unreadable-without-occupant case now wedges; classification exceptions still fault. The proposed blanket anomaly callback is unsafe without proof of interference.
+- Historically, the "occupant unreadable" arm set the lane `Faulted` and counts `CASRefAppendOccupantUnreadable` (`R/Pool/CasRefLedger.cpp:3814-3818`) but never calls `on_impossible_interference`.
+- The sibling foreign-occupant arm did (`:3868-3874`), which triggered automatic remount. The old unreadable arm left a `Faulted` lane that needed an operator.
+- Provenance: BACKLOG/ref-protocol.md#lane-residuals-2031-cas-017 residual 2. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792 (counter at :3777 there).
+- Update 2026-11-21: The arm no longer sets `Faulted`: it wedges the lane (`CasRefLedger.cpp:3208-3213`, `:4306-4311`) and the next attempt's read decides. The open question is whether a persistently unreadable occupant ever reaches `on_impossible_interference`; the task needs that restated before work.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An unreadable occupant at the append's id triggers `on_impossible_interference` exactly like a foreign occupant (gtest asserts the callback and the remount)
+- [ ] #1 A transient classification error retains the attempt and can recover on a later read; a test checks the cause.
+- [ ] #2 Proven foreign bytes invoke `on_impossible_interference`; an unnamed occupant remains wedged.
 <!-- AC:END -->
 
 ## Definition of Done

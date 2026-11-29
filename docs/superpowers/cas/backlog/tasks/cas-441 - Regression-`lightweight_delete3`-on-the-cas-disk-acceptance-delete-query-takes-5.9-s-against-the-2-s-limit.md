@@ -1,8 +1,6 @@
 ---
 id: CAS-441
-title: >-
-  Regression `lightweight_delete3` on the cas disk: acceptance delete query
-  takes 5.9 s against the 2 s limit
+title: Measure CAS lightweight delete latency in regression tests
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
@@ -36,7 +34,19 @@ ordinal: 544000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR 2577 @74562b9f124, job `RegressionTestsRelease / CASLightweightDelete (3)`, scenario `/lightweight delete/acceptance/delete_query_0/acceptance delete execution time` (RQ.SRS-023 ... DeleteQueryExecutionTime): the first reference DELETE on the acceptance table took 5 s 873 ms, the scenario requires under 2 s. Green on the previous run of the PR (02a2511744c) and on PR 2805 / PR 2812 the same day. Report: https://altinity-build-artifacts.s3.amazonaws.com/REFs/2577/merge/74562b9f1244f2b7b585c255106316f4ddabb2d6/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete3/cas/nice-new-fails.log.txt
+**What.** Measure the lightweight delete latency distribution in the regression environment.
+
+**Why.** A 2026-11-06 regression run exceeded the 2 s test limit.
+
+**Goal.** Choose a measured test budget for CAS and retain a visibility check.
+
+**Details.**
+
+- Correction: 5 s 873 ms was the scenario total, not the DELETE latency. The asserted metric was 2.2106 s, and the client command took 2.072 s. Seven of 30 archived timings exceeded 2 s.
+
+Historical task details follow. Later evidence above corrects any stale claims.
+
+PR 2577 @74562b9f124, job `RegressionTestsRelease / CASLightweightDelete (3)`, scenario `/lightweight delete/acceptance/delete_query_0/acceptance delete execution time` (RQ.SRS-023 ... DeleteQueryExecutionTime): the first reference DELETE exceeded the limit of 2 s. The original task misidentified the scenario total of 5 s 873 ms as the query time. Green on the previous run of the PR (02a2511744c) and on PR 2805 / PR 2812 the same day. Report: https://altinity-build-artifacts.s3.amazonaws.com/REFs/2577/merge/74562b9f1244f2b7b585c255106316f4ddabb2d6/regression/x86_64/with_analyzer/zookeeper/without_thread_fuzzer/lightweight_delete3/cas/nice-new-fails.log.txt
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

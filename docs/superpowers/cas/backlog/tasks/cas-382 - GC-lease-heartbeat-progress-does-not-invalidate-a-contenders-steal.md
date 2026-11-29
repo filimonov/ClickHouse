@@ -1,6 +1,6 @@
 ---
 id: CAS-382
-title: 'GC lease: heartbeat progress does not invalidate a contender''s steal'
+title: Check GC takeover when the old leader still sends heartbeats
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
@@ -35,6 +35,16 @@ ordinal: 476000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A GC contender may take over even while the current leader is sending heartbeats.
+
+**Example.** A heartbeat can advance after the contender reads it and before its state update.
+
+**Goal.** Either prevent this takeover or document and model why it is acceptable.
+
+**Details.**
+- The task reports a liveness concern; the state token fences publication.
+- Original evidence and design context follow.
+
 A contender reads a frozen heartbeat, the incumbent pulses, the contender's `gc/state` CAS still succeeds: `NoFalseSteal` fails. Liveness only: the state-token fence still protects the displaced leader's publication. `CaGcLeaseCore`'s `hbAdvanced` rule is stricter than the code. docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-gclease.md (finding 3). Found by the codex model-atomicity audit (wave 2) on 2026-10-12; code steps verified by codex, harm as marked.
 <!-- SECTION:DESCRIPTION:END -->
 

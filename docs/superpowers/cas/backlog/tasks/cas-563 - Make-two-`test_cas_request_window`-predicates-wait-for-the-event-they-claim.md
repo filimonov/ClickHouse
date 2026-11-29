@@ -1,6 +1,6 @@
 ---
 id: CAS-563
-title: Make two `test_cas_request_window` predicates wait for the event they claim
+title: Wait for committed parts in CAS stop tests
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:35'
@@ -23,17 +23,22 @@ ordinal: 668000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two checks in `tests/integration/test_cas_request_window/test.py` can accept an earlier event than the one they name:
+**What.** Two integration checks may accept an event before the part is committed.
+
+**Why.** That can let a persistence or cleanup regression pass.
+
+**Goal.** Match the committed binding and complete manifest identity.
+
+**Details.**
+
+- Two checks in `tests/integration/test_cas_request_window/test.py` can accept an earlier event than the one they name:
 - The implicit-rollback check accepts a precommit for the registered part and matches only epoch and build; the version-only precommit can carry the rolled-back CSN even if the final committed binding never lands.
 - The temporary-table kill helper and its replacement wait accept any successful `_log` append before killing the writer; an epoch or precommit record can arrive before a committed part.
-
-Consequence: the tests can pass while missing the persistence or cleanup regression they name.
-
-The reviewers disagree: one round reports the rollback and target checks fixed, the next reports these two predicates still loose. Read the current helpers before changing them.
-
-Fix direction: decode the owner transition, require the committed binding of the target part, and match the full manifest identity including its ordinal.
-
-Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r6-astra.md` (backlog, two integration predicates); the opposite reading is in `AB-FINAL-REVIEW-r6-sol.md` (round-5 disposition, B12).
+- Consequence: the tests can pass while missing the persistence or cleanup regression they name.
+- The reviewers disagree: one round reports the rollback and target checks fixed, the next reports these two predicates still loose.
+  Read the current helpers before changing them.
+- Fix direction: decode the owner transition, require the committed binding of the target part, and match the full manifest identity including its ordinal.
+- Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r6-astra.md` (backlog, two integration predicates); the opposite reading is in `AB-FINAL-REVIEW-r6-sol.md` (round-5 disposition, B12).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

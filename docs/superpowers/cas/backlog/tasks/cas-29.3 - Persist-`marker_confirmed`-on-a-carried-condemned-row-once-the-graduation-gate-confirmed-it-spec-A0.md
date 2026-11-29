@@ -1,9 +1,7 @@
 ---
 id: CAS-29.3
-title: >-
-  Persist `marker_confirmed` on a carried condemned row once the graduation gate
-  confirmed it (spec A0)
-status: To Do
+title: Avoid repeated confirmation reads for carried GC rows
+status: Done
 assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-22 00:57'
@@ -45,7 +43,15 @@ ordinal: 109000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`settleEntry` carries a floor-passed condemned entry unchanged when `confirm_condemned_marker` succeeded but the graduation
+**Problem.** Older GC code could reread a marker after a restart. That could delay cleanup for hours.
+
+**Example.** Round 1379 on otel.demo spent 7,100 of 8,800 seconds in `fold_reduce`.
+
+**Goal.** Avoid repeated reads while preserving safe deletion. The old premise no longer exists in the current implementation.
+
+**Details.**
+- The following describes the historical design, not current behavior. Current GC uses intent creates and does not read `marker_confirmed` for decisions.
+- `settleEntry` carries a floor-passed condemned entry unchanged when `confirm_condemned_marker` succeeded but the graduation
 budget is exhausted (`CA/Gc/CasBlobInDegree.cpp:493-498`, `rmr.still_retired.push_back(e)`), so the run keeps
 `marker_confirmed = false` and only the in-process memo remembers the confirmation. After a restart or a leadership change
 every carried row pays one synchronous `loadMeta` GET again: 200k GETs and 4 hours in round 1379 on otel.demo, 7,100 of
@@ -53,7 +59,7 @@ every carried row pays one synchronous `loadMeta` GET again: 200k GETs and 4 hou
 (`:193`, `:217`), so this is no format change. Fix: carry a copy with `marker_confirmed = true` once the gate confirmed it.
 The audit orders it first among the stage A tasks. Stage C's deadline carries rows the same way, so A0 stays necessary after C.
 
-Provenance: spec A0 / audit F3; the restart case is stated in BACKLOG/gc.md#gc-reduce-confirm-marker-read-ahead. If u03 creates an A0 task from #otel-demo-s3-budget-audit-2026-09-25, merge it into this one. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (identical carry line).
+- Provenance: spec A0 / audit F3; the restart case is stated in BACKLOG/gc.md#gc-reduce-confirm-marker-read-ahead. If u03 creates an A0 task from #otel-demo-s3-budget-audit-2026-09-25, merge it into this one. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (identical carry line).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -74,6 +80,8 @@ Provenance: spec A0 / audit F3; the restart case is stated in BACKLOG/gc.md#gc-r
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the old marker-confirmation gate is gone; `Gc/CasBlobInDegree.cpp:571-580` writes `marker_confirmed = false`, and `Gc/CasBlobInDegree.h:111` says nothing reads it.
+
 u03-gc-c merged audit F3 here (no separate A0 task was created).
 
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)

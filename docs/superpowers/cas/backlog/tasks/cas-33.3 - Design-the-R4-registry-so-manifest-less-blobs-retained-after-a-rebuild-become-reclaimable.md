@@ -1,8 +1,6 @@
 ---
 id: CAS-33.3
-title: >-
-  Design the R4 registry so manifest-less blobs retained after a rebuild become
-  reclaimable
+title: "Design safe reclamation of blobs left after a rebuild"
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -38,12 +36,19 @@ ordinal: 43000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Since Task 11 a rebuild condemns nothing, so a blob no manifest names is retained and shows as non-draining fsck
-`unaccounted`. By design and pinned by `OrphanBlobIsRetainedNotCondemned`. No substitute reclamation is allowed: guessing
-from a listing reopens the r5-finding-4 vector (LIST never authorizes destruction, decision-2). Closes when an R4
-registry gives a positive, point-readable record of which bodies are owned. New object kind, so decision-4 applies.
+**What.** A rebuild can leave blobs that no manifest names. They may remain in storage indefinitely.
 
-Provenance: BACKLOG/gc.md [REBUILD R4 residual — manifest-less blobs unreclaimable] (also CAS-025, CAS-075 in 2031-triage); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Why.** The `OrphanBlobIsRetainedNotCondemned` test protects this conservative behavior.
+
+**Goal.** Design a point-readable ownership record that permits safe reclamation.
+
+**Details.**
+- Since Task 11 a rebuild condemns nothing, so a blob no manifest names is retained and shows as non-draining fsck `unaccounted`.
+- By design and pinned by `OrphanBlobIsRetainedNotCondemned`.
+- No substitute reclamation is allowed: guessing from a listing reopens the r5-finding-4 vector (LIST never authorizes destruction, decision-2).
+- Closes when an R4 registry gives a positive, point-readable record of which bodies are owned.
+- New object kind, so decision-4 applies.
+- Provenance: BACKLOG/gc.md [REBUILD R4 residual — manifest-less blobs unreclaimable] (also CAS-025, CAS-075 in 2031-triage); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

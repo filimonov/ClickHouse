@@ -1,6 +1,6 @@
 ---
 id: CAS-248
-title: Count every CAS retry-later throw in a `ProfileEvents` counter
+title: Count CAS retry-later failures
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,19 +37,26 @@ ordinal: 313000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`throwCasWriteRetryLater` and `makeCasWriteRetryLaterExceptionPtr` (`CA/Backend/CasRequests.cpp:92-100`) only call
-`logCasWriteRetryLater` (`:85-89`), a `LogSeriesLimiter`-gated warning keyed on the logger name, so one line per 30 s prints
-however many writes are refused. About 80 call sites (54 in `CasRefLedger.cpp`, 11 in `CasPartWriteTxn.cpp`). `CASRequestGaveUp`
-(`CasRequests.cpp:798`) counts only engine give-ups, not the ledger, catalog or write-transaction refusals. Write contention
-therefore cannot be trended or alerted on. One aggregate event at the throw; the event must name its reader per the CAS-2 rule.
-The sibling "GC stopped vs not leader" gap is CAS-1.
+**Problem.** Rate-limited warnings do not show how often CAS asks callers to retry.
 
-Provenance: BACKLOG/docs-and-cleanup.md#retry-later-no-profile-event (umbrella review M13); related CAS-2 (event rule), CAS-50 (error context). Verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Example.** Many refusals can produce only one warning in 30 seconds.
+
+**Goal.** Expose a counter with a clear counting unit and a named operator-facing reader.
+
+**Details.**
+- `throwCasWriteRetryLater` and `makeCasWriteRetryLaterExceptionPtr` (`CA/Backend/CasRequests.cpp:92-100`) only call `logCasWriteRetryLater` (`:85-89`), a `LogSeriesLimiter`-gated warning keyed on the logger name, so one line per 30 s prints however many writes are refused.
+  The original review counted about 80 call sites (54 in `CasRefLedger.cpp`, 11 in `CasPartWriteTxn.cpp`). `CASRequestGaveUp` (`CasRequests.cpp:798`) counts only engine give-ups, not the ledger, catalog or write-transaction refusals.
+  Write contention therefore cannot be trended or alerted on.
+  Count helper invocations, including reads, once per shared failure.
+  The newer `throwCasRequestRetryLater` has its own limiter (`CasRequests.cpp:110-114`); decide whether the aggregate includes it; the event must name its reader per the CAS-2 rule.
+  The sibling "GC stopped vs not leader" gap is CAS-1.
+- Provenance: BACKLOG/docs-and-cleanup.md#retry-later-no-profile-event (umbrella review M13); related CAS-2 (event rule), CAS-50 (error context).
+  Verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every retry-later throw increments one new `ProfileEvents` counter exactly once
+- [ ] #1 Each invocation of either retry-later helper increments one `ProfileEvents` counter, including reads and shared failures
 - [ ] #2 A gtest drives one ledger and one write-transaction retry-later path and asserts the counter
 - [ ] #3 The event description names the alert or dashboard that reads it
 <!-- AC:END -->

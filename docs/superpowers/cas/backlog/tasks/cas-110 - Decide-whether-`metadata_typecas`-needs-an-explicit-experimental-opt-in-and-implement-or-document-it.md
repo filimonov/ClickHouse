@@ -1,8 +1,6 @@
 ---
 id: CAS-110
-title: >-
-  Decide whether `metadata_type=cas` needs an explicit experimental opt-in, and
-  implement or document it
+title: "Decide how operators opt in to experimental CAS disks"
 status: To Do
 assignee: []
 created_date: '2026-08-22'
@@ -39,13 +37,16 @@ ordinal: 148000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-CAS has no `allow_experimental_*` setting and the `"cas"` registration prints no warning
-(`src/Disks/DiskObjectStorage/MetadataStorages/MetadataStorageFactory.cpp:219-245`); the practical gate is one config line.
-`docs/en/antalya/cas/index.md:77` calls CAS experimental but does not say the config line is the opt-in. This is the
-difference between "a user opted in" and "a user typed a metadata_type". The dynamic SQL path has its own gate
-(`dynamic-cas-disk-gate`); this item is the static `storage_configuration` path. Opus review M11, P2.
+**Problem.** The static CAS configuration has no explicit experimental gate.
 
-Provenance: BACKLOG/operability-and-introspection.md#no-experimental-gate (opus review M11); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Example.** An operator can select `metadata_type=cas` without a separate warning.
+
+**Goal.** Decide how opt-in works and document or implement that decision.
+
+**Details.**
+- CAS has no `allow_experimental_*` setting and the `"cas"` registration prints no warning (`src/Disks/DiskObjectStorage/MetadataStorages/MetadataStorageFactory.cpp:219-245`); the practical gate is one config line. `docs/en/antalya/cas/index.md:77` calls CAS experimental but does not say the config line is the opt-in. This is the difference between "a user opted in" and "a user typed a metadata_type".
+- The dynamic SQL path has its own gate (`dynamic-cas-disk-gate`); this item is the static `storage_configuration` path. Opus review M11, P2.
+- Provenance: BACKLOG/operability-and-introspection.md#no-experimental-gate (opus review M11); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

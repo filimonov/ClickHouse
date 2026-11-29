@@ -1,8 +1,6 @@
 ---
 id: CAS-288
-title: >-
-  Design bootstrapping a new replica on a shared pool by cloning a source
-  replica's refs in bulk
+title: Measure and design faster bootstrap for a CAS replica
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,14 +37,15 @@ ordinal: 360000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A new or lost replica clones through `StorageReplicatedMergeTree::cloneReplica` (`src/Storages/StorageReplicatedMergeTree.cpp:3666`),
-which queues one fetch per part. On a shared CAS pool each fetch is a relink: an interserver round trip carrying the manifest, then a
-ref-lane commit and a relink confirm (`src/Storages/MergeTree/DataPartsExchange.cpp:98`, `docs/en/antalya/cas/architecture/replication.md#relink-gates`).
-For a table with many parts the bootstrap is bounded by per-part round trips, not by bytes.
-Idea: copy the chosen source replica's refs in one bulk operation, since the blobs are already in the pool.
-No measurement or design exists; the roadmap marks it "maybe".
+**What.** Measure replica bootstrap and consider copying refs in bulk.
 
-Provenance: umbrella-roadmap.md section 2 bullet 'Faster replica bootstrap' (maybe); filed 2026-09-26 (user decision) as a task rather than a draft. Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Why.** A shared pool already contains the blobs, but today bootstrap works per part.
+
+**Goal.** Measure 10,000 parts and record a design and owner decision.
+
+**Details.**
+- A new or lost replica clones through `StorageReplicatedMergeTree::cloneReplica` (`src/Storages/StorageReplicatedMergeTree.cpp:3666`), which queues one fetch per part. On a shared CAS pool each fetch is a relink: an interserver round trip carrying the manifest, then a ref-lane commit and a relink confirm (`src/Storages/MergeTree/DataPartsExchange.cpp:98`, `docs/en/antalya/cas/architecture/replication.md#relink-gates`). The original assessment expected per-part round trips, rather than bytes, to bound bootstrap for a table with many parts; this is not measured. Idea: copy the chosen source replica's refs in one bulk operation, since the blobs are already in the pool. No measurement or design exists; the roadmap marks it "maybe".
+- Provenance: umbrella-roadmap.md section 2 bullet 'Faster replica bootstrap' (maybe); filed 2026-09-26 (user decision) as a task rather than a draft. Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

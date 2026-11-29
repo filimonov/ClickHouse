@@ -1,8 +1,6 @@
 ---
 id: CAS-478
-title: >-
-  Check a reader that holds a resident Live runtime while another server drops
-  and recreates the same namespace name
+title: Check replica namespace isolation after a drop and recreation
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
@@ -32,7 +30,15 @@ ordinal: 583000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The hot reader path does no catalog read. If a namespace name can be dropped and reborn on another server while this server keeps a resident runtime of the old life (ref_table_cache_bytes = 0 means no eviction), the reader keeps answering from the old life until a remount. Decide by the test_cas_replicated_relink flows whether a table UUID can be reborn on another server; if yes, pin the behaviour with an integration test and document it. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (V-08).
+**What.** Document the replica ownership proof and decide whether to add a root-isolation regression.
+
+**Why.** A cached reader could be stale if the same namespace life were replaced under its root. Ordinary replicas use separate roots even with equal table UUIDs.
+
+**Goal.** Establish whether supported ownership handover can produce the original scenario. If useful, test equal UUIDs in separate roots.
+
+**Details.**
+- The following is the original hypothesis, not an established cross-replica failure. Exact-life stale or absent reads already have unit coverage and documentation, according to the deep study.
+- The original hypothesis was that the hot reader path does no catalog read. If a namespace name can be dropped and reborn on another server while this server keeps a resident runtime of the old life (ref_table_cache_bytes = 0 means no eviction), the reader keeps answering from the old life until a remount. Decide by the test_cas_replicated_relink flows whether a table UUID can be reborn on another server; if yes, pin the behaviour with an integration test and document it. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (V-08).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

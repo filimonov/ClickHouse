@@ -1,8 +1,6 @@
 ---
 id: CAS-471
-title: >-
-  03985_kill_query_dict_load fails on the MSan cas-s3 stateless lane with curl
-  (56) Connection reset by peer
+title: Investigate a connection reset in the dictionary kill test
 status: To Do
 assignee: []
 created_date: '2026-11-12 21:36'
@@ -32,7 +30,15 @@ ordinal: 576000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Job 131345479210 (MSan cas s3 storage 2/3): FAIL after 128 s, stderr 'curl: (56) Recv failure: Connection reset by peer' during KILL QUERY over HTTP while clickhouse-test shed workers at 82 to 88 percent server memory. The test uses no table. Not seen on base runs 43246617309 and 43091569224. Cause unknown; CAS relation unknown. One occurrence: root-cause when it repeats or when the lane uploads server logs on timeout. PR https://github.com/Altinity/ClickHouse/pull/2831 @d8cbdfae3ec, run 43248330323; triage tmp/prbundle/wave1/ci/triage.md.
+**What.** Investigate a connection reset in the dictionary query cancellation test.
+
+**Why.** One MSan CI run failed, but the failing HTTP request and its cause are unknown.
+
+**Goal.** Collect request-level and server evidence if it recurs, then classify the failure.
+
+**Details.**
+- The earlier attribution to `KILL QUERY` is unverified. The shell trace also includes `DROP DICTIONARY`; either request could have emitted the error.
+- Job 131345479210 (MSan cas s3 storage 2/3): FAIL after 128 s, stderr `curl: (56) Recv failure: Connection reset by peer` during the HTTP test while clickhouse-test shed workers at 82 to 88 percent server memory. The test uses no table. Not seen on base runs 43246617309 and 43091569224. Cause unknown; CAS relation unknown. One occurrence: root-cause when it repeats or when the lane uploads server logs on timeout. PR https://github.com/Altinity/ClickHouse/pull/2831 @d8cbdfae3ec, run 43248330323; triage tmp/prbundle/wave1/ci/triage.md.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

@@ -1,8 +1,6 @@
 ---
 id: CAS-475
-title: >-
-  Stand test: a pool that mixes a build without the declared-lease rule (30 s
-  lease) with a 40 s lease holder
+title: "Test mixed-version pools with different lease lengths"
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
@@ -32,7 +30,20 @@ ordinal: 580000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Builds before v26.6.8.20003 (and antalya-26.8 builds before PR 2805) wait only their own lease and can fence a holder with a 120 s lease after about 40 s of stalled renewals. By reading the code the holder fails closed and remounts with a new epoch. Confirm on a stand: old build as GC leader, new build as holder, SIGSTOP the holder for 60 s, SIGCONT with an insert in flight; expect a token conflict on renewal, a local fence, a remount, and no write accepted after the fence. Record the result in the upgrade notes of docs/en/antalya/cas/configuration.md. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (V-01, U-02).
+**What.** Test an old GC leader and a newer mount with different lease lengths.
+
+**Why.** An old leader can fence a longer lease before the newer holder expects.
+
+**Goal.** Record the observed fence and safe recovery in the upgrade notes.
+
+**Details.**
+- Builds before v26.6.8.20003 (and antalya-26.8 builds before PR 2805) wait only their own lease and can fence a holder with a 120 s lease after about 40 s of stalled renewals.
+  By reading the code the holder fails closed and remounts with a new epoch.
+  The historical 120 s exposure needs a separate stand case.
+  At the current 40 s default, a 60 s pause exhausts the holder before its renewal can conflict; adjust the experiment.
+  The original proposal was: old build as GC leader, new build as holder, SIGSTOP the holder for 60 s, SIGCONT with an insert in flight; expect a token conflict on renewal, a local fence, a remount, and no write accepted after the fence.
+  Record the result in the upgrade notes of docs/en/antalya/cas/configuration.md.
+  Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (V-01, U-02).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

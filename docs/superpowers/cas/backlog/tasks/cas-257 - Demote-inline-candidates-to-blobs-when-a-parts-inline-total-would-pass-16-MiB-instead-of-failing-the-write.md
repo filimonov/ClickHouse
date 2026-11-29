@@ -1,8 +1,6 @@
 ---
 id: CAS-257
-title: >-
-  Demote inline candidates to blobs when a part's inline total would pass 16 MiB
-  instead of failing the write
+title: "Store excess inline files as blobs instead of failing a part write"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -40,16 +38,23 @@ ordinal: 322000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`PartWriteTxn::stageManifest` refuses a manifest whose inline entries total more than `kMaxManifestInlineBytesTotal = 16 MiB`
-(`CA/Pool/CasPartWriteTxn.cpp:57`, check `:612-614`) with `LIMIT_EXCEEDED`. The per-entry cap has a spill path (a candidate above
-`INLINE_CAP` becomes a blob, `CA/ContentAddressedTransaction.cpp:100`, `:968-1000`), the total has none. A part whose
-inline-eligible files sum past 16 MiB fails every INSERT, merge or repoint, permanently for that schema and data shape.
-Inline candidates are everything `partFileMustStayBlob` (`:67-75`) misses: `.cmrk4`, skip-index `.idx`, `primary.cidx` and each
-projection's `<proj>.proj/primary.idx`. Projection files live in the parent manifest, so 8-17 near-1-MiB files reach the cap.
-Fail-closed and loud; no corruption. CAS-80 (allowlist) shrinks the exposure but does not close it.
-Behavior-only, no wire-format change.
+**Problem.** A part write fails when its small files exceed the combined inline limit.
 
-Provenance: BACKLOG/formats-and-storage.md#manifest-inline-budget-no-spill (2031-triage CAS-044); related CAS-80 (CAS-80). Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** A part with more than 16 MiB of inline candidates raises `LIMIT_EXCEEDED`.
+
+**Goal.** Store enough candidates as blobs to keep the manifest within its limits.
+
+**Details.**
+- `PartWriteTxn::stageManifest` refuses a manifest whose inline entries total more than `kMaxManifestInlineBytesTotal = 16 MiB` (`CA/Pool/CasPartWriteTxn.cpp:57`, check `:612-614`) with `LIMIT_EXCEEDED`.
+- The per-entry cap has a spill path (a candidate above `INLINE_CAP` becomes a blob, `CA/ContentAddressedTransaction.cpp:100`, `:968-1000`), the total has none.
+- A part whose inline-eligible files sum past 16 MiB fails every INSERT, merge or repoint, permanently for that schema and data shape.
+- Inline candidates are everything `partFileMustStayBlob` (`:67-75`) misses: `.cmrk4`, skip-index `.idx`, `primary.cidx` and each projection's `<proj>.proj/primary.idx`.
+- Projection files live in the parent manifest. The earlier estimate was 8-17 near-1-MiB files; exceeding 16 MiB requires at least 17 files under the 1 MiB per-entry cap.
+- Fail-closed and loud; no corruption.
+- CAS-80 (allowlist) shrinks the exposure but does not close it.
+- Behavior-only, no wire-format change.
+- Provenance: BACKLOG/formats-and-storage.md#manifest-inline-budget-no-spill (2031-triage CAS-044); related CAS-80 (CAS-80).
+- Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

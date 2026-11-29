@@ -1,8 +1,6 @@
 ---
 id: CAS-174
-title: >-
-  Give the soak harness one owner for container names and resolve them at call
-  time
+title: Resolve soak container names at call time
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,14 +37,19 @@ ordinal: 227000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Default container names are duplicated in `soak/chaos.py` (`_DEFAULT_CONTAINER`, :35), `soak/pool.py` (:37) and `scenarios/framework/observe.py` (:38, :56).
-`observe.RUSTFS_CONTAINER` is an import-time constant still used directly by `s15_s18_shards_lifecycle.py:156`, `s28_s33_corner.py:472`, `s34_s35_d1_churn.py:218` and `scripts/t8_s44_stuck_removing_discrimination.py:32`, although `observe.rustfs_container()` exists for exactly this.
-`lifecycle.DEFAULT_FSCK_CONTAINER` (`scenarios/framework/lifecycle.py:18`) has no user.
-The `object_kind != 'none'` filter in `test_gcs_live` (`test.py:554`) has no stub-driven local coverage.
+**What.** Give the soak harness one source for container names.
 
-Provenance: BACKLOG/gcs.md#environment 'Harness debt'. Verified 2026-09-26 against 8b87aa15d21.
+**Why.** Import-time names can ignore environment changes and direct commands to the wrong container.
 
-Update 2026-11-21: Remaining scope: drop observe.RUSTFS_CONTAINER (2 users left: s15_s18_shards_lifecycle.py:156, scripts/t8_s44_stuck_removing_discrimination.py:32), collapse the three duplicated default names (soak/chaos.py, soak/pool.py, observe.py) into one module, add the object_kind != 'none' stub test. DEFAULT_FSCK_CONTAINER is already gone.
+**Goal.** Resolve names at call time and cover the object filter with a local stub test.
+
+**Details.**
+- Default container names are duplicated in `soak/chaos.py` (`_DEFAULT_CONTAINER`, :35), `soak/pool.py` (:37) and `scenarios/framework/observe.py` (:38, :56). `observe.RUSTFS_CONTAINER` is an import-time constant still used directly by `s15_s18_shards_lifecycle.py:156`, `s28_s33_corner.py:472`, `s34_s35_d1_churn.py:218` and `scripts/t8_s44_stuck_removing_discrimination.py:32`, although `observe.rustfs_container` exists for exactly this. `lifecycle.DEFAULT_FSCK_CONTAINER` (`scenarios/framework/lifecycle.py:18`) has no user.
+- The `object_kind != 'none'` filter in `test_gcs_live` (`test.py:554`) has no stub-driven local coverage.
+- Provenance: BACKLOG/gcs.md#environment 'Harness debt'.
+- Verified 2026-09-26 against 8b87aa15d21.
+- Update 2026-11-21 (stale in this checkout; four users and `DEFAULT_FSCK_CONTAINER` remain): Remaining scope: drop `observe.RUSTFS_CONTAINER` (then reported as 2 users: `s15_s18_shards_lifecycle.py:156`, `scripts/t8_s44_stuck_removing_discrimination.py:32`), collapse the three duplicated default names (soak/chaos.py, soak/pool.py, observe.py) into one module, add the object_kind != 'none' stub test.
+- That update said `DEFAULT_FSCK_CONTAINER` was already gone; it is present in this checkout.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-70.1
-title: Record a sanitizer run of the hot-key lane death-test twin
+title: "Record the sanitizer evidence for the hot-key death test"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -37,11 +37,19 @@ ordinal: 85000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CASRefCatalogDeathTest.AStaleHintCasAdmitEntryAdmitsWhenTheStoreHasRoomAborts` (`src/Disks/tests/gtest_cas_ref_catalog.cpp:2516`, both branches) is recorded as never executed under a debug or sanitizer build (phase A plan, Task 6 step 2).
-Altinity CI runs `Unit tests (asan_ubsan)`, `(tsan)` and `(msan)` on pull requests, so it has likely run since the lane landed; no report proving it was found.
-Either cite a CI unit-test report where it passed, or run `CASRefCatalog*:CASHotKeys.*` once in a local ASan build.
+**What.** The phase A plan does not cite evidence for its sanitizer gate.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (first outstanding bullet). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Why.** The review found an archived ASan/UBSan run that passed the death test and 15 lane tests.
+
+**Goal.** Record the retained evidence in the plan.
+
+**Details.**
+- Current correction: the 2026-11-22 deep study reports that an archived ASan/UBSan run passed this death test and all 15 lane tests. The plan still needs the citation; the test is now at `gtest_cas_ref_catalog.cpp:3188`.
+- `CASRefCatalogDeathTest.AStaleHintCasAdmitEntryAdmitsWhenTheStoreHasRoomAborts` (`src/Disks/tests/gtest_cas_ref_catalog.cpp:2516`, both branches) was recorded as never executed under a debug or sanitizer build (phase A plan, Task 6 step 2).
+- Altinity CI runs `Unit tests (asan_ubsan)`, `(tsan)` and `(msan)` on pull requests, so it may have run since the lane landed; the original review found no report proving it.
+- Either cite a CI unit-test report where it passed, or run `CASRefCatalog*:CASHotKeys.*` once in a local ASan build.
+
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (first outstanding bullet). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

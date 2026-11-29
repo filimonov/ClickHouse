@@ -1,8 +1,6 @@
 ---
 id: CAS-222
-title: >-
-  Bring the `MemoryWorker` sanitizer-allocated fix (#2349) to cas-gc-rebuild and
-  confirm the ASan CAS lane has no memory-limit failures
+title: "Verify the ASan memory tracking fix on CAS release lines"
 status: To Do
 assignee: []
 created_date: '2026-09-16'
@@ -40,15 +38,19 @@ ordinal: 280000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the ASan CAS stateless lane `MemoryTracking` jumped from 1.8 MB to 15.4 GiB in one second and stayed there, failing ordinary tests with
-`(total) memory limit exceeded` (PR #2300 run 8, 22 failures on two shards). Cause: the non-jemalloc `MemoryWorker` branch replaces a negative tracker
-with resident memory, which is the ASan-inflated RSS. Not CAS-specific.
-Fixed on antalya-26.6 by `0c9c89743cc` (PR #2349, closes #2299): the correction uses `__sanitizer_get_current_allocated_bytes`.
-cas-gc-rebuild still has `MemoryTracker::updateAllocated(resident, ...)` (`src/Common/MemoryWorker.cpp:913-916`) and is 137 commits behind antalya.
+**What.** Verify the sanitizer memory tracking fix and decide whether `cas-gc-rebuild` still needs it.
 
-Provenance: BACKLOG/testing-and-ci.md#asan-memory-tracker-snap, candidate (a); verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Why.** An ASan CAS test run failed after memory tracking jumped to 15.4 GiB. The fix is present on the current `26.8` line.
 
-Update 2026-11-21: The MemoryWorker fix is present on the 26.8 line (src/Common/MemoryWorker.cpp:583 in the checked branch), so AC1 holds for the code CAS now ships from. Remaining scope: decide whether cas-gc-rebuild still needs the cherry-pick (it lacks it), and record one ASan CAS stateless run with no MemoryTracking jump and no memory-limit failures (AC2).
+**Goal.** Qualify an ASan CAS run and resolve the old branch requirement.
+
+**Details.**
+- On the ASan CAS stateless lane, `MemoryTracking` jumped from 1.8 MB to 15.4 GiB in one second and stayed there. PR #2300 run 8 had 22 failures across two shards, with `(total) memory limit exceeded`.
+- The non-jemalloc `MemoryWorker` branch replaced a negative tracker with resident memory. ASan inflates that RSS. The problem is not CAS-specific.
+- PR #2349 fixed `antalya-26.6` in `0c9c89743cc` and closed #2299. It uses `__sanitizer_get_current_allocated_bytes`.
+- The 2026-09-26 audit reported that `cas-gc-rebuild` still used `MemoryTracker::updateAllocated(resident, ...)` at `src/Common/MemoryWorker.cpp:913-916`. It was 137 commits behind Antalya.
+- Provenance: `BACKLOG/testing-and-ci.md#asan-memory-tracker-snap`, candidate (a); checked against `8b87aa15d21` and `8d62c314ec1`.
+- The 2026-11-21 update reports the fix on 26.8 at `src/Common/MemoryWorker.cpp:583`. The checked `cas-pr1` code also uses `memory_usage.allocated` at `:1008-1019`. Decide whether `cas-gc-rebuild` needs the cherry-pick. Record an ASan CAS stateless run without the `MemoryTracking` jump or ordinary-test memory-limit failures.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

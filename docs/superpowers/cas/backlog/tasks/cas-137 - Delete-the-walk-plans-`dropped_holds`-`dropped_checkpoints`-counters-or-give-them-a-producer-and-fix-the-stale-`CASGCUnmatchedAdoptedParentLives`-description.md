@@ -1,9 +1,6 @@
 ---
 id: CAS-137
-title: >-
-  Delete the walk plan's `dropped_holds`/`dropped_checkpoints` counters or give
-  them a producer, and fix the stale `CASGCUnmatchedAdoptedParentLives`
-  description
+title: Correct the unmatched GC parent metric description
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -40,16 +37,26 @@ ordinal: 179000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`buildRefWalkPlan` counts `dropped_holds` and `dropped_checkpoints` when `RefScanSummary::holds` or
-`::checkpoint_observations` name a life the catalog cut lacks (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:242-260`).
-Nothing in production ever fills those two maps (`Gc/CasGc.h:239-240`), so both counters (`CasGc.h:322-323,338-339`) are
-always zero and nothing reads them. A lost hold travels in the adopted parent rows and is counted as `dropped_parent_rows`.
-The `CASGCUnmatchedAdoptedParentLives` description (`src/Common/ProfileEvents.cpp:927`) says each drop "is logged with its exact physical
-life id". `4d40d453347` removed that warning, and the code comment says "counted, not narrated" (`CasGc.cpp:216-225`).
+**Problem.** A GC metric tells operators to look for log messages that do not exist.
 
-Provenance: BACKLOG/gc.md#refplan-dead-drop-counters (2031-triage CAS-096). `4d40d453347` is on cas-gc-rebuild only; on altinity/antalya-26.6 check whether the warning is still there before editing the description. Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
+**Example.** `CASGCUnmatchedAdoptedParentLives` promises an exact physical life ID in a log for each drop. The code counts each drop without logging it.
 
-Update 2026-11-21: The dropped_holds/dropped_checkpoints counters are already gone from the branch. Remaining scope: correct the CASGCUnmatchedAdoptedParentLives description (Common/ProfileEvents.cpp:986) to say the drop is counted, not logged (one-line edit).
+**Goal.** Make the metric and published reference describe the actual count and its limits.
+
+**Details.**
+- Current evidence: `src/Common/ProfileEvents.cpp:987` promises logging; `Gc/CasGc.cpp:329-335` counts without logging.
+- The dead counters have already been removed on this branch.
+- Historical account and provenance:
+  - Earlier, `buildRefWalkPlan` counted `dropped_holds` and `dropped_checkpoints` when `RefScanSummary::holds` or `::checkpoint_observations` name a life the catalog cut lacks (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:242-260`).
+  - Nothing in production filled those two maps (`Gc/CasGc.h:239-240`), so both counters (`CasGc.h:322-323,338-339`) were always zero and nothing read them.
+  - A lost hold travels in the adopted parent rows and is counted as `dropped_parent_rows`.
+  - The `CASGCUnmatchedAdoptedParentLives` description (`src/Common/ProfileEvents.cpp:927`) says each drop "is logged with its exact physical life id".
+  - `4d40d453347` removed that warning, and the code comment says "counted, not narrated" (`CasGc.cpp:216-225`).
+  - Provenance: BACKLOG/gc.md#refplan-dead-drop-counters (2031-triage CAS-096).
+  - `4d40d453347` is on cas-gc-rebuild only; on altinity/antalya-26.6 check whether the warning is still there before editing the description.
+  - Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
+  - On 2026-11-21: The dropped_holds/dropped_checkpoints counters are already gone from the branch.
+  - Remaining scope: correct the CASGCUnmatchedAdoptedParentLives description (Common/ProfileEvents.cpp:986) to say the drop is counted, not logged (one-line edit).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -69,7 +76,7 @@ Update 2026-11-21: The dropped_holds/dropped_checkpoints counters are already go
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-096')
+- First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-096')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

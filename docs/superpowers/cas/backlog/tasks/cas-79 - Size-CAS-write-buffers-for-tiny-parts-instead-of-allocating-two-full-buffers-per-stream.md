@@ -1,8 +1,6 @@
 ---
 id: CAS-79
-title: >-
-  Size CAS write buffers for tiny parts instead of allocating two full buffers
-  per stream
+title: Measure and reduce write buffer costs for tiny parts
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -41,14 +39,28 @@ ordinal: 104000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CaContentWriteBuffer::CaContentWriteBuffer` (`R/ContentAddressedTransaction.cpp:1854-1880`) allocates its own buffer, then a second `WriteBufferFromFile` spill sink, plus `create_directories` and a random temp path, for every stream.
-Audit F18: 77.6 of 100 GiB sampled allocation batches carry a CAS frame, all part writers; median part 10 KB (`system.*`) and 1.5 KB (`claude_otel`). On the 2026-08-31 soak the two write-buffer constructors outranked the next CAS frame 200-fold.
-Not a leak and not on the critical path: the write path waits ~31x more than it computes. Removing churn may move wall time by nothing; measure first.
-Also unmeasured: per-file overhead beyond the double buffer (finalize closure, captured `owner` `shared_ptr`).
+**Problem.** Writing tiny parts creates multiple buffers and temporary-file resources per stream.
 
-Residual from the write-path allocation audit: the emulated test backend copies header maps by value on the write path (test-only cost, no production impact); fold into the same pass or record the exact site.
+**Example.** The audit sampled 77.6 GiB of 100 GiB in allocation batches carrying CAS frames.
 
-Provenance: BACKLOG/performance.md#ca-write-buffer-allocation-concentration + #writepath-cost-txn-final [write-path-alloc-audit]; roadmap §2 'Write buffers for tiny parts'. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Goal.** Measure the actual cost before choosing a smaller write-stage buffer.
+
+**Details.**
+- `CaContentWriteBuffer::CaContentWriteBuffer` (`R/ContentAddressedTransaction.cpp:1854-1880`) allocates its own buffer, then a second `WriteBufferFromFile` spill sink, plus `create_directories` and a random temp path, for every stream.
+  Audit F18: 77.6 of 100 GiB sampled allocation batches carry a CAS frame, all part writers;
+  median part 10 KB (`system.*`) and 1.5 KB (`claude_otel`).
+  On the 2026-08-31 soak the two write-buffer constructors outranked the next CAS frame 200-fold.
+  Not a leak and not on the critical path: the write path waits ~31x more than it computes.
+  Removing churn may move wall time by nothing;
+  measure first.
+  Also unmeasured: per-file overhead beyond the double buffer (finalize closure, captured `owner` `shared_ptr`).
+- Residual from the write-path allocation audit: the emulated test backend copies header maps by value on the write path (test-only cost, no production impact);
+  fold into the same pass or record the exact site.
+- Provenance: BACKLOG/performance.md#ca-write-buffer-allocation-concentration + #writepath-cost-txn-final [write-path-alloc-audit];
+  roadmap §2 'Write buffers for tiny parts'.
+  Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- The source line numbers above are historical;
+  see the current code cited in the review report.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -68,6 +80,7 @@ Provenance: BACKLOG/performance.md#ca-write-buffer-allocation-concentration + #w
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: `blobTransferBufferSize` exists in current `Backend/CasBackend.h:105`. The 2026-11-17 notes below describe the state at that date.
 First recorded: 2026-08-04 (0f266066bef, by 'write-path-alloc-audit')
 
 2026-11-17: the UPLOAD stage is done, the WRITE stage (this task) is not. Commit ac144e848aa on the branch of https://github.com/Altinity/ClickHouse/pull/2831 (local, not pushed yet) sizes the buffers of a blob publication to the blob: blobTransferBufferSize(bytes) = clamp(bytes, 1, DBMS_DEFAULT_BUFFER_SIZE), used for the write buffer of ObjectStorageBackend::publish (native and emulated) and for the reader of the local staged payload. Before it every upload held two 1 MiB buffers charged to the inserting query, so peak memory was (upload pool size) x 2 MiB: 32 MiB at 16 threads, 128 MiB at 64. Found because raising cas_blob_upload_pool_size to 64 made 03770_min_columns_to_activate_adaptive_write_buffer fail with MEMORY_LIMIT_EXCEEDED at 50 MiB on the cas s3 storage lane (a part with 300+ blobs). Still open here: CaContentWriteBuffer, the per-stream buffer plus the spill sink while the part is being WRITTEN; its only bound is clampCasWriteBufferSize (a 256 MiB ceiling); the adaptive write buffer settings reach it (use_adaptive_buffer_size, adaptive_buffer_initial_size). Not sized by ac144e848aa either: the reader of an S3-staged payload. The measurement of acceptance criterion 1 is still not made.

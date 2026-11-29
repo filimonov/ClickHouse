@@ -1,8 +1,6 @@
 ---
 id: CAS-118
-title: >-
-  Replace the restated fsck exit-code rule in help text and harness comments
-  with a pointer to `kFsckHardFindings`
+title: "Keep fsck exit-code help consistent with the code"
 status: To Do
 assignee: []
 created_date: '2026-07-30'
@@ -36,6 +34,16 @@ ordinal: 156000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The checker help can mislead operators about which findings cause a failure exit.
+
+**Example.** The help lists specific findings, while `kFsckHardFindings` currently has eight entries.
+
+**Goal.** Describe the exit rule without maintaining a separate list.
+
+**Details.**
+- The two dangling-only quotations below are historical. Current CLI help enumerates findings, and `kFsckHardFindings` now has eight entries. The cited harness path is absent in `cas-pr1`; check its current location.
+- Historical task detail and provenance follow:
+
 The rule executes in code (`FsckReport::clean` over `kFsckHardFindings`, `CA/Tools/CasFsck.h:205-211`; exit set in
 `CommandFsck::executeImpl`, `programs/disks/CommandFsck.cpp:145-168`), but prose restates it where no build checks it, and
 two restatements are already wrong: the operator-facing help `CommandFsck.cpp:26` ("Exits nonzero if any reachable object is

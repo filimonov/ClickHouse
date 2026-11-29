@@ -31,7 +31,18 @@ ordinal: 596000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GC pass 1 resolves each cold cursor with sequential `GET`s and is not cut by the intake time slice `kRefIntakeBudgetMs`. Every GC leader start is cold, so a pool with many namespaces pays this on each leader change. Needs a design choice (prefetch, or a slice for pass 1) and a measurement on many namespaces. Follow-up of CAS-487; see also CAS-29.10.
+**Problem.** Garbage collection (GC) can take a long time to start folding references after a leader change.
+
+**Example.** On a pool with many namespaces, each new leader resolves cold cursors one by one.
+
+**Goal.** Bound or reduce the first pass and measure its cost on a wide pool.
+
+**Details.**
+- Pass 1 resolves each cold cursor with sequential `GET`s.
+
+The intake time slice `kRefIntakeBudgetMs` does not cut it.
+- Every GC leader start is cold. Consider prefetch or a separate pass 1 slice.
+- This follows CAS-487; see also CAS-29.10.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

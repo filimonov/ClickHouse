@@ -1,8 +1,6 @@
 ---
 id: CAS-33.1
-title: >-
-  Reproduce the unmatched `-1` in-degree delta that leaves fsck-unreferenced
-  blobs retained
+title: "Find why unmatched removals leave blobs retained"
 status: To Do
 assignee: []
 created_date: '2026-07-25'
@@ -39,13 +37,20 @@ ordinal: 41000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-56 blobs (104,755 bytes) are fsck-unreferenced while GC keeps in-degree 1, flat across 1000+ rounds (2026-07-25).
-An unmatched `-1` (owning manifest gone) is a per-key no-op by design and is counted by `CASGCUnmatchedRemoveDeltas`
-(`CA/Gc/CasBlobInDegree.cpp:652`). Safety holds (debris, not loss). Open: why the `-1` arrives unmatched. One traced case
-is a 43 ms `tmp-fetch_*` publish/drop whose `+1` folded ~3 min later (unverified fold-order-inversion hypothesis).
-Needs a targeted repro, not more log reading.
+**What.** A stale reference can keep an unused blob in storage. The cause of the observed mismatch is unknown.
 
-Provenance: BACKLOG/gc.md#fsck-gc-indegree-disagreement-2026-07-25; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Why.** A run retained 56 blobs for more than 1000 rounds.
+
+**Goal.** Reproduce the ordering or rule it out with evidence.
+
+**Details.**
+- 56 blobs (104,755 bytes) are fsck-unreferenced while GC keeps in-degree 1, flat across 1000+ rounds (2026-07-25).
+- An unmatched `-1` (owning manifest gone) is a per-key no-op by design and is counted by `CASGCUnmatchedRemoveDeltas` (`CA/Gc/CasBlobInDegree.cpp:652`).
+- Safety holds (debris, not loss).
+- Open: why the `-1` arrives unmatched.
+- One traced case is a 43 ms `tmp-fetch_*` publish/drop whose `+1` folded ~3 min later (unverified fold-order-inversion hypothesis).
+- Needs a targeted repro, not more log reading.
+- Provenance: BACKLOG/gc.md#fsck-gc-indegree-disagreement-2026-07-25; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-439
-title: >-
-  Error-level `AWSClient: Response status: 404` on a MinIO NoSuchKey PUT retry
-  fails the stderr check of a stateless test on the cas s3 lane
+title: "Avoid an error log for a retried MinIO PUT"
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
@@ -33,7 +31,20 @@ ordinal: 542000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-03100_lwu_50_subcolumn_skip_index failed once on PR 2577 @74562b9f124, job `Stateless tests (amd_asan_ubsan, cas s3 storage, parallel, 2/2)`, reason `having stderror: <Error> AWSClient: Response status: 404, Not Found` (query dff55266-dfe9-46d3-a4bc-eecb3ce5d36b, INSERT of 10000 rows, 03:39:14). Server log, thread 3265, key `cas_s3/blobs/ch128/11/115d957b24ae5d2395d1d2ae954c033f.meta` (82 bytes): PUT with If-None-Match -> 412 (dedup hit, logged at Debug); the next PUT of the same key -> 404 NoSuchKey, logged by PocoHTTPClient at Error; then `WriteBufferFromS3: Single part upload failed with NO_SUCH_KEY error` (Information), a GET -> NoSuchKey (Debug), `Retrying S3 request ... clickhouse attempt: 2, kind: Write`; the insert succeeded, 23 reruns passed. No GC round and no delete of that key in the log window (the only cas_gc_log entry at 03:39:10 is for the per-test disk test_l1pu05rw_04279_cas_gc). The 412 count in that shard's log is 961, the Error-level 404 count is 1. Upstream already treats a NoSuchKey on PUT as a MinIO quirk and retries (`src/IO/WriteBufferFromS3.cpp`, 'For unknown reason, at least MinIO can respond with NO_SUCH_KEY for put requests'); the Error line comes from the HTTP client, not from the retry loop, so the retry that succeeds still fails the test. Log: https://altinity-build-artifacts.s3.amazonaws.com/PRs/2577/74562b9f1244f2b7b585c255106316f4ddabb2d6/stateless_tests_amd_asan_ubsan_cas_s3_storage_parallel_2_2/clickhouse-server.log.zst
+**Problem.** A successful insert can leave an error-level log for a retried MinIO response.
+
+**Example.** A `PUT` returned `404 NoSuchKey`, then a retry succeeded.
+
+**Goal.** Explain the response and avoid a misleading error log when the retry succeeds.
+
+**Details.**
+- `03100_lwu_50_subcolumn_skip_index` failed once on PR 2577 @74562b9f124. The job was `Stateless tests (amd_asan_ubsan, cas s3 storage, parallel, 2/2)`. Its reason was `having stderror: <Error> AWSClient: Response status: 404, Not Found`.
+- Query `dff55266-dfe9-46d3-a4bc-eecb3ce5d36b` inserted 10000 rows at 03:39:14. Server log thread 3265 used key `cas_s3/blobs/ch128/11/115d957b24ae5d2395d1d2ae954c033f.meta` (82 bytes).
+- A `PUT` with `If-None-Match` returned `412`, a dedup hit logged at Debug. The next `PUT` of that key returned `404 NoSuchKey`, logged by `PocoHTTPClient` at Error.
+- `WriteBufferFromS3: Single part upload failed with NO_SUCH_KEY error` was logged at Information. A `GET` returned `NoSuchKey` at Debug. The log then said `Retrying S3 request ... clickhouse attempt: 2, kind: Write`. The insert succeeded; 23 reruns passed.
+- The log window shows no GC round or deletion of that key. Its only `cas_gc_log` entry at 03:39:10 belongs to the per-test disk `test_l1pu05rw_04279_cas_gc`. The shard logged 961 responses with `412` and 1 Error-level `404`.
+- Upstream retries this MinIO behavior in `src/IO/WriteBufferFromS3.cpp`: `For unknown reason, at least MinIO can respond with NO_SUCH_KEY for put requests`. The HTTP client logs the error before the retry loop succeeds, so the test still fails.
+- Log: https://altinity-build-artifacts.s3.amazonaws.com/PRs/2577/74562b9f1244f2b7b585c255106316f4ddabb2d6/stateless_tests_amd_asan_ubsan_cas_s3_storage_parallel_2_2/clickhouse-server.log.zst.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

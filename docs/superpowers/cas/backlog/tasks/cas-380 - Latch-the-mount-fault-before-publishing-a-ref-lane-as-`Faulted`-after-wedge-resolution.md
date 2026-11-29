@@ -1,8 +1,6 @@
 ---
 id: CAS-380
-title: >-
-  Latch the mount fault before publishing a ref lane as `Faulted` after wedge
-  resolution
+title: Latch the mount fault before publishing a faulted lane
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
@@ -38,7 +36,15 @@ ordinal: 474000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the lease-series tip `3b4037ae265` wedge resolution publishes `Faulted`, releases `state_mutex`, then latches the mount fault. Another table can certify or admit in that interval. `CaRefLaneCore:FaultHasExit` is atomic and masks it. Reorder: latch first, then publish. docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-ref.md (finding 3). Found by the codex model-atomicity audit (wave 2) on 2026-10-12; code steps verified by codex, harm as marked.
+**Problem.** A mount fault is published to one ref lane before the mount-wide fault is latched. Another table may admit work in that interval.
+
+**Example.** Wedge resolution stores `Faulted`, releases `state_mutex`, and then latches the mount fault. A concurrent table may certify or admit between those steps.
+
+**Goal.** Latch the mount fault before publishing `Faulted`, and model both steps separately.
+
+**Details.**
+- The lease-series tip was `3b4037ae265`. `CaRefLaneCore:FaultHasExit` treats the steps as atomic and masks the interval.
+- The codex model-atomicity audit found this on 2026-10-12: `docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-ref.md`, finding 3. The code steps were verified; harm was assessed separately.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

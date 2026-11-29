@@ -1,6 +1,6 @@
 ---
 id: CAS-180
-title: Move `eraseView` inside the `try` of the `noexcept` ref-drop helpers
+title: Protect rollback from allocation failures
 status: To Do
 assignee: []
 created_date: '2026-08-24'
@@ -34,18 +34,27 @@ ordinal: 237000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CachedPartFolderAccess::dropRefBestEffort` (`R/Parts/PartFolderAccess.cpp:598-616`) and `dropRefIfMatches` (`:618-677`) are `noexcept` and call `eraseView` after their `try`.
+**Problem.** An allocation failure during rollback may terminate the server.
+
+**Example.** A failed publish can enter rollback while memory is exhausted.
+
+**Goal.** Verify the live rollback path and protect it from throwing across a `noexcept` boundary.
+
+**Details.**
+- The original claim about both helpers is historical. Production rollback now uses `dropRefIfMatches`; the bare `dropRefBestEffort` call is test-only.
+
+- `CachedPartFolderAccess::dropRefBestEffort` (`R/Parts/PartFolderAccess.cpp:598-616`) and `dropRefIfMatches` (`:618-677`) are `noexcept` and call `eraseView` after their `try`.
 `eraseView` (`:277-284`) builds `key.cacheKey()` and calls `recordDecision`, both allocating. A memory-limit exception there terminates the process.
 These run on the rollback path under memory pressure, where allocation is most likely to fail.
 
-Provenance: BACKLOG/ref-protocol.md#noexcept-ref-drop-allocates (opus review NV-5). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792. Same class: CAS-113, noexcept-destructor-allocation-nits.
+- Provenance: BACKLOG/ref-protocol.md#noexcept-ref-drop-allocates (opus review NV-5). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792. Same class: CAS-113, noexcept-destructor-allocation-nits.
 
-Update 2026-11-21: Remaining scope is `dropRefBestEffort` only (`PartFolderAccess.cpp:782-801`): `dropRefIfMatches` already runs `eraseView` under `SCOPE_EXIT_MEMORY_SAFE` via `dropRefExact`.
+- Update 2026-11-21: Remaining scope is `dropRefBestEffort` only (`PartFolderAccess.cpp:782-801`): `dropRefIfMatches` already runs `eraseView` under `SCOPE_EXIT_MEMORY_SAFE` via `dropRefExact`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Both helpers invalidate the view inside a `try`, and an injected allocation failure in `eraseView` does not terminate (gtest)
+- [ ] #1 Inject an allocation failure in `eraseView` in a gtest; verify neither helper terminates and live rollback diagnostics stay safe.
 <!-- AC:END -->
 
 ## Definition of Done

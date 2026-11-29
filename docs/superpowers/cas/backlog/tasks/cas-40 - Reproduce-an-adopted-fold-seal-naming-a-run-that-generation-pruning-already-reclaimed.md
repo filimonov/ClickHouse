@@ -1,8 +1,6 @@
 ---
 id: CAS-40
-title: >-
-  Reproduce an adopted fold seal naming a run that generation pruning already
-  reclaimed
+title: "Test leader handover against pruning of adopted GC runs"
 status: To Do
 assignee: []
 created_date: '2026-07-25'
@@ -35,12 +33,19 @@ ordinal: 50000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Observed 2026-07-25: an adopted seal named a run that `pruneSupersededGenerations` had reclaimed. It is silent by policy:
-the round reclaims nothing for that shard. The guard now protects every generation named by the new fold seal and by the
-parent seal (`referenced_generations`, `CA/Gc/CasGc.cpp:966-980`), but nothing establishes whether prune raced adopt
-(for example a losing leader's pre-CAS prune against a winner's newer seal). Needs a targeted test.
+**What.** A leader handover may leave an adopted GC seal naming a pruned run. A missing run can block cleanup.
 
-Provenance: BACKLOG/gc.md#adopted-seal-pruned-run-2026-07-25; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Why.** On 2026-07-25, an adopted seal named a run that pruning had reclaimed.
+
+**Goal.** Test the handover race and propose a fix if it can still happen.
+
+**Details.**
+- Observed 2026-07-25: an adopted seal named a run that `pruneSupersededGenerations` had reclaimed.
+- Historically it was silent by policy: the round reclaimed nothing for that shard.
+- Current adopted-run reading refuses an absent run or throws `CORRUPTED_DATA` (`CasBlobInDegree.cpp:296-306`).
+- The guard now protects every generation named by the new fold seal and by the parent seal (`referenced_generations`, `CA/Gc/CasGc.cpp:966-980`), but nothing establishes whether prune raced adopt (for example a losing leader's pre-CAS prune against a winner's newer seal).
+- Needs a targeted test.
+- Provenance: BACKLOG/gc.md#adopted-seal-pruned-run-2026-07-25; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

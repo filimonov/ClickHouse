@@ -1,8 +1,6 @@
 ---
 id: CAS-67
-title: >-
-  Say that a CAS disk removed from config still holds its mount lease until
-  restart
+title: "Warn when a removed CAS disk still holds its lease"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,13 +33,17 @@ ordinal: 81000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Removing a CAS disk from `storage_configuration` and reloading produces only the generic "disappeared from configuration, this change will be
-applied after restart" warning (`src/Disks/DiskSelector.cpp:217`); the disk is not shut down. For a CAS disk the mount lease keeps being
-heartbeaten, so its `server_root_id` slot cannot be taken over by another server before a restart. Same disk-registry-caches-forever class
-as `mounts-and-lifecycle.md#disk-lifecycle-rev8-closure`, bounded by the restart. Short-term fix: a CAS-specific line naming the retained lease
-and the `SYSTEM CAS FORGET` verb.
+**Problem.** Removing a CAS disk from configuration does not release its mount lease on reload.
 
-Provenance: BACKLOG/operability-and-introspection.md#cas-settings-not-reloadable-silently, removed-disk half; verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). Superseded if the disk-lifecycle redesign (UNMOUNT ejects) lands first.
+**Example.** The server logs only that the change applies after restart.
+
+**Goal.** Tell operators about the retained lease and the available cleanup.
+
+**Details.**
+- Removing a CAS disk from `storage_configuration` and reloading produces only the generic "disappeared from configuration, this change will be applied after restart" warning (`src/Disks/DiskSelector.cpp:217`); the disk is not shut down. For a CAS disk the mount lease keeps being heartbeaten, so its `server_root_id` slot cannot be taken over by another server before a restart.
+- Same disk-registry-caches-forever class as `mounts-and-lifecycle.md#disk-lifecycle-rev8-closure`, bounded by the restart.
+- Short-term fix: a CAS-specific line naming the retained lease and the `SYSTEM CAS FORGET` verb.
+- Provenance: BACKLOG/operability-and-introspection.md#cas-settings-not-reloadable-silently, removed-disk half; verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). Superseded if the disk-lifecycle redesign (UNMOUNT ejects) lands first.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

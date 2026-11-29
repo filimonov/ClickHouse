@@ -1,8 +1,6 @@
 ---
 id: CAS-522
-title: >-
-  cas-fsck skips a committed manifest whose GET is absent while its HEAD
-  succeeds, so a missing child blob goes unreported
+title: Report a manifest that cannot be read during fsck
 status: To Do
 assignee: []
 created_date: '2026-11-22 11:47'
@@ -20,11 +18,19 @@ ordinal: 627000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-In the ref walk of `cas-fsck` (and of `SYSTEM CAS FSCK`, which runs the same code) a committed manifest whose body `GET` returns absent while its `HEAD` succeeds takes a branch that only continues (`Tools/CasFsck.cpp:1254-1257` at `a5dd1ab98da`): the manifest is recorded neither as `dangling` nor as `unchecked`, and its blobs never reach the set that is head-checked (`:1280`). A blob that this manifest names and that is missing from the pool is therefore not reported, and the scan can end clean.
+**Problem.** A check can report a clean pool even when it could not read a committed manifest. It then cannot check the blobs named by that manifest.
 
-Found while reviewing the spec for the partial-scan fix (CAS-9); the branch was confirmed by reading the code, not by a run. Not established: which real store conditions produce GET-absent with HEAD-present for a committed manifest (a store answering a body read with a restore-required error, an eventually consistent read, a body deleted between the two requests by a concurrent GC round: the last is benign and must stay quiet).
+**Example.** `cas-fsck` receives an absent `GET` and a present `HEAD` for a manifest. It skips the manifest without recording `dangling` or `unchecked`.
 
-To do: decide what the branch must record (a hard finding when the state is stable; the existing inconclusive outcome when a concurrent GC round explains it), make the manifest's blobs either checked or counted as not checked, and add a test with a present-HEAD, absent-GET manifest that names a missing blob: the scan is not clean.
+**Goal.** Distinguish a stable missing manifest from an inconclusive concurrent garbage collection. Do not report a clean scan when named blobs were not checked.
+
+**Details.**
+- `SYSTEM CAS FSCK` uses the same code. At `a5dd1ab98da`, `Tools/CasFsck.cpp:1254-1257` continued without recording a finding; the blobs did not reach the head-checked set at `:1280`. The same branch remains at `Tools/CasFsck.cpp:1242-1268`.
+- Review of the partial-scan fix, CAS-9, found this by code reading, not a run.
+- It is not established which real store conditions produce this response for a committed manifest. Candidates were a restore-required body read, eventual consistency, or a body deleted between requests by concurrent GC. The last is benign and must stay quiet.
+- The 2026-11-22 reachability study found no such schedule on a store meeting the bucket contract. A manifest is written before a ref names it and is only deleted. An inconsistent store or proxy might produce the response; see `tmp/intents/stab/c522-fsck-manifest-get-absent/SPEC.md` at `07c9aa85ee4`.
+- Decide what the branch records: a hard finding for stable state, or the existing inconclusive outcome when concurrent GC explains it. Check the blobs or count them as not checked.
+- Test a present-`HEAD`, absent-`GET` manifest naming a missing blob. The scan must not be clean.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

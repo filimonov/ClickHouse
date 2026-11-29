@@ -1,8 +1,6 @@
 ---
 id: CAS-472
-title: >-
-  Orphan sweep pays two list requests per full page at the default
-  `manifest_sweep_list_budget_keys` of 1000
+title: Avoid a second list request on default orphan-sweep pages
 status: To Do
 assignee: []
 created_date: '2026-11-13 01:20'
@@ -32,6 +30,16 @@ ordinal: 577000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Default orphan-sweep pages can require an extra object-store request.
+
+**Example.** A 1000-key page plus its sentinel exceeds a 1000-key store response.
+
+**Goal.** Avoid the extra request without surprising users who set a budget.
+
+**Details.**
+- Choose how the budget should behave.
+- Original evidence and design context follow.
+
 The orphan sweep passes the user setting manifest_sweep_list_budget_keys (default 1000) as the page size of one list. A full page of 1000 keys plus its sentinel does not fit one store response of 1000 keys, so it costs two requests; every other CAS list walk uses CasOperation::kCasListPageKeys (999) since PR https://github.com/Altinity/ClickHouse/pull/2831 (wave 1, story G). Options: default 999; or keep the budget and cap the page at 999 inside the sweep. Needs a decision because it changes a user setting's default or its meaning. Found by the Task 8 review of wave 1 (tmp/prbundle/wave1/review/task8-review.md).
 <!-- SECTION:DESCRIPTION:END -->
 

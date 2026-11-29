@@ -1,8 +1,6 @@
 ---
 id: CAS-302
-title: >-
-  Bring the CAS fixes merged only into antalya-26.6 back into cas-gc-rebuild
-  (PRs #2393, #2384, #2349, #2326)
+title: "Decide whether to sync old CAS fixes to cas-gc-rebuild"
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:37'
@@ -40,9 +38,17 @@ ordinal: 381000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Several CAS pull requests were merged into `altinity/antalya-26.6` and never came back to `cas-gc-rebuild`: #2393 (do not probe listing keys as JSON), #2384 (cap the RustFS blocking-thread pool on the CAS-S3 lanes), #2349, and #2326 (GC scheduler stop/join race, tracked as CAS-166). The two branches drift silently; the grooming of 2026-09-26 found several backlog claims that were true on one branch only. Bring the merged fixes over (merge or cherry-pick), then add a periodic check that every CAS-labelled PR merged into antalya-26.6 is an ancestor of cas-gc-rebuild.
+**What.** Decide whether `cas-gc-rebuild` still needs CAS fixes from `antalya-26.6`.
 
-Provenance: GitHub reconciliation 2026-09-26 (unit u17); no backlog task tracked the branch sync.
+**Why.** The recorded branches drifted, but current delivery uses Antalya release lines.
+
+**Goal.** Resolve the target branch and retain any needed drift check.
+
+**Details.**
+- The 2026-09-26 reconciliation found fixes merged into `altinity/antalya-26.6` but not `cas-gc-rebuild`. They were PR #2393, which avoids probing listing keys as JSON; #2384, which caps the RustFS blocking-thread pool on CAS-S3 lanes; #2349; and #2326, a GC scheduler stop/join race tracked as CAS-166.
+- Branch drift made several backlog claims true on only one branch. The original request was to merge or cherry-pick the fixes, then check periodically that each CAS-labelled PR on `antalya-26.6` is an ancestor of `cas-gc-rebuild`.
+- Provenance: GitHub reconciliation 2026-09-26, unit u17. No backlog task tracked the branch sync.
+- The review notes report that the repairs reached the Antalya delivery lines. Confirm whether `cas-gc-rebuild` is still a supported code target before closing this task.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

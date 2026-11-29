@@ -1,8 +1,6 @@
 ---
 id: CAS-464
-title: >-
-  Find why `04078_native_protocol_input_validation` times out at stage 5 on the
-  TSan cas-s3 stateless lane
+title: Investigate a native-protocol test timeout under TSan
 status: To Do
 assignee: []
 created_date: '2026-11-11 21:18'
@@ -38,7 +36,15 @@ ordinal: 568000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR 2805 head `2f89c5db182`, CI run 42999688750, job `Stateless tests (amd_tsan, cas s3 storage, parallel, 1/2)`: `04078_native_protocol_input_validation` failed with `AssertionError: stage=5: timeout, result:` at `tests/queries/0_stateless/04078_native_protocol_input_validation.py:243`. Praktika reran it 94 times with the same randomized settings and all passed. Not seen in run 42921139681 on `3fa3a01203b`. Not determined: whether the server answered the invalid-stage packet late under TSan load or not at all. No server log was read.
+**What.** Investigate a native-protocol validation test timeout under TSan.
+
+**Why.** The recorded failure does not show whether the server responded late or failed to respond.
+
+**Goal.** Read the failed run's server log and classify the cause.
+
+**Details.**
+- The test uses a five-second response timeout in `tests/queries/0_stateless/04078_native_protocol_input_validation.py:180`.
+- PR 2805 head `2f89c5db182`, CI run 42999688750, job `Stateless tests (amd_tsan, cas s3 storage, parallel, 1/2)`: `04078_native_protocol_input_validation` failed with `AssertionError: stage=5: timeout, result:` at `tests/queries/0_stateless/04078_native_protocol_input_validation.py:243`. Praktika reran it 94 times with the same randomized settings and all passed. Not seen in run 42921139681 on `3fa3a01203b`. Not determined: whether the server answered the invalid-stage packet late under TSan load or not at all. No server log was read.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

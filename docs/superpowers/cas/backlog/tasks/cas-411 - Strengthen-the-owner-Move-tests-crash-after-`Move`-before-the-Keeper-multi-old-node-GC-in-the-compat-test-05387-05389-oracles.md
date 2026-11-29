@@ -1,8 +1,6 @@
 ---
 id: CAS-411
-title: >-
-  Strengthen the owner-Move tests: crash after `Move` before the Keeper multi,
-  old-node GC in the compat test, 05387/05389 oracles
+title: Strengthen tests for owner moves and replicated parts
 status: To Do
 assignee: []
 created_date: '2026-10-22 07:59'
@@ -39,7 +37,25 @@ ordinal: 514000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Gaps left by the owner-Move series on `feature/cas-disk-transactions` @ 7a16106160c (19 commits on PR Altinity/ClickHouse#2579 head e612f2f6c94, antalya-26.8). (1) No test kills the server after `renameParts` landed the `Move` and before the Keeper multi on a Replicated CAS table; `test_cas_early_commit_restart` pauses before the rename. Expected: 'unexpected part' at load, no ack, the ref dropped at the final name, clean FSCK, a retry lands. (2) `test_cas_ref_move_compat` asserts only that 26.6.4 refuses to mount a generation-2 pool; it does not wait several GC intervals on the still-mounted 26.6.4 node over a Move-bearing log and assert its GC log/state, nor that it keeps serving reads of a namespace it does not own. (3) 05389 checks only the two `detached/` moves (DETACH publish counts and 'ATTACH adds no publish' are unasserted); 05387 does not check the `r2` row count; 05388 uses a lower bound on the part count.
+**What.** Strengthen tests around owner moves, restart and partition commands.
+
+**Why.** The original review found several missing or weak oracles.
+
+**Goal.** Verify restart recovery and the remaining lifecycle outcomes with focused tests.
+
+**Details.**
+
+- The throwing audit-sink test is implemented. The owner deprioritized old-node compatibility testing because mixed 26.6/26.8 operation is unsupported.
+
+Historical task details follow. Later evidence above corrects any stale claims.
+
+Gaps left by the owner-Move series on `feature/cas-disk-transactions` @ 7a16106160c (19 commits on PR Altinity/ClickHouse#2579 head e612f2f6c94, antalya-26.8).
+
+- (1) No test kills the server after `renameParts` landed the `Move` and before the Keeper multi on a Replicated CAS table; `test_cas_early_commit_restart` pauses before the rename. Expected: 'unexpected part' at load, no ack, the ref dropped at the final name, clean FSCK, a retry lands.
+
+- (2) `test_cas_ref_move_compat` asserts only that 26.6.4 refuses to mount a generation-2 pool; it does not wait several GC intervals on the still-mounted 26.6.4 node over a Move-bearing log and assert its GC log/state, nor that it keeps serving reads of a namespace it does not own.
+
+- (3) 05389 checks only the two `detached/` moves (DETACH publish counts and 'ATTACH adds no publish' are unasserted); 05387 does not check the `r2` row count; 05388 uses a lower bound on the part count.
 
 Provenance: umbrella review of the owner-Move series, 2026-10-22 (tests perspective #11, deep audit #15); `tmp/clean/umbrella_review.md` sections 'Needs verification' and 'Tests to add or strengthen'.
 <!-- SECTION:DESCRIPTION:END -->

@@ -1,6 +1,6 @@
 ---
 id: CAS-503
-title: cas-migrate-pool prints two different marker totals after retried deletes
+title: "Make migration marker counts agree"
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
@@ -33,7 +33,18 @@ ordinal: 608000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Real GCS, pool `ca_live_20260904_r2`, migration during a host network outage: the tool printed `M9: 7402 marker(s) removed` and then `M9: 7260 marker(s) removed, 0 left because they changed during the removal`; the summary line has `markers=7402 ... markers_removed=7260 markers_changed=0`. The store held 0 markers afterwards, so the work was done; 142 removals are counted in one total and not in the other (probably deletes whose first attempt was unanswered and whose retry found the marker gone). Make the two totals agree (count 'already gone' as removed, or print it as its own number). Evidence: `tmp/intents/cloud/round2/gcs/ca_live_20260904_r2/A3_migrate.log`.
+**Problem.** Migration reports conflicting marker removal totals.
+
+**Example.** One GCS run reported `7402` and `7260` removals for the same step.
+
+**Goal.** Distinguish processed candidates, successful deletions, and markers already absent.
+
+**Details.**
+
+- Real GCS, pool `ca_live_20260904_r2`, migration during a host network outage: the tool printed `M9: 7402 marker(s) removed` and then `M9: 7260 marker(s) removed, 0 left because they changed during the removal`; the summary line has `markers=7402 ... markers_removed=7260 markers_changed=0`.
+  The store held 0 markers afterwards, so the work was done; 142 removals are counted in one total and not in the other (probably deletes whose first attempt was unanswered and whose retry found the marker gone).
+  Make the two totals agree (count 'already gone' as removed, or print it as its own number).
+  Evidence: `tmp/intents/cloud/round2/gcs/ca_live_20260904_r2/A3_migrate.log`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

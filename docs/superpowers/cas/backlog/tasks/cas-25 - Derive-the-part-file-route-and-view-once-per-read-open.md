@@ -1,6 +1,6 @@
 ---
 id: CAS-25
-title: Derive the part-file route and view once per read open
+title: Avoid repeated part-file lookups when opening a read
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,17 +38,23 @@ ordinal: 31000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`DiskObjectStorage::prepareRead` (`src/Disks/DiskObjectStorage/DiskObjectStorage.cpp:812`) calls `prepareInManifestRead` and then `getBlobViewPlan` (`:826-829`), and file size is resolved separately; each re-parses the path, re-routes and re-looks-up the view, up to three times per open.
-CPU and lock traffic only: every repeat hits the warm in-memory cache, no request reaches object storage.
-Fix: derive one view/route once and pass it to both callees. Schedule after the request-count items. Adjacent to the F31 view-seeding change, which cuts rebuild frequency, not per-open re-derivation.
+**Problem.** Opening a part file repeats in-memory path routing and view lookups. This adds CPU and lock traffic.
 
-Provenance: BACKLOG/performance.md#read-path-repeated-view-lookup-per-open (2031-triage CAS-118). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** A blob open resolves the path twice. A marks size check can add another lookup.
+
+**Goal.** Derive the route and view once per open and reuse the result.
+
+**Details.**
+- `DiskObjectStorage::prepareRead` calls `prepareInManifestRead` and then `getBlobViewPlan`. The old `src/Disks/DiskObjectStorage/DiskObjectStorage.cpp:812` and `:826-829` pointers are now `:896-898`. File size is resolved separately.
+- The original estimate was up to three parses, routes and view lookups per open. Blob open resolves twice; inline open resolves once. Marks add a size lookup; wide data size comes from checksums. Repeats hit a warm in-memory cache and do not add object-store requests.
+- Pass one view and route to both callees. Schedule after request-count work in `CAS-16`. F31/`CAS-176` view seeding reduces rebuilds, not per-open derivation. `CAS-321.7` covers measurement.
+- Provenance: `BACKLOG/performance.md#read-path-repeated-view-lookup-per-open` (2031-triage `CAS-118`). Verified 2026-09-26 against `aefe80eba98` and `0dbbd797792`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 One part-file open performs one path parse and one view lookup, asserted by a counter or gtest
-- [ ] #2 No change in read results across the CA stateless suite
+- [ ] #1 A counter or gtest verifies one path parse and one view lookup per part-file open.
+- [ ] #2 The CA stateless suite shows unchanged read results.
 <!-- AC:END -->
 
 ## Definition of Done

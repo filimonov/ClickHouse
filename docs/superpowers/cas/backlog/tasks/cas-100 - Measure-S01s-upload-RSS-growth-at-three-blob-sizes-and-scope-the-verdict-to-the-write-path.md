@@ -1,8 +1,6 @@
 ---
 id: CAS-100
-title: >-
-  Measure S01's upload RSS growth at three blob sizes and scope the verdict to
-  the write path
+title: Measure upload memory at three blob sizes
 status: To Do
 assignee: []
 created_date: '2026-09-01'
@@ -35,11 +33,21 @@ ordinal: 138000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S01 RSS growth during the upload was 0 at `ci` (512 MiB blob) and 2.228 GiB at `full` (8 GiB blob, 28%). It tracks the blob, so it is not pipeline noise.
-The verdict is `growth < blob size` (`utils/ca-soak/scenarios/cards/s01_s02_huge_blob.py:150`), which only catches full materialization.
-`Memory` samples (139, 43% in undecomposed pool frames): 42% in `SerializationString::deserializeBinaryBulkWithSizeStream` under `MergeTreeReaderWide::readData` and 6% in `ColumnString::shrinkToFit` inside `MergeTask`, i.e. the merge's String reads. Only 7% was in the CAS write path (`publishBlob`, `PartWriteTxn`).
+**What.** Measure S01 upload memory at three blob sizes.
 
-Provenance: BACKLOG/performance.md#s01-rss-scales. Comparison point Altinity#2233 is closed. Verified 2026-09-26 against dd0ed2f263a.
+**Why.** The existing whole-server RSS verdict can hide the cost of the CAS write path.
+
+**Goal.** Classify the growth and make the verdict specific to the write path, or explain the whole-server measure.
+
+**Details.**
+- S01 RSS growth during the upload was 0 at `ci` (512 MiB blob) and 2.228 GiB at `full` (8 GiB blob, 28%).
+- The full-scale growth tracks the blob size, but two measurements do not establish a scaling law.
+- The notes also record a conflicting `ci` result.
+- The verdict is `growth < blob size` (`utils/ca-soak/scenarios/cards/s01_s02_huge_blob.py:150`), which only catches full materialization. `Memory` samples (139, 43% in undecomposed pool frames): 42% in `SerializationString::deserializeBinaryBulkWithSizeStream` under `MergeTreeReaderWide::readData` and 6% in `ColumnString::shrinkToFit` inside `MergeTask`, i.e. the merge's String reads.
+- Only 7% was in the CAS write path (`publishBlob`, `PartWriteTxn`).
+- Provenance: BACKLOG/performance.md#s01-rss-scales.
+- Comparison point Altinity#2233 is closed.
+- Verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

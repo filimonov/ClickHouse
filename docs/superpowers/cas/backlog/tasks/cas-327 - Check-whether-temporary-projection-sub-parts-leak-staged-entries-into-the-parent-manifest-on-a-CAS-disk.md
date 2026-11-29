@@ -1,8 +1,6 @@
 ---
 id: CAS-327
-title: >-
-  Check whether temporary projection sub-parts leak staged entries into the
-  parent manifest on a CAS disk
+title: "Check and clean up temporary projection entries"
 status: To Do
 assignee: []
 created_date: '2026-09-30 15:03'
@@ -34,8 +32,19 @@ ordinal: 416000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Temporary projection sub-parts `<parent>/<p>_N.tmp_proj` are never removed on a CAS disk: `removeIfNeeded` sees them through the held transaction (`DataPartStorageOnDiskFull.cpp:63-72` at antalya-26.6 @e2dd0f5d343), but `remove` probes committed metadata, logs 'doesn't exist' and returns (`DataPartStorageOnDiskBase.cpp:981-988`). Not verified: whether the staged entries of the intermediate merge levels then end up in the published parent manifest (`MergeProjectionPartsTask.cpp:130-138`), i.e. whether a part with projections carries dead files.
-Source: `docs/superpowers/reports/2026-09-30-cas-part-removal-flow/02-design-inputs.md`, 'Surprising' item 3.
+**What.** Inspect a multi-level projection merge for temporary entries in its parent manifest.
+
+**Why.** Intermediate `<parent>/<p>_N.tmp_proj` parts may leave unused files behind.
+
+**Goal.** Inspect the final manifest and fix cleanup if temporary entries remain.
+
+**Details.**
+- The earlier committed-metadata probe described below is no longer the CAS removal path.
+- CAS removal now calls `removeSharedRecursive` directly (`DataPartStorageOnDiskBase.cpp:1051-1057`); the deep study traces a separate staging cleanup concern.
+- The leak remains unverified.
+- Historical account: Temporary projection sub-parts `<parent>/<p>_N.tmp_proj` are never removed on a CAS disk: `removeIfNeeded` sees them through the held transaction (`DataPartStorageOnDiskFull.cpp:63-72` at antalya-26.6 @e2dd0f5d343), but `remove` probes committed metadata, logs 'doesn't exist' and returns (`DataPartStorageOnDiskBase.cpp:981-988`).
+- Not verified: whether the staged entries of the intermediate merge levels then end up in the published parent manifest (`MergeProjectionPartsTask.cpp:130-138`), i.e. whether a part with projections carries dead files.
+- Source: `docs/superpowers/reports/2026-09-30-cas-part-removal-flow/02-design-inputs.md`, 'Surprising' item 3.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

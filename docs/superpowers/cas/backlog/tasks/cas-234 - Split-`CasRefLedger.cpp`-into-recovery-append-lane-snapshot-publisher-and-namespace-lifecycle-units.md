@@ -1,8 +1,6 @@
 ---
 id: CAS-234
-title: >-
-  Split `CasRefLedger.cpp` into recovery, append lane, snapshot publisher and
-  namespace lifecycle units
+title: "Split the ref ledger into smaller implementation units"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,11 +37,18 @@ ordinal: 299000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CA/Pool/CasRefLedger.cpp` is 5353 lines, the largest CA file. Roadmap §5: split into recovery/cache, append lane and wedge
-protocol, snapshot publisher, namespace lifecycle, and a thin facade, by moving code, not rewriting it.
-The ledger is the ref-safety core, so equivalence fences go in first.
+**What.** Split the ref ledger into smaller units without changing its protocol.
 
-Provenance: BACKLOG/docs-and-cleanup.md#refactor-candidates-from-defects item 3 (CasRefLedger half) and roadmap §5; verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Why.** The ledger implementation is one large file, making changes harder to review.
+
+**Goal.** Add equivalence tests, then move the code behind a thin facade.
+
+**Details.**
+- Historical count: 5,353 lines; the current file has 6,282 lines.
+- `CA/Pool/CasRefLedger.cpp` was 5353 lines, the largest CA file. Roadmap §5: split into recovery/cache, append lane and wedge
+- protocol, snapshot publisher, namespace lifecycle, and a thin facade, by moving code, not rewriting it.
+- The ledger is the ref-safety core, so equivalence fences go in first.
+- Provenance: BACKLOG/docs-and-cleanup.md#refactor-candidates-from-defects item 3 (CasRefLedger half) and roadmap §5; verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

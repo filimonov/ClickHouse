@@ -1,8 +1,6 @@
 ---
 id: CAS-473
-title: >-
-  Measure the cold-admission guard on the warm ref-append path and drop the
-  outer guard of `acquireMutableRefTableRuntime` if it costs
+title: Measure the extra guard on the ref append path
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
@@ -33,7 +31,15 @@ ordinal: 578000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A warm append now pays two more ref_queue_mutex holds, two more state_mutex holds, one heap string and two map lookups (ColdAdmission guard taken before namespaceLife). The outer guard can also refuse its own call when the fresh runtime is evicted between namespaceLife and the lookup (retryable). Proposed shape: no outer guard; after namespaceLife, return the resident runtime of the same life, else call namespaceLife again at most twice, then retry-later. First measure: many-writer append benchmark before and after commit B1 (ref_queue_mutex acquisitions or throughput). Change only with a measured cost. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (U-09, V-03).
+**What.** Measure the cold-admission guard on the warm ref append path. Remove the outer guard only if a representative benchmark shows a cost.
+
+**Why.** Extra locking and allocation may slow inserts and merges, but their cost is not measured.
+
+**Goal.** Compare current code with a safe candidate under one and many writers. Keep the guard if there is no meaningful gain.
+
+**Details.**
+- The original count below describes the whole guard. The later B1 comparison attributed one additional queue lock to that commit; measure current code as well.
+- The original review estimated that a warm append pays two more ref_queue_mutex holds, two more state_mutex holds, one heap string and two map lookups (ColdAdmission guard taken before namespaceLife). The outer guard can also refuse its own call when the fresh runtime is evicted between namespaceLife and the lookup (retryable). Proposed shape: no outer guard; after namespaceLife, return the resident runtime of the same life, else call namespaceLife again at most twice, then retry-later. First measure: many-writer append benchmark before and after commit B1 (ref_queue_mutex acquisitions or throughput). Change only with a measured cost. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (U-09, V-03).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

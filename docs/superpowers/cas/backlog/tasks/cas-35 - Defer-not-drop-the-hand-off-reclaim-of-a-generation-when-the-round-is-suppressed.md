@@ -1,8 +1,6 @@
 ---
 id: CAS-35
-title: >-
-  Defer, not drop, the hand-off reclaim of a generation when the round is
-  suppressed
+title: "Retry generation cleanup skipped during a suppressed GC round"
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -35,14 +33,20 @@ ordinal: 45000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The hand-off is a one-shot difference between the parent seal's runs and the new seal's. A suppressed round still folds,
-so the ref moves off the old generation and nothing revisits it: `handoff_candidates = suppress_destructive ? kNoRuns :
-parent_seal_runs` (`CA/Gc/CasGc.cpp:1057-1059`), and `snap_pruned_through` is already past it. The prefix leaks to
-fsck, which does not see `gc/` today. Rarer since `kDefault = Authoritative`, but still fires on an unproven frontier,
-a lost CAS or a held namespace. Spec C1 keeps the hand-off uncut, so this is not covered there.
-Pinned by `CASGCFrontierGate.TheHandOffReclaimIsInertUnderSuppression`.
+**Problem.** A suppressed garbage collection round can permanently skip cleanup of an old generation. Its bookkeeping objects remain in storage.
 
-Provenance: BACKLOG/gc.md#suppressed-handoff-consumption; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** A held namespace can suppress a round while the generation pointer advances.
+
+**Goal.** Keep skipped cleanup work discoverable for a later safe round.
+
+**Details.**
+- The hand-off is a one-shot difference between the parent seal's runs and the new seal's.
+- A suppressed round still folds, so the ref moves off the old generation and nothing revisits it: `handoff_candidates = suppress_destructive ? kNoRuns : parent_seal_runs` (`CA/Gc/CasGc.cpp:1057-1059`), and `snap_pruned_through` is already past it.
+- The prefix leaks to fsck, which does not see `gc/` today.
+- Rarer since `kDefault = Authoritative`, but still fires on an unproven frontier, a held namespace; a lost CAS alone does not adopt the new seal and needs separate analysis.
+- Spec C1 keeps the hand-off uncut, so this is not covered there.
+- Pinned by `CASGCFrontierGate.TheHandOffReclaimIsInertUnderSuppression`.
+- Provenance: BACKLOG/gc.md#suppressed-handoff-consumption; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

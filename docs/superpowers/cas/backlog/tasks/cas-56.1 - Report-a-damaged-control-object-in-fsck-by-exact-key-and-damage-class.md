@@ -1,6 +1,6 @@
 ---
 id: CAS-56.1
-title: Report a damaged control object in fsck by exact key and damage class
+title: "Identify the exact damaged CAS control object"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -37,6 +37,16 @@ ordinal: 67000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The checker may report a namespace as unchecked without identifying a damaged control object.
+
+**Example.** A corrupt `_ckpt` can produce an `unchecked` result instead of a typed object finding.
+
+**Goal.** Report the exact key and damage class while preserving inconclusive outcomes.
+
+**Details.**
+- Some stream and seal failures already identify an exact key. A catalog or state decode can stop the scan. Preserve transport, timeout, compatibility and moving-cut outcomes separately.
+- Historical task detail and provenance follow:
+
 Today a namespace whose `_ckpt` or replay throws is recorded as `unchecked`, keyed by the namespace stream prefix, with the exception text
 (`CA/Tools/CasFsck.cpp:705-712`; late recheck `:127-155`). That does not say which object is damaged or how.
 An ABSENT `_ckpt` is a legal state that triggers cold recovery; a CORRUPT one is not, and the operator must tell them apart.

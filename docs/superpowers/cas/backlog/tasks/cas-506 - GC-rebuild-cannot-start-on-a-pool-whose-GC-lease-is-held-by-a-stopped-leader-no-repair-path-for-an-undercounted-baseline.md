@@ -1,8 +1,6 @@
 ---
 id: CAS-506
-title: >-
-  GC rebuild only as an exclusive clickhouse-disks command; remove SYSTEM CAS GC
-  REBUILD
+title: "Make GC rebuild usable on a stopped pool"
 status: To Do
 assignee: []
 created_date: '2026-11-19 16:24'
@@ -40,20 +38,32 @@ ordinal: 611000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-OWNER DECISION 2026-11-19: the GC baseline rebuild makes sense only in exclusive mode inside `clickhouse-disks`; remove `SYSTEM CAS GC REBUILD` from the SQL surface completely, with every reference to it.
+**Problem.** An operator cannot rebuild garbage collection (GC) state after a previous leader held the lease.
 
-Why. The rebuild replaces the whole `gc/state`. As a command of a running server it cannot take the lease: `runGcRebuildNow` mints a fresh GC identity per call and `Gc::rebuildBaseline` calls `acquireOrRenewLease(allow_steal=false)` once, so it claims only an absent `gc/state` or the never-held lease; `FORCE` bypasses the health check, not the lease. By the code it answers 'another GC leader holds the lease' on every pool whose GC loop ever held the lease, a running server included (to be shown by an integration test). The same holds for `clickhouse-disks cas-gc-rebuild` today. In exclusive mode the lease question disappears: no leader exists by construction, no regular round races, and no new precommit appears.
+**Example.** `cas-gc-rebuild` reports `another GC leader holds the lease` even after the servers stop.
 
-Scope.
+**Goal.** Provide an exclusive offline rebuild and remove the unsafe SQL entry point.
+
+**Details.**
+- The owner confirmed on 2026-11-22 that stopped servers and fenced slots provide sufficient exclusivity; PR 2917 merged on 2026-11-23.
+- Evidence and scope: Owner decision, 2026-11-19: the GC baseline rebuild makes sense only in exclusive mode inside `clickhouse-disks`; remove `SYSTEM CAS GC REBUILD` from the SQL surface completely, with every reference to it.
+- Why.
+
+The rebuild replaces the whole `gc/state`. As a command of a running server it cannot take the lease: `runGcRebuildNow` mints a fresh GC identity per call and `Gc::rebuildBaseline` calls `acquireOrRenewLease(allow_steal=false)` once, so it claims only an absent `gc/state` or the never-held lease; `FORCE` bypasses the health check, not the lease. By the code it answers 'another GC leader holds the lease' on every pool whose GC loop ever held the lease, a running server included (to be shown by an integration test).
+
+The same holds for `clickhouse-disks cas-gc-rebuild` today. In exclusive mode the lease question disappears: no leader exists by construction, no regular round races, and no new precommit appears.
+- Scope.
 1. `clickhouse-disks cas-gc-rebuild [--force]`: establish exclusivity the way `cas-migrate-pool` does (every server stopped, mount slots fenced), then take the GC lease without observation and rebuild. Decide and state what it does with a precommit of a stopped writer whose manifest is unreadable (today: refuse, CORRUPTED_DATA).
 2. Remove from SQL: the parser keyword and AST for `SYSTEM CAS GC REBUILD`, `InterpreterSystemQuery::runContentAddressedGcRebuild`, `ContentAddressedMetadataStorage::runGcRebuildNow` and its serialization with the scheduler / FORGET, the access type `SYSTEM CAS GC REBUILD` (`01271_show_privileges.reference`), the test `05011_cas_gc_rebuild_access.sh`, the mentions in `05016_cas_drop_pool_member_access.sh` and `test_cas_drop_pool_member`.
-3. Every reference: error messages that name the SQL command (the `CORRUPTED_DATA` texts of the GC guard), `docs/en/antalya/cas/architecture/garbage-collection.md` (about lines 301, 716, 847, 1194), `configuration.md` (the list of SYSTEM verbs), `operations/debugging.md`, `operations/migration.md`; point them to the utility.
+3.
+
+Every reference: error messages that name the SQL command (the `CORRUPTED_DATA` texts of the GC guard), `docs/en/antalya/cas/architecture/garbage-collection.md` (about lines 301, 716, 847, 1194), `configuration.md` (the list of SYSTEM verbs), `operations/debugging.md`, `operations/migration.md`; point them to the utility.
 4. Tests: an integration test that rebuilds a pool WITH GC history (stopped servers) end to end and then starts the servers; the refusal while a server is running.
 5. Check before removing: whether the SQL command shipped in released 26.6 builds; if yes, a changelog line (backward incompatible change).
+- This also gives the repair path for a baseline that an older rebuild may have undercounted (a live precommit with an unreadable manifest: see `docs/superpowers/specs/2026-11-19-cas-gc-body-delete-zero-proof.md`, section Rebuild).
+- Not in PR 2917: a follow-up PR. In PR 2917 only: a test that shows today's refusal and a true sentence in the docs.
 
-This also gives the repair path for a baseline that an older rebuild may have undercounted (a live precommit with an unreadable manifest: see `docs/superpowers/specs/2026-11-19-cas-gc-body-delete-zero-proof.md`, section Rebuild).
-
-Not in PR 2917: a follow-up PR. In PR 2917 only: a test that shows today's refusal and a true sentence in the docs. Related: CAS-498, CAS-504, CAS-505.
+Related: CAS-498, CAS-504, CAS-505.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

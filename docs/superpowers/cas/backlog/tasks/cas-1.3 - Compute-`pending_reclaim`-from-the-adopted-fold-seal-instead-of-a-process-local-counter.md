@@ -1,8 +1,6 @@
 ---
 id: CAS-1.3
-title: >-
-  Compute `pending_reclaim` from the adopted fold seal instead of a
-  process-local counter
+title: Show a durable garbage collection backlog after restart
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -48,22 +46,29 @@ ordinal: 4000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`pending_reclaim` accumulates `condemned - redeleted` per process (`CA/Gc/CasGcScheduler.cpp:248`). Entries that leave as
+**Problem.** The garbage collection backlog is a process-local estimate that can drift and reset. Operators cannot reliably tell if cleanup is keeping up.
+
+**Example.** After a restart, audit F13 measured `pending_reclaim` at -388,242 on `otel.demo`.
+
+**Goal.** Report a verified backlog from the adopted fold seal, including across restarts and leaders.
+
+**Details.**
+- `CondemnedSummary::condemned_total` counts the whole outstanding pipeline, including standing intents. Subtracting deleted bodies undercounts that pipeline. Decide whether this or bodies awaiting deletion is the intended gauge.
+- `pending_reclaim` accumulates `condemned - bodies_deleted` per process (`CA/Gc/CasGcScheduler.cpp:327-329`; previously described as `condemned - redeleted` at :248). Entries that leave as
 `spared` or `replaced` (`CA/Gc/CasGc.h:160-161`) are never subtracted, so it drifts upward on a healthy pool; after a
 restart the new process deletes a backlog it never condemned, and audit F13 measured -388,242 on otel.demo.
-It is the only backlog number an operator has. Spec `#c5-observability` commits to computing it from the adopted seal's
+It is the only backlog number an operator has. The earlier spec `#c5-observability` proposed computing it from the adopted seal's
 `CondemnedSummary` and leaves open where those totals reach `cas_mounts` without a new read. The authoritative per-round
 gauges `pending_candidates`/`pending_condemned`/`pending_retired` (`CA/Gc/CasGc.h:177-179`) are rendered only by
 `SYSTEM CAS GC RUN` (`src/Interpreters/InterpreterSystemQuery.cpp:2380-2382`).
-Audit F25 notes `CASGCRetiredCondemned - CASGCRetiredRedeleted` never goes negative and can serve as an interim dashboard line.
+Audit F25 observed that `CASGCRetiredCondemned - CASGCRetiredRedeleted` did not go negative on that stand and suggested it as an interim dashboard line. It is not a durable backlog gauge.
 If the spec-C5 work is imported as its own task, merge this subtask into it.
-
-Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous item 3; implements spec #c5-observability bullet 3; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous item 3; implements spec #c5-observability bullet 3; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `system.cas_mounts.pending_reclaim` and `CASGCPendingReclaim_<disk>` equal the adopted seal's condemned-minus-deleted totals
+- [ ] #1 `system.cas_mounts.pending_reclaim` and `CASGCPendingReclaim_<disk>` equal the approved adopted-seal backlog definition, including all relevant row stages
 - [ ] #2 The value is unchanged across a server restart with no GC round in between
 - [ ] #3 The value never goes negative, and a test covers the restart case
 <!-- AC:END -->

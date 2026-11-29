@@ -1,8 +1,6 @@
 ---
 id: CAS-27
-title: >-
-  Check duplicate JSON keys with a known-key bitset and stop `readString` from
-  allocating per field
+title: "Reduce allocations and duplicate-key work in CAS decoding"
 status: To Do
 assignee: []
 created_date: '2026-08-30'
@@ -36,12 +34,17 @@ ordinal: 33000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Reader reuse (`JsonObjectReader::reset`) and whole-run `readLineInto` landed (`13e55acdc95` / `b55e44595e6`, both branches). Two residuals remain on both branches:
-`JsonObjectReader::nextKey` rejects duplicates with `std::find` over `seen_keys` (`R/Formats/CasTextFormat.cpp:224`), quadratic in keys per row; every format's key set is fixed and enumerated by the shared collectors, so a bit per known key suffices.
-`String readString()` (`CasTextFormat.h:256`) returns by value, one allocation per wide field.
-Not a regression from the wire-key cut; a straightforward decode win on every GC round and manifest open.
+**Problem.** CAS decoding does extra work for every JSON object.
 
-Provenance: BACKLOG/performance.md#cas-decode-per-row-scratch (residual sub-issues). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** Opening a manifest scans prior key strings to detect duplicates and allocates strings for wide fields.
+
+**Goal.** Measure and reduce decoding cost without weakening duplicate-key checks.
+
+**Details.**
+- Reader reuse with `JsonObjectReader::reset` and whole-run `readLineInto` landed in 13e55acdc95 / b55e44595e6 on both branches. Two residuals remained on both branches.
+- `JsonObjectReader::nextKey` rejects duplicates using `std::find` over `seen_keys` (`R/Formats/CasTextFormat.cpp:224`; now `CasTextFormat.cpp:223`). Work grows quadratically with keys per row. Every format has a fixed key set enumerated by shared collectors, so a bit per known key may suffice.
+- `readString` (`CasTextFormat.h:256`) returns `String` by value and allocates for each wide field. This is not a regression from the wire-key cut. It affects every GC round and manifest open, but the user-visible improvement needs measurement.
+- Provenance: `BACKLOG/performance.md#cas-decode-per-row-scratch` (residual sub-issues). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

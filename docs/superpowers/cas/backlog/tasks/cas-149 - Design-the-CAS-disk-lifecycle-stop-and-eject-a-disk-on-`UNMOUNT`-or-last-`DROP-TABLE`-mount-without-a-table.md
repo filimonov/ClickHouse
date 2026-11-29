@@ -1,8 +1,6 @@
 ---
 id: CAS-149
-title: >-
-  Design the CAS disk lifecycle: stop and eject a disk on `UNMOUNT` or last
-  `DROP TABLE`, mount without a table
+title: "Define how to stop and remove a CAS disk"
 status: To Do
 assignee: []
 created_date: '2026-07-23'
@@ -40,18 +38,18 @@ ordinal: 191000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A CAS disk, once created, is cached for the life of the process: `Context::getOrCreateDisk`
-(`src/Interpreters/Context.cpp:6771-6785`) adds it to the disk map and nothing removes it. `DROP TABLE` leaves the disk,
-its mount lease renewer and its GC scheduler running, and a leaked GC thread can abort at shutdown.
-The rev.8 round met the per-node goals only through `SYSTEM CAS FORGET`; the Dormant/UNMOUNT/MOUNT reuse machinery was
-rolled back (`1dc57a8d820`, spec rev.8 §9).
-Owner goals (2026-07-22): `UNMOUNT` stops all background work of the disk (GC, lease renewal, remount, sweepers) and ideally
-ejects it from the registry; `MOUNT` can bring up a disk, including an inline `disk(...)`, without creating a table;
-separate GC stop and start (done: `SYSTEM CAS GC STOP/START`).
-Ejecting from the registry touches generic `DiskSelector`/`Context` code, so the spec needs an upstream-coupling verdict.
-A disk removed from config has the same shape (`CAS-67`).
+**Problem.** Dropping the last table does not stop the CAS disk and its background work.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#disk-lifecycle-rev8-closure (the disk-lifecycle-leak proper); verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** A test removed a pool after dropping its table while GC and lease threads still ran.
+
+**Goal.** Define and implement safe mount, unmount, and last-table cleanup behavior.
+
+**Details.**
+- A CAS disk, once created, is cached for the life of the process: `Context::getOrCreateDisk` (`src/Interpreters/Context.cpp:6771-6785`) adds it to the disk map and nothing removes it. `DROP TABLE` leaves the disk, its mount lease renewer and its GC scheduler running, Earlier reports said a leaked GC thread could terminate a debug server; the renewal failure has since changed, as noted below.
+- The rev.8 round met the per-node goals only through `SYSTEM CAS FORGET`; the Dormant/UNMOUNT/MOUNT reuse machinery was rolled back (`1dc57a8d820`, spec rev.8 §9).
+- Owner goals (2026-07-22): `UNMOUNT` stops all background work of the disk (GC, lease renewal, remount, sweepers) and ideally ejects it from the registry; `MOUNT` can bring up a disk, including an inline `disk(...)`, without creating a table; separate GC stop and start (done: `SYSTEM CAS GC STOP/START`). Ejecting from the registry touches generic `DiskSelector`/`Context` code, so the spec needs an upstream-coupling verdict.
+- A disk removed from config has the same shape (`CAS-67`).
+- Provenance: BACKLOG/mounts-and-lifecycle.md#disk-lifecycle-rev8-closure (the disk-lifecycle-leak proper); verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

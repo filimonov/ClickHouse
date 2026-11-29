@@ -1,8 +1,6 @@
 ---
 id: CAS-116
-title: >-
-  Move partitions to CAS and back on a production-sized cluster, measure, and
-  document the result
+title: Measure migration to CAS and back at production scale
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,12 +36,16 @@ ordinal: 154000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Roadmap §1 blocks the first deployment on "migration tested at scale in both directions"; §7 lists "Migration at scale" open.
-`docs/en/antalya/cas/operations/migration.md` documents `ALTER TABLE ... MOVE PARTITION` onto CAS and rollback, but no run at
-realistic size exists. `MOVE PARTITION` to a CAS disk re-packs every part, so its request count, duration and GC load on the
-pool are unknown at scale. The mixed-version rollout half of the source item moved to `format-version-rollout-design`.
+**What.** Measure a multi-TB migration to CAS and back.
 
-Provenance: BACKLOG/operability-and-introspection.md#b13-migration-path ([B13]); verified 2026-09-26 against dd0ed2f263a.
+**Why.** Operators lack measured migration time, object-store request costs and GC load at production scale.
+
+**Goal.** Publish the measured throughput and limits after checking data and fsck in both directions.
+
+**Details.**
+- Roadmap §1 blocks the first deployment on "migration tested at scale in both directions"; §7 lists "Migration at scale" open. `docs/en/antalya/cas/operations/migration.md` documents `ALTER TABLE ... MOVE PARTITION` onto CAS and rollback, but no run at realistic size exists. `MOVE PARTITION` to a CAS disk re-packs every part, so its request count, duration and GC load on the pool are unknown at scale.
+- The mixed-version rollout half of the source item moved to `format-version-rollout-design`.
+- Provenance: BACKLOG/operability-and-introspection.md#b13-migration-path ([B13]); verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

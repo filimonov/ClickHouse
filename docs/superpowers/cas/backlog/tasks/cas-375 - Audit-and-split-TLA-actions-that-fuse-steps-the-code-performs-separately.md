@@ -1,6 +1,6 @@
 ---
 id: CAS-375
-title: Audit and split TLA+ actions that fuse steps the code performs separately
+title: Audit model actions for steps that can interleave
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
@@ -33,7 +33,20 @@ ordinal: 469000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two data-loss defects survived model checking because one action fused separate code steps (`CaGcCondemnMarkerGate:WAdopt` fuses `HEAD` and marker `GET`; `CaMountObserveCore:Write` fuses admission and store landing). A codex audit of model atomicity vs code found 11 such issues in 14 models (wave 1: docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/SUMMARY-w1.md; wave 2 pending for the remaining 21 models).
+**What.** Audit CAS models for actions that combine separate storage requests.
+
+**Why.** Two data-loss defects survived model checking with fused actions.
+
+**Goal.** Split unsound actions or document why each fusion is sound.
+
+**Details.**
+
+- Wave 2 is complete. The implementation notes record completed splits and remaining models.
+
+Historical task details follow. Later evidence above corrects any stale claims.
+
+Two data-loss defects survived model checking because one action fused separate code steps (`CaGcCondemnMarkerGate:WAdopt` fuses `HEAD` and marker `GET`; `CaMountObserveCore:Write` fuses admission and store landing). A codex audit of model atomicity vs code found 11 such issues in 14 models (wave 1: docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/SUMMARY-w1.md; wave 2 was then pending for the remaining 21 models).
+
 
 Wave 1 fixes to the models, failing-first: split `WAdopt`/`ObserveMeta`/`Adopt` into body read and marker read; orphan sweep deciding from an earlier snapshot and a writer staging before namespace creation (`CaGcRootLocalPartManifestCore`); `SdkResend` in blob models; split `Write` into `WriteAdmit`/`WriteLand` with `MaxFlight`; response vs landing states in `CaMountRenewRetryCore`; let `CaRefDeltaIntakeCore` allow a losing round's delete to land; deletable seals and epochs in `CaRefTableSnapshotLogCore`; catalog value and late apply in `CaRefCatalogCore`; slot holder separate from fence in `CaRelinkConfirmCore`. Review rule to add: every action that reads or writes store state must list the code requests it stands for.
 <!-- SECTION:DESCRIPTION:END -->

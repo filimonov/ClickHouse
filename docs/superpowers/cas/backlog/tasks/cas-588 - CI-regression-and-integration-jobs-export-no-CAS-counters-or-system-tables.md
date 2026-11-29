@@ -1,6 +1,6 @@
 ---
 id: CAS-588
-title: 'CI: regression and integration jobs export no CAS counters or system tables'
+title: "Export CAS diagnostics from CI jobs"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
@@ -13,7 +13,16 @@ ordinal: 693000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A question like 'did the retry policy reduce lost conditional writes' cannot be answered from CI: no job exports CAS ProfileEvents, system.cas_log, blob_storage_log or query_log, successful conditional writes are logged only at sampled trace level, and no counter measures time slept in conflict backoff (tmp/ci-2970/metrics/REPORT.md). Add the CAS system tables and a ProfileEvents dump to the artifacts of the regression cas_* jobs and the integration test_cas_* jobs, and a counter for backoff sleep (see CAS-70.2). Related: CAS-85, CAS-321.2 (stateless lanes).
+**What.** Export CAS counters and system tables from regression and integration jobs.
+
+**Why.** CI artifacts cannot answer whether retry policy reduced lost conditional writes.
+
+**Goal.** Make the relevant metrics available for CI analysis.
+
+**Details.**
+- A question like 'did the retry policy reduce lost conditional writes' cannot be answered from CI: no job exports CAS `ProfileEvents`, `system.cas_log`, `blob_storage_log` or `query_log`, successful conditional writes are logged only at sampled trace level, and no counter measures time slept in conflict backoff (tmp/ci-2970/metrics/REPORT.md).
+- Add the CAS system tables and a `ProfileEvents` dump to the artifacts of the regression `cas_*` jobs and the integration `test_cas_*` jobs, and a counter for backoff sleep (see CAS-70.2).
+- Related: CAS-85, CAS-321.2 (stateless lanes).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

@@ -1,8 +1,6 @@
 ---
 id: CAS-143
-title: >-
-  Make `cas-gc-dryrun` distinguish a healthy empty preview from a missing
-  adopted seal, per shard
+title: Show per-shard counts in the GC dry run
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,18 +36,28 @@ ordinal: 185000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Gc::previewDeletes` returns an empty list both for an absent `gc/state`
-(`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:4613-4615`) and for an absent adopted seal
-(`:4625-4627`, "Absent seal => no candidates"). A regular round treats a missing adopted seal at generation > 0 as `CORRUPTED_DATA`.
-`clickhouse-disks cas-gc-dryrun` prints `preview_deletes=0` for all three cases (`programs/disks/CommandCaGcDryRun.cpp`).
-The dry run is read-only and never authorizes a delete, but it reports a disaster as "nothing to do".
+**Problem.** The dry run reports a pool-wide total but does not break candidate counts down by shard.
 
-Provenance: BACKLOG/gc.md#gc-dryrun-silent-on-damaged-state (2031-triage CAS-095). Same function as CAS-12; do both in one change if convenient. Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
+**Example.** `cas-gc-dryrun` prints `preview_deletes=0` for an empty preview.
+
+**Goal.** Show the status and candidate count for each shard while retaining corrupt-seal detection.
+
+**Details.**
+- Current review: Gc/CasGc.cpp:5983-6000 and programs/disks/CommandCaGcDryRun.cpp:43-61 already report a missing seal; per-shard counts remain absent.
+- Correction: The old empty-preview claim is obsolete. A missing adopted seal now sets `SealMissing`, and the CLI throws `CORRUPTED_DATA`. The remaining request is per-shard counts.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - At the earlier review, `Gc::previewDeletes` returned an empty list both for an absent `gc/state` (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:4613-4615`) and for an absent adopted seal (`:4625-4627`, "Absent seal => no candidates").
+  - A regular round treats a missing adopted seal at generation > 0 as `CORRUPTED_DATA`.
+  - `clickhouse-disks cas-gc-dryrun` then printed `preview_deletes=0` for all three cases (`programs/disks/CommandCaGcDryRun.cpp`).
+  - The dry run is read-only and never authorizes a delete, but then reported a disaster as "nothing to do".
+  - Provenance: BACKLOG/gc.md#gc-dryrun-silent-on-damaged-state (2031-triage CAS-095).
+  - Same function as CAS-12; do both in one change if convenient.
+  - Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The preview reports one of: healthy, no baseline yet (generation 0 or absent state), adopted seal missing; plus per-shard candidate counts
+- [ ] #1 Preserve the healthy, no-baseline and missing-seal statuses; add per-shard candidate counts.
 - [ ] #2 A gtest per case checks the reported status
 - [ ] #3 The CLI description states what the command previews and what the status means
 <!-- AC:END -->
@@ -65,7 +73,7 @@ Provenance: BACKLOG/gc.md#gc-dryrun-silent-on-damaged-state (2031-triage CAS-095
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-095')
+- First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-095')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

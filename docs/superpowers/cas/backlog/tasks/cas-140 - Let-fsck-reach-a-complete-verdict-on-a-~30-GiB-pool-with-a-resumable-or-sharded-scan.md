@@ -1,8 +1,6 @@
 ---
 id: CAS-140
-title: >-
-  Let fsck reach a complete verdict on a ~30 GiB pool with a resumable or
-  sharded scan
+title: "Let fsck finish a complete scan of large pools"
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -42,6 +40,16 @@ ordinal: 182000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The checker can time out on large pools without giving an overall verdict.
+
+**Example.** One run returned `FSCK_EXIT=159` even after its budget rose from 180 to 600 s.
+
+**Goal.** Make bounded scans produce a sound complete verdict at scale.
+
+**Details.**
+- The notes identify a 183 GB pool with 2.14M objects. The relationship of that measurement to the 29–31 GiB figure needs confirmation; do not treat them as the same pool size.
+- Historical task detail and provenance follow:
+
 `ca-fsck` timed out at ~29-31 GiB (`FSCK_EXIT=159`); raising the budget from 180 to 600 s did not help. Since then the
 scan can end partial with lower-bound counts (`--partial`) and can be scoped by `--namespace`
 (`programs/disks/CommandFsck.cpp:29-67`, `Tools/CasFsck.h:262-271`). A partial report is not a verdict, so the soak's

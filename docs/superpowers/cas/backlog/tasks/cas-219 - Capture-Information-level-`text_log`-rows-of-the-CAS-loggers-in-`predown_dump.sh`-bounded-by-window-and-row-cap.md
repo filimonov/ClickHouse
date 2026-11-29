@@ -1,8 +1,6 @@
 ---
 id: CAS-219
-title: >-
-  Capture Information-level `text_log` rows of the CAS loggers in
-  `predown_dump.sh`, bounded by window and row cap
+title: "Keep bounded CAS information logs from soak runs"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -40,11 +38,15 @@ ordinal: 277000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`predown_dump.sh` extracts only error-shaped `text_log` rows (`utils/ca-soak/scripts/predown_dump.sh:164-177`). In the Stage-B soak the GC round's
-Information line explaining why destructive work was suppressed was lost at teardown; only the structured phase rows survived.
-An unbounded dump would become the next oversized artifact, so bound it.
+**What.** The soak teardown dump omits information-level CAS log messages.
 
-Provenance: BACKLOG/testing-and-ci.md#soak-predown-textlog-scope; verified 2026-09-26 against 8b87aa15d21. Related: CAS-96 (window).
+**Why.** The Stage-B dump lost the GC message explaining why destructive work was suppressed.
+
+**Goal.** Keep relevant messages within a recorded time window and row limit.
+
+**Details.**
+- `predown_dump.sh` extracts only error-shaped `text_log` rows (`utils/ca-soak/scripts/predown_dump.sh:164-177`). In the Stage-B soak the GC round's Information line explaining why destructive work was suppressed was lost at teardown; only the structured phase rows survived. An unbounded dump would become the next oversized artifact, so bound it.
+- Provenance: BACKLOG/testing-and-ci.md#soak-predown-textlog-scope; verified 2026-09-26 against 8b87aa15d21. Related: CAS-96 (window).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

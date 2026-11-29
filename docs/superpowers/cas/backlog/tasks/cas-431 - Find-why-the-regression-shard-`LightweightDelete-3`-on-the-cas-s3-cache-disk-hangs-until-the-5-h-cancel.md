@@ -1,8 +1,7 @@
 ---
 id: CAS-431
 title: >-
-  Find why the regression shard `LightweightDelete (3)` on the cas-s3-cache disk
-  hangs until the 5 h cancel
+  Find why the `LightweightDelete (3)` regression job times out
 status: To Do
 assignee: []
 created_date: '2026-11-04 23:11'
@@ -34,11 +33,18 @@ ordinal: 534000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`RegressionTestsRelease / CASS3CacheLightweightDelete (3, --skip "/lightweight delete/disk ...")` is CANCELLED after about 5 h on every recent antalya-26.8 pull request: https://github.com/Altinity/ClickHouse/pull/2647 (2026-10-27), https://github.com/Altinity/ClickHouse/pull/2704 (run 41807147619, job 126498220379, 09:31-14:36 UTC on 2026-11-04) and https://github.com/Altinity/ClickHouse/pull/2508 (2026-11-04, where `CASLightweightDelete (3)` was cancelled as well). The job dies inside the suite step, so the set-commit-status and upload-logs steps never run: no `nice-new-fails.log.txt`, no node logs, no GitHub job log. The sibling shards pass: `CASLightweightDelete (3)` 1 h 23 min, `CASS3CacheLightweightDelete (1|2|4)` 36-86 min.
+**What.** Find why a CAS lightweight-delete regression job exceeds its time limit.
 
-Unknown: whether a scenario hangs (a stuck DELETE / mutation against the CAS disk) or the suite's wall time merely exceeds the cancel on the cas-s3-cache disk. Either way nothing is captured today.
+**Why.** The job loses its logs on cancellation, so its failure cannot be diagnosed.
 
-Approach: run shard 3 locally against the cas-s3-cache disk config with the TestFlows `--log` and a per-scenario timeout; if it hangs, dump `system.processes`, `system.mutations`, `system.cas_log` and stack traces of the stuck node at the moment of the hang. Also add a watchdog step to the regression job (upload logs on cancel) so the next hang leaves evidence.
+**Goal.** Identify the slow or stuck scenario and preserve evidence before the deadline.
+
+**Details.**
+- `RegressionTestsRelease / CASS3CacheLightweightDelete (3, --skip "/lightweight delete/disk ...")` is CANCELLED after about 5 h on every recent antalya-26.8 pull request: https://github.com/Altinity/ClickHouse/pull/2647 (2026-10-27), https://github.com/Altinity/ClickHouse/pull/2704 (run 41807147619, job 126498220379, 09:31-14:36 UTC on 2026-11-04) and https://github.com/Altinity/ClickHouse/pull/2508 (2026-11-04, where `CASLightweightDelete (3)` was cancelled as well). The job dies inside the suite step, so the set-commit-status and upload-logs steps never run: no `nice-new-fails.log.txt`, no node logs, no GitHub job log. The sibling shards pass: `CASLightweightDelete (3)` 1 h 23 min, `CASS3CacheLightweightDelete (1|2|4)` 36-86 min.
+
+- Unknown: whether a scenario hangs (a stuck DELETE / mutation against the CAS disk) or the suite's wall time merely exceeds the cancel on the cas-s3-cache disk. Either way nothing is captured today.
+
+- Approach: run shard 3 locally against the cas-s3-cache disk config with the TestFlows `--log` and a per-scenario timeout; if it hangs, dump `system.processes`, `system.mutations`, `system.cas_log` and stack traces of the stuck node at the moment of the hang. Also add a watchdog step to the regression job (upload logs on cancel) so the next hang leaves evidence.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

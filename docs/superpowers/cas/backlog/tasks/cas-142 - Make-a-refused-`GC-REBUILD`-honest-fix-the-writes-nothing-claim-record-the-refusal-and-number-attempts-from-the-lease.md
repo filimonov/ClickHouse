@@ -1,8 +1,6 @@
 ---
 id: CAS-142
-title: >-
-  Make a refused `GC REBUILD` honest: fix the 'writes nothing' claim, record the
-  refusal, and number attempts from the lease
+title: Record refused GC rebuilds and prevent attempt reuse
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -38,16 +36,25 @@ ordinal: 184000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`runGcRebuildNow`'s contract says "a refused rebuild writes nothing"
-(`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/ContentAddressedMetadataStorage.h:206-208`). The last refusal,
-a lost `gc/state` CAS (`Gc/CasGc.cpp:4576-4582`), comes after the flushed runs and the fold seal are already written
-(`:4565`), so it leaves a complete durable residue. The residue is never adopted and later pruning removes it.
-Attempt numbering comes from the per-shard flush count (`:4561-4563`), not from `lease.seq`.
-A performed rebuild emits a `GcRebuild` `cas_log` event (`:4588`) but no `cas_gc_log` row, and a refusal records nothing.
+**Problem.** An operator cannot reliably audit a refused GC rebuild. A late refusal can leave unadopted objects.
 
-Provenance: BACKLOG/gc.md#rebuild-refusal-leaves-run-and-seal-residue (2031-triage CAS-094) and [gc-rebuild follow-ups] part (a), no gc-round-log row for `rebuildBaseline`. Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
+**Example.** A lost `gc/state` compare-and-swap returns a refusal after the fold seal has been written.
 
-Update 2026-11-21: The header comment no longer claims a refused rebuild writes nothing (ContentAddressedMetadataStorage.h:220-222). Remaining scope to confirm: an audit record for refused rebuilds (AC #2) and attempt numbering from the lease rather than the per-shard flush count (AC #3).
+**Goal.** Report each result and ensure attempts cannot reuse artifact names.
+
+**Details.**
+- Current review: Gc/CasGc.cpp:5916-5959 writes the seal before a possible refusal; the event is emitted only after success.
+- Correction: The old header claim is gone. Lease sequence alone cannot prevent reuse if lease give-back resets it; establish a durable reservation.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `runGcRebuildNow`'s contract says "a refused rebuild writes nothing" (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/ContentAddressedMetadataStorage.h:206-208`).
+  - The last refusal, a lost `gc/state` CAS (`Gc/CasGc.cpp:4576-4582`), comes after the flushed runs and the fold seal are already written (`:4565`), so it leaves a complete durable residue.
+  - The residue is never adopted and later pruning removes it.
+  - Attempt numbering comes from the per-shard flush count (`:4561-4563`), not from `lease.seq`.
+  - A performed rebuild emits a `GcRebuild` `cas_log` event (`:4588`) but no `cas_gc_log` row, and a refusal records nothing.
+  - Provenance: BACKLOG/gc.md#rebuild-refusal-leaves-run-and-seal-residue (2031-triage CAS-094) and [gc-rebuild follow-ups] part (a), no gc-round-log row for `rebuildBaseline`.
+  - Verified 2026-09-26 against d4be7f7045a and 0dbbd797792.
+  - Update 2026-11-21: The header comment no longer claims a refused rebuild writes nothing (ContentAddressedMetadataStorage.h:220-222).
+  - Remaining scope to confirm: an audit record for refused rebuilds (AC #2) and attempt numbering from the lease rather than the per-shard flush count (AC #3).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -68,7 +75,7 @@ Update 2026-11-21: The header comment no longer claims a refused rebuild writes 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-07-13 (45a6c8ee2b6, by 'gc-rebuild follow-ups')
+- First recorded: 2026-07-13 (45a6c8ee2b6, by 'gc-rebuild follow-ups')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

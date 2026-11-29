@@ -1,8 +1,6 @@
 ---
 id: CAS-159
-title: >-
-  Show in `system.cas_mounts` why a slot has no live row: listing failed, or a
-  member is mid-retirement
+title: 'Show mount listing failures in `system.cas_mounts`'
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,18 +35,17 @@ ordinal: 205000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two causes read the same as an empty pool:
-- When `Cas::listMounts` throws, the synthesized row leaves `state` empty via `insertDefault`
-  (`src/Storages/System/StorageSystemContentAddressedMounts.cpp:161-177`, `:227-245`), so a throttled LIST looks like no members.
-- A decommission crash can leave a member with `mount` and `epoch` deleted and the owner anchor not yet tombstoned;
-  `listMounts` lists `mount` keys only (`CA/Pool/CasServerRoot.cpp:1195-1216`), so that slot has no row. It is resumable
-  (`Pool::openForDecommission`, `EpochMintPolicy::DecommissionRecovery`; pinned by `gtest_cas_decommission.cpp`
-  `SuccessorReclaimAfterEpochDeleteKeepsOwnerAnchor`, `MidRetirementCrashResumesViaMountLeaseFallback`).
-Owed: a `state` word such as `unknown`/`retiring`, or a nullable `mount_list_error` column.
+**Problem.** `system.cas_mounts` does not say when it could not list a pool's members. An operator can mistake a failed listing for an empty pool.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#owner-only-slot-invisible-in-mounts (merged [mounts-list-failure-indistinguishable]); verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** A throttled LIST produces a snapshot-only row with an empty `state`, the same result as other cases with no emitted rows.
 
-Update 2026-11-21: Remaining scope after current code: a failed mount listing yields a snapshot-only row (StorageSystemContentAddressedMounts.cpp:186-196) without a listing-error marker; the owner-only-slot case no longer arises from new decommissions (retired state, 2026-10-14 note). AC2 needs re-evaluating.
+**Goal.** Make a failed listing visible and test the signal.
+
+**Details.**
+- `Cas::listMounts` exceptions produce a local snapshot row with default values via `insertDefault` (`src/Storages/System/StorageSystemContentAddressedMounts.cpp:161-177`, `:227-245`; now `:193-203`, `:256-278`). Options include `unknown` or a nullable `mount_list_error` column.
+- An older decommission could stop after deleting `mount` and `epoch` but before tombstoning the owner anchor. `listMounts` lists `mount` keys (`CA/Pool/CasServerRoot.cpp:1195-1216`), so that slot had no row. Recovery uses `Pool::openForDecommission` and `EpochMintPolicy::DecommissionRecovery`. Tests in `gtest_cas_decommission.cpp` include `SuccessorReclaimAfterEpochDeleteKeepsOwnerAnchor` and `MidRetirementCrashResumesViaMountLeaseFallback`.
+- New decommissions use a `retired` state; the owner-only case no longer arises from them (2026-10-14 note). Decide whether old interrupted retirements still need a `retiring` row.
+- Provenance: `BACKLOG/mounts-and-lifecycle.md#owner-only-slot-invisible-in-mounts`, merged with [mounts-list-failure-indistinguishable]; verified 2026-09-26 against `b1c34d03479` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`). Update 2026-11-21: a failed listing has no listing-error marker (`StorageSystemContentAddressedMounts.cpp:186-196`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

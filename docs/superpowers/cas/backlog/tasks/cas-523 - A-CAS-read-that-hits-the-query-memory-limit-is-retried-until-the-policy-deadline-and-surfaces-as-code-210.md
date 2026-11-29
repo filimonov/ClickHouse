@@ -1,8 +1,6 @@
 ---
 id: CAS-523
-title: >-
-  A CAS read that hits the query memory limit is retried until the policy
-  deadline and surfaces as code 210
+title: Stop retrying memory-limit errors on remaining CAS reads
 status: To Do
 assignee: []
 created_date: '2026-11-23 00:30'
@@ -18,7 +16,20 @@ ordinal: 628000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Seen in CI on 2026-11-23: https://github.com/Altinity/ClickHouse/pull/2941, job 'Stateless tests (arm_binary, cas s3 storage, parallel)', test 04023_rollup_totals_memory_limit. The test sets max_memory_usage = 1000000 and expects MEMORY_LIMIT_EXCEEDED. The query's first read of a cold CAS manifest raised 'Code: 241 Query memory limit exceeded' inside ReadBufferFromS3; the CAS read engine treated it as retryable and re-issued the read 53 times until the policy deadline; the statement failed with 'Code: 210 ... CAS write could not be committed (read of cas/manifests/.../000001.zst: gave up at the policy deadline after 53 attempt(s)); retrying later (NETWORK_ERROR)'. A query that runs out of memory must fail at once with 241, not after 53 attempts under a network error code. Where: the retry classification of the CAS request engine (Backend/CasRequests.cpp); ReadBufferFromS3::processException already refuses to retry CANNOT_ALLOCATE_MEMORY and S3_OBJECT_CHANGED_DURING_READ but not 241 (shared code: upstream first; the CAS-side classification can be fixed in CAS code). Not shown to be caused by the stabilization series (its only change in ReadBufferFromS3.cpp is on the success path); depends on a cold manifest cache, hence rare. Not checked: whether other non-retryable codes (QUERY_WAS_CANCELLED, TIMEOUT_EXCEEDED of the query) are retried the same way.
+**Problem.** Some CAS reads retry a query memory-limit error until the request window ends. The query can then receive a network error instead of the memory error.
+
+**Example.** Namespace-file, mountpoint and ref-resolution reads can still retry `MEMORY_LIMIT_EXCEEDED` rather than return code `241` promptly.
+
+**Goal.** Preserve the query memory error on these reads. Check the inner S3 retry loop on read-only mounts too.
+
+**Details.**
+- On 2026-11-23, CI at https://github.com/Altinity/ClickHouse/pull/2941, job `Stateless tests (arm_binary, cas s3 storage, parallel)`, ran `04023_rollup_totals_memory_limit`. With `max_memory_usage = 1000000`, it expected `MEMORY_LIMIT_EXCEEDED`.
+- A cold manifest read raised `Code: 241 Query memory limit exceeded` in `ReadBufferFromS3`. The CAS engine reissued it 53 times until the old policy deadline and returned `Code: 210 ... CAS write could not be committed (read of cas/manifests/.../000001.zst: gave up at the policy deadline after 53 attempt(s)); retrying later (NETWORK_ERROR)`.
+- PR 2941 fixed that observed cold-manifest case. The fixed policy deadline was replaced by a per-request window. Read give-ups no longer use the false write wording. `Backend/CasRequests.cpp` has an opt-in `OnMemoryLimit` mode; other reads still need review.
+- `ReadBufferFromS3::processException` already refuses `CANNOT_ALLOCATE_MEMORY` and `S3_OBJECT_CHANGED_DURING_READ`, but not `241`. Shared-code changes should go upstream first; CAS-side classification can be fixed in CAS code.
+- This was not shown to be caused by the stabilization series. Its only `ReadBufferFromS3.cpp` change was on the success path. A cold manifest cache made the observed case rare.
+- The earlier review had not checked `QUERY_WAS_CANCELLED` or query `TIMEOUT_EXCEEDED`. PR 2970 addresses cancellation between retries; see the note below.
+- CAS-341 overlaps the remaining retry classification and error reporting work; the read-only mount's inner retry needs explicit coverage.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

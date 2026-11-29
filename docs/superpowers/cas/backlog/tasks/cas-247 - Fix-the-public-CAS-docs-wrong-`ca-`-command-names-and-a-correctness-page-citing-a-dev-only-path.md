@@ -1,8 +1,6 @@
 ---
 id: CAS-247
-title: >-
-  Fix the public CAS docs: wrong `ca-*` command names and a correctness page
-  citing a dev-only path
+title: "Remove development paths from the CAS correctness page"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -36,15 +34,18 @@ ordinal: 312000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-- 12c: 15 occurrences of unregistered `ca-*` names on 7 pages under `docs/en/antalya/cas/`: `roadmap.md:51` (x4),
-  `architecture/garbage-collection.md:247,257,258`, `architecture/correctness.md:51` (x2), `architecture/read-path.md:81` (x2),
-  `architecture/manifests-and-refs.md:125,276`, `architecture/blob-protocol.md:189`, `architecture/replication.md:123`.
-  The registered commands are `cas-fsck`, `cas-inspect`, `cas-gc-dryrun`, `cas-gc-rebuild`, `cas-drop-member`.
-- 12a: `architecture/correctness.md:21,25` cite `docs/superpowers/models/`, a development-branch path, as the evidence for
-  CAS safety. Cite only what ships, or ship a public subset.
-CAS-109 also edits `roadmap.md`; CAS-60 documents the `cas-*` commands in `clickhouse-disks.md`.
+**Problem.** The public correctness page points readers to a development-tree harness.
 
-Provenance: BACKLOG/docs-and-cleanup.md#public-docs-accuracy-m12 (umbrella review M12) 12a and 12c; 12b dropped as done (a923b9888b6). Count re-derived (15, not 10). Verified 2026-09-26 against 6eb16e1cc56.
+**Example.** `architecture/correctness.md:47,57` cites `utils/ca-soak/`, which is not part of the shipped docs.
+
+**Goal.** Describe the safety evidence without relying on paths outside the shipped docs.
+
+**Details.**
+- Review item 12c found 15 unregistered `ca-*` command names on 7 pages. They have since been corrected. The old locations were `roadmap.md:51` (x4), `architecture/garbage-collection.md:247,257,258`, `architecture/correctness.md:51` (x2), `architecture/read-path.md:81` (x2), `architecture/manifests-and-refs.md:125,276`, `architecture/blob-protocol.md:189`, and `architecture/replication.md:123`.
+- Registered names include `cas-fsck`, `cas-inspect`, `cas-gc-dryrun`, `cas-gc-rebuild`, and `cas-drop-member`.
+- Item 12a found `architecture/correctness.md:21,25` citing `docs/superpowers/models/`. Those citations are gone on this branch; the harness paths remain. Cite shipped material or ship a public subset.
+- CAS-109 also edits `roadmap.md`; CAS-60 documents the `cas-*` commands in `clickhouse-disks.md`.
+- Provenance: `BACKLOG/docs-and-cleanup.md#public-docs-accuracy-m12` (umbrella review M12), 12a and 12c. Item 12b was dropped as done (a923b9888b6). The count was re-derived as 15, not 10. Verified 2026-09-26 against 6eb16e1cc56.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

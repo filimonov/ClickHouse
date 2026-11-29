@@ -1,8 +1,6 @@
 ---
 id: CAS-132
-title: >-
-  Add an `outcome` column (`Success`/`NotALeader`/`Deferred`) to the `SYSTEM CAS
-  GC RUN` result row
+title: "Show the GC outcome in manual run results"
 status: To Do
 assignee:
   - '@k-morozov'
@@ -44,6 +42,16 @@ ordinal: 171000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A manual GC request on a follower returns a success row without saying it did no work.
+
+**Example.** The row has `acquired_lease=0` and zero counts.
+
+**Goal.** Return an explicit outcome and document follower behavior.
+
+**Details.**
+
+Historical evidence and implementation context:
+
 `SYSTEM CAS GC RUN` on a follower returns a success row with `acquired_lease=0` and zeros; the operator must infer
 "not the leader" (issue #2211). The result schema (`contentAddressedGcRoundColumns`, `src/Interpreters/InterpreterSystemQuery.cpp:2358-2383`)
 has `acquired_lease`/`deferred` but no outcome word, while `system.cas_gc_log` already has `outcome` with exactly

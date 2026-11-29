@@ -1,6 +1,6 @@
 ---
 id: CAS-427
-title: Make the remaining permanent self-remount refusals terminal
+title: Stop retrying permanent CAS self-remount refusals
 status: To Do
 assignee: []
 created_date: '2026-11-04 00:09'
@@ -31,7 +31,17 @@ ordinal: 530000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A self-remount ends in IdentityLost for a foreign, retired or rewritten owner (PR B https://github.com/Altinity/ClickHouse/pull/2567, bffad2662df). Two refusals that no retry can change still back off and retry every 30 s with lifecycle not_live and no CASIdentityLost: an absent owner over a non-empty subtree (claimOwnerOrThrow 'identity lost over existing data') and a mount slot held by another server_uuid (claimMountAwaitingExpiry returns ForeignOwner). Found by the umbrella review of the #2567 remount fix (master/tmp/pr2567/review, arch and ops reports).
+**Problem.** A server can keep retrying a CAS remount that cannot succeed. The operator does not get the terminal identity-loss signal.
+
+**Example.** A mount slot belongs to another `server_uuid`. The server retries every 30 s with lifecycle `not_live` and no `CASIdentityLost`.
+
+**Goal.** Stop retrying when the server has proof that its identity cannot reclaim the mount.
+
+**Details.**
+- A foreign, retired or rewritten owner already ends self-remount in `IdentityLost` (PR B https://github.com/Altinity/ClickHouse/pull/2567, `bffad2662df`).
+- Two permanent refusals still retry: absent owner over a non-empty subtree (`claimOwnerOrThrow`, `identity lost over existing data`) and another `server_uuid` holding the slot (`claimMountAwaitingExpiry` returns `ForeignOwner`). `Pool/CasPool.cpp:1694-1700` shows the latter retry.
+- Keep live twins, uncertain races, ambiguous catalog reads and transient backend errors retryable. Check a permitted reclaim before classifying `ForeignOwner` as terminal.
+- Found by the umbrella review of the #2567 remount fix (`master/tmp/pr2567/review`, architecture and operations reports). CAS-3 covers signal severity; CAS-150 covers the remount timeline.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

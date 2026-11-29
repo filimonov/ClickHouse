@@ -1,8 +1,6 @@
 ---
 id: CAS-524
-title: >-
-  A killed query on a stalled store ends only when its current request attempt
-  ends (up to about 30 s); a dead client is not noticed
+title: Stop stalled CAS queries promptly after cancellation or disconnect
 status: To Do
 assignee: []
 created_date: '2026-11-23 01:06'
@@ -17,7 +15,18 @@ ordinal: 629000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found while tracing CAS-523 (tmp/intents/stab/c523/SPEC.md), not observed live yet. The CAS request engine never checks the query's cancellation state: QUERY_WAS_CANCELLED, the query's TIMEOUT_EXCEEDED and ABORTED are never thrown on the request path, so a KILL QUERY or max_execution_time on a query whose CAS reads are failing and being retried takes effect only when the request window ends (120 s by default, ContentAddressedSettings.cpp:93). Needs: a reproduction (a store stall + KILL QUERY: how long until the query ends), then a decision on where the engine observes cancellation between attempts. Related: CAS-523 (memory-limit errors retried until the deadline), CAS-405 (store stall behaviour).
+**Problem.** A query can remain active after a kill or client disconnect while the object store is stalled.
+
+**Example.** In a local run, a killed `SELECT` ended 26.6 s after the kill. A client killed with `SIGKILL` left its query active for 148 s and 395 s until the store returned.
+
+**Goal.** Bound cancellation during a stalled request and decide how to detect a dead client.
+
+**Details.**
+- The original review of `tmp/intents/stab/c523/SPEC.md` claimed the engine never checks cancellation and waits for the request window. That claim was not confirmed. The 2026-11-23 measurement found `S3::Client::doRequest` calls `throwIfKilled` when the stalled attempt ends.
+- The default `request_window_ms` was 120 s (`ContentAddressedSettings.cpp:93`); it does not bound data reads outside the CAS request engine. One `SELECT` remained active at 398 s.
+- PR https://github.com/Altinity/ClickHouse/pull/2970 now stops a retry after a failed attempt and checks during retry pauses. The pause notices a stop within 200 ms via `sleepUnlessQueryStops` and `kOwnerStopSlice`.
+- PR https://github.com/Altinity/ClickHouse/pull/2974 (head `b5edc12cfc0`, 2026-11-29) cuts in-body uploads. A stalled in-flight attempt remains with CAS-343; dead-client detection remains open.
+- Reproduce a store stall and `KILL QUERY`, and measure how long the query takes to end. Related: CAS-523 (memory-limit retries), CAS-405 (store stalls).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

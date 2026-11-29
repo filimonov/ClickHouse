@@ -1,8 +1,6 @@
 ---
 id: CAS-571
-title: >-
-  Measure how long `DROP TABLE` and server shutdown take on a slow store, and
-  decide whether part removals need a stop
+title: "Measure drop and shutdown time on a slow object store"
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
@@ -26,11 +24,18 @@ ordinal: 676000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR 2970 lets server shutdown stop only one piece of a table drop: the namespace removal of an `Atomic` table by the catalog's drop worker (`ContentAddressedTransaction::removeRecursive`). Part removals before it, and the whole `DROP TABLE` of a query, run to their own request bounds, and a request in flight is never interrupted. Nobody has measured how long a `DROP TABLE` of a table with many parts, or a server shutdown during one, takes on a store that answers slowly or fails.
+**What.** Measure table drop and shutdown during a drop on a slow or failing store.
 
-Fix direction: measure on the fault-proxy stand (`tests/integration/test_cas_request_window` has the proxy) with a slowed and a failing store; decide from the numbers whether part removals need a stop.
+**Why.** Their duration for many parts is unknown.
 
-Listed as not covered in section `#not-in-b` of `tmp/intents/gaps/SPEC-STOP.md`.
+**Goal.** Record the measurements and decide whether part removal needs cancellation.
+
+**Details.**
+- PR 2970 lets shutdown stop the catalog drop worker's namespace removal for an `Atomic` table, in `ContentAddressedTransaction::removeRecursive`.
+- Earlier part removals and a query's full `DROP TABLE` run to their own request bounds. The old review stated that an in-flight request is never interrupted; blob uploads now support cancellation, while this task concerns part removals.
+- No one has measured a many-part `DROP TABLE`, or shutdown during it, on a slow or failing store.
+- Use the fault proxy in `tests/integration/test_cas_request_window`. Measure both slow and failing stores, then decide whether part removals need a stop.
+- The gap is listed in `#not-in-b` of `tmp/intents/gaps/SPEC-STOP.md`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

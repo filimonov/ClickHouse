@@ -1,8 +1,6 @@
 ---
 id: CAS-420
-title: >-
-  Packed parts: a borrowed packed sub-part that is never finalized must fail
-  loudly
+title: "Detect packed projection writes that were never finalized"
 status: To Do
 assignee: []
 created_date: '2026-10-23 01:50'
@@ -33,7 +31,18 @@ ordinal: 523000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-From the packed-parts review (tmp/review3/REPORT.md item 7; deep #1, quality #2/#3, arch #5). Since d8f44574b18 beginTransaction/commitTransaction/undoTransaction on a borrowed DataPartStorageOnDiskPacked are no-ops; a caller that writes to the sub-part and skips precommit publishes a parent whose projection data.packed is missing or stale, with no exception (before: 'Cannot commit shared transaction'). is_precommitted is never reset on the shared path and a write after commit throws NOT_INITIALIZED; the committed transaction's overlay stays referenced for the part's lifetime. Every present caller finalizes.
+**Problem.** An unfinalized borrowed packed writer could leave projection data missing or stale. No current caller is known to skip finalization.
+
+**Example.** A caller writes a projection and drops its writer before finalizing it.
+
+**Goal.** Detect this mistake and test transaction boundary behavior.
+
+**Details.**
+- Packed-parts review: `tmp/review3/REPORT.md` item 7; deep #1, quality #2/#3, arch #5.
+- Since `d8f44574b18`, borrowed `DataPartStorageOnDiskPacked` transaction methods share the parent's transaction. `beginTransaction` and `undoTransaction` return without acting on it. `commitTransaction` first finalizes the writer, then returns without committing the shared transaction.
+- Earlier text incorrectly called all three methods no-ops. Before the change, the error was `Cannot commit shared transaction`.
+- A caller that writes a sub-part and skips precommit or commit may publish the parent with missing or stale projection `data.packed`. No exception signals this. Every present caller finalizes.
+- `is_precommitted` is never reset on the shared path. A write after commit throws `NOT_INITIALIZED`. The committed transaction's overlay stays referenced for the part's lifetime.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

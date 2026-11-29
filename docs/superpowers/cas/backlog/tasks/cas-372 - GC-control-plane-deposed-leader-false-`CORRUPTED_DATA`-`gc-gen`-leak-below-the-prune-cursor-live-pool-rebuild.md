@@ -1,8 +1,6 @@
 ---
 id: CAS-372
-title: >-
-  GC control plane: deposed-leader false `CORRUPTED_DATA`, `gc/gen` leak below
-  the prune cursor, live-pool rebuild
+title: Report lost GC leadership clearly and account for late artifacts
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
@@ -36,9 +34,21 @@ ordinal: 466000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The GC control plane is store-safe; three leftovers. S8: a deposed leader whose parent seal the successor pruned throws `CORRUPTED_DATA` ("GC bookkeeping is corrupt … SYSTEM CAS GC REBUILD"), and `REBUILD` (one-off `gc_id`, `allow_steal=false`) refuses while `gc/state` exists, so the operator cannot act. S9: a deposed leader's late artifacts land in a generation already pruned and leak forever (prune cursor only moves forward; fsck does not check `gc/gen`). S2: a round commit the engine gave up on that lands later skips handoff reclaim and manifest deletes (leak until fsck). S17: janitor cursor body has no counter (ETag can repeat; leaks only).
+**Problem.** A former GC leader can report corruption or leave storage behind after a leadership change.
 
-Fix (~60 lines): re-read the lease before S8's throw and report deposed; sweep `gc/gen/<g>/` below `snap_pruned_through` skipping generations the adopted seal references, or an fsck check. Details: docs/superpowers/cas/2026-10-12-late-request-audit/objects/gcctl.md. Found by the late-request audit of base `d76b59f9295` (`altinity/antalya-26.6-20261008`) on 2026-10-12; harm is inferred from code unless marked verified.
+**Example.** A late object may arrive below the prune cursor and never be revisited.
+
+**Goal.** Distinguish lost leadership from corruption and account for late objects.
+
+**Details.**
+- Review the other two late-commit cases as well.
+- The audit judged the GC control plane store-safe, but identified four late-request cases.
+- S8: a deposed leader may find that its successor pruned its parent seal. It throws `CORRUPTED_DATA` with `GC bookkeeping is corrupt … SYSTEM CAS GC REBUILD`. A one-off `gc_id` rebuild uses `allow_steal=false` and refuses while `gc/state` exists. The operator cannot act on that instruction.
+- S9: late artifacts from a deposed leader may land in an already-pruned generation. The prune cursor moves only forward, and fsck does not check `gc/gen`, so these objects leak.
+- S2: a round commit that the engine gave up on may land later. It skips handoff reclaim and manifest deletes, leaking until fsck.
+- S17: the janitor cursor body has no counter. An ETag can repeat; the audit marked the consequence as leaks only.
+- The proposed fix was ~60 lines: re-read the lease before the S8 exception and report that the leader was deposed. Sweep `gc/gen/<g>/` below `snap_pruned_through`, skipping generations referenced by the adopted seal, or add an fsck check.
+- Details: `docs/superpowers/cas/2026-10-12-late-request-audit/objects/gcctl.md`. The audit examined base `d76b59f9295` (`altinity/antalya-26.6-20261008`) on 2026-10-12. Harm is inferred from code unless marked verified.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

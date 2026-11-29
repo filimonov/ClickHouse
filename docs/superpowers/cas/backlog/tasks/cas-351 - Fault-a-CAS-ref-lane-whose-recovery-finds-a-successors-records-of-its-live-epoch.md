@@ -1,8 +1,6 @@
 ---
 id: CAS-351
-title: >-
-  Fault a CAS ref lane whose recovery finds a successor's records of its live
-  epoch
+title: "Fence a mount when recovery finds a successor epoch"
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:49'
@@ -34,7 +32,15 @@ ordinal: 445000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`runRecoveryWalkOnce` can replay a successor's seal of this mount's live epoch (or records above it) and install a Ready lane without a latch. Path (i) then hits the deposed-lane gate without a latch; path (ii) writes one object past the seal and fails a round later in `checkRefCkptInvariants`. Fix exists as commit 1556359b7ac on branch `fix/antalya-26.6/cas-ref-lane-recovery-seal-fault` (stacked on PR 10 v2): latch, report and `CORRUPTED_DATA` when the final seal's epoch is >= live or the last applied epoch is > live, scoped to writing mounts (`live_epoch != 0`). Still owed: a test for the "records above the live epoch without a seal" condition alone, three comment fixes, a wider title. Opens after PR 10 v2 merges.
+**Problem.** A deposed mount can discover a successor during recovery without immediately fencing itself.
+
+**Example.** A later append can report a permanent seal rejection instead of initiating remount.
+
+**Goal.** Latch and report proven successor evidence during recovery for writing mounts.
+
+**Details.**
+- Current code prevents the described post-seal append. The old 26.6 scenario below is historical.
+- Historically, `runRecoveryWalkOnce` could replay a successor's seal of this mount's live epoch (or records above it) and install a Ready lane without a latch. Path (i) then hits the deposed-lane gate without a latch; path (ii) writes one object past the seal and fails a round later in `checkRefCkptInvariants`. Fix exists as commit 1556359b7ac on branch `fix/antalya-26.6/cas-ref-lane-recovery-seal-fault` (stacked on PR 10 v2): latch, report and `CORRUPTED_DATA` when the final seal's epoch is >= live or the last applied epoch is > live, scoped to writing mounts (`live_epoch != 0`). Still owed: a test for the "records above the live epoch without a seal" condition alone, three comment fixes, a wider title. Opens after PR 10 v2 merges.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

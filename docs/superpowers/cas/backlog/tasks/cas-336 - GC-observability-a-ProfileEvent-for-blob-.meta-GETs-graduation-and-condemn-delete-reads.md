@@ -1,9 +1,7 @@
 ---
 id: CAS-336
-title: >-
-  GC observability: a ProfileEvent for blob .meta GETs (graduation and
-  condemn-delete reads)
-status: To Do
+title: Count legacy garbage collection marker reads
+status: Done
 assignee: []
 created_date: '2026-10-01 07:22'
 updated_date: '2026-11-22 00:58'
@@ -34,14 +32,23 @@ ordinal: 428000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The CAS-30 gc-ab stand run (tmp/cas30/gc-ab/REPORT.md in the gc-request-cuts worktree, 2026-10-01) could not measure the number of marker reads per round: no event separates blob .meta GETs from other GC reads. CASGCGet reports 19-26 per graduating round on both binaries while hundreds to thousands of entries graduate, so it does not count the graduation marker reads (they go through the fold read-ahead pool and are attributed elsewhere, or not at all). Add a dedicated ProfileEvent for .meta GETs issued by the gate / read-ahead and by the condemn-delete job (CASGCMetaGet or split per site), expose it in the cas_gc_log round row next to the graduation fields, and make the gc-ab t3.py pick it up. Needed to verify the G1 claim (one marker read per admitted graduation candidate) on a stand instead of only in gtest.
+**What.** Count garbage collection (GC) reads of legacy blob `.meta` markers during graduation and condemn-delete.
+
+**Why.** The `CAS-30` stand run could not measure marker reads per round. Current intent-based GC no longer uses those legacy read sites.
+
+**Goal.** Verify the G1 claim of one marker read per admitted graduation candidate on a stand, not only in gtest.
+
+**Details.**
+- The `tmp/cas30/gc-ab/REPORT.md` run in the `gc-request-cuts` worktree on 2026-10-01 saw `CASGCGet` report 19-26 reads per graduating round on both binaries. Hundreds to thousands of entries graduated. The marker reads went through the fold read-ahead pool and were attributed elsewhere or not at all.
+- The original proposal was `CASGCMetaGet`, or separate events for the graduation gate/read-ahead and the condemn-delete job. Add the counts to the `cas_gc_log` round row and `gc-ab` `t3.py`.
+- Intent GC removed the legacy marker read sites. `CASBlobIntentGet` counts deletion-intent GETs in `src/Common/ProfileEvents.cpp:894`. Worker attribution is tracked by `CAS-135`; see also `CAS-29.4`, `CAS-329`, and `CAS-289.3`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ProfileEvent(s) for blob .meta GETs by the graduation gate/read-ahead and by the delete job exist and are documented in docs/en/antalya/cas/architecture/garbage-collection.md
-- [ ] #2 cas_gc_log round row carries the per-round count
-- [ ] #3 gc-ab stand report shows .meta GETs per graduating round for base and PR1
+- [ ] #1 Document ProfileEvent counts for graduation gate/read-ahead and delete job `.meta` GETs in `docs/en/antalya/cas/architecture/garbage-collection.md`.
+- [ ] #2 Add the per-round count to `cas_gc_log`.
+- [ ] #3 Show `.meta` GETs per graduating round for base and PR1 in the `gc-ab` stand report.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -51,6 +58,10 @@ The CAS-30 gc-ab stand run (tmp/cas30/gc-ab/REPORT.md in the gc-request-cuts wor
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+2026-11-30 review: closed, intent GC removed the legacy marker read sites; `src/Common/ProfileEvents.cpp:894` defines `CASBlobIntentGet` for intent reads.
 
 ## Comments
 

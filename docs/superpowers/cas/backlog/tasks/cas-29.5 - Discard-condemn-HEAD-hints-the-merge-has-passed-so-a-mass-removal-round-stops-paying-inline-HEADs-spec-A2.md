@@ -1,8 +1,6 @@
 ---
 id: CAS-29.5
-title: >-
-  Discard condemn-HEAD hints the merge has passed so a mass-removal round stops
-  paying inline HEADs (spec A2)
+title: Keep GC HEAD read-ahead from stalling on unused hints
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -43,7 +41,15 @@ ordinal: 111000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`topUpHeadHints` (`CA/Gc/CasGc.cpp:1825-1830`) hints only while `reads.pending() < reads.window()`. `head_candidates` is a
+**Problem.** Unused read-ahead requests can fill the GC window. Later object checks then run one at a time.
+
+**Example.** An AWS soak spent 128 seconds on 1,261 condemns, with 860 inline HEADs.
+
+**Goal.** Keep object checks moving without issuing excessive extra requests.
+
+**Details.**
+- `CAS-535` reports the same mechanism on a newer stand. The proposed discard rule below was rejected by later measurement; see the notes.
+- `topUpHeadHints` (`CA/Gc/CasGc.cpp:1825-1830`) hints only while `reads.pending() < reads.window()`. `head_candidates` is a
 superset in the merge's key order, so hints for keys the merge already passed are never taken, pin the window, and every
 later `takeHead` (`:1852`) degrades to a serial HEAD. AWS soak 2026-09-04: misses 862 = inline HEADs 860, `Wasted` exactly
 64 (the window), `fold_reduce` 128 s for 1,261 condemns versus 42 s for 1,793 with a free window. GCS no-chaos soak shows
@@ -52,7 +58,7 @@ the same signature with `epoch_crossings = 0`, so a second pinning mechanism may
 Fix: before topping up, and on any miss with `pending() == window()`, `discardHead` every pending hint whose key sorts before
 the key being taken (counted as `CASGCReadAheadWasted`), then top up.
 
-Provenance: BACKLOG/gc.md#gc-condemn-head-read-ahead-pinned-window (task part and GCS confirmation; the recovery-walk sibling is gc-recovery-walk-hint-guard). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (no discard rule on either).
+- Provenance: BACKLOG/gc.md#gc-condemn-head-read-ahead-pinned-window (task part and GCS confirmation; the recovery-walk sibling is gc-recovery-walk-hint-guard). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (no discard rule on either).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-487
-title: Cut the store requests and the serialized section of one ref-log append
+title: Measure the remaining cost of a ref-log append
 status: To Do
 assignee: []
 created_date: '2026-11-14 10:18'
@@ -33,32 +33,42 @@ ordinal: 592000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A new part costs three ref-log appends on 26.8 (precommit, promote, `Move`) against two on 26.6. Each append is four store requests run one after another inside the namespace's ref lane: GET ref catalog, PUT `_log/<txn>`, GET `_ckpt`, PUT `_ckpt`. The number of appends stays: folding promote and `Move` was studied and not built (docs/superpowers/reports/2026-11-14-cas-promote-move-one-append-feasibility.md, CAS-485). This task makes one append cheaper and its serialized section shorter.
+**Problem.** A single-writer insert can spend time waiting for ref-log work. The current S3 cost has not been measured.
 
-Measured (local A/B, release, RustFS; `master/tmp/lanes/ci/perf_26_6_vs_26_8/ab/RESULTS.md`):
+**Example.** A local RustFS run measured an insert at 11.6 ms after the change, down from 22.2 ms.
+
+**Goal.** Measure queue wait, requests and lock time, and compare against 26.6. Record the remaining decisions.
+
+**Details.**
+- The four-request account below describes the earlier implementation. Part A shipped in `0aa837e942e`; see the update below.
+
+- Before PR 2831, a new part cost three ref-log appends on 26.8 (precommit, promote, `Move`) against two on 26.6. Each append is four store requests run one after another inside the namespace's ref lane: GET ref catalog, PUT `_log/<txn>`, GET `_ckpt`, PUT `_ckpt`. The number of appends stays: folding promote and `Move` was studied and not built (docs/superpowers/reports/2026-11-14-cas-promote-move-one-append-feasibility.md, CAS-485). This task makes one append cheaper and its serialized section shorter.
+
+- Measured (local A/B, release, RustFS; `master/tmp/lanes/ci/perf_26_6_vs_26_8/ab/RESULTS.md`):
 - INSERT 21 -> 25 store requests, wall 11.2 -> 15.0 ms; second INSERT x1.50; OPTIMIZE x1.16.
 - Of about 6 ms added per INSERT, 1.9 ms is store time. The rest is wait in the ref batch queue: 8.5 -> 15.5 ms.
 - So the lane's serialized section, not the request count alone, sets the price.
 
-Counted from the code, not measured (one writer, warm namespace, without blobs):
+- Counted from the code, not measured (one writer, warm namespace, without blobs):
 - 26.8 today: 1 manifest PUT + 4 + 1 manifest GET + 4 + 4 = 14 requests per part.
 - Without the catalog GET (CAS-176.1) and the `_ckpt` GET (CAS-176.2): 2 per append, 8 per part. That is below the 10 of 26.6.
 - Without the promote's re-read of the manifest this build staged (`CasPartWriteTxn.cpp:873` against `:696`): 7. The comment at `:869-870` calls the read a deliberate fail-closed check; decide before dropping.
 
-Where the time is serialized:
+- Where the time is serialized:
 - Ref lane: one flush per namespace at a time; a flush holds the lane for all four requests (`CasRefLedger.cpp:3550`, `:3982`, `:4217`). Appends of different parts share a chunk, so cost amortises under concurrency and is worst for one writer.
 - `DataPartsLock`: on a plain `MergeTree` INSERT and a plain mutation the rename runs under the lock (`MergeTreeSink.cpp:418`, `:449`; `MutatePlainMergeTreeTask.cpp:133-134`), so the `Move` append and its four requests run under it. `PartsLockHoldMicroseconds` was 317 on local object storage (CAS-346); not measured on S3.
 - Each `_log` object also costs GC one GET in the fold, one delete and one tick toward the snapshot threshold.
 
-Existing pieces this task ties together: CAS-176.1 (catalog GET), CAS-176.2 (optimistic `_ckpt` from a remembered body and token), CAS-287 (combine window on the lane), CAS-78 (state copy per queued item), CAS-473 (cold admission guard), CAS-167 and CAS-71.5 (`_ckpt` coalescing and the hot-key lane).
+- Existing pieces this task ties together: CAS-176.1 (catalog GET), CAS-176.2 (optimistic `_ckpt` from a remembered body and token), CAS-287 (combine window on the lane), CAS-78 (state copy per queued item), CAS-473 (cold admission guard), CAS-167 and CAS-71.5 (`_ckpt` coalescing and the hot-key lane).
 
-Constraints: no on-store format change; no change to the upstream writer order; the `_ckpt` frontier still admits a transaction before any waiter wakes (variant Y of the report acknowledges above the frontier and is rejected).
+- Constraints: no on-store format change; no change to the upstream writer order; the `_ckpt` frontier still admits a transaction before any waiter wakes (variant Y of the report acknowledges above the frontier and is rejected).
 
-Update 2026-11-21: Part A is merged (0aa837e942e): an ordinary append is one create of `_log/{epoch,seq}`, `_ckpt` is written only at creation, snapshot publication and the generation 3 stamp. Remaining scope: AC #1 per-append timeline on S3 (queue wait, request time, DataPartsLock time), AC #3 decision on the promote manifest re-read, AC #4 A/B against 26.6. AC #2 is superseded by the delivered append (catalog GET: CAS-488). The 4-request description above is stale.
+- Update 2026-11-21: Part A is merged (0aa837e942e): an ordinary append is one create of `_log/{epoch,seq}`, `_ckpt` is written only at creation, snapshot publication and the generation 3 stamp. Remaining scope as of 2026-11-21: AC #1 per-append timeline on S3 (queue wait, request time, DataPartsLock time), AC #3 decision on the promote manifest re-read, AC #4 A/B against 26.6. AC #2 is superseded by the delivered append (catalog GET: CAS-488). The 4-request description above is stale.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
+The original criteria below are retained. PR 2831 superseded #2; the 2026-11-22 deep study reports the manifest re-read removed for #3. The matched S3 timing remains open.
 - [ ] #1 Per-append timeline measured on S3 for a single-writer INSERT: time in queue, time per request, time under `DataPartsLock`
 - [ ] #2 CAS-176.1 and CAS-176.2 landed or rejected with a measured reason; requests per part re-counted by `05396`-style oracles
 - [ ] #3 Decision recorded on the promote's manifest re-read

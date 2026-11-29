@@ -1,8 +1,6 @@
 ---
 id: CAS-486
-title: >-
-  The CAS attempt envelope is not an end-to-end transport deadline: multipart
-  uploads on ETag stores, HTTP redirects and client-internal repeats run past it
+title: "Bound CAS transport attempts through their final request"
 status: To Do
 assignee: []
 created_date: '2026-11-13 22:02'
@@ -35,7 +33,18 @@ ordinal: 591000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The mount fence admits a request when its attempt envelope (`attempt_timeout_ms` + two connect caps, 7 s by default) plus the safety margin fits before the lease deadline, and the lease handover argument assumes an admitted request ends inside that envelope. The transport does not enforce it. Found by the codex review of the self-fence spec (master/tmp/prbundle/wave2/review/sf-r1-codex.out, findings 1 and 2), code at 802077e5c1a: (1) `CA/Backend/CasObjectStorageBackend.cpp:814` forces single-part uploads only for generation-token stores; on ETag stores a mutable object above the multipart threshold (the ref catalog) is written by `WriteBufferFromS3` as create, parts and a conditional complete (`src/IO/WriteBufferFromS3.cpp:409`, `:203`, `:708`), none of which asks the fence again; (2) `src/IO/S3/PocoHTTPClient.cpp:557-744` follows redirects in a loop and `src/IO/S3/Client.cpp:749` repeats a request for credentials, signing region and endpoint changes outside the SDK retry strategy, so `SingleAttemptRetryStrategy` does not make one call one request; send and receive timeouts are per socket operation, not per transfer. Effect today: a write admitted shortly before the lease deadline can send its final conditional request after the successor's reclaim (the observation threshold gives about 11 s of slack past the deadline). The R4 case of tmp/prbundle/wave2/lease-inventory.md (catalog Live -> Removing) is the named damage. Not established: whether a real store produces redirects or a catalog above the multipart threshold in practice; the size of the catalog object against `s3_min_upload_part_size`. Directions: an absolute deadline per backend call passed to the transport; forced single-part for every conditional CAS write; or a fence check before the multipart completion.
+**Problem.** A CAS request can continue beyond the time used to admit it under a mount lease.
+
+**Example.** A conditional multipart completion can arrive after a successor reclaims the lease.
+
+**Goal.** Bound every admitted request or otherwise protect its final conditional write.
+
+**Details.**
+- The mount fence admits a request when its attempt envelope (`attempt_timeout_ms` + two connect caps, 7 s by default) plus the safety margin fits before the lease deadline, and the lease handover argument assumes an admitted request ends inside that envelope.
+- The transport does not enforce it. Found by the codex review of the self-fence spec (master/tmp/prbundle/wave2/review/sf-r1-codex.out, findings 1 and 2), code at 802077e5c1a: (1) `CA/Backend/CasObjectStorageBackend.cpp:814` forces single-part uploads only for generation-token stores; on ETag stores a mutable object above the multipart threshold (the ref catalog) is written by `WriteBufferFromS3` as create, parts and a conditional complete (`src/IO/WriteBufferFromS3.cpp:409`, `:203`, `:708`), none of which asks the fence again; (2) `src/IO/S3/PocoHTTPClient.cpp:557-744` follows redirects in a loop and `src/IO/S3/Client.cpp:749` repeats a request for credentials, signing region and endpoint changes outside the SDK retry strategy, so `SingleAttemptRetryStrategy` does not make one call one request; send and receive timeouts are per socket operation, not per transfer. Effect today: a write admitted shortly before the lease deadline can send its final conditional request after the successor's reclaim (the observation threshold gives about 11 s of slack past the deadline).
+- The R4 case of tmp/prbundle/wave2/lease-inventory.md (catalog Live -> Removing) is the named damage.
+- Not established: whether a real store produces redirects or a catalog above the multipart threshold in practice; the size of the catalog object against `s3_min_upload_part_size`.
+- Directions: an absolute deadline per backend call passed to the transport; forced single-part for every conditional CAS write; or a fence check before the multipart completion.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

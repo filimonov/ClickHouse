@@ -1,8 +1,6 @@
 ---
 id: CAS-548
-title: >-
-  The stale-precommit sweep selects from one runtime and appends by name, so a
-  remount in between can repeat a chunk
+title: Keep the stale-precommit sweep on one runtime
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
@@ -24,15 +22,22 @@ ordinal: 653000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CasRefLedger::sweepStalePrecommitsNow` selects its chunk from the runtime `rt` it was given, appends through `appendRefOps(ns, ...)`, which resolves the namespace by name, and measures progress on the old `rt`. If a remount replaces the runtime between selection and append, the append goes to the new runtime and the loop re-selects the same chunk from the old one.
+**Problem.** A remount during cleanup can make the sweep repeat the same chunk.
 
-Consequence: repeated appends of one chunk across a remount, extra ref-log records, and a sweep that may not see its own progress.
+**Example.** The sweep selects from the old runtime but appends by namespace name to the new one.
 
-Exists before PR 2970; the PR does not touch it.
+**Goal.** Use the same runtime for selection, append and progress.
 
-Fix direction: append through `appendRefOpsOnRuntime(ns, rt, ...)` with the sweep skipped and terminal removal not authorized, so selection, append and progress use one runtime.
+**Details.**
+- `CasRefLedger::sweepStalePrecommitsNow` selects its chunk from the runtime `rt` it was given, appends through `appendRefOps(ns, ...)`, which resolves the namespace by name, and measures progress on the old `rt`. If a remount replaces the runtime between selection and append, the append goes to the new runtime and the loop re-selects the same chunk from the old one.
 
-Specified in section `#sep-sweep` of `tmp/intents/gaps/SPEC-STOP.md`.
+- Consequence: repeated appends of one chunk across a remount, extra ref-log records, and a sweep that may not see its own progress.
+
+- Exists before PR 2970; the PR does not touch it.
+
+- Fix direction: append through `appendRefOpsOnRuntime(ns, rt, ...)` with the sweep skipped and terminal removal not authorized, so selection, append and progress use one runtime.
+
+- Specified in section `#sep-sweep` of `tmp/intents/gaps/SPEC-STOP.md`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

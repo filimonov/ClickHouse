@@ -1,6 +1,6 @@
 ---
 id: CAS-457
-title: Make `fsck` tail revalidation sound against the dead-life janitor
+title: "Avoid false fsck chain errors during namespace cleanup"
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
@@ -31,6 +31,16 @@ ordinal: 561000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The checker may report a broken chain while a dead namespace is being removed.
+
+**Example.** If stream keys disappear before `_ckpt`, an unchanged checkpoint could make a missing tail look corrupt.
+
+**Goal.** Make the revalidation sound even when cleanup overlaps the scan.
+
+**Details.**
+- The unconfirmed-delete path still needs an end-to-end trace before the proposed failure is established.
+- Historical task detail and provenance follow:
+
 After CAS-448 `checkRefStream` rereads `_ckpt` when a tail log is absent and reports `ChainBroken` when the etag is unchanged. That premise holds for ref cleanup, which advances `_ckpt` before it deletes. The dead-life janitor (`CA/Gc/CasNamespaceJanitor.cpp`) also deletes `stream/<life>/_log` and `_snap`, and deletes `state/<life>/_ckpt` with an exact-token delete. `fsck`'s catalog cut can be older than the row's erase. Soundness then depends on the `_ckpt` delete landing first. Today that follows from LIST order (`namespaceStateRootPrefix` sorts before `namespaceStreamRootPrefix` in `Formats/CasLayout.h`), which is not a stated requirement. If the `_ckpt` delete is skipped or unconfirmed while stream keys are deleted, `fsck` reports a false `ChainBroken` for a namespace that is being removed. The janitor's unconfirmed-delete path was not traced end to end.
 <!-- SECTION:DESCRIPTION:END -->
 

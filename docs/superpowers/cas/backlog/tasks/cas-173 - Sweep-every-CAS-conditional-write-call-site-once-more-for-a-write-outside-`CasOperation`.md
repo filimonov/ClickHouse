@@ -1,8 +1,6 @@
 ---
 id: CAS-173
-title: >-
-  Sweep every CAS conditional-write call site once more for a write outside
-  `CasOperation`
+title: "Audit conditional writes for CAS retry coverage"
 status: To Do
 assignee: []
 created_date: '2026-09-02'
@@ -38,12 +36,17 @@ ordinal: 226000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The 2026-09-02 retry-coverage audit's ranked gaps are closed by `2f4aa25b03c` + `37c9bd4356b` + `d528693ef24` (pool meta `CasPoolMeta.cpp:80,158`, `publishCkpt` `CasRefCkpt.cpp:259`, `Gc::acquireOrRenewLease` `CasGc.cpp:4732`).
-The commit also claims the writer epoch, lease claim, keeper adopt and disk access check moved; those sites were not re-audited one by one.
-`Gc::pulseHeartbeat` (`CasGc.cpp:4713`) stays `Retry::once()` on purpose (a lost pulse is superseded by the next tick).
-The structural answer is `docs/superpowers/cas/2026-09-02-retry-coverage-by-construction.md` (private virtuals plus a controller-only handle).
+**What.** Audit production conditional writes and their retry policies.
 
-Provenance: BACKLOG/gcs.md#single-attempt-conditional-writes [cas-uncontrolled-conditional-writes] residual and #order item 5. Verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Why.** An earlier audit fixed ranked gaps, but did not individually recheck all claimed sites.
+
+**Goal.** Record coverage for every production conditional write and file any remaining gap.
+
+**Details.**
+- The 2026-09-02 retry-coverage audit's ranked gaps are closed by `2f4aa25b03c` + `37c9bd4356b` + `d528693ef24` (pool meta `CasPoolMeta.cpp:80,158`, `publishCkpt` `CasRefCkpt.cpp:259`, `Gc::acquireOrRenewLease` `CasGc.cpp:4732`).
+- The commit also claims the writer epoch, lease claim, keeper adopt and disk access check moved; those sites were not re-audited one by one. `Gc::pulseHeartbeat` (`CasGc.cpp:4713`) stays `Retry::once()` on purpose (a lost pulse is superseded by the next tick).
+- The structural answer is `docs/superpowers/cas/2026-09-02-retry-coverage-by-construction.md` (private virtuals plus a controller-only handle).
+- Provenance: BACKLOG/gcs.md#single-attempt-conditional-writes [cas-uncontrolled-conditional-writes] residual and #order item 5. Verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-317
-title: >-
-  Add the thread-allocation-fault soak leg that S42 delegated to a card that was
-  never built, and a failpoint for S42's post-PUT window
+title: "Exercise thread allocation faults and the ref-log install window"
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
@@ -44,14 +42,22 @@ ordinal: 396000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The S42 allocation-fault card exists (`c44cb6cbe44`, verdict rework `402a85c4a64`) and passes at dev and ci. It covers only query-thread faults (`memory_tracker_fault_probability`). The requirement it serves is the user's: everything stays consistent despite allocation errors.
-Leg B, thread-allocation faults through `cannot_allocate_thread_fault_injection_probability`, was sent to "scenario S43" (`cards/s42_alloc_faults.py:21-25`). S43 became the same-uuid recreation card, and no card sets that setting. These faults reach thread-creating paths the query knob cannot reach: the background snapshot dispatcher, GC scheduler and merge pools. The setting is applied on config reload (`Server.cpp`), not by `SYSTEM START THREAD FUZZER`.
-The targeted signal is structurally zero. The post-durable install seam is the gtest-only `setInstallRegionProbeForTest` (`CA/Pool/CasPool.h:1055-1056`) with no `src/Common/FailPoint.cpp` registration. So no soak run can prove that a fault landed between a durable ref-log PUT and its in-memory apply.
-Leg C's restart oracle alone misses a snapshot published from a poisoned cache. It also needs a replay from the last pre-fault snapshot plus raw tail logs, and a check that no snapshot advanced across a poisoned transaction.
-The README is stale: it says S42 can never be a conclusive green (`scenarios/README.md:524-528`) and that thread faults "live in S43" (:507).
-Optional stronger mode from the source: run S42 on a DEBUG image, where `DENY_ALLOCATIONS_IN_SCOPE` regions are enforced.
+**What.** The soak suite does not exercise some allocation failures or the durable ref-log install window.
 
-Provenance: utils/ca-soak/scenarios/BACKLOG.md:3012 {#s42-allocation-fault-soak} (card built; legs B, the targeted guard and the DEBUG mode are the residuals). Verified 2026-09-26 against 56bf63c9fa7 (cas-gc-rebuild): `git grep cannot_allocate_thread_fault_injection utils/ca-soak` hits only the S42 docstring and BACKLOG.md.
+**Why.** S42 points thread allocation faults to S43, but S43 tests pool recreation.
+
+**Goal.** Add the missing fault leg and a deterministic install failpoint with a stronger recovery oracle.
+
+**Details.**
+- Current correction: the gtest seam now lives in `CasRefLedger.h:536`; `CasPool.h:1153` forwards to it. Existing CAS failpoints do not establish the requested install failpoint.
+- The S42 allocation-fault card exists (`c44cb6cbe44`, verdict rework `402a85c4a64`) and passes at dev and ci. It covers only query-thread faults (`memory_tracker_fault_probability`). The requirement it serves is the user's: everything stays consistent despite allocation errors.
+- Leg B, thread-allocation faults through `cannot_allocate_thread_fault_injection_probability`, was sent to "scenario S43" (`cards/s42_alloc_faults.py:21-25`). S43 became the same-uuid recreation card, and no card sets that setting. These faults reach thread-creating paths the query knob cannot reach: the background snapshot dispatcher, GC scheduler and merge pools. The setting is applied on config reload (`Server.cpp`), not by `SYSTEM START THREAD FUZZER`.
+- The targeted signal is structurally zero. The post-durable install seam is the gtest-only `setInstallRegionProbeForTest` (`CA/Pool/CasPool.h:1055-1056`) with no `src/Common/FailPoint.cpp` registration. So no soak run can prove that a fault landed between a durable ref-log PUT and its in-memory apply.
+- Leg C's restart oracle alone misses a snapshot published from a poisoned cache. It also needs a replay from the last pre-fault snapshot plus raw tail logs, and a check that no snapshot advanced across a poisoned transaction.
+- The README is stale: it says S42 can never be a conclusive green (`scenarios/README.md:524-528`) and that thread faults "live in S43" (:507).
+- Optional stronger mode from the source: run S42 on a DEBUG image, where `DENY_ALLOCATIONS_IN_SCOPE` regions are enforced.
+
+- Provenance: utils/ca-soak/scenarios/BACKLOG.md:3012 {#s42-allocation-fault-soak} (card built; legs B, the targeted guard and the DEBUG mode are the residuals). Verified 2026-09-26 against 56bf63c9fa7 (cas-gc-rebuild): `git grep cannot_allocate_thread_fault_injection utils/ca-soak` hits only the S42 docstring and BACKLOG.md.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

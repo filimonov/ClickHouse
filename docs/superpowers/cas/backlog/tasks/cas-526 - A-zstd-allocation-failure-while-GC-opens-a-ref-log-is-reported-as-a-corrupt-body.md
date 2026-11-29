@@ -1,8 +1,6 @@
 ---
 id: CAS-526
-title: >-
-  A zstd allocation failure while GC opens a ref log is reported as a corrupt
-  body
+title: "Report zstd allocation failures as memory errors"
 status: To Do
 assignee: []
 created_date: '2026-11-23 20:18'
@@ -20,7 +18,21 @@ ordinal: 631000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-openObject (Formats/CasTextFormat.cpp) maps a failed one-shot ZSTD_decompress to CORRUPTED_DATA, including ZSTD_error_memory_allocation (zstd mallocs its context; the memory tracker does not see it). The GC walk then records a BodyUndecodable hold on a valid log; the hold clears itself when a later round folds through it. Fix: throw CANNOT_ALLOCATE_MEMORY for that zstd code and let the GC predicate that separates resource errors from record errors (isNotAboutTheRecord, Gc/CasGc.cpp) propagate it. Found by the review of commit e2cd63ea0e8 (tmp/intents/frontier/final/REVIEW-walk-catch.md). Pre-existing; needs a real allocator failure.
+**Problem.** Garbage collection (GC) can misreport a memory allocation failure as a corrupt reference log.
+
+**Example.** A `ZSTD_error_memory_allocation` becomes `CORRUPTED_DATA` and a `BodyUndecodable` hold.
+
+**Goal.** Propagate allocation failures as `CANNOT_ALLOCATE_MEMORY`.
+
+**Details.**
+- The predicate is now `isMalformedStoredRecordError`; PR 2941 changed the catches but not the zstd error mapping.
+- Evidence and scope: openObject (Formats/CasTextFormat.cpp) maps a failed one-shot ZSTD_decompress to CORRUPTED_DATA, including ZSTD_error_memory_allocation (zstd mallocs its context; the memory tracker does not see it).
+
+The GC walk then records a BodyUndecodable hold on a valid log; the hold clears itself when a later round folds through it. Fix: throw CANNOT_ALLOCATE_MEMORY for that zstd code and let the GC predicate that separates resource errors from record errors (the former `isNotAboutTheRecord` predicate in `Gc/CasGc.cpp` (now `isMalformedStoredRecordError`)) propagate it.
+
+Found by the review of commit e2cd63ea0e8 (tmp/intents/frontier/final/REVIEW-walk-catch.md).
+
+Pre-existing; needs a real allocator failure.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

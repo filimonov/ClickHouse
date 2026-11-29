@@ -1,8 +1,6 @@
 ---
 id: CAS-259
-title: >-
-  Create the destination part build when `createHardLink` or `moveFile`
-  transfers a staged inline entry
+title: "Create a destination build for staged inline file transfers"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -36,14 +34,17 @@ ordinal: 324000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`f7539af045c` made the inline write callback call `buildFor`, but the two transfer paths still do not: the staged-source Inline arm
-of `createHardLink` pushes the entry with no `buildFor` (`CA/ContentAddressedTransaction.cpp:1219-1231`), and `moveFile` calls
-`buildFor` only for `Blob` (`:1563-1575`). A cross-part transfer of an inline entry then reaches `publishStaging`'s
-"staged entries ... without a Build" `LOGICAL_ERROR` (`:445`), an abort under `abort_on_logical_error`, unless the destination
-ref is already committed.
-Not reachable from MergeTree today: `createHardLink` callers carry forward from committed parts and `moveFile` renames inside one part.
+**Problem.** A staged inline file transfer can fail when its destination is a new part.
 
-Provenance: BACKLOG/formats-and-storage.md#staged-inline-hardlink-no-dst-buildtxn (2031-triage CAS-128); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** A cross-part `createHardLink` or `moveFile` can raise `LOGICAL_ERROR`.
+
+**Goal.** Create the destination build before transferring an inline entry.
+
+**Details.**
+- `f7539af045c` made the inline write callback call `buildFor`, but the two transfer paths still do not: the staged-source Inline arm of `createHardLink` pushes the entry with no `buildFor` (`CA/ContentAddressedTransaction.cpp:1219-1231`), and `moveFile` calls `buildFor` only for `Blob` (`:1563-1575`).
+- A cross-part transfer of an inline entry then reaches `publishStaging`'s "staged entries ... without a Build" `LOGICAL_ERROR` (`:445`), an abort under `abort_on_logical_error`, unless the destination ref is already committed.
+- Not reachable from MergeTree today: `createHardLink` callers carry forward from committed parts and `moveFile` renames inside one part.
+- Provenance: BACKLOG/formats-and-storage.md#staged-inline-hardlink-no-dst-buildtxn (2031-triage CAS-128); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

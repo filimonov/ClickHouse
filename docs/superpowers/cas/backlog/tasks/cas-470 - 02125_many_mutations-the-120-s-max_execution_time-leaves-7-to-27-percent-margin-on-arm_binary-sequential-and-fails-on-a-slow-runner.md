@@ -1,8 +1,6 @@
 ---
 id: CAS-470
-title: >-
-  02125_many_mutations: the 120 s max_execution_time leaves 7 to 27 percent
-  margin on arm_binary sequential and fails on a slow runner
+title: Investigate the many-mutations test timeout on ARM
 status: To Do
 assignee: []
 created_date: '2026-11-12 21:36'
@@ -34,7 +32,15 @@ ordinal: 575000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Not CAS: the lane mounts no CAS disk. Job 131345853046: optimize table many_mutations final hit TIMEOUT_EXCEEDED at 120000 ms, test FAIL after 267 s. Base: lane green, the test took 111 s (run 43246617309 job 131295790510) and 87 s (run 43091569224 job 130921282554). The PR job ran 1.65 times longer overall. One occurrence. PR https://github.com/Altinity/ClickHouse/pull/2831 @d8cbdfae3ec, run 43248330323; triage tmp/prbundle/wave1/ci/triage.md.
+**What.** Investigate a timeout in the `02125_many_mutations` test on ARM.
+
+**Why.** One run exceeded a query timeout on a lane without a CAS disk.
+
+**Goal.** Measure the failing query's duration and choose a justified test limit if needed.
+
+**Details.**
+- The old title inferred 7 to 27 percent margin from 111 s and 87 s test wall times. That inference is invalid: the 120 s limit applies per query, and a later test passed in 127.27 s.
+- The lane mounts no CAS disk. Job 131345853046: optimize table many_mutations final hit TIMEOUT_EXCEEDED at 120000 ms, test FAIL after 267 s. Base: lane green, the test took 111 s (run 43246617309 job 131295790510) and 87 s (run 43091569224 job 130921282554). The PR job ran 1.65 times longer overall. One occurrence. PR https://github.com/Altinity/ClickHouse/pull/2831 @d8cbdfae3ec, run 43248330323; triage tmp/prbundle/wave1/ci/triage.md.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

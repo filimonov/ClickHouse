@@ -1,6 +1,6 @@
 ---
 id: CAS-102
-title: Document local scratch sizing and when to use S3-native staging
+title: Explain how much local scratch space CAS needs
 status: To Do
 assignee: []
 created_date: '2026-07-06'
@@ -36,17 +36,25 @@ ordinal: 140000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-With the default `staging_backend = local` (`R/ContentAddressedSettings.cpp:86`) every blob-class file spills whole to local scratch before upload, because its key needs the content hash. A 100 GiB merge spilled 93 GiB (108.4 GB observed); a part file larger than free scratch cannot be written.
-S3-native staging avoids this but stays opt-in (user decision) and needs native same-store copy at mount.
+**Problem.** CAS writes can fill local scratch space, but the configuration guide does not size it.
+
+**Example.** A 100 GiB workload was predicted to need 93 GiB; 108.4 GB was observed.
+
+**Goal.** Operators can budget scratch and choose S3 staging when appropriate.
+
+**Details.**
+
+- With the default `cas_staging_backend = local` (`R/ContentAddressedSettings.cpp:86`) every blob-class file spills whole to local scratch before upload, because its key needs the content hash. A 100 GiB merge was predicted to spill 93 GiB (108.4 GB observed); a part file larger than free scratch cannot be written.
+S3-native staging reduces this but stays opt-in (user decision) and needs native same-store copy at mount. Oversized inline candidates can still spill locally. Budget the peak sum, including finalized files awaiting commit or abort. Sum budgets when disks share a filesystem, and leave room for other consumers and leftovers.
 Operator docs name the scratch path (`docs/en/antalya/cas/configuration.md:93`) but not the free-space requirement or the trade-off.
 
-Provenance: BACKLOG/performance.md#scale-findings [scratch=full-part] (+ orphaned 2026-08-04 triage confirmation). Verified 2026-09-26 against dd0ed2f263a.
+- Provenance: BACKLOG/performance.md#scale-findings [scratch=full-part] (+ orphaned 2026-08-04 triage confirmation). Verified 2026-09-26 against `dd0ed2f263a`. The measurement is from S01/S02 in `docs/superpowers/cas/2026-08-31-scenario-repair-ledger.md:68`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `docs/en/antalya/cas/configuration.md` states that scratch needs free space for the largest part file being written concurrently, per disk
-- [ ] #2 The docs say when to switch to `staging_backend = s3` and what it requires
+- [ ] #1 `docs/en/antalya/cas/configuration.md` states that scratch needs free space for the peak sum of staged files held concurrently, including finalized files awaiting commit or abort, per disk
+- [ ] #2 The docs say when to switch to `cas_staging_backend = s3` and what it requires
 <!-- AC:END -->
 
 ## Definition of Done

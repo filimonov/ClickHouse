@@ -1,8 +1,6 @@
 ---
 id: CAS-98
-title: >-
-  Reproduce and identify the unreachable manifest that survived three GC
-  fixpoints in S10
+title: "Identify the manifest left after the S10 GC test"
 status: To Do
 assignee: []
 created_date: '2026-08-31'
@@ -37,12 +35,19 @@ ordinal: 136000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S10 at `--scale full` (2026-08-31, `7278a1e183f`) ended with fsck `unreachable: 1, dangling: 0` of 163 reachable, classified `leak` as `unreachable:_manifests: 1`; `reclaimable_drain_check` called it reclaimable and `gc_fixpoint_history = [1, 1, 1]`.
+**What.** Repeat the full-scale S10 test and identify any surviving manifest.
+
+**Why.** One run reported an unreachable manifest after three GC fixpoint samples.
+
+**Goal.** Determine whether the object is a leak or expected bookkeeping.
+
+**Details.**
+- S10 at `--scale full` (2026-08-31, `7278a1e183f`) ended with fsck `unreachable: 1, dangling: 0` of 163 reachable, classified `leak` as `unreachable:_manifests: 1`; `reclaimable_drain_check` called it reclaimable and `gc_fixpoint_history = [1, 1, 1]`.
 The residual came from the lightweight-delete workload. `graduation_drain_history` in the same run had one 128 in a run of ones.
 One full S10 run after `0aa331b8c7a` passed, which does not rule out a rare residual.
 Before calling it a defect: name the object and what points at it; a manifest published after the fold's coverage seal is bookkeeping, not a leak. Derive the verdict from `cas_gc_log` and fsck, not `cas_log`.
 
-Provenance: BACKLOG/performance.md#s10-manifest-residual. Verified 2026-09-26 against dd0ed2f263a.
+- Provenance: BACKLOG/performance.md#s10-manifest-residual. Verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

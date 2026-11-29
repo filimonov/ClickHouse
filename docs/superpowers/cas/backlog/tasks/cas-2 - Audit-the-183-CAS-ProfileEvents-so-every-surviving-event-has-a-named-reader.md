@@ -1,6 +1,6 @@
 ---
 id: CAS-2
-title: Audit the 183 CAS ProfileEvents so every surviving event has a named reader
+title: Audit CAS counters against operator and diagnostic needs
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -39,17 +39,22 @@ ordinal: 6000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`src/Common/ProfileEvents.cpp` carries 183 `CAS*` events on both branches. Many were instruments of one investigation.
+**What.** Audit CAS counters and identify who uses each one. Keep useful signals and retire misleading or unnecessary ones deliberately.
+
+**Why.** Unreachable or poorly explained counters can mislead operators. Removing a rare but useful counter can also break an investigation or dashboard.
+
+**Goal.** Publish an inventory and make any approved changes by family with compatible guidance.
+
+**Details.**
+- `src/Common/ProfileEvents.cpp` carried 183 `CAS*` events on both branches at the earlier review. Current `cas-pr1` has 209 registrations by macro count. Many were instruments of one investigation.
 Event names become a contract the day someone builds a dashboard on them, so the cheap moment to prune is before the
 first release. Audit F25 found 99 of 184 counters never moved in a week on otel.demo (54% dead weight); roadmap §3
 carries it as "Fix misleading metrics".
-Rule: an event stays if it names a recurring operating state, is distinguishable only through it, and changes what an
-operator does. Misconfiguration, protocol errors and bugs are log lines. Developer-facing splits collapse into one counter
+The original proposed rule retains an event if it names a recurring operating state, is distinguishable only through it, and changes what an operator does. Review rare but useful correctness and diagnostic signals before removing them. Misconfiguration, protocol errors and bugs are log lines. Developer-facing splits collapse into one counter
 plus a trace line. Check `tests/integration` and `tests/queries` for asserted names before removing any.
 Related, owned elsewhere: the `CASRelinkConfirmRefused*` 7 to 4 merge (gcs.md F11 checklist item 3) and
 `gc.md#janitor-page-hardcoded` (GC phase events).
-
-Provenance: BACKLOG/operability-and-introspection.md#cas-profile-events-audit (2026-09-16); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#cas-profile-events-audit (2026-09-16); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

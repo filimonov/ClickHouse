@@ -1,8 +1,6 @@
 ---
 id: CAS-139
-title: >-
-  Make fsck enumerate `manifests/` itself so bodies of namespaces without a
-  catalog row are reported
+title: "Show manifest bodies missing from the catalog"
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -37,6 +35,15 @@ ordinal: 181000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The checker can omit leftover manifest objects whose namespace has no catalog row.
+
+**Example.** A deleted catalog row can leave a manifest body absent from the report and byte counts.
+
+**Goal.** Discover and report manifest debris independently of catalog namespace enumeration.
+
+**Details.**
+- Historical task detail and provenance follow:
+
 fsck's manifest-debris pass lists `manifests/<ns>/` only for namespaces returned by `Pool::listNamespaces`
 (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Tools/CasFsck.cpp:1093-1122`). That function derives namespaces
 from the catalog alone (`Pool/CasPool.cpp:1875-1903`). A namespace whose catalog row is gone but whose manifest bodies remain

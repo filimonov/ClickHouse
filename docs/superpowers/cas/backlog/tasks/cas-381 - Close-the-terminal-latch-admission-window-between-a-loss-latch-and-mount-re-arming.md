@@ -1,8 +1,6 @@
 ---
 id: CAS-381
-title: >-
-  Close the terminal-latch admission window between a loss latch and mount
-  re-arming
+title: "Prevent writes after a terminal mount decision"
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
@@ -41,7 +39,17 @@ ordinal: 475000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Opening passes its check; another thread latches loss and trips the fence; arming clears `lost`; admission can succeed before arming rechecks the end. Highest direct ownership risk in wave 2; data loss not demonstrated. `CaDiskLifecycle` fuses the check and the arming. docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-misc.md (finding 1). Found by the codex model-atomicity audit (wave 2) on 2026-10-12; code steps verified by codex, harm as marked.
+**Problem.** A remount can reopen writes after a terminal mount decision.
+
+**Example.** A concurrent `FORGET` can publish its intent while a remount clears the fence.
+
+**Goal.** Make terminal publication and fence re-arming atomic with respect to admission.
+
+**Details.**
+- The release-line race involves `tryRemountOnce` and `FORGET`; the earlier `openAfterReacquire` scenario describes the audited lease series. No data loss has been demonstrated.
+- Earlier task title:  Close the terminal-latch admission window between a loss latch and mount re-arming.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Opening passes its check; another thread latches loss and trips the fence; arming clears `lost`; admission can succeed before arming rechecks the end. Highest direct ownership risk in wave 2; data loss not demonstrated. `CaDiskLifecycle` fuses the check and the arming. docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-misc.md (finding 1). Found by the codex model-atomicity audit (wave 2) on 2026-10-12; code steps verified by codex, harm as marked.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-176
-title: Publish a part with zero GETs in the common path (decision-5)
+title: "Verify the remaining part-publish request reductions"
 status: To Do
 assignee: []
 created_date: '2026-08-03'
@@ -43,6 +43,17 @@ ordinal: 229000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Part publication used several serial object-store reads and made other writes wait.
+
+**Example.** The September otel.demo canary measured 389 ms per publish, including 125 ms in reads.
+
+**Goal.** Verify current request costs and finish the remaining cache and exception-path decisions.
+
+**Details.**
+- The earlier stage-1 1.59x figure predates `_ckpt` and is not the requested current measurement.
+- Correction: PR 2831 (`0aa837e942e`) shipped warm read cuts. A healthy warm append now uses one conditional `_log` `PUT`, not the historical two-write flush target. Local RustFS measurements in `CAS-487` report 25 to 14 requests and 22.2 to 11.6 ms median over 25 runs. The warm SQL oracle does not establish that every cold post-publish view avoids a read. `CAS-176.4` owns view seeding; `CAS-176.1` tracks the remount assertion. A checkpoint 412 fallback is no longer a warm append path.
+- Historical record, as originally reported; current corrections are above:
+
 On the otel.demo canary a part publish takes 389 ms: 249 ms of ref-lane wait and 125 ms in five serial S3 reads (audit F30).
 The five reads are two catalog `GET`s, two `_ckpt` `GET`s and one manifest re-read; 748 ms of an 887 ms insert is lane queue wait.
 A flush is four serial round trips: catalog `GET`, `_ckpt` `GET`, `_log` `PUT`, `_ckpt` `PUT`. The 108.7 `GET`/part insert figure includes these reads.
@@ -57,10 +68,10 @@ Provenance: BACKLOG/ref-protocol.md#part-publish-zero-gets, absorbing BACKLOG/pe
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A lone `INSERT` on a CAS disk issues no S3 `GET` on the common path (ProfileEvents on the `NewPart` row: catalog, `_ckpt` and manifest reads all zero)
-- [ ] #2 A ref-lane flush is two serial round trips (`_log` PUT, `_ckpt` PUT) on the common path
-- [ ] #3 A matched before/after publish latency and request count, measured on current HEAD (not the stage-1 1.59x figure, which predates `_ckpt`), is recorded
-- [ ] #4 Every fallback read (412 on `_ckpt`, `Unresolved` staging PUT, invalidation edges) is covered by a gtest that forces it
+- [ ] #1 Verify the warm `INSERT` request counts on S3, including catalog, `_ckpt` and manifest `GET`s.
+- [ ] #2 Verify a healthy warm ref-lane append uses one conditional `_log` `PUT`.
+- [ ] #3 Record matched before and after publish latency and request counts on current HEAD.
+- [ ] #4 Test the current ambiguity and remount paths, including the catalog-read assertion in `CAS-176.1`.
 <!-- AC:END -->
 
 ## Definition of Done

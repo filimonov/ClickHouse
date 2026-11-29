@@ -1,6 +1,6 @@
 ---
 id: CAS-131
-title: Move `CasInMemoryBackend` out of the production `dbms` target
+title: "Keep the in-memory CAS backend in test builds"
 status: To Do
 assignee: []
 created_date: '2026-08-22'
@@ -34,12 +34,18 @@ ordinal: 170000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CA/Backend/CasInMemoryBackend.{h,cpp}` (228 + 490 lines) is linked into `dbms` by the directory glob at `src/CMakeLists.txt:138`,
-with no production construction site and no registry entry; production files mention it only in comments
-(`CasBackend.h:205`, `CasGcShardPlan.h:81`, `CasPlainObjects.cpp:67`). Its users are gtests
-(`gtest_cas_backend.cpp`, `cas_test_helpers.h`, `gtest_ca_wiring.cpp`). Dead weight and an audit smell, no behaviour.
+**What.** The production binary includes a backend used by tests.
 
-Provenance: BACKLOG/operability-and-introspection.md#in-memory-backend-ships-unused (opus review M10); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Why.** This adds unused code to the production build.
+
+**Goal.** Build the backend only for tests.
+
+**Details.**
+
+- `CA/Backend/CasInMemoryBackend.{h,cpp}` (228 + 490 lines) is linked into `dbms` by the directory glob at `src/CMakeLists.txt:138`, with no production construction site and no registry entry; production files mention it only in comments (`CasBackend.h:205`, `CasGcShardPlan.h:81`, `CasPlainObjects.cpp:67`).
+  Its users are gtests (`gtest_cas_backend.cpp`, `cas_test_helpers.h`, `gtest_ca_wiring.cpp`).
+  Dead weight and an audit smell, no behaviour.
+- Provenance: BACKLOG/operability-and-introspection.md#in-memory-backend-ships-unused (opus review M10); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

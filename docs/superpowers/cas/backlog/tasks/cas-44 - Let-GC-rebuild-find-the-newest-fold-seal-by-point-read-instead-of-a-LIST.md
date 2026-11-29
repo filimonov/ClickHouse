@@ -1,6 +1,6 @@
 ---
 id: CAS-44
-title: Let GC rebuild find the newest fold seal by point read instead of a LIST
+title: "Prevent rebuild from losing GC holds when listings omit seals"
 status: To Do
 assignee: []
 created_date: '2026-07-28'
@@ -38,14 +38,22 @@ ordinal: 54000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-When `gc/state` is absent or undecodable, `Gc::newestFoldSealRef` (`CA/Gc/CasGc.cpp:1463-1590`) lists `gc/gen/`, steps
-down to the newest generation with a seal, and probes two generations above. On a pruned pool a total enumeration
-blackout reads "virgin" and carries no holds; the code's own warning says GC may then reclaim blobs a held namespace
-still protects. That is a LIST authorizing destruction, which may be against decision-2 (open question: is a `gc/state` rebuild a cold, fenced LIST or a hot one? nothing in `CasGc.cpp:1463-1590` fences writers during it).
-Fix: a write-once `gc/gen/<G>/sealed` alias that can be point-read; the pruned-pool false-virgin case needs a marker that
-survives pruning. New object kinds: new format version with a compatibility path (decision-4).
+**Problem.** A rebuild can mistake an existing pool for a new one if object listings omit its GC seals. It may lose holds that protect live data.
 
-Provenance: BACKLOG/gc.md [REBUILD-SEAL-POINT-READ]; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6. Related: u03 #rebuild-cannot-recover-undecodable-gc-state (same rebuild entry path).
+**Example.** A pruned pool with missing `gc/state` and a total listing blackout can proceed with no holds.
+
+**Goal.** Require proof of the adopted seal or refuse recovery safely.
+
+**Details.**
+- When `gc/state` is absent or undecodable, `Gc::newestFoldSealRef` (`CA/Gc/CasGc.cpp:1463-1590`) lists `gc/gen/`, steps down to the newest generation with a seal, and probes two generations above its listed maximum.
+- These probes also use listings.
+- On a pruned pool a total enumeration blackout reads "virgin" and carries no holds; the code's own warning says GC may then reclaim blobs a held namespace still protects.
+- That is a LIST authorizing destruction, which may be against decision-2 (open question: is a `gc/state` rebuild a cold, fenced LIST or a hot one? nothing in `CasGc.cpp:1463-1590` fences writers during it).
+- Previously proposed fix: a write-once `gc/gen/<G>/sealed` alias that can be point-read; the pruned-pool false-virgin case needs a marker that survives pruning.
+- A marker alone does not prove that a seal was adopted; the recovery design must prove adoption or refuse.
+- New object kinds require a new format version with a compatibility path (decision-4).
+- Provenance: BACKLOG/gc.md [REBUILD-SEAL-POINT-READ]; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+- Related: u03 #rebuild-cannot-recover-undecodable-gc-state (same rebuild entry path).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

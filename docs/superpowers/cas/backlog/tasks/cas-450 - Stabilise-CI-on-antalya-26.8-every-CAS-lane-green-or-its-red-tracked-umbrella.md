@@ -1,8 +1,6 @@
 ---
 id: CAS-450
-title: >-
-  Stabilise CI on antalya-26.8: every CAS lane green or its red tracked
-  (umbrella)
+title: Track and resolve CAS pull-request CI failures
 status: To Do
 assignee: []
 created_date: '2026-11-11 10:15'
@@ -74,7 +72,14 @@ ordinal: 553000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Umbrella for the CI reds of CAS pull requests against `antalya-26.8`. Goal: a CAS PR against `antalya-26.8` gets a run in which every red job is either fixed or a non-CAS red with a public issue link.
+**What.** Track failures in CAS pull-request CI against `antalya-26.8`.
+
+**Why.** Unexplained failures make it harder to tell whether a change is safe to merge.
+
+**Goal.** Obtain a run where every failing job is fixed or has a public issue for a non-CAS failure.
+
+**Details.**
+- This is an umbrella for the tasks and historical results below. The old `gave up at the policy deadline` row describes the baseline run; CAS requests now use per-request windows and attempt limits.
 
 Baseline: PR https://github.com/Altinity/ClickHouse/pull/2805 @3fa3a01203b, run 42921139681: 22 failed jobs, 121 passed.
 

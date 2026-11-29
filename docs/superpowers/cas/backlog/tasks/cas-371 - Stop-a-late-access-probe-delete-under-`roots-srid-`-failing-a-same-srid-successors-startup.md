@@ -1,8 +1,6 @@
 ---
 id: CAS-371
-title: >-
-  Stop a late access-probe delete under `roots/<srid>/` failing a same-srid
-  successor's startup
+title: "Detect access probe loss and retired root debris"
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
@@ -40,7 +38,17 @@ ordinal: 465000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Only disk-root paths land in `roots/<srid>/`; the real writer is upstream `IDisk::checkAccess` (`clickhouse_access_check_<ServerUUID>`, always `test`). On S3 the body never changes, so `If-Match` is blind (ETag ABA): a zombie's late delete removes the successor's fresh probe and its `IDisk::startup` throws (RS4; next restart works). Late creates leave debris that makes `serverRootSubtreeEmpty` false (RS1, RS14, RS16). No data loss. Fix: detector (~50 lines: leftover/foreign probes after claim, distinct error when the probe vanishes, re-LIST after decommission drain, `roots/` in fsck); epoch-scoped probe key if RS4 is ever seen (~25 lines). Details: docs/superpowers/cas/2026-10-12-late-request-audit/objects/roots.md. Found by the late-request audit of base `d76b59f9295` (`altinity/antalya-26.6-20261008`) on 2026-10-12; harm is inferred from code unless marked verified.
+**Problem.** A delayed access-probe delete can make a replacement server fail startup.
+
+**Example.** A late delete removes the replacement probe, and `IDisk::startup` throws an exception.
+
+**Goal.** Give operators a distinct probe-loss diagnostic and report retired root debris.
+
+**Details.**
+- The requested criteria detect this risk; they do not prevent it. CAS-385 tracks the late-apply residual.
+- Earlier task title:  Stop a late access-probe delete under `roots/<srid>/` failing a same-srid successor's startup.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Only disk-root paths land in `roots/<srid>/`; the real writer is upstream `IDisk::checkAccess` (`clickhouse_access_check_<ServerUUID>`, always `test`). On S3 the body never changes, so `If-Match` is blind (ETag ABA): a zombie's late delete removes the successor's fresh probe and its `IDisk::startup` throws (RS4; next restart works). Late creates leave debris that makes `serverRootSubtreeEmpty` false (RS1, RS14, RS16). No data loss. Fix: detector (~50 lines: leftover/foreign probes after claim, distinct error when the probe vanishes, re-LIST after decommission drain, `roots/` in fsck); epoch-scoped probe key if RS4 is ever seen (~25 lines). Details: docs/superpowers/cas/2026-10-12-late-request-audit/objects/roots.md. Found by the late-request audit of base `d76b59f9295` (`altinity/antalya-26.6-20261008`) on 2026-10-12; harm is inferred from code unless marked verified.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

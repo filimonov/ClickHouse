@@ -1,6 +1,6 @@
 ---
 id: CAS-26
-title: 'Index `PartStaging::entries` by path'
+title: Reduce repeated path scans while staging a part
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -33,10 +33,21 @@ ordinal: 32000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`PartStaging::entries` is a plain vector (`R/ContentAddressedTransaction.h:139`); every stage/move upserts with `std::erase_if` over it (`.cpp:766`, `:999`, `:1644`), O(F^2) path compares per part.
-Real but small: a 3000-file part costs single-digit ms of string compares against 3000 blob PUTs. Worth doing only if files per part grow by an order of magnitude.
+**Problem.** Staging a part repeatedly scans its file list.
 
-Provenance: BACKLOG/performance.md#staging-vector-quadratic-path-scans (2031-triage CAS-116). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** A 3000-file part incurs single-digit milliseconds of path comparisons alongside 3000 blob PUTs.
+
+**Goal.** Index entries by path while preserving manifest order.
+
+**Details.**
+- `PartStaging::entries` is a plain vector (`R/ContentAddressedTransaction.h:139`);
+  every stage/move upserts with `std::erase_if` over it (`.cpp:766`, `:999`, `:1644`), O(F^2) path compares per part.
+  Real but small: a 3000-file part costs single-digit ms of string compares against 3000 blob PUTs.
+  Worth doing only if files per part grow by an order of magnitude.
+- Provenance: BACKLOG/performance.md#staging-vector-quadratic-path-scans (2031-triage CAS-116).
+  Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+- The source line numbers above are historical;
+  see the current code cited in the review report.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,9 +1,7 @@
 ---
 id: CAS-182
-title: >-
-  Re-resolve when a part-folder single-flight follower receives a view for
-  another manifest
-status: To Do
+title: Keep each part-folder view matched to its manifest
+status: Done
 assignee: []
 created_date: '2026-08-21'
 updated_date: '2026-11-22 00:57'
@@ -34,17 +32,26 @@ ordinal: 239000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The single-flight key is `ns + ref` (`PartRefKey::cacheKey`, `R/Parts/PartFolderAccess.h:34`); a follower returns `future.get()` (`PartFolderAccess.cpp:258`) without checking the view's manifest id against the one it resolved.
+**Problem.** A reader could receive a view built for a different manifest.
+
+**Example.** A ref repoint during a cold build could produce `FILE_DOESNT_EXIST`.
+
+**Goal.** Keep concurrent builds for different manifest identities separate.
+
+**Details.**
+- The following describes the historical defect. Current builds key by both ref and manifest identity.
+
+- The single-flight key is `ns + ref` (`PartRefKey::cacheKey`, `R/Parts/PartFolderAccess.h:34`); a follower returns `future.get()` (`PartFolderAccess.cpp:258`) without checking the view's manifest id against the one it resolved.
 Only the stale-tolerant `CachedForLoad` mode uses single flight and each view is single-manifest, so no mixed-manifest view exists.
 Real effect: a follower straddling a repoint gets the neighbouring manifest's view and can surface a spurious `FILE_DOESNT_EXIST`.
 Preferred fix: compare `manifestId()` after the wait and re-resolve on mismatch; keying by `ns+ref+manifest_id` is the alternative and loses sharing.
 
-Provenance: BACKLOG/ref-protocol.md#part-folder-single-flight-manifest-keying (2031-triage CAS-019). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+- Provenance: BACKLOG/ref-protocol.md#part-folder-single-flight-manifest-keying (2031-triage CAS-019). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A follower whose resolved manifest differs from the leader's view re-resolves and gets its own view (gtest with a repoint between resolve and wait)
+- [ ] #1 A follower receives its resolved manifest after a repoint during a build, verified by a gtest. Keying by manifest identity is an alternative to re-resolution.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -58,6 +65,8 @@ Provenance: BACKLOG/ref-protocol.md#part-folder-single-flight-manifest-keying (2
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, `Parts/PartFolderAccess.cpp:264-278` keys builds by the resolved manifest identity; CAS-525 records the fix and reachability study.
+
 First recorded: 2026-08-21 (d8c5e8de79a, by 'part-folder-single-flight-manifest-keying')
 <!-- SECTION:NOTES:END -->
 

@@ -1,8 +1,6 @@
 ---
 id: CAS-199
-title: >-
-  Test that an inline file written through `CaContentWriteBuffer` gets the same
-  digest as a blob of identical bytes on a SHA-256 pool
+title: Test matching inline and blob digests on SHA-256 pools
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,12 +37,20 @@ ordinal: 256000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CASPluggableHash.Sha256BuildWritesFullWidthDigestAndInlineEqualsBlob` (`T/gtest_cas_pluggable_hash.cpp:486`) compares the inline-candidate
-formula with the blob formula at the Core level only; its comment (`:483`) defers the wiring. No test pushes a real part's small file
-(for example `checksums.txt`) through `CaContentWriteBuffer` (`CA/ContentAddressedTransaction.h:309`) and compares the manifest digest.
-A truncated or differently-scoped digest on the write path would address a different blob and break dedup between inline and blob copies.
+**What.** Test matching digests for inline files and blobs.
 
-Provenance: BACKLOG/testing-and-ci.md [pool-hash-consistency]; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Why.** The current SHA-256 test computes the inline hash itself instead of using the complete write path.
+
+**Goal.** Compare both placements after a real transaction commits.
+
+**Details.**
+- `CASPluggableHash.Sha256BuildWritesFullWidthDigestAndInlineEqualsBlob` (`T/gtest_cas_pluggable_hash.cpp:486`) compares the inline-candidate formula with the blob formula at the Core level only;
+  its comment (`:483`) defers the wiring.
+  No test pushes a real part's small file (for example `checksums.txt`) through `CaContentWriteBuffer` (`CA/ContentAddressedTransaction.h:309`) and compares the manifest digest.
+  A truncated or differently-scoped digest on the write path would address a different blob and break dedup between inline and blob copies.
+
+- Provenance: BACKLOG/testing-and-ci.md [pool-hash-consistency];
+  verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

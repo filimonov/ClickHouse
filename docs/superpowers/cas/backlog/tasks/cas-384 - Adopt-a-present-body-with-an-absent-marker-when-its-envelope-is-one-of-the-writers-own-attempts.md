@@ -1,9 +1,7 @@
 ---
 id: CAS-384
-title: >-
-  Adopt a present body with an absent marker when its envelope is one of the
-  writer's own attempts
-status: To Do
+title: "Avoid repeat uploads after a lost reply"
+status: Done
 assignee: []
 created_date: '2026-10-12 15:28'
 updated_date: '2026-11-22 01:01'
@@ -34,7 +32,19 @@ ordinal: 478000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-After CAS-360 (fix C) a present body with an absent marker is always republished, so a publication that landed but lost its response costs one extra upload. A cheap refinement restores the old 'no reupload' behaviour safely: on an absent marker, read the envelope header (range GET of the first `blob_header_len` bytes) and adopt only if its `incarnation_tag` is one this `ensureBlobPresent` call minted. That body is the writer's own fresh publication, protected by its own precommit edge; a foreign or old incarnation is still republished. Low value: on otel.demo all absent-marker cases together were 8 in 17 days (`CASMetaAdoptBackfill`). Do it only if the republication rate shows up in measurements. See `docs/superpowers/specs/2026-10-12-cas-late-request-fixes-design.md#supersedes`.
+**Problem.** A lost upload reply once caused an unnecessary repeat upload.
+
+**Example.** A body landed, but its freshness marker was absent.
+
+**Goal.** Avoid uploading the same body again when reuse is safe.
+
+**Details.**
+- The old marker protocol republished every present body with an absent marker after CAS-360 (fix C).
+- A proposed refinement was a range GET of the first `blob_header_len` bytes. It would adopt the body only when `incarnation_tag` was minted by this `ensureBlobPresent` call.
+- The writer's own precommit edge protected its fresh publication. Foreign or old incarnations still needed republication.
+- The value was low: otel.demo recorded 8 absent-marker cases in 17 days (`CASMetaAdoptBackfill`). The proposal required measurement before implementation.
+- Design: `docs/superpowers/specs/2026-10-12-cas-late-request-fixes-design.md#supersedes`.
+- **Current review:** The marker premise is gone. `Pool/CasPartWriteTxn.cpp:399-465` adopts a present body with no deletion intent.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
@@ -44,6 +54,12 @@ After CAS-360 (fix C) a present body with an absent marker is always republished
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the current intent protocol adopts a present body without a deletion intent (`Pool/CasPartWriteTxn.cpp:399-465`); the freshness-marker premise no longer exists.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

@@ -1,9 +1,7 @@
 ---
 id: CAS-323
-title: >-
-  Single-flight follower in `CachedPartFolderAccess::buildView` checks the view
-  against its own resolved manifest id
-status: To Do
+title: Keep cold part-folder views matched to their manifest
+status: Done
 assignee: []
 created_date: '2026-09-30 08:15'
 updated_date: '2026-11-22 10:33'
@@ -36,7 +34,16 @@ ordinal: 409000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A follower of a cold `CachedForLoad` build returns the leader's view without comparing `manifestId` with its own `resolved->manifest_id` (`Parts/PartFolderAccess.cpp`, `buildView`: `return future.get()`; antalya-26.6 @61d24118251 line 258). The in-flight map is keyed by `PartRefKey::cacheKey` only. The warm path in `getView` does compare (line 173).
+**Problem.** A cold-build follower could receive a view for a different manifest.
+
+**Example.** A reader resolving `M2` could join a build for `M1`.
+
+**Goal.** Ensure each follower receives the view for its resolved manifest.
+
+**Details.**
+- The following describes the historical defect. Current builds key by both ref and manifest identity.
+
+- A follower of a cold `CachedForLoad` build returns the leader's view without comparing `manifestId` with its own `resolved->manifest_id` (`Parts/PartFolderAccess.cpp`, `buildView`: `return future.get()`; antalya-26.6 @61d24118251 line 258). The in-flight map is keyed by `PartRefKey::cacheKey` only. The warm path in `getView` does compare (line 173).
 Schedule: reader A resolves ref R to M1 and starts the build; the node repoints R to M2 and erases the retained view; reader B resolves R to M2, joins A's build, gets and retains the M1 view. The next access sees the id mismatch and rebuilds, so the exposure is the calls that join one in-flight manifest GET.
 All three actors are threads of the namespace's owner node; no second writer is involved.
 Not introduced by https://github.com/Altinity/ClickHouse/pull/2440: the single-flight path came with the Parts layer (9d08bc07f12) and the PR does not touch `Parts/`. `CachedForLoad` is documented as stale-tolerant; reads that need freshness use `ForceFresh`, which does not coalesce.

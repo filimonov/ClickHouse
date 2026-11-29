@@ -1,6 +1,6 @@
 ---
 id: CAS-532
-title: 'GC intake: plan namespace lives in parallel (resumable stop search)'
+title: Plan GC namespace stops in parallel
 status: To Do
 assignee: []
 created_date: '2026-11-24 08:13'
@@ -13,11 +13,20 @@ ordinal: 637000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Planning of ref-log stops is sequential across namespace lives: 5.5 min for 188 lives and 9 min for 200 lives on real S3 (one GET about 141 ms), measured 2026-11-24 on the binary of PR 2941 head 96d217db629. Logs written while planning runs go to the next round, so the round rate stays below the write rate (about 64 ref logs/s in that run).
+**Problem.** Garbage collection plans namespace logs one at a time. On a large pool, it may fall behind new writes and leave unused objects in storage longer.
 
-Proposal (spec section B, tmp/intents/speed/SPEC.md): make planRefStops a resumable search and drive up to cas_gc_io_concurrency lives at once through GcReadAhead; probes inside one life stay sequential.
+**Example.** On real S3, planning took 5.5 min for 188 lives and 9 min for 200 lives. A `GET` took about 141 ms.
 
-Deferred by the owner on 2026-11-24, after A (arithmetic ref-log read-ahead) and C (manifest read-ahead) are measured. Review findings to fix first (tmp/intents/speed/SPEC-REVIEW-astra.md): the driver must take whichever answer is ready (taking in intake order blocks on one slow read; an existing ReadAheadOutstanding planning-gap cell hangs); the order in which stops of two hot lives are fixed changes, and the 192 planning-gap cells do not cover hot/hot orders: add tests triggered on the actual store answers; stop polling before admission and before each probe; a demanded error propagates and the rest is joined; per-search miss counters.
+**Goal.** Plan multiple namespace lives concurrently while keeping each life's probes ordered and stoppable.
+
+**Details.**
+- Measured 2026-11-24 on PR 2941 head `96d217db629`. Logs written during planning wait for the next round. The observed write rate was about 64 ref logs/s.
+- Spec section B in `tmp/intents/speed/SPEC.md` proposes a resumable `planRefStops`, with up to `cas_gc_io_concurrency` lives driven through `GcReadAhead`. Probes within a life remain sequential.
+- The owner deferred this on 2026-11-24 until A (arithmetic ref-log read-ahead) and C (manifest read-ahead) were measured. The later measurement is in the comment below.
+- Address `tmp/intents/speed/SPEC-REVIEW-astra.md` first: take whichever answer is ready. Intake order can block on one slow read; an existing `ReadAheadOutstanding` planning-gap cell hangs.
+- Concurrent planning changes the order in which two hot lives get stops. The 192 planning-gap cells do not cover hot/hot orders. Test actual store answers.
+- Poll for stop before admission and each probe. Propagate a demanded error, join the rest, and count misses per search.
+- `Gc/CasGc.cpp:3879-3894` still plans lives sequentially. CAS-533 proposes placing this in a shared reader.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

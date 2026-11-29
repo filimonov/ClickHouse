@@ -1,6 +1,6 @@
 ---
 id: CAS-54
-title: Let `SYSTEM CAS GC STOP` and `SYSTEM CAS FORGET` stop a GC round in flight
+title: "Stop a running GC round when an operator requests it"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,16 +38,25 @@ ordinal: 64000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CasGcScheduler::stop` sets `stopping`, notifies and then joins (`CA/Gc/CasGcScheduler.cpp:101-119`): a round in flight runs to completion,
-and the verb waits for it. The round's destructive work is count-capped (`GcRoundWorkBudget`, `CA/Gc/CasBlobInDegree.h:267`) but has no time
+**Problem.** Stopping GC can wait for a running round to finish.
+
+**Example.** On a slow object store, `SYSTEM CAS GC STOP` can wait through later phases of the round.
+
+**Goal.** Stop scheduled work promptly without disrupting unrelated pool operations.
+
+**Details.**
+- `CasGcScheduler::stop` sets `stopping`, notifies and then joins (`CA/Gc/CasGcScheduler.cpp:101-119`): later phases of a round in flight still run to completion,
+and the verb waits for them.
+  The pre-fold drain now observes the stop signal. Requests now have per-request windows and a cap of 100 conflict decisions; these do not bound the whole round.
+  The round's destructive work is count-capped (`GcRoundWorkBudget`, `CA/Gc/CasBlobInDegree.h:267`) but has no time
 budget, so against a slow bucket the wait is whatever the bucket makes it.
 Server shutdown and the storage destructor are already bounded (teardown flag, `history/2026-09-04-cas-gc-teardown-stop-design.md` rev.5).
 Neither verb may reuse that pool-wide flag: `GC STOP` must not refuse unrelated `cas_mounts` queries or a running FSCK, and FORGET cannot arm it
-because a latched self-remount's identity probe is admitted on the same plane. Both need a round-scoped stop token.
-Spec stage C1 (`cas_gc_round_deadline_sec`, `remaining()` checks before each window) gives the natural cut points; the token can make `remaining()` zero.
+because a latched self-remount's identity probe is admitted on the same plane. Both need round-scoped cancellation throughout the round; the pre-fold drain already has a stop scope.
+The proposed spec stage C1 (`cas_gc_round_deadline_sec`, `remaining()` checks before each window) would give natural cut points; the token could make `remaining()` zero.
 Stopping mid-round is safe: every step is crash-safe, so a stopped round equals a crashed leader.
 
-Provenance: BACKLOG/operability-and-introspection.md#lifecycle-verbs-wait-out-uncancellable-scans, GC-round half (2031-triage CAS-049); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). Easiest after spec stage C1 lands.
+- Provenance: BACKLOG/operability-and-introspection.md#lifecycle-verbs-wait-out-uncancellable-scans, GC-round half (2031-triage CAS-049); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). Easiest after spec stage C1 lands.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

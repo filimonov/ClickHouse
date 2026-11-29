@@ -1,8 +1,6 @@
 ---
 id: CAS-204
-title: >-
-  Record three test-writing rules in the CAS agent guide: no chassert over a
-  handled branch, re-read destructuring on reshape, ask what a uniform pin hides
+title: Add three test-writing rules to the CAS agent guide
 status: To Do
 assignee: []
 created_date: '2026-07-30'
@@ -35,14 +33,22 @@ ordinal: 261000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three standing rules live only in the backlog file being retired; `docs/superpowers/cas/AGENTS.md` has none of them.
+**What.** Record three test-writing rules in the CAS agent guide.
+
+**Why.** The rules preserve lessons from earlier code and test fixes.
+
+**Goal.** Make the rules and their examples easy for future contributors to find.
+
+**Details.**
+
+- Three standing rules live only in the backlog file being retired; `docs/superpowers/cas/AGENTS.md` has none of them.
 1. A reachable state that the code below handles must not also be `chassert`ed: picking both makes a branch exist in only half the builds
    (originating fix `16cb681aadf`, pinned by `CASAnomalyPolicy.NonReadyAtNewIdAllocationFaultsAndFailsClosed`).
-2. When a function's return shape changes, grep every `auto & [` / `auto [` call site and read it; a reshape gets no compiler error.
-3. After a uniform pin (for example the uniform catalog-admission pin), ask what the pin makes unconstructible; that case needs its own
-   test built through the real path (example: `CASGCShardIncarnation.UncatalogedStreamLifeDefersWithoutInventingNamespace`).
+2. When a function's return shape changes, grep every `auto & [` / `auto [` call site and read it; a shape-compatible reshape can silently rebind without a compiler error.
+3. After a uniform pin (a fixture that forces every case to one state, for example the uniform catalog-admission pin), ask what the pin makes unconstructible; that case needs its own
+   test built through the real path; the named test does not itself assert deferral (example: `CASGCShardIncarnation.UncatalogedStreamLifeDefersWithoutInventingNamespace`).
 
-Provenance: BACKLOG/testing-and-ci.md#rule-no-chassert-over-handled-branch, #rule-structured-binding-silent-rebind, #uniform-pin-removed-testability (rule); verified 2026-09-26 against 8b87aa15d21.
+- Provenance: BACKLOG/testing-and-ci.md#rule-no-chassert-over-handled-branch, #rule-structured-binding-silent-rebind, #uniform-pin-removed-testability (rule); verified 2026-09-26 against 8b87aa15d21.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

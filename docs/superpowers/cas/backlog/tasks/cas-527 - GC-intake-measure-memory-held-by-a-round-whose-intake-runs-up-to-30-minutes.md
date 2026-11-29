@@ -1,6 +1,6 @@
 ---
 id: CAS-527
-title: 'GC intake: measure memory held by a round whose intake runs up to 30 minutes'
+title: "Measure GC intake memory on a long backlog"
 status: To Do
 assignee: []
 created_date: '2026-11-23 20:18'
@@ -18,7 +18,20 @@ ordinal: 632000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The intake slice went from 60 s to 30 min (kRefIntakeBudgetMs). The round's deltas vector, mf_cleanup and the txn ledger now accumulate for up to 30 min of folding; no count cap (Gc/CasGc.cpp, only deltas_emitted is reported). Not measured. Measure peak RSS and these containers on a migrated pool with a long backlog (the L3 fixture, tmp/intents/measure/l3) and on real S3; decide whether a byte budget is needed. Source: whole-branch review tmp/intents/frontier/final/REVIEW-opus.md section 4.
+**What.** Measure memory used by garbage collection (GC) intake on a large backlog.
+
+**Why.** A round can accumulate data for up to 30 min without a count cap.
+
+**Goal.** Decide whether a byte budget is needed using peak memory measurements.
+
+**Details.**
+- Evidence and scope: The intake slice went from 60 s to 30 min (kRefIntakeBudgetMs).
+
+The round's deltas vector, mf_cleanup and the txn ledger now accumulate for up to 30 min of folding; no count cap (Gc/CasGc.cpp, only deltas_emitted is reported).
+
+Not measured. Measure peak RSS and these containers on a migrated pool with a long backlog (the L3 fixture, tmp/intents/measure/l3) and on real S3; decide whether a byte budget is needed.
+
+Source: whole-branch review tmp/intents/frontier/final/REVIEW-opus.md section 4.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

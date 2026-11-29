@@ -1,6 +1,6 @@
 ---
 id: CAS-191
-title: Build `RefTableState` from the decoded snapshot without re-encoding it
+title: "Avoid encoding a decoded ref snapshot again"
 status: To Do
 assignee: []
 created_date: '2026-07-21'
@@ -33,11 +33,17 @@ ordinal: 248000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`stateFromSnapshot` (`R/Pool/CasRefProtocol.cpp:431-434`) encodes the snapshot and decodes it again as a hand-built defense, although `decodeRefTableSnapshot` already produces a validated value.
-Per-row size helpers then re-encode each row a third time. Measured estimate: a 2-3x cut of recovery and GC-rebuild decode time.
-Accept the validated-witness type instead of round-tripping.
+**Problem.** Recovery and garbage collection repeat work when loading a ref snapshot.
 
-Provenance: BACKLOG/ref-protocol.md#ref-ledger-consult-followups-2026-07-21 (codec passes). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792 (encode at :433 there).
+**Example.** A decoded snapshot is encoded and decoded again before building `RefTableState`.
+
+**Goal.** Build state from validated snapshots without repeating the codec, while preserving validation.
+
+**Details.**
+- `stateFromSnapshot` (`R/Pool/CasRefProtocol.cpp:431-434`) encodes the snapshot and decodes it again as a hand-built defense, although `decodeRefTableSnapshot` already produces a validated value.
+- Per-row size helpers then re-encode each row a third time. Measured estimate: a 2-3x cut of recovery and GC-rebuild decode time.
+- Accept the validated-witness type instead of round-tripping.
+- Provenance: BACKLOG/ref-protocol.md#ref-ledger-consult-followups-2026-07-21 (codec passes). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792 (encode at :433 there).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

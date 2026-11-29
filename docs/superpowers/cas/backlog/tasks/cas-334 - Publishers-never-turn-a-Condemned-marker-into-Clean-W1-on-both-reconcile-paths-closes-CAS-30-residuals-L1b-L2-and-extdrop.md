@@ -1,8 +1,6 @@
 ---
 id: CAS-334
-title: >-
-  Publishers never turn a Condemned marker into Clean (W1 on both reconcile
-  paths): closes CAS-30 residuals L1b/L2 and extdrop
+title: Prevent late publisher writes from clearing legacy GC markers
 status: To Do
 assignee: []
 created_date: '2026-09-30 21:59'
@@ -35,6 +33,16 @@ ordinal: 423000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** On marker-based releases, a delayed publisher can clear a garbage collection (GC) guard after GC accepts it. A later writer could adopt a blob that GC then deletes.
+
+**Example.** A late `Clean` write can arrive after graduation while an exact body delete is pending.
+
+**Goal.** Prove and fix the legacy marker races without weakening deletion safety. Check `extdrop` separately and measure the cost of repeated uploads.
+
+Current intent-based CAS no longer has `reconcileMetaClean`: it reads an incarnation-specific intent (`CA/Pool/CasPartWriteTxn.cpp:433-460`). The following proposal applies to marker-based releases. Its claim that GC will eventually clear a live guard is incorrect on the base; the 2026-10-12 note below explains the required companion. Closure of `extdrop` remains to be proved.
+
+**Details.**
+
 Follow-up PR to CAS-30 PR1. Two accepted residuals of the CAS-30 spec (§10.2, r5): a publisher's `PUT Clean If-Match M` still in flight after the publisher finished (L1b: another GC write of the same round recreates the same content etag `M` on S3; L2: the publisher gave up, the marker is unchanged) lands after graduation accepted the marker, clears the guard, a later adopter takes the token, GC deletes it. Both need one HTTP write in flight longer than a GC interval; no backend bounds that.
 
 Fix: the publisher never turns `Condemned` into `Clean`, on both paths of `reconcileMetaClean` in `PartWriteTxn::ensureBlobPresent`: the `readModifyWrite` fallback (W1: `if (observed.state == MetaState::Condemned) return std::nullopt;`) and the resurrect path's first `op.replace`. No new request, no format change. Cost: a live hash keeps its guard, so later writers of that hash republish instead of adopting until GC settles the entry - measure on the yardstick `dup_content` card. Per the CAS-331 study W1 also closes the `extdrop` residual (§10.1) - re-check with the r5 model rules (`pm_g1w1_extdrop*` cfgs; the equal-round byte ABA is gone once retries stamp the current round).

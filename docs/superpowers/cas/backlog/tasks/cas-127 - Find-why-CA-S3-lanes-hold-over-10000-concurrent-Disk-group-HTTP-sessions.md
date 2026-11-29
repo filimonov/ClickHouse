@@ -1,6 +1,6 @@
 ---
 id: CAS-127
-title: 'Find why CA-S3 lanes hold over 10,000 concurrent Disk-group HTTP sessions'
+title: "Compare CAS and S3 connection pressure during merges"
 status: To Do
 assignee: []
 created_date: '2026-07-27'
@@ -37,15 +37,21 @@ ordinal: 165000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the ASan CA-s3 lane (`e2d04bfe37e`), `00149_quantiles_timing_distributed` failed on a leaked warning
-`ConnectionGroup: Too many active sessions in group Disk, count 10400, warning limit 8000` (`src/Common/HTTPConnectionPool.cpp:251`).
-Output was correct and reruns passed, but 10k concurrent sessions is a pressure signal. Distinct from connection churn
-(audit F27, a creation rate, `u05-perf-b` connection-churn task): this is a concurrent count. Check whether CAS holds sessions
-across retry backoffs before raising any limit.
+**Problem.** Large merges have held thousands of object-store connections at once.
 
-Provenance: BACKLOG/operability-and-introspection.md#ca-s3-disk-session-pressure; verified 2026-09-26 against dd0ed2f263a.
+**Example.** An ASan lane reported 10,400 active disk sessions against a warning limit of 8,000.
 
-Update 2026-11-21: The 2026-11-13 RCA (tmp/prbundle/wave1/ci2/sanitizer-rca.md) attributes the warning to a single system.metric_log merge (2418 columns) holding 8000 to 9000 Disk-group sessions for 93 s. The open scope is no longer 'find why' but: compare with the plain-S3 lane, decide whether the merge should hold fewer sessions or the warning limit should change, and stop the warning failing stateless tests on the cas-s3 lanes (largest single cause of stateless FAILs there).
+**Goal.** Compare CAS with plain S3 and determine whether connection pressure still needs action.
+
+**Details.**
+- On the ASan CA-s3 lane (`e2d04bfe37e`), `00149_quantiles_timing_distributed` failed on a leaked warning `ConnectionGroup: Too many active sessions in group Disk, count 10400, warning limit 8000` (`src/Common/HTTPConnectionPool.cpp:251`).
+- Output was correct and reruns passed, but 10k concurrent sessions is a pressure signal.
+- Distinct from connection churn (audit F27, a creation rate, `u05-perf-b` connection-churn task): this is a concurrent count.
+- Check whether CAS holds sessions across retry backoffs before raising any limit.
+- Provenance: BACKLOG/operability-and-introspection.md#ca-s3-disk-session-pressure; verified 2026-09-26 against dd0ed2f263a.
+- Update 2026-11-21: The 2026-11-13 RCA (tmp/prbundle/wave1/ci2/sanitizer-rca.md) attributes the warning to a single system.metric_log merge (2418 columns) holding 8000 to 9000 Disk-group sessions for 93 s.
+- The open scope is no longer 'find why' but: compare with the plain-S3 lane, decide whether the merge should hold fewer sessions or the warning limit should change, and stop the warning failing stateless tests on the cas-s3 lanes (largest single cause of stateless FAILs there).
+- Current code: `ReadBufferFromS3.cpp:606-615` bounds request size when the disk connection group exceeds its soft limit. Recheck the stand before attributing current pressure to CAS.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -36,13 +36,23 @@ ordinal: 298000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CA/Gc/CasGc.cpp` is 4861 lines (same on both branches): an 18-phase round in one file, the fold alone ~1,700 lines.
-With `CasRefLedger.cpp` it is 17.2% of the 59,489 CA lines. Roadmap §5: mechanical extraction of contiguous regions into
-explicit phase inputs/results and a durable cleanup queue; wire protocol untouched; no rewrite. PR #2286 (open) is the
-earlier attempt; redo it on that basis. Keep `Gc` as orchestration only.
-CAS-29 (rounds in minutes) is rewriting the same phases now; land the split between its stages, not across them.
+**What.** The GC implementation puts many phases in one large source file.
 
-Provenance: BACKLOG/docs-and-cleanup.md#refactoring [refactor: CasGc split] and #refactor-candidates-from-defects item 3; verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Why.** The earlier review measured `CasGc.cpp` at 4861 lines and the fold at about 1,700 lines.
+
+**Goal.** Extract phase units behind equivalence tests without changing the wire protocol.
+
+**Details.**
+- Current review: Gc/CasGc.cpp remains a large file containing orchestration and phase implementations; the recorded line count is historical.
+- Correction: The line counts below are historical measurements, not current measurements.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `CA/Gc/CasGc.cpp` is 4861 lines (same on both branches): an 18-phase round in one file, the fold alone ~1,700 lines.
+  - With `CasRefLedger.cpp` it is 17.2% of the 59,489 CA lines.
+  - Roadmap §5: mechanical extraction of contiguous regions into explicit phase inputs/results and a durable cleanup queue; wire protocol untouched; no rewrite.
+  - PR #2286 (open) is the earlier attempt; redo it on that basis.
+  - Keep `Gc` as orchestration only.
+  - CAS-29 (rounds in minutes) is rewriting the same phases now; land the split between its stages, not across them.
+  - Provenance: BACKLOG/docs-and-cleanup.md#refactoring [refactor: CasGc split] and #refactor-candidates-from-defects item 3; verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -63,7 +73,7 @@ Provenance: BACKLOG/docs-and-cleanup.md#refactoring [refactor: CasGc split] and 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-07-13 (45a6c8ee2b6, by 'refactor: CasGc split')
+- First recorded: 2026-07-13 (45a6c8ee2b6, by 'refactor: CasGc split')
 
 PR #2286 (open), branch cas/separate_phase_during_round, base antalya-26.6, +278/-209 in `CasGc.cpp`/`CasGc.h` only, no equivalence tests yet (AC #1).
 

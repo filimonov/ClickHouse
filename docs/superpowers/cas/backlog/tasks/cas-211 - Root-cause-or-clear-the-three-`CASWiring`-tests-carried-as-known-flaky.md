@@ -1,6 +1,6 @@
 ---
 id: CAS-211
-title: Root-cause or clear the three `CASWiring` tests carried as 'known flaky'
+title: Recheck three historical CAS wiring test failures
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -35,11 +35,21 @@ ordinal: 268000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CASWiringOps.FreezeViaHardLinksIntoShadow`, `CASWiringGc.DroppedPartIsReclaimedByRounds` and `CASWiringGc.DisplacedTreeBlobsReclaimedThroughRealPath`
-(`T/gtest_ca_wiring.cpp:1440`, `:1522`, `:1579`) were once listed as known pre-existing failures and carried through the suite rename without a root cause.
-They passed the strict gate of 2026-08-24. A known red without an RCA is not allowed; either it is gone or it has a cause.
+**What.** Recheck three wiring tests that were previously listed as failures.
 
-Provenance: BACKLOG/testing-and-ci.md [ca-s3-stateless-lane] (the '3 pre-existing gtest failures'); names from the item's original text; verified 2026-09-26 against 8b87aa15d21.
+**Why.** Their historical failure status lacks a complete repeated-run result.
+
+**Goal.** Show they are stable or record the cause and a fix task.
+
+**Details.**
+- `CASWiringOps.FreezeViaHardLinksIntoShadow`, `CASWiringGc.DroppedPartIsReclaimedByRounds` and `CASWiringGc.DisplacedTreeBlobsReclaimedThroughRealPath` (`T/gtest_ca_wiring.cpp:1440`, `:1522`, `:1579`) were once listed as known pre-existing failures and carried through the suite rename without a root cause.
+  They passed the strict gate of 2026-08-24.
+  A known red without an RCA is not allowed;
+  either it is gone or it has a cause.
+
+- Provenance: BACKLOG/testing-and-ci.md [ca-s3-stateless-lane] (the '3 pre-existing gtest failures');
+  names from the item's original text;
+  verified 2026-09-26 against 8b87aa15d21.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

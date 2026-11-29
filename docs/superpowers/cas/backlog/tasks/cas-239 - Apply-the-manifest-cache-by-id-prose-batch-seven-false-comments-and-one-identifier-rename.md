@@ -1,8 +1,6 @@
 ---
 id: CAS-239
-title: >-
-  Apply the manifest-cache-by-id prose batch: seven false comments and one
-  identifier rename
+title: Correct manifest cache comments and names
 status: To Do
 assignee: []
 created_date: '2026-09-03'
@@ -43,7 +41,14 @@ ordinal: 304000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-From the whole-branch review of the landed manifest-cache-by-id work (`14f423aea98`). Replacement text is in the source
+**What.** Correct comments, documentation and identifiers for the manifest decode cache.
+
+**Why.** The current wording can mislead maintainers and operators about cache behavior.
+
+**Goal.** Describe the actual checks and cache behavior accurately.
+
+**Details.**
+- From the whole-branch review of the landed manifest-cache-by-id work (`14f423aea98`). Replacement text is in the source
 section; each point is a literal edit. Sites at HEAD (unchanged on both branches):
 1. `CA/Parts/PartFolderAccess.cpp:449-450` (`prepareEntries`) and 2. `CA/ContentAddressedTransaction.cpp:1238` (`createHardLink`):
 "promote re-proves" is false; the promote gate requires a dependency proof per blob leaf and probes no blob.
@@ -54,7 +59,7 @@ section; each point is a literal edit. Sites at HEAD (unchanged on both branches
 7. `src/Common/ProfileEvents.cpp:939` `CASPartFolderManifestGets`: one GET per decode-cache miss.
 9. Rename `force_fresh_validated_refs` (`ContentAddressedTransaction.h:166`) and `already_proven` (`.cpp:1651`) to `*_resolved`.
 
-Provenance: BACKLOG/docs-and-cleanup.md#manifest-cache-by-id-prose-batch points 1-7 and 9 (point 8 dropped as stale). Importer: copy the source section's 'Replace with' strings into the task's implementation notes, since the source file is deleted after import. Verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+- Provenance: BACKLOG/docs-and-cleanup.md#manifest-cache-by-id-prose-batch points 1-7 and 9 (point 8 dropped as stale). Importer: copy the source section's 'Replace with' strings into the task's implementation notes, since the source file is deleted after import. Verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

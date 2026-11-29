@@ -1,8 +1,6 @@
 ---
 id: CAS-282
-title: >-
-  Warn operators that a sibling local disk under `disks/` can make the CAS
-  scratch path root-owned in Docker
+title: "Warn about Docker scratch directory ownership"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -33,17 +31,22 @@ ordinal: 349000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-If a `local` disk declares a `<path>` under the same `<data-path>/disks/` tree as a CAS disk's default scratch path, the official
-image's entrypoint `chown`s only that leaf; `disks/` stays root-owned, the CAS disk's scratch-dir creation fails with
-`Permission denied`, and the server exits before listening. Fail-closed is correct; the ca-soak configs work around it.
-`docs/en/antalya/cas/configuration.md:93` documents `cas_scratch_path` without the warning.
+**Problem.** A sibling local disk can leave the CAS scratch directory's parent owned by root in Docker.
 
-Provenance: BACKLOG/formats-and-storage.md#ca-scratch-path-docker-entrypoint; related CAS-102 (scratch sizing docs). Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+**Example.** The server cannot create its scratch directory, reports `Permission denied`, and exits before listening.
+
+**Goal.** Help operators choose a writable scratch path or avoid the ownership conflict.
+
+**Details.**
+- If a `local` disk has a `<path>` under `<data-path>/disks/`, the official image entrypoint can `chown` only that leaf. The shared `disks/` parent remains root-owned, blocking the default CAS scratch path.
+- Failure is intentional; the `ca-soak` configurations work around it. `docs/en/antalya/cas/configuration.md:93` documents `cas_scratch_path` without this warning.
+- Keep sibling local disk paths outside the shared `disks/` tree, or set a writable `cas_scratch_path` explicitly. Merely keeping them outside `disks/<cas disk>/` does not avoid the shared-parent problem.
+- Provenance: `BACKLOG/formats-and-storage.md#ca-scratch-path-docker-entrypoint`; related CAS-102 covers scratch sizing docs. Verified 2026-09-26 against 8b87aa15d21 (`cas-gc-rebuild`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The `cas_scratch_path` docs say to keep other local disks' paths outside `disks/<cas disk>/` or to set `cas_scratch_path` explicitly
+- [ ] #1 Document the shared-parent ownership risk and a writable path or `cas_scratch_path` override
 <!-- AC:END -->
 
 ## Definition of Done

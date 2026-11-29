@@ -1,8 +1,6 @@
 ---
 id: CAS-31
-title: >-
-  Stop one clamped or damaged namespace from suppressing every GC delete
-  pool-wide indefinitely
+title: "Keep one damaged namespace from stopping all pool cleanup"
 status: To Do
 assignee: []
 created_date: '2026-07-03'
@@ -43,15 +41,21 @@ ordinal: 38000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`suppress_destructive = anomalies ∨ carried_holds ∨ frontier_incomplete` (`CA/Gc/CasGc.cpp:3203-3204`) and the suppression
-is pool-wide by design, because blob in-degree is a pool-wide property (`CA/Gc/CasGc.h:62-64`). `e337bb2c87dc` made an
-undecodable `_ckpt` hold only its own namespace, but that hold still closes every destructive site. A long persistent clamp
-or one damaged object therefore stops all reclamation until an operator repairs it; bytes grow without bound. Safety is
-fail-closed and correct; liveness is unaddressed. The 2026-07-18 S38 starvation shape is moot since `d74c726ef9e3`.
-Needs a design: e.g. which delete families are provably independent of the held namespace's edges, or an operator-visible
-alarm plus bounded degradation. Narrowing must keep invariant 1 (no delete of a still-named object).
+**Problem.** A damaged namespace can stop garbage collection across the whole pool. Unused objects then accumulate.
 
-Provenance: BACKLOG/gc.md [clamp liveness] and #ckpt-damage-no-repair-path part (a); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** A July soak ran 4.6 hours without deletes and accumulated 764,000 unreachable objects. Its particular cause was fixed.
+
+**Goal.** Make the blocker visible and find safe ways to continue cleanup.
+
+**Details.**
+- Historically, `suppress_destructive = anomalies ∨ carried_holds ∨ frontier_incomplete`; current code also includes stop and an unconfirmed parent (`CA/Gc/CasGc.cpp:3203-3204`) and the suppression is pool-wide by design, because blob in-degree is a pool-wide property (`CA/Gc/CasGc.h:62-64`).
+- `e337bb2c87dc` made an undecodable `_ckpt` hold only its own namespace, but that hold still closes every destructive site.
+- A long persistent clamp or one damaged object therefore stops all reclamation until an operator repairs it; bytes grow without bound.
+- Safety is fail-closed and correct; liveness is unaddressed.
+- The 2026-07-18 S38 starvation shape is moot since `d74c726ef9e3`.
+- Needs a design: e.g. which delete families are provably independent of the held namespace's edges, or an operator-visible alarm plus bounded degradation.
+- Narrowing must keep invariant 1 (no delete of a still-named object).
+- Provenance: BACKLOG/gc.md [clamp liveness] and #ckpt-damage-no-repair-path part (a); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

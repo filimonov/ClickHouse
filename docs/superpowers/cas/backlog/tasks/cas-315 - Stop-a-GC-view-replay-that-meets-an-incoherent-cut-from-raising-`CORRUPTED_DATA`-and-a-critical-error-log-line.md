@@ -1,8 +1,6 @@
 ---
 id: CAS-315
-title: >-
-  Stop a GC view replay that meets an incoherent cut from raising
-  `CORRUPTED_DATA` and a critical-error log line
+title: Avoid false corruption alarms during GC view replay
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
@@ -44,9 +42,19 @@ ordinal: 394000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A handled change in a garbage collection (GC) protection view can produce a corruption alarm. The sweep retains data, but the alarm can mislead operators.
+
+**Example.** The 2026-07-21 `f1f11` soak recorded `CORRUPTED_DATA value=1` for a missing `tmp-fetch` binding.
+
+**Goal.** Reproduce the exact-removal race on the current reader. Classify transient checkpoint movement without hiding genuine corruption.
+
+The historical explanation below is a hypothesis, not a proven current failure. The current reader retries checkpoint movement, but can construct the exception before deciding to retry (`CA/Pool/CasRefProtocol.cpp:926-933`). The sweep still retains candidates when its protection view is unavailable (`CA/Gc/CasOrphanManifestSweep.cpp:643`). `CAS-358` proposes removing that replay; it has not yet removed it from this tree.
+
+**Details.**
+
 On the f1f11 soak (2026-07-21) `system.errors` showed `CORRUPTED_DATA value=1`: "RefTableState: exact committed binding 'tmp-fetch_20260721_54511_54511_0' to remove is absent". It was not corruption.
 `CasOrphanManifestSweep` built its protection view while a fetch-relink re-key was committing. The replay met the tmp-fetch removal op against a state that lacked the binding: a non-atomic snapshot plus log-tail cut, the same transient family as the B141/B144 fsck races. The sweep failed closed ("protection view unavailable; skipping") and deleted nothing.
-Both halves of the false alarm are still in code on cas-gc-rebuild and antalya-26.6. Replay throws `CORRUPTED_DATA` for an absent exact removal (`CA/Pool/CasRefProtocol.cpp:282-288`). The sweep catches it and skips (`CA/Gc/CasOrphanManifestSweep.cpp:600-611`). The caught exception is never marked logged, so `Exception::~Exception` still writes it through `ForcedCriticalErrorsLogger` (`src/Common/Exception.cpp:282-296`), and `system.errors` counts it at construction.
+At the 2026-09-26 review, both halves of the false alarm were in `cas-gc-rebuild` and `antalya-26.6`. Replay throws `CORRUPTED_DATA` for an absent exact removal (`CA/Pool/CasRefProtocol.cpp:282-288`). The sweep catches it and skips (`CA/Gc/CasOrphanManifestSweep.cpp:600-611`). The caught exception is never marked logged, so `Exception::~Exception` still writes it through `ForcedCriticalErrorsLogger` (`src/Common/Exception.cpp:282-296`), and `system.errors` counts it at construction.
 `CORRUPTED_DATA` is a must-be-zero health signal for operators and the CAS health skill, so a handled transient poisons it.
 Fix direction: a replay that builds a view for a reader (sweep, fsck, preview) treats a missing exact removal as an incoherent-cut signal and retries or skips without minting `CORRUPTED_DATA`. The writer-side strict throw stays.
 Open point: the view is now anchored on the immutable `_ckpt` (`CA/Gc/CasOrphanManifestSweep.cpp:586-596`). Confirm that the cut is still reachable before changing the error class. If it is not, the fix reduces to not logging a handled exception as critical.

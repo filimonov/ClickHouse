@@ -1,8 +1,6 @@
 ---
 id: CAS-29
-title: >-
-  Make GC rounds finish in minutes and catch up at S3 speed (spec stages A, B,
-  C)
+title: "Keep garbage collection ahead of incoming data"
 status: To Do
 assignee: []
 created_date: '2026-09-25'
@@ -43,6 +41,16 @@ ordinal: 35000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Garbage collection can fall behind and leave object storage growing.
+
+**Example.** On real S3, one run accumulated about 313k objects and deleted none in 105 minutes.
+
+**Goal.** Make rounds finish promptly and show that a sustained backlog drains.
+
+**Details.**
+- The staged plan below is historical, not a list of confirmed current implementation gaps. The 2026-11-22/23 S3 run found ref intake was the bottleneck. See the measurement comments and CAS-501; do not assume the local RustFS delete rate applies to S3.
+- Historical task detail and provenance follow:
+
 Epic for the plan of record in the 2026-09-25 spec. On otel.demo a round takes hours: the global ref-prefix LIST alone is
 4.6M keys, ~25 min and ~1.2 GiB per round (audit F19), graduation pays a serial GET per carried row after restart (F3),
 and `pending_deletes` is serial at 44 ms per blob (conclusion 4).

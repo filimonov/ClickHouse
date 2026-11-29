@@ -1,8 +1,6 @@
 ---
 id: CAS-286
-title: >-
-  Measure CAS part-removal batch sizes and lower the parallel-removal threshold
-  for CAS disks
+title: "Measure part removal batches and choose a CAS parallel threshold"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -44,16 +42,27 @@ ordinal: 358000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A part removal on a CAS disk costs two serial ref-lane trips (repoint, drop). On the canary ~100 `Real` samples per profile sat in
-`dropRef` waiting on the lane (audit F18), with 196k removals per day (audit section 1).
-The threshold that sends removals to the parallel path is already lower for remote disks: `concurrent_part_removal_threshold_for_remote_disk`
-defaults to 16 (`src/Storages/MergeTree/MergeTreeSettings.cpp:1771`, commit `706946343ae`, in antalya-26.6), chosen at
-`MergeTreeData.cpp:3759-3761`, and a CAS disk counts as remote (`DiskObjectStorage.h:149`). Batches below 16 still run serially.
-Parallel removals let the lane combine several mutations into one flush instead of one flush per part.
-CAS-83 removes the repoint and calls a threshold of 1 an unapplied stopgap. This task covers the drop trip that remains after CAS-83.
-Unknown: the batch-size distribution of removals on a CAS node.
+**Problem.** Small part-removal batches run serially and may wait repeatedly for the ref ledger.
 
-Provenance: umbrella-roadmap.md section 2 bullet 'Parallel part removals'; filed 2026-09-26 (user decision). Related: CAS-83. Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** The remote-disk threshold is 16 parts, so a smaller batch uses the serial path.
+
+**Goal.** Measure real batch sizes and choose a threshold supported by the results.
+
+**Details.**
+- Current code removes an individual CAS part directly, without the earlier repoint (`DataPartStorageOnDiskBase.cpp:1051-1057`).
+- The two-trip account below is historical.
+- Batch distribution and remaining drop cost still need measurement.
+- A part removal on a CAS disk costs two serial ref-lane trips (repoint, drop).
+- On the canary ~100 `Real` samples per profile sat in `dropRef` waiting on the lane (audit F18), with 196k removals per day (audit section 1).
+- The threshold that sends removals to the parallel path is already lower for remote disks: `concurrent_part_removal_threshold_for_remote_disk` defaults to 16 (`src/Storages/MergeTree/MergeTreeSettings.cpp:1771`, commit `706946343ae`, in antalya-26.6), chosen at `MergeTreeData.cpp:3759-3761`, and a CAS disk counts as remote (`DiskObjectStorage.h:149`).
+- Batches below 16 still run serially.
+- Parallel removals let the lane combine several mutations into one flush instead of one flush per part.
+- CAS-83 removes the repoint and calls a threshold of 1 an unapplied stopgap.
+- This task covers the drop trip that remains after CAS-83.
+- Unknown: the batch-size distribution of removals on a CAS node.
+- Provenance: umbrella-roadmap.md section 2 bullet 'Parallel part removals'; filed 2026-09-26 (user decision).
+- Related: CAS-83.
+- Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

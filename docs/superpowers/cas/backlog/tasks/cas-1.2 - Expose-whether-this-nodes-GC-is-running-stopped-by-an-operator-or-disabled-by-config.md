@@ -1,8 +1,6 @@
 ---
 id: CAS-1.2
-title: >-
-  Expose whether this node's GC is running, stopped by an operator, or disabled
-  by config
+title: Show whether local garbage collection is running, stopped, or disabled
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -45,14 +43,20 @@ ordinal: 3000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`SYSTEM CAS GC STOP` is stop-in-place: `ContentAddressedMetadataStorage::gcStop` (`CA/ContentAddressedMetadataStorage.cpp:1090`)
+**Problem.** An operator cannot tell from GC health whether this node is stopped, disabled, or following another leader. Garbage can accumulate unnoticed if no node runs GC.
+
+**Example.** After `SYSTEM CAS GC STOP`, the local scheduler can show `is_leader = 0`, just like a follower.
+
+**Goal.** Expose the local GC state and warn when it is stopped or disabled.
+
+**Details.**
+- `SYSTEM CAS GC STOP` is stop-in-place: `ContentAddressedMetadataStorage::gcStop` (`CA/ContentAddressedMetadataStorage.cpp:1127`)
 keeps the scheduler, so a stopped node shows `is_leader = 0` exactly like a follower. The only trace is one `LOG_INFO`
 in `InterpreterSystemQuery::contentAddressedGcStop` (`src/Interpreters/InterpreterSystemQuery.cpp:2681`).
-With `gc_enabled=false` (`CA/ContentAddressedSettings.cpp:57`) no scheduler is built at all (`ContentAddressedMetadataStorage.cpp:909`)
+With `gc_enabled=false` (`CA/ContentAddressedSettings.cpp:57`) no scheduler is built at all (`ContentAddressedMetadataStorage.cpp:946`)
 and nothing ever says so; if no other node leads GC, the pool accumulates garbage silently.
 Node-local, non-durable STOP is intended (same as `SYSTEM STOP MERGES`); the gap is observability only.
-
-Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous item 2 and #gc-enabled-false-silent (user settings-policy direction); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous item 2 and #gc-enabled-false-silent (user settings-policy direction); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

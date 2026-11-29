@@ -1,6 +1,6 @@
 ---
 id: CAS-76
-title: Skip stack-trace capture when a conditional S3 write gets an expected 412
+title: "Measure and reduce stack traces for expected S3 conflicts"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -37,11 +37,18 @@ ordinal: 101000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`WriteBufferFromS3` logs an expected `PreconditionFailed` at Debug but still throws a full `S3Exception` (`src/IO/WriteBufferFromS3.cpp:819-831`); every `DB::Exception` captures and later symbolizes a `StackTrace`.
-On the 2026-09-04 CA-s3 stateless lane, 21% of the server's ~280 CPU samples were stack unwinding and symbolization for expected 412/404/timeout exceptions.
-Low priority: audit F18/F19 show the production-like stand latency-bound, not CPU-bound. Measure the share on a CPU-busier workload before shaping an upstream patch.
+**Problem.** Expected S3 conflicts may waste CPU capturing stack traces.
 
-Provenance: BACKLOG/performance.md#stateless-lane-wall-time-is-drop-table (target 3). Verified 2026-09-26 against 59494ebf366.
+**Example.** A 2026-09-04 test lane attributed 21% of about 280 CPU samples to stack work for expected errors.
+
+**Goal.** Measure a busier workload and avoid stack capture for expected conflicts if warranted.
+
+**Details.**
+- `WriteBufferFromS3` logs an expected `PreconditionFailed` at Debug but still throws a full `S3Exception` (`src/IO/WriteBufferFromS3.cpp:819-831`); every `DB::Exception` captures and later symbolizes a `StackTrace`.
+- On the 2026-09-04 CA-s3 stateless lane, 21% of the server's ~280 CPU samples were stack unwinding and symbolization for expected 412/404/timeout exceptions.
+- Low priority: audit F18/F19 show the production-like stand latency-bound, not CPU-bound.
+- Measure the share on a CPU-busier workload before shaping an upstream patch.
+- Provenance: BACKLOG/performance.md#stateless-lane-wall-time-is-drop-table (target 3). Verified 2026-09-26 against 59494ebf366.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

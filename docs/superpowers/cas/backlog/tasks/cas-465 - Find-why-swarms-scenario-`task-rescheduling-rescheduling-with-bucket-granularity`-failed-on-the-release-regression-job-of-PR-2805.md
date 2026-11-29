@@ -1,8 +1,6 @@
 ---
 id: CAS-465
-title: >-
-  Find why swarms scenario `task rescheduling/rescheduling with bucket
-  granularity` failed on the release regression job of PR 2805
+title: Investigate the Swarms bucket rescheduling test failure
 status: To Do
 assignee: []
 created_date: '2026-11-11 21:18'
@@ -38,7 +36,14 @@ ordinal: 569000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR 2805 head `2f89c5db182`, CI run 42999688750, job https://github.com/Altinity/ClickHouse/actions/runs/42999688750/job/130453946496 (Regression release swarms): a fourth scenario failed next to the three that also fail on the base branch: `/swarms/feature/task rescheduling/rescheduling with bucket granularity` (27 s). The Aarch64 job of the same run passed it. The GitHub log prints a traceback only for the first failure; the assertion is in the TestFlows artifact `nice-new-fails.log.txt`. Run 42864462634 (Aarch64) failed a different fourth scenario, `object storage cluster profile events with overloaded node`.
+**What.** Investigate one failed Swarms bucket rescheduling scenario.
+
+**Why.** Its assertion and connection to the CAS port are unknown.
+
+**Goal.** Read the artifacts and classify the failure before proposing a fix.
+
+**Details.**
+- PR 2805 head `2f89c5db182`, CI run 42999688750, job https://github.com/Altinity/ClickHouse/actions/runs/42999688750/job/130453946496 (Regression release swarms): a fourth scenario failed next to the three that also fail on the base branch: `/swarms/feature/task rescheduling/rescheduling with bucket granularity` (27 s). The Aarch64 job of the same run passed it. The GitHub log prints a traceback only for the first failure; the assertion should be in the TestFlows artifact `nice-new-fails.log.txt`. Run 42864462634 (Aarch64) failed a different fourth scenario, `object storage cluster profile events with overloaded node`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

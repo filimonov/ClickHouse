@@ -1,8 +1,6 @@
 ---
 id: CAS-238
-title: >-
-  Correct the stale and false comments in the CAS engine, write path and ref
-  catalog
+title: "Correct misleading CAS source comments"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -46,6 +44,16 @@ ordinal: 303000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** Several internal comments describe behavior that has changed.
+
+**Why.** Some GC comments still name the removed `recoverRefTable` function.
+
+**Goal.** Make the current comments match the code.
+
+**Details.**
+- Correction: the `Task 2 review` citation is already absent on the checked branch. The old marker and checkpoint comments apply only to refs that retain those protocols. The 26.6 port is dropped under the 2026-11-22 freeze. Coordinate with `CAS-130`, `CAS-236` and `CAS-237`.
+- Historical record, as originally reported; current corrections are above:
+
 Comment-only fixes, one pass (same text on both branches unless noted):
 - `CA/Backend/CasRequests.h:28` `isDefinitelyRefusedWrite`: drop the "no reissue left to sign" disjunct; under `once` no refresh runs.
 - `CasRequests.h:336-339` `any_ambiguous`: the "saw the precondition move" claim holds only in the ambiguous arm; `!any_ambiguous` returns `Conflict{NotObserved}`.
@@ -62,8 +70,8 @@ Provenance: BACKLOG/docs-and-cleanup.md#minor ([stale-recover-ref-table-comments
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each listed comment states what the code does, and no comment names `recoverRefTable`, `CasRequestControl` or a review task
-- [ ] #2 The change touches comments only and the `CAS*` gtest gate builds and passes
+- [ ] #1 Correct each remaining listed comment; remove stale `recoverRefTable`, `CasRequestControl` and review-task references.
+- [ ] #2 Change comments only. Build and pass the `CAS*` gtest gate.
 <!-- AC:END -->
 
 ## Definition of Done

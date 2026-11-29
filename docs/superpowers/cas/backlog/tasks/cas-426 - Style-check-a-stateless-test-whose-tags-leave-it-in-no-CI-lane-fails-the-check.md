@@ -1,8 +1,7 @@
 ---
 id: CAS-426
 title: >-
-  Style check: a stateless test whose tags leave it in no CI lane fails the
-  check
+  Detect stateless tests that run in no CI lane
 status: To Do
 assignee: []
 created_date: '2026-11-03 22:08'
@@ -34,9 +33,16 @@ ordinal: 529000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-05217_cas_packed_parts was tagged `cas-storage` + `no-parallel` in PR 2704 and ran in no CI job: `cas-storage` is skipped without `--cas-storage` (clickhouse-test:3240), every CAS stateless lane in `ci/defs/altinity_jobs.py` is a `parallel` lane, and parallel lanes pass `--no-sequential`, which drops `no-parallel` tests (clickhouse-test:4620). The skip is reported as a pass, so nobody noticed until a manual look at the report (PR 2704 audit comment, 2026-10-28; found by k-morozov 2026-11-03). Fixed for 05217 by moving its packed tables to a test-owned disk; nothing stops the next test.
+**What.** Detect stateless tests whose tags exclude them from every CI lane.
 
-**Design (simulate the lanes with the real `clickhouse-test`, no grep over tags)**
+**Why.** A skipped test can appear to pass even though no lane ran it.
+
+**Goal.** Fail the style check when an enabled test has no eligible lane. Explain why the nearest lane skips it.
+
+**Details.**
+- `05217_cas_packed_parts` was tagged `cas-storage` + `no-parallel` in PR 2704 and ran in no CI job: `cas-storage` is skipped without `--cas-storage` (clickhouse-test:3240), every CAS stateless lane in `ci/defs/altinity_jobs.py` is a `parallel` lane, and parallel lanes pass `--no-sequential`, which drops `no-parallel` tests (clickhouse-test:4707 (previously :4620)). The skip is reported as a pass, so nobody noticed until a manual look at the report (PR 2704 audit comment, 2026-10-28; found by k-morozov 2026-11-03). Fixed for 05217 by moving its packed tables to a test-owned disk; nothing stops the next test.
+
+Simulate lanes with the real `clickhouse-test`, without grepping tags:
 - New `ci/jobs/scripts/check_style/check_test_lanes.py`, registered in `ci/jobs/check_style.py` next to `check_embedded_doc_snippets`.
 - Lanes: every `Stateless tests (...)` job from `ci.defs.job_configs.JobConfigs` and `ci.defs.altinity_jobs`; drop lanes that do not run the whole suite (`selected tests`, `targeted`, `flaky check`); collapse `N/M` batches. Lane tokens map to flags through `ci/jobs/functional_tests.py:OPTIONS_TO_TEST_RUNNER_ARGUMENTS`.
 - Oracle: load `tests/clickhouse-test` as a module (SourceFileLoader, 0.08 s), build `args` per lane with its own `parse_args(flags)`, set `args.build_flags` from the build token (`amd_asan_ubsan` → ADDRESS+UNDEFINED, `amd_tsan` → THREAD, `amd_msan` → MEMORY, `amd_debug` → DEBUG, `*_binary` → RELEASE, `llvm_coverage` → WITH_COVERAGE), then `TestCase(suite, case, args, is_concurrent).should_skip_test(suite)`. The `--no-sequential` / `--no-parallel` split lives in the runner, not in `should_skip_test`: model it as `parallel_only` / `sequential_only` against the `no-parallel` tag.
@@ -45,9 +51,9 @@ ordinal: 529000
 - Side output: lanes-per-test histogram, to spot tests covered by one lane only.
 - Cost: ~16k tests × ~20 lanes, seconds. Fork-only today (Altinity lanes), shape upstreamable as is.
 
-Precedent: `ci/jobs/scripts/check_style/various_checks.sh:199-218` (`SYSTEM DROP` requires `no-parallel`), grep-based; this one needs the tag semantics, hence Python.
+- Precedent: `ci/jobs/scripts/check_style/various_checks.sh:199-218` (`SYSTEM DROP` requires `no-parallel`), grep-based; this one needs the tag semantics, hence Python.
 
-Origin: PR 2704 AI audit 2026-10-28 (finding 2, regression-test direction); https://github.com/Altinity/ClickHouse/pull/2704
+- Origin: PR 2704 AI audit 2026-10-28 (finding 2, regression-test direction); https://github.com/Altinity/ClickHouse/pull/2704
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

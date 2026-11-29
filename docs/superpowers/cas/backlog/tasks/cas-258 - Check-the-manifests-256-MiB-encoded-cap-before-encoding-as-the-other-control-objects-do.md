@@ -1,8 +1,6 @@
 ---
 id: CAS-258
-title: >-
-  Check the manifest's 256 MiB encoded cap before encoding, as the other control
-  objects do
+title: Check manifest size before building its text
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,10 +35,18 @@ ordinal: 323000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`stageManifest` encodes the whole canonical text and only then compares it against `kMaxManifestEncodedBytes = 256 MiB`
+**Problem.** A very large part manifest can consume memory before its size is checked.
+
+**Example.** A legal manifest can exceed the 256 MiB encoded cap after text is built.
+
+**Goal.** Count the exact encoded size before full materialization, preserving accepted manifests.
+
+**Details.**
+- The older claim below that the cap is unreachable is false. A uniform worst-case reservation would reject valid short entries. `CasPartWriteTxn.cpp:690-699` computes the digest and encodes before the cap check.
+- Historical context (corrected above where needed): `stageManifest` encodes the whole canonical text and only then compares it against `kMaxManifestEncodedBytes = 256 MiB`
 (`CA/Pool/CasPartWriteTxn.cpp:636-638`). The ref catalog and fold seal reserve before encoding through `fitsObjectCap`
 (`CA/Formats/CasByteBudget.h:52`; `CasRefCatalogFormat.cpp:298`, `CasFoldSealFormat.cpp:217`).
-Unreachable today: entry-count and inline caps are checked first. This is consistency, not a live defect.
+Earlier review called this unreachable because entry-count and inline caps are checked first. The deep study found legal entries can reach the cap.
 Behavior-only, no wire-format change.
 
 Provenance: BACKLOG/formats-and-storage.md#manifest-encoded-cap-checked-after-materialization (2031-triage CAS-113); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
@@ -48,7 +54,7 @@ Provenance: BACKLOG/formats-and-storage.md#manifest-encoded-cap-checked-after-ma
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `stageManifest` refuses an over-cap manifest from an entry-count times worst-case-entry reservation before building the text
+- [ ] #1 `stageManifest` refuses an over-cap manifest from an an exact encoded-size count before the first full text materialization, preserving the existing accepted boundary
 - [ ] #2 A gtest covers the pre-encode refusal
 <!-- AC:END -->
 

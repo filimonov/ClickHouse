@@ -1,8 +1,6 @@
 ---
 id: CAS-261
-title: >-
-  Refuse a non-Atomic database or table named `detached` or `moving` on a CAS
-  disk
+title: "Reject reserved database and table names on CAS disks"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -35,13 +33,18 @@ ordinal: 326000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`findPartDirComponent` scans for a `detached`/`moving` component before the part-dir grammar (`CA/Parts/PartPathParser.cpp:205-221`);
-the order is load-bearing and the ambiguity is pinned by `CASPartPathParser.DetachedNamedTableIsKnownAmbiguityFoldedAsReservedDir`
-(`src/Disks/tests/gtest_ca_wiring.cpp:247`). Under a deprecated `Ordinary` database, a table named `detached` gets its parts
-folded, and a database named `detached` collapses all its tables onto shared refs. Failures are loud, but the config is accepted.
-Same class as the encrypted-over-CA refusal (CAS-112).
+**Problem.** Some database or table names make CAS route parts to the wrong references.
 
-Provenance: BACKLOG/formats-and-storage.md#nonatomic-reserved-name-fold-no-refusal (2031-triage CAS-087); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+**Example.** An `Ordinary` database or table named `detached` can cause part operations to fail.
+
+**Goal.** Reject ambiguous names when a table binds to CAS.
+
+**Details.**
+- `findPartDirComponent` scans for a `detached`/`moving` component before the part-dir grammar (`CA/Parts/PartPathParser.cpp:205-221`); the order is load-bearing and the ambiguity is pinned by `CASPartPathParser.DetachedNamedTableIsKnownAmbiguityFoldedAsReservedDir` (`src/Disks/tests/gtest_ca_wiring.cpp:247`).
+- Under a deprecated `Ordinary` database, a table named `detached` gets its parts folded, and a database named `detached` collapses all its tables onto shared refs.
+- Failures are loud, but the config is accepted.
+- Same class as the encrypted-over-CA refusal (CAS-112).
+- Provenance: BACKLOG/formats-and-storage.md#nonatomic-reserved-name-fold-no-refusal (2031-triage CAS-087); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

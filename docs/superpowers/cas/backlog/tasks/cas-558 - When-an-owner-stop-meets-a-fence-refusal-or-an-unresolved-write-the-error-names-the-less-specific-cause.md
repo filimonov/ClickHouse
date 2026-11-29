@@ -1,8 +1,6 @@
 ---
 id: CAS-558
-title: >-
-  When an owner stop meets a fence refusal or an unresolved write, the error
-  names the less specific cause
+title: Preserve the specific recovery error during shutdown
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:34'
@@ -27,17 +25,24 @@ ordinal: 663000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Backend/CasOwner.h` accepts that "with a lease loss or a credential refusal at the same time, the error can be the less specific of the two". Two known cases go further and replace an established result:
+**Problem.** Shutdown or teardown can replace a more specific recovery error.
+
+**Example.** An unresolved write can be reported as `ABORTED` without its `outcome unknown` warning.
+
+**Goal.** Keep the admitted fence refusal or unresolved-write error when recovery stops.
+
+**Details.**
+- `Backend/CasOwner.h` accepts that "with a lease loss or a credential refusal at the same time, the error can be the less specific of the two". Two known cases go further and replace an established result:
 - Cold recovery of an `Atomic` drop worker: the walk's request gate refuses its admitted generation, then the outer catch sees server shutdown and throws `ABORTED` in place of the fence refusal (`CasRefLedger::ensureRefTableRecovered`).
 - Pool teardown in recovery: `throwIfTeardown` throws `ABORTED` after a stamp or tombstone whose outcome stays unresolved, without consulting the saved unresolved error, although the rule says a later verdict does not overwrite an unknown outcome.
 
-Consequence: a wrong error label (both codes are retry-later), and the "outcome unknown" warning lost in the teardown case.
+- Consequence: a wrong error label (both codes are retry-later), and the "outcome unknown" warning lost in the teardown case.
 
-New in PR 2970 for the shutdown case; the teardown exit exists before it.
+- New in PR 2970 for the shutdown case; the teardown exit exists before it.
 
-Fix direction: carry the typed admission failure and the saved unresolved error to the recovery catch and prefer them before sampling a background owner or teardown.
+- Fix direction: carry the typed admission failure and the saved unresolved error to the recovery catch and prefer them before sampling a background owner or teardown.
 
-Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r2-astra.md` (finding 6) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/tmp/final-review4/sub-15-deep.md` (finding 3).
+- Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r2-astra.md` (finding 6) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/tmp/final-review4/sub-15-deep.md` (finding 3).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-29.6
-title: >-
-  Make covered ref-object cleanup list its own life's range instead of the
-  fold-time global listing (spec B2)
+title: List each namespace’s old reference objects during cleanup
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -43,7 +41,15 @@ ordinal: 112000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Gc::cleanupRefObjects` (`CA/Gc/CasGc.cpp:3548`) plans from the fold-time `listRefPrefix` result, so it cannot outlive the
+**Problem.** Reference-object cleanup depends on the GC round’s global listing. Old logs add to that scan until they are deleted.
+
+**Example.** On otel.demo, 880,000 keys arrived per day while cleanup deleted 600,000.
+
+**Goal.** Let cleanup list each namespace life’s own range. Preserve the existing safe deletion bounds.
+
+**Details.**
+- The following proposal predates the current per-life cleanup licence; the listing dependency remains.
+- `Gc::cleanupRefObjects` (`CA/Gc/CasGc.cpp:3548`) plans from the fold-time `listRefPrefix` result, so it cannot outlive the
 global LIST that B1 removes. Covered `_log` keys it fails to delete stay listed by every round and become janitor debris
 at DROP: 880k new keys/day against 600k deleted under a 200k cap on otel.demo (audit F14), 4.6M keys listed per round.
 B2: for every `Live`/`Removing` life whose checkpoint names a valid recovery triple, LIST `<life>/_log/` from the start and
@@ -51,7 +57,7 @@ stop at the first key above the bound, LIST `<life>/_snap/`, keep the existing r
 (`CA/Pool/CasRefProtocol.cpp:824`), and delete in chunks through `removeChunkWriteOnceOrOneByOne`. No cursor: deleted keys vanish.
 Before reusing the LIST path confirm `max_keys` propagation into `S3ObjectStorage::iterate` (audit F6).
 
-Provenance: spec B2, motivated by BACKLOG/gc.md#covered-log-cleanup-aborts-on-catalog-etag ('why it matters beyond cleanup'). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- Provenance: spec B2, motivated by BACKLOG/gc.md#covered-log-cleanup-aborts-on-catalog-etag ('why it matters beyond cleanup'). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

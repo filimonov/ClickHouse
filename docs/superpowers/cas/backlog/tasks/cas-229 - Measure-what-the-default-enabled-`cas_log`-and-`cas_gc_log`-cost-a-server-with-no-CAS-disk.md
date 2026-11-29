@@ -1,8 +1,6 @@
 ---
 id: CAS-229
-title: >-
-  Measure what the default-enabled `cas_log` and `cas_gc_log` cost a server with
-  no CAS disk
+title: Measure idle CAS log overhead without a CAS disk
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -38,10 +36,15 @@ ordinal: 287000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`<cas_log>` and `<cas_gc_log>` are enabled in the default `programs/server/config.xml` (`:1201`, `:1321`), so every server, CAS or not, carries them.
-The claim that they cost nothing without a CA disk (no table created, no flush work) was never measured. Separate from CAS-51, which is a CA disk with the log absent.
+**What.** Measure idle memory, threads and periodic work, then address or record any cost.
 
-Provenance: BACKLOG/testing-and-ci.md [cas-log-zero-overhead-verify]; verified 2026-09-26 against 8b87aa15d21.
+**Why.** The default server configuration enables two CAS logs even without a CAS disk. An operator starts a server without a CAS disk and still has both log configurations.
+
+**Details.**
+- `<cas_log>` and `<cas_gc_log>` are enabled in the default `programs/server/config.xml` (`:1201`, `:1321`), so every server, CAS or not, carries them.
+  The claim that they cost nothing without a CA disk (no table created, no flush work) was never measured.
+  Separate from CAS-51, which is a CA disk with the log absent.
+- Provenance: BACKLOG/testing-and-ci.md [cas-log-zero-overhead-verify]; verified 2026-09-26 against 8b87aa15d21.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-97
-title: Decide S23's idle-memory verdict from a 60-minute fresh-boot curve
+title: Measure idle memory after a fresh boot
 status: To Do
 assignee: []
 created_date: '2026-08-31'
@@ -35,12 +35,27 @@ ordinal: 135000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S23 at `--scale full` (2026-08-31) failed "memory flat over idle window" on an empty pool: RSS 677 -> 1,178 MB on `ch1`, `mem_tracking` 337 -> 666 MB, with 11 GC rounds deleting nothing.
-A second 15-minute probe started at 1,102 MB after a write workload and did not grow (+19 MB inside +-80 MB oscillation). Its background allocations were system-log inserts (~1,055 inserts into eight log tables, ~176 MB/hour), partly caused by the rig's own 10 ms query profiler and memory sampling. No CAS frame was in the top.
-The two runs reach the same plateau by different routes; whether the fresh-boot climb stops there is unshown. The verdict still gates on `MemoryTracking` growth <= 64 MiB (`utils/ca-soak/scenarios/cards/s23_s27_misc.py:214-231`).
-Do not file a leak, or record warm-up, on the 15-minute number.
+**What.** Measure idle memory after a fresh boot for at least 60 minutes.
 
-Provenance: BACKLOG/performance.md#s23-idle-rss-growth (alias s23-idle-baseline-measures-telemetry). Items 1-2 done in 427f30ec27c. Verified 2026-09-26 against dd0ed2f263a.
+**Why.** A shorter probe cannot tell whether the initial memory growth stops or continues.
+
+**Goal.** Classify the curve and make the S23 verdict reflect the cause.
+
+**Details.**
+- On 2026-08-31, S23 at `--scale full` failed "memory flat over idle window" on an empty pool. RSS rose from 677 to 1,178 MB on `ch1`; `mem_tracking` rose from 337 to 666 MB.
+- Eleven GC rounds deleted nothing.
+- A second 15-minute probe began at 1,102 MB after a write workload.
+- It grew by 19 MB within a +-80 MB oscillation.
+- Background allocations included about 1,055 inserts into eight system-log tables, or about 176 MB/hour.
+- The rig's 10 ms query profiler and memory sampling partly caused these inserts.
+- No CAS frame was in the top.
+- Both runs reached the same plateau by different routes.
+- The fresh-boot climb may or may not stop there.
+- Do not call it a leak or warm-up based on the 15-minute probe.
+- The verdict still requires `MemoryTracking` growth <= 64 MiB in `utils/ca-soak/scenarios/cards/s23_s27_misc.py:214-231`.
+- Provenance: `BACKLOG/performance.md#s23-idle-rss-growth` (alias `s23-idle-baseline-measures-telemetry`).
+- Items 1-2 were done in `427f30ec27c`.
+- Verified 2026-09-26 against `dd0ed2f263a`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

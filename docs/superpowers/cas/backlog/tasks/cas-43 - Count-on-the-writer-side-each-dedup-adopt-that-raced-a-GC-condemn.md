@@ -1,6 +1,6 @@
 ---
 id: CAS-43
-title: Count on the writer side each dedup-adopt that raced a GC condemn
+title: "Decide whether to count writer races with GC"
 status: To Do
 assignee: []
 created_date: '2026-07-24'
@@ -37,6 +37,17 @@ ordinal: 53000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The writer does not report every race between blob reuse and garbage collection.
+
+**Example.** A deletion intent can appear after the writer checks for one.
+
+**Goal.** Decide whether the remaining race needs a feasible writer-side signal.
+
+**Details.**
+- Correction: The deletion-intent rework changed the adopt path. The counter below is a proposal, not an established feasible solution.
+
+Historical evidence and implementation context:
+
 The GC half is done: the recovered-in-degree message is Debug and counted by `CASGCRetiredSparedByReref`
 (`5ed8513597d`, `CA/Gc/CasBlobInDegree.cpp:456-467`); ~56 per run, 28 hot hashes in run 30019911967.
 The writer still has no signal that it adopted a token GC was condemning, so the race can only be attributed from the
@@ -49,7 +60,7 @@ Update 2026-11-21: The blob-intent rework changed the premise: the writer republ
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A test that forces the adopt/condemn race increments the new writer counter once and the GC spare counter once
+- [ ] #1 Decide whether a writer-side `BlobAdoptRacedCondemn` counter is useful and feasible. If adopted, test a forced race and both counters.
 <!-- AC:END -->
 
 ## Definition of Done

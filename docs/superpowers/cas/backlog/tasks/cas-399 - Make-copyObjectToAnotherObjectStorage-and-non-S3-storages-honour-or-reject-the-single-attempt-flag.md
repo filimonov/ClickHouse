@@ -1,8 +1,6 @@
 ---
 id: CAS-399
-title: >-
-  Make copyObjectToAnotherObjectStorage and non-S3 storages honour or reject the
-  single-attempt flag
+title: 'Reject unsupported single-attempt object creation'
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
@@ -33,9 +31,16 @@ ordinal: 497000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`copyObjectToAnotherObjectStorage` ignores the creation flag and the unexpected-write retry override. Non-S3 object storages ignore the flag silently, and the mount check covers only the retry profile. This is a trap for future callers. Honour the flag or fail loudly with `BAD_ARGUMENTS` or `NOT_IMPLEMENTED`.
+**What.** Some object storage paths silently ignore the single-attempt creation flag.
 
-Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/REPORT.md).
+**Why.** A future non-S3 caller can receive a retry despite requesting one attempt.
+
+**Goal.** Enforce the flag or reject unsupported operations.
+
+**Details.**
+- The earlier claim that `copyObjectToAnotherObjectStorage` ignores the creation flag and unexpected-write retry override is stale for S3. The 2026-10-24 note below records the S3 fix. Non-S3 object storages ignore the flag silently, and the mount check covers only the retry profile. This is a trap for future callers. Honour the flag or fail loudly with `BAD_ARGUMENTS` or `NOT_IMPLEMENTED`.
+
+- Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/REPORT.md).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

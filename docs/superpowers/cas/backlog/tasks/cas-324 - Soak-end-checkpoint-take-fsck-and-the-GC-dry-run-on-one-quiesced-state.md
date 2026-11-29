@@ -1,6 +1,6 @@
 ---
 id: CAS-324
-title: 'Soak end checkpoint: take fsck and the GC dry-run on one quiesced state'
+title: Make the final soak checkpoint compare a settled state
 status: To Do
 assignee: []
 created_date: '2026-09-30 09:25'
@@ -32,6 +32,14 @@ ordinal: 410000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** Prevent false soak failures when cleanup and garbage collection change state between checks.
+
+**Why.** A 2026-09-30 S11 run reported a mismatch even though the GC round deleted no blobs.
+
+**Goal.** Wait for cleanup and settled GC, or report an inconclusive comparison.
+
+**Details.**
+
 The verdict `dryrun ⊆ deletable` fails by timing. The end checkpoint runs `fsck_detail` and then `cas-gc-dryrun` as two processes with no shared snapshot (`utils/ca-soak/scenarios/framework/checkpoint.py:76-84`), and the quiescence check does not cover the ReplicatedMergeTree cleanup thread.
 Observed 2026-09-30, S11 `--scale ci`, seed 20260930, binary antalya-26.6 @61d24118251, 1 of 6 runs: the cleanup thread removed 3834 outdated parts one second after fsck started; a GC round then folded the removals and condemned 2965 blobs (deleted 0, graduated 0); the dry-run listed them while fsck had seen them reachable. Not a GC decision defect: the round deleted nothing. A sibling run missed the window by 10 s.
 RCA with the timeline: `docs/superpowers/reports/2026-09-30-soak-s11-dryrun-subset-red-rca.md`.

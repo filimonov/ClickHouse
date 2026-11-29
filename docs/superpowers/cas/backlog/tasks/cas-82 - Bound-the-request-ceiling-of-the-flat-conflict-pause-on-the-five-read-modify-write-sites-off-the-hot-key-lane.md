@@ -1,9 +1,7 @@
 ---
 id: CAS-82
-title: >-
-  Bound the request ceiling of the flat conflict pause on the five
-  read-modify-write sites off the hot-key lane
-status: To Do
+title: "Bound requests during conflicts on CAS control keys"
+status: Done
 assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-27 00:29'
@@ -42,14 +40,24 @@ ordinal: 107000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Retry::conflictBackoff` / `pauseForConflict` (`CasRequests.cpp`, the ternary in `readModifyWrite` and `readModifyWriteOnPresence`) pause a clean conflict for a flat mean 100 ms that never grows, so a 90-second `standard` call against a contended key can iterate on the order of 900 times (conditional PUT + resolve read each); the previous growing schedule saturated at 2500 ms and bounded the same call to about 40 iterations. Intended for the catalog key, which the hot-key lane now serialises; `PoolMeta::admitOrValidate`, `publishCkpt`, `allocateWriterEpoch`, `computeHeartbeatFloor` and `Gc::acquireOrRenewLease` inherit the flat pace without the lane. If any is contended by more than a handful of writers the request count shows it (hot-key lane task-1 review, item 5).
+**Problem.** The former flat conflict pause could produce excessive requests under contention.
 
-Provenance: tmp/task-1-review.md item 5 (hot-key lane task 1 review, 2026-09-04); untracked until this migration.
+**Example.** The earlier 90-second policy could make about 900 iterations on one key.
+
+**Goal.** Keep conflict retries paced and bounded.
+
+**Details.**
+- Historical finding, now superseded: `Retry::conflictBackoff` / `pauseForConflict` (`CasRequests.cpp`, the ternary in `readModifyWrite` and `readModifyWriteOnPresence`) pause a clean conflict for a flat mean 100 ms that never grows, so a 90-second `standard` call against a contended key can iterate on the order of 900 times (conditional PUT + resolve read each); the previous growing schedule saturated at 2500 ms and bounded the same call to about 40 iterations.
+- Intended for the catalog key, which the hot-key lane now serialises; `PoolMeta::admitOrValidate`, `publishCkpt`, `allocateWriterEpoch`, `computeHeartbeatFloor` and `Gc::acquireOrRenewLease` inherit the flat pace without the lane.
+- If any is contended by more than a handful of writers the request count shows it (hot-key lane task-1 review, item 5).
+- Provenance: tmp/task-1-review.md item 5 (hot-key lane task 1 review, 2026-09-04); untracked until this migration.
+- Current code: `Retry::conflictBackoff` grows by 40 ms per loss to a 750 ms base, plus jitter. `kCasMaxDecisions` caps decisions at 100. `readModifyWriteImpl` calls `pauseAfterConflict` before the next decision.
+- The fixed 90 s policy is replaced by `request_window_ms` per request.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A test with N>8 writers on one off-lane key measures requests per call under the flat pause and records the number
+- [ ] #1 Record requests per call with N>8 writers on an off-lane key under the historical flat pause.
 - [ ] #2 Either the five sites get a growing or lane-backed pace, or the measurement shows the ceiling is acceptable and the decision is recorded
 <!-- AC:END -->
 
@@ -64,11 +72,13 @@ Provenance: tmp/task-1-review.md item 5 (hot-key lane task 1 review, 2026-09-04)
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the flat pause is gone. `CA/Backend/CasRetry.cpp:20` grows the pause, `CasRetry.h:13-19` caps it and decisions, and `CasRequests.cpp:1060,1487` applies it to read-modify-write retries.
+
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `standard` is 2026-06-07 (996d156fdfb); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
-2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 replaces the time ceiling with a count. The read-modify-write loops in `CasRequests.cpp` end after `kCasMaxDecisions` (100) decisions with `NETWORK_ERROR` "did not converge" (`Backend/CasRetry.h`); there is no shared 90 s deadline, each request binds its own window. The ceiling per call is therefore about 100 conditional `PUT`s plus their settling reads and up to 100 flat pauses of 0-200 ms, whatever the window. AC1's measurement still decides whether 100 is acceptable for the five off-lane sites; the description's "about 900 iterations in 90 s" no longer applies.
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 replaces the time ceiling with a count. The read-modify-write loops in `CasRequests.cpp` end after `kCasMaxDecisions` (100) decisions with `NETWORK_ERROR` "did not converge" (`Backend/CasRetry.h`); there is no shared 90 s deadline, each request binds its own window. The ceiling per call is therefore about 100 conditional `PUT`s plus their settling reads and, under the then-current policy, up to 100 flat pauses of 0-200 ms, whatever the window. The 2026-11-30 review above records the newer growing schedule. AC1's measurement still decides whether 100 is acceptable for the five off-lane sites; the description's "about 900 iterations in 90 s" no longer applies.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

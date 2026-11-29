@@ -1,8 +1,6 @@
 ---
 id: CAS-580
-title: >-
-  `writeLoop` reissues on a settling read taken before its pause after an
-  ambiguous attempt
+title: "Assess a stale settling read before a retry"
 status: To Do
 assignee: []
 created_date: '2026-11-28 18:21'
@@ -18,7 +16,18 @@ ordinal: 685000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-After a transport fault with an unknown outcome the engine does a settling read, pauses up to 5 s, then resends the same bytes on the old precondition. No new decision is taken, so it cannot starve; a rival moving the key during the pause costs one refused resend. Moving the pause before the read delays the proof of a landed write (the common case) and needs a third request envelope in the reservation. Assess before changing; reviewers judged it acceptable as is. Source: audit master/tmp/ci-2974/AUDIT-cas-probes.md and reviews master/tmp/ci-2974/FIX-REVIEW-astra-r{1,2,3,4}.md (branch fix/antalya-26.8/cas-conflict-retry-fresh-read).
+**Problem.** A retry can use a settling read taken before a pause.
+
+**Example.** A rival can change the key during the pause, causing one refused resend.
+
+**Goal.** Assess whether a fresher read is worth its cost.
+
+**Details.**
+- After a transport fault with an unknown outcome the engine does a settling read, pauses up to 5 s, then resends the same bytes on the old precondition.
+- No new decision is taken, so it cannot starve; a rival moving the key during the pause costs one refused resend.
+- Moving the pause before the read delays the proof of a landed write (the common case) and needs a third request envelope in the reservation.
+- Assess before changing; reviewers judged it acceptable as is.
+- Source: audit master/tmp/ci-2974/AUDIT-cas-probes.md and reviews master/tmp/ci-2974/FIX-REVIEW-astra-r{1,2,3,4}.md (branch fix/antalya-26.8/cas-conflict-retry-fresh-read).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

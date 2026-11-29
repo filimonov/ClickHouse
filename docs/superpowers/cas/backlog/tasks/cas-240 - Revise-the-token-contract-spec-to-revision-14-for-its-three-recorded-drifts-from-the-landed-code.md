@@ -1,8 +1,6 @@
 ---
 id: CAS-240
-title: >-
-  Revise the token-contract spec to revision 14 for its three recorded drifts
-  from the landed code
+title: Update the token contract to match current request behavior
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -37,21 +35,28 @@ ordinal: 305000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md` is at revision 13 and disagrees with the code in three places:
-- `:711` `ensureBlobPresent` row: prescribes `op.publish(…, Retry::once())` and "never the shared `standard`"; since the loop-deadline fix
-  the publish runs under the loop's frozen policy made single-attempt, bounded by the loop's one deadline.
-- `:514`, `:521`, `:771` name `isAccessTokenExpiredError` as the refresh predicate; the code uses the narrower `isRefreshableCredentialError`
-  (named codes only, never `S3Errors::UNKNOWN`), ruled in `docs/superpowers/cas/2026-09-03-request-contract-rulings.md`.
+**What.** Reconcile the token-contract spec with the current implementation.
+
+**Why.** Its request and credential rules have drifted from the code.
+
+**Goal.** Describe the current publication, refresh, ref-lane and catalog behavior by protocol generation.
+
+**Details.**
+
+- `docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md` is at revision 13 and disagrees with the code in three places:
+- `:711` `ensureBlobPresent` row: prescribes `op.publish(…, Retry::once())` and "never the shared `standard`"; the former frozen-policy deadline description is stale. The code again uses `Retry::once()` per publication, with at most 8 publications and separate request windows.
+- `:514`, `:521`, `:771` name `isAccessTokenExpiredError` as the refresh predicate; CAS uses the narrower `isRefreshableCredentialError`
+  (named codes only, never `S3Errors::UNKNOWN`), while the S3 buffer retains its broader predicate. This was ruled in `docs/superpowers/cas/2026-09-03-request-contract-rulings.md`.
 - `:716` ref-lane row says `create` under `standard` for `commitRefChunk`, the recovery walk and `resolveWedgeOnce`; the code and the
   coverage-gate paragraph use `once` for the wedge retry and the epoch seal (the lane's next flush is the retry).
 CAS-81 corrects another sentence of the same spec; do both in one revision.
 
-Provenance: BACKLOG/docs-and-cleanup.md#minor (spec drift ensureBlobPresent, spec drift isAccessTokenExpiredError) and #spec-drift-ref-lane-once (external test review tests-02 #7/#8). Related CAS-81. Verified 2026-09-26 against 6eb16e1cc56.
+- Provenance: BACKLOG/docs-and-cleanup.md#minor (spec drift ensureBlobPresent, spec drift isAccessTokenExpiredError) and #spec-drift-ref-lane-once (external test review tests-02 #7/#8). Related CAS-81. Verified 2026-09-26 against 6eb16e1cc56.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Revision 14 states the landed policy for `ensureBlobPresent`, names `isRefreshableCredentialError` with its reason, and splits the ref-lane row into `standard` and `once`
+- [ ] #1 Revision 14 states the landed policy and 8-publication cap for `ensureBlobPresent`, names `isRefreshableCredentialError` with its reason, and splits the ref-lane row into `standard` and `once`
 - [ ] #2 No sentence of the spec contradicts the code on these three points
 <!-- AC:END -->
 

@@ -1,8 +1,6 @@
 ---
 id: CAS-50
-title: >-
-  Carry the object key, request verb and last transport error into every CAS
-  request failure
+title: "Show the cause of failed CAS requests"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -42,6 +40,17 @@ ordinal: 60000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A failed CAS request can omit the storage error that caused it.
+
+**Example.** A checkpoint write can give up without reporting its last socket or S3 error.
+
+**Goal.** Include the operation, key, and last transport cause without changing retry decisions.
+
+**Details.**
+- Correction: Requests now have per-request `request_window_ms` and attempt bounds; the catalog has a cap of 100 conflict decisions and reads before retrying. The old deadline wording below is historical.
+
+Historical evidence and implementation context:
+
 When a CAS request fails, the operator sees no cause. Two sites lose it:
 - The retry loops classify each transport failure and log nothing: `CasOperation::observe` and `observePresence`
   (`CA/Backend/CasRequests.cpp:753-793`) and the write-attempt catch (`:945-1005`). `GaveUp` (`CA/Backend/CasWriteResult.h:60-70`)

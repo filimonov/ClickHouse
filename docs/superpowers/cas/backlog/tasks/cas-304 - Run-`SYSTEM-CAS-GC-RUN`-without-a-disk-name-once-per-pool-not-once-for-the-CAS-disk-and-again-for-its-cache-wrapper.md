@@ -1,8 +1,7 @@
 ---
 id: CAS-304
 title: >-
-  Run `SYSTEM CAS GC RUN` without a disk name once per pool, not once for the
-  CAS disk and again for its cache wrapper
+  Run garbage collection once per pool when a cache wraps a CAS disk
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:54'
@@ -43,13 +42,18 @@ ordinal: 383000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`DiskObjectStorage::wrapWithCache` gives the cache disk the CA metadata storage itself (`src/Disks/DiskObjectStorage/DiskObjectStorageCache.cpp:29-31`, since `3ed0e5f5030`), so `ContentAddressedMetadataStorage::tryFromDisk` matches both the raw CAS disk and its cache disk.
-The no-disk branch of `InterpreterSystemQuery::runContentAddressedGcRun` (`src/Interpreters/InterpreterSystemQuery.cpp:2550-2560`) loops over `getDisksMap` and runs one synchronous round per match.
-That makes two sequential rounds on the same metadata storage and two result rows. On otel.demo a round's global LIST alone took ~1575 s (audit F19), so the second round doubles the operator's wait for no reclaim.
-The same per-disk fan-out gives the cache disk its own `system.cas_mounts` rows (`src/Storages/System/StorageSystemContentAddressedMounts.cpp:122`) and its own `CASGC*_<disk>` asynchronous metrics (`src/Interpreters/ServerAsynchronousMetrics.cpp:381`), which duplicate the base disk's and double-count in alert sums.
-Fix: deduplicate by metadata-storage identity, or skip disks that are cache layers of another listed disk (`getCacheLayersNames`); report the round under the base disk's name. Identical code on antalya-26.6.
+**Problem.** A cache disk and its underlying CAS disk can make one pool appear twice. The operator sees duplicate health signals and waits for two garbage collection (GC) rounds.
 
-Provenance: issue #2031 'New this round' CAS-136 (absent from docs/superpowers/cas/2031-triage.md); 2031-triage CAS-136; verified 2026-09-26 against cae9288ee65 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6). Found by code reading, so capped at Medium.
+**Example.** `SYSTEM CAS GC RUN` without a disk name runs one round for each disk. An `otel.demo` round's global LIST alone took about 1575 s in audit F19.
+
+**Goal.** Run one round and show one set of health signals per shared metadata storage. Use the base disk name consistently.
+
+**Details.**
+- `DiskObjectStorage::wrapWithCache` gives the cache disk the same CA metadata storage (`src/Disks/DiskObjectStorage/DiskObjectStorageCache.cpp:29-31`, since `3ed0e5f5030`). `ContentAddressedMetadataStorage::tryFromDisk` matches both disks.
+- The no-disk branch of `InterpreterSystemQuery::runContentAddressedGcRun` iterates `getDisksMap` and runs a synchronous round for each match (`src/Interpreters/InterpreterSystemQuery.cpp:2676-2680`; formerly `src/Interpreters/InterpreterSystemQuery.cpp:2550-2560`). It returns two rows and the second round reclaims nothing useful.
+- The same fan-out gives the cache disk its own `system.cas_mounts` rows (`src/Storages/System/StorageSystemContentAddressedMounts.cpp:122`) and `CASGC*_<disk>` asynchronous metrics (`src/Interpreters/ServerAsynchronousMetrics.cpp:381`). Alert sums double-count them.
+- Deduplicate by metadata-storage identity, or skip cache layers using `getCacheLayersNames`. The code was identical on `antalya-26.6`. Decide how explicit cache-disk calls label their result.
+- Provenance: issue #2031 'New this round' CAS-136 (absent from `docs/superpowers/cas/2031-triage.md`); 2031-triage CAS-136; verified 2026-09-26 against `cae9288ee65` (`cas-gc-rebuild`) and `8d62c314ec1` (`altinity/antalya-26.6`). Found by code reading, so formerly capped at Medium.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

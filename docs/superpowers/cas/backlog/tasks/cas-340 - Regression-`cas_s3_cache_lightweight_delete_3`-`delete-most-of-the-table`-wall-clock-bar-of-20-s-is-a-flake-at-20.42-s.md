@@ -1,8 +1,6 @@
 ---
 id: CAS-340
-title: >-
-  Regression `lightweight_delete3` on both CAS lanes: `delete most of the table`
-  (100 parts) costs 9 to 24 s against the 20 s bar
+title: "Stabilize the lightweight-delete timing check"
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:03'
@@ -35,7 +33,17 @@ ordinal: 433000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Observed 2026-10-01 on PR #2463 (release, x86): the scenario asserts execution_time < 20 and measured 20.42 s; the aarch64 run of the same shard and the same scenario on #2452 passed. A 2 % margin on a wall-clock bar on shared runners. Evidence: tmp/ci-2463/rca.md. Fix in clickhouse-regression: widen the bar or assert the ratio against a baseline measured in the same run.
+**What.** Stabilize a shared CI timing check for lightweight deletes.
+
+**Why.** PR #2463 measured 20.42 s against a 20 s limit, making the check flaky.
+
+**Goal.** Keep the correctness check and establish a reliable performance measurement.
+
+**Details.**
+- Observed 2026-10-01 on PR #2463 (release, x86): the scenario asserts execution_time < 20 and measured 20.42 s; the aarch64 run of the same shard and the same scenario on #2452 passed.
+- A 2 % margin on a wall-clock bar on shared runners.
+- Evidence: tmp/ci-2463/rca.md.
+- Fix in clickhouse-regression: widen the bar or assert the ratio against a baseline measured in the same run.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

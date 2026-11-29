@@ -1,8 +1,6 @@
 ---
 id: CAS-55
-title: >-
-  Bound `SYSTEM CAS FSCK` by `max_execution_time` and make it respond to `KILL
-  QUERY`
+title: Make SQL fsck respect cancellation and deadlines
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -39,14 +37,21 @@ ordinal: 65000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`runFsckNow` calls `Cas::runFsck(*store(), detail)` with no progress, deadline, partial flag or namespace prefix, and holds `lifecycle_mutex`
+**Problem.** A SQL fsck scan can hold lifecycle operations while it runs without a scan deadline.
+
+**Example.** `SYSTEM CAS FSCK` can keep running after `KILL QUERY`.
+
+**Goal.** Propagate query cancellation and deadlines through the entire scan.
+
+**Details.**
+- `runFsckNow` still holds `lifecycle_mutex` and calls `runFsck` without a scan deadline (`ContentAddressedMetadataStorage.cpp:1208-1221`). The old claim that partial reports are clean is false: `Tools/CasFsck.h:336-339` rejects them.
+- Historical context (corrected above where needed): `runFsckNow` calls `Cas::runFsck(*store(), detail)` with no progress, deadline, partial flag or namespace prefix, and holds `lifecycle_mutex`
 for the whole scan (`CA/ContentAddressedMetadataStorage.cpp:1170-1183`). The CLI passes all four (`programs/disks/CommandFsck.cpp:67`;
 signature `CA/Tools/CasFsck.h:269-271`). The scan polls no query cancellation, so the statement
 (`src/Interpreters/InterpreterSystemQuery.cpp:2610-2630`) ignores `KILL QUERY` and `max_execution_time`,
 and FORGET, GC STOP and GC START block behind it. Serializing them against FSCK is deliberate; being unable to bound the scan is not.
 FSCK does not finish on a ~30 GiB pool (`gc.md#fsck-scale-timeout`), so this is reachable in practice.
-Once the SQL scan can end partial, `FsckReport::clean` ignoring `partial` (u07 `fsck-report-coverage-honesty`, case 0) must be fixed first,
-or a timed-out SQL FSCK reports a clean pool.
+The earlier `FsckReport::clean` ignored `partial` (u07 `fsck-report-coverage-honesty`, case 0). It now rejects partial scans. Keep that guarantee when SQL returns partial results.
 
 Provenance: BACKLOG/operability-and-introspection.md#lifecycle-verbs-wait-out-uncancellable-scans, SQL FSCK half (2031-triage CAS-049); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->

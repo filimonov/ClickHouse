@@ -1,6 +1,6 @@
 ---
 id: CAS-95
-title: Answer CAS directory probes without an S3 LIST or catalog reads (#2439)
+title: Verify the CAS directory-probe request reductions (#2439)
 status: To Do
 assignee: []
 created_date: '2026-07-06'
@@ -41,21 +41,25 @@ ordinal: 130000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Generic MergeTree directory probes on a CAS disk turn into S3 requests. A restart of the otel.demo stand (26 tables, 1,672 parts) issued 77k LISTs in three minutes, got 537 `503 Slow Down`, failed 139 uploads (108 of them ref-lane writes) and took 2 min 11 s to accept connections.
-Steady state costs 155 LISTs per 10 minutes plus ~150-200k catalog GETs per day from `system.detached_parts` polling.
-Three call chains, one per subtask: part-file `existsDirectory` (audit F15), table-dir `listDirectory` (F16), and the `detached` probe (F21).
-Open on both branches. Priority is above the roadmap's "next" because the restart burst grows with the part count and fails ref-lane writes.
+**Problem.** Directory probes have caused costly S3 request bursts during startup and monitoring. Some probe costs remain after the part-file fix.
 
-Provenance: BACKLOG/performance.md#scale-findings [startup O(refs)] (deleted in the source as superseded by audit F15/F16/F21 and #2439, which no backlog item carried); roadmap §2 'No LIST on directory probes'. Verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Example.** An `otel.demo` restart took 2 min 11 s to accept connections and issued 77k LISTs in three minutes.
 
-Update 2026-11-21: Part-file probes landed in 2243045e8ed (PR 2440, in the cas-blob-intents tree). Remaining scope of this parent: CAS-95.3 (detached and table-dir probes), the restart measurement for AC#1, and the before/after numbers that close issue 2439. CAS-95.2 was closed on 2026-09-27 (see note).
+**Goal.** Verify the shipped part-file fix at different part counts and measure the remaining catalog probes. Close issue #2439 with before/after evidence.
+
+**Details.**
+- The 26-table, 1,672-part stand received 537 `503 Slow Down` responses and failed 139 uploads, including 108 ref-lane writes. Steady state had 155 LISTs per 10 minutes and ~150-200k catalog GETs per day from `system.detached_parts` polling.
+- The three call chains are part-file `existsDirectory` (audit F15), table-dir `listDirectory` (F16), and the `detached` probe (F21). Originally open on both branches, the part-file fix landed in `2243045e8ed` (PR 2440, `cas-blob-intents` tree). `CAS-95.1` owns that fix.
+- `CAS-95.2` was parked on 2026-09-27: its proposed cache was judged unsafe or not worth the mechanism. The `clearOldTemporaryDirectories` LIST half of the original AC #2 was withdrawn, so 155 LIST per 10 min remains. `CAS-95.3` owns remaining catalog probes.
+- Measure a native-S3 restart at two part counts with fixed tables and policy. Capture prefix-level requests through readiness, including `_files/` LISTs, catalog GETs, `S3ListObjects` and `CASOtherGet`. The latter also counts other keys.
+- Provenance: `BACKLOG/performance.md#scale-findings` [startup O(refs)], deleted as superseded by F15/F16/F21 and #2439; roadmap §2 'No LIST on directory probes'. Verified 2026-09-26 against `dd0ed2f263a` and `0dbbd797792`. See https://github.com/Altinity/ClickHouse/issues/2439 and `CAS-322`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A server restart on a pool with N parts issues no S3 LIST per part file (LIST count independent of N)
-- [ ] #2 `clearOldTemporaryDirectories` and `system.detached_parts` polling issue no S3 request on a warm node
-- [ ] #3 Issue #2439 is closed with before/after `S3ListObjects` and `CASOtherGet` numbers
+- [ ] #1 Measure restarts at two part counts and verify part-file LIST count is independent of N.
+- [ ] #2 Measure warm `system.detached_parts` catalog requests and track their reduction in `CAS-95.3`. The `clearOldTemporaryDirectories` LIST target is withdrawn.
+- [ ] #3 Close issue #2439 with before/after `S3ListObjects` and `CASOtherGet` numbers.
 <!-- AC:END -->
 
 ## Definition of Done

@@ -1,6 +1,6 @@
 ---
 id: CAS-7
-title: Prove `cas_log` manifest-delete rows match `cas_gc_log.manifests_deleted`
+title: "Test manifest-delete audit counts"
 status: To Do
 assignee: []
 created_date: '2026-08-31'
@@ -38,6 +38,17 @@ ordinal: 13000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** A burst test should compare manifest deletions in the two system logs.
+
+**Why.** The earlier S10 mismatch was a counting error; burst queue loss remains unproved.
+
+**Goal.** Prove that each recorded owner-removal deletion has an audit row.
+
+**Details.**
+- Correction: The deep study checked S10 raw logs and found 517 matching rows across 23 rounds. The earlier 517-to-one claim below was a counting error.
+
+Historical evidence and implementation context:
+
 In the full-scale S10 run (2026-08-31) `ch1`'s `cas_gc_log` summed 517 `manifests_deleted` while its `cas_log` held one
 `manifest_delete` row, so manifest reclaim was invisible in the audit log. The delete phase was since rewritten to batch
 write-once deletes and now emits one event per recorded deletion in the same loop (`CA/Gc/CasGc.cpp:1136-1150`), which
@@ -50,7 +61,7 @@ Provenance: BACKLOG/operability-and-introspection.md#ca-event-log-loses-manifest
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An integration test deletes a burst of manifests in one round and asserts the `manifest_delete` row count in `system.cas_log` equals the round's `manifests_deleted`
+- [ ] #1 A burst integration test compares owner-removal `manifest_delete` rows with the round's `manifests_deleted`, excluding orphan sweep.
 - [ ] #2 If rows are dropped, the cause is identified and the drop is either fixed or surfaced as a counter
 <!-- AC:END -->
 

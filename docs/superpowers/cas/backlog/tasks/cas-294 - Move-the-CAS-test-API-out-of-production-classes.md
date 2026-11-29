@@ -1,6 +1,6 @@
 ---
 id: CAS-294
-title: Move the CAS test API out of production classes
+title: Move CAS test controls behind a test API
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -34,15 +34,27 @@ ordinal: 368000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Production CAS code carries 556 `ForTest`/`_for_test`/hook mentions at HEAD (486 on antalya-26.6). Top files: `CA/Pool/CasPool.h` 99,
-`CA/Pool/CasRefLedger.h` 88, `CA/Pool/CasRefLedger.cpp` 75, `CA/Pool/CasPool.cpp` 66.
-`PoolConfig` (`CA/Pool/CasPool.h:50`) is one flat struct that mixes operator settings with test hooks (35 `std::function` members in
-`CasPool.h`); by-reference captures in those hooks caused the ASan failures CAS-224 still tracks.
-Target: a `CasTestControl` adapter reached from tests only, injectable `Clock`, `Sleeper`, `Executor` and `FaultInjector`, a test factory,
-and typed sub-configs instead of a flat `PoolConfig`. Move code, do not rewrite.
-Schedule with the splits CAS-233, CAS-234, CAS-235 to avoid moving the same code twice. Neighbours: CAS-131, CAS-205, CAS-224.
+**What.** Move test controls out of the public production interfaces.
 
-Provenance: umbrella-roadmap.md section 5 bullet 'Test API out of production classes'; filed 2026-09-26 (user decision). Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Why.** Test hooks and operator settings are mixed in production classes.
+
+**Goal.** Provide test-only access and typed configuration without changing behavior.
+
+**Details.**
+- Production CAS code carries 556 `ForTest`/`_for_test`/hook mentions at the 2026-09-26 audit (486 on antalya-26.6).
+  Top files: `CA/Pool/CasPool.h` 99, `CA/Pool/CasRefLedger.h` 88, `CA/Pool/CasRefLedger.cpp` 75, `CA/Pool/CasPool.cpp` 66. `PoolConfig` (`CA/Pool/CasPool.h:50`) is one flat struct that mixes operator settings with test hooks (35 `std::function` members in `CasPool.h`);
+  by-reference captures in those hooks caused the ASan failures CAS-224 still tracks.
+  Target: a `CasTestControl` adapter reached from tests only, injectable `Clock`, `Sleeper`, `Executor` and `FaultInjector`, a test factory, and typed sub-configs instead of a flat `PoolConfig`.
+  Move code, do not rewrite.
+  Schedule with the splits CAS-233, CAS-234, CAS-235 to avoid moving the same code twice.
+  Neighbours: CAS-131, CAS-205, CAS-224.
+
+- Provenance: umbrella-roadmap.md section 5 bullet 'Test API out of production classes';
+  filed 2026-09-26 (user decision).
+  Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+
+- These counts are historical, not a current inventory.
+  The 2026-11-22 deep study reports test access across 41 CAS files.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

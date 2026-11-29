@@ -1,6 +1,6 @@
 ---
 id: CAS-71.5
-title: Route `_ckpt` and `gc/state` writes through the hot-key lane
+title: "Decide whether GC lease writes need the hot-key lane"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -41,20 +41,30 @@ ordinal: 96000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Both still use `readModifyWrite`: `publishCkpt` (`R/Pool/CasRefCkpt.cpp:259`) and `Gc::acquireOrRenewLease` (`R/Gc/CasGc.cpp:4741`). Per site the change is `readModifyWrite` to `submit` in a `Conflict` loop with the pause rule.
-Gate: `publishCkptContribution`'s `decide` counts its runs and records its decline reason in captured locals the caller reads, so a re-run on a fresh base double-reports; move both out of the closure first.
-Go/no-go for leaving `_ckpt` on `readModifyWrite`: 40·M requests per second per contended key for M writers, and 429/`SlowDown` not above today's.
-Owner decision F31 item 2 (`u11-refproto:#part-publish-zero-gets`) rewrites `publishCkpt` as an optimistic write from a cached etag; decide this subtask after that lands.
+**Problem.** Garbage-collector lease writes can contend on the shared state object.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 5. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Example.** Multiple contenders can issue writes to `gc/state`.
 
-Update 2026-11-21: Scope is `gc/state` only (`Gc::acquireOrRenewLease`, `CasGc.cpp:783`). The `_ckpt` half and AC #1 (`publishCkptContribution`) are obsolete: the function is removed. Title and AC#2 still name `_ckpt`; whoever picks the task up restates them.
+**Goal.** Measure contention and decide whether to route GC lease writes through the lane.
+
+**Details.**
+- Historical scope: both used `readModifyWrite`: `publishCkpt` (`R/Pool/CasRefCkpt.cpp:259`) and `Gc::acquireOrRenewLease` (`R/Gc/CasGc.cpp:4741`).
+- Per site the change is `readModifyWrite` to `submit` in a `Conflict` loop with the pause rule.
+- Former gate, now obsolete because the function was removed: `publishCkptContribution`'s `decide` counts its runs and records its decline reason in captured locals the caller reads, so a re-run on a fresh base double-reports; move both out of the closure first.
+- Go/no-go for leaving `_ckpt` on `readModifyWrite`: 40·M requests per second per contended key for M writers, and 429/`SlowDown` not above today's.
+- Owner decision F31 item 2 (`u11-refproto:#part-publish-zero-gets`) rewrites `publishCkpt` as an optimistic write from a cached etag; decide this subtask after that lands.
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 5.
+- Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- Update 2026-11-21: Scope is `gc/state` only (`Gc::acquireOrRenewLease`, `CasGc.cpp:783`).
+- The `_ckpt` half and AC #1 (`publishCkptContribution`) are obsolete: the function is removed.
+- The title and AC#2 have now been restated for `gc/state`.
+- For the lease-only study, measure physical GETs, writes, 412s, 429s and `SlowDown`. Also record lease phase time and completed rounds. Compare same-pool and cross-member contention. Distinguish acquisition from fold commits and heartbeat traffic. See CAS-167 for the earlier checkpoint study.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `publishCkptContribution`'s `decide` has no captured side-effect state; a re-run test proves it
-- [ ] #2 Recorded decision whether `_ckpt` and `gc/state` go through the lane, with the measured request rate per contended key
+- [ ] #1 Record that the removed `publishCkptContribution` makes its former re-run test obsolete.
+- [ ] #2 Record whether `gc/state` should use the lane, with the measured request rate per contended key.
 <!-- AC:END -->
 
 ## Definition of Done

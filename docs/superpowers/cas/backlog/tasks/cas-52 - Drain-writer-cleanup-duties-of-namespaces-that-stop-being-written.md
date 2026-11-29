@@ -1,6 +1,6 @@
 ---
 id: CAS-52
-title: Drain writer-cleanup duties of namespaces that stop being written
+title: Drain abandoned writer cleanup without another write
 status: To Do
 assignee: []
 created_date: '2026-08-22'
@@ -38,17 +38,25 @@ ordinal: 62000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A part write whose precommit ended `Uncertain` or `Durable` hands a cleanup duty to the mount and keeps its build sequence active
-(`PartWriteTxn::~PartWriteTxn`, `CA/Pool/CasPartWriteTxn.cpp:153-168`). The only drain is `mutateRefsAfterWriterCleanup`
-(`CA/Pool/CasPool.h:1163-1167`), taken before the next ref mutation of the SAME namespace (`CA/Pool/CasPool.cpp:1990-2060`).
-GC, mount, FSCK and the snapshot publisher never drain; teardown only observes (`CasPool.cpp:1028`, `:1183`).
-Consequence: a namespace that is never written again holds its build sequence until process restart. That pins the mount's
-`min_active_build_sequence`, and `prefixEligibleUnder` (`CA/Gc/CasOrphanManifestSweep.cpp:538-551`) then refuses the orphan sweep
-for every later build of this writer epoch, in every namespace of the mount.
-Second defect: the unclean-farewell WARNING (`CA/Pool/CasMountRuntime.cpp:1144`) blames "an unresolved ref-log PUT" even when an
-undrained cleanup duty is the cause.
+**Problem.** A failed write can hold back garbage collection until the server restarts.
 
-Provenance: BACKLOG/operability-and-introspection.md#writer-cleanup-single-drain (opus review M12); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** If its namespace receives no later write, later orphan manifests across the mount may remain.
+
+**Goal.** Drain cleanup duties in bounded time and report the actual shutdown cause.
+
+**Details.**
+- A part write whose precommit ended `Uncertain` or `Durable` hands a cleanup duty to the mount and keeps its build sequence active (`PartWriteTxn::~PartWriteTxn`, `CA/Pool/CasPartWriteTxn.cpp:153-168`).
+  The only drain is `mutateRefsAfterWriterCleanup` (`CA/Pool/CasPool.h:1163-1167`), taken before the next ref mutation of the SAME namespace (`CA/Pool/CasPool.cpp:1990-2060`).
+  GC, mount, FSCK and the snapshot publisher never drain;
+  teardown only observes (`CasPool.cpp:1028`, `:1183`).
+  Consequence: a namespace that is never written again holds its build sequence until process restart.
+  That pins the mount's `min_active_build_sequence`, and `prefixEligibleUnder` (`CA/Gc/CasOrphanManifestSweep.cpp:538-551`) then refuses the orphan sweep for every later build of this writer epoch, in every namespace of the mount.
+  The old unclean-farewell warning (`CA/Pool/CasMountRuntime.cpp:1144`) blamed "an unresolved ref-log PUT" even for an undrained cleanup duty.
+  It now says `CAS store shutdown with an unresolved write` (`CasMountRuntime.cpp:1275`), but does not distinguish the causes.
+- Provenance: BACKLOG/operability-and-introspection.md#writer-cleanup-single-drain (opus review M12);
+  verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- The source line numbers above are historical;
+  see the current code cited in the review report.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-125
-title: >-
-  Check free space before local scratch writes and sweep orphaned scratch files
-  at mount
+title: "Protect local scratch space and clean up owned leftovers"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -36,6 +34,16 @@ ordinal: 163000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Scratch writes can fill local storage, and leftover files can consume space after a restart.
+
+**Example.** A staging write can reach `ENOSPC` before any low-space warning.
+
+**Goal.** Refuse writes below a configured floor and safely remove files left by this server.
+
+**Details.**
+- Correction to the historical note: failures during inline overflow can also leave partial files; unclean exit is not the only cause. File age alone cannot prove ownership when `scratch_path` is shared. Establish exclusive server and disk ownership, then sweep recognized files without following symlinks. Free-space checks are advisory because writers can race. `CAS-101` tracks attribution and `CAS-102` sizing docs.
+- Historical record, as originally reported; current corrections are above:
+
 No `statvfs`/free-space check exists under `CA/` before a local staging write, and `.tmp` files in `scratch_path`
 (`CA/ContentAddressedTransaction.cpp:1010`, `:1865`) left by an unclean restart are never removed; the S3 staging prefix has a
 sweeper, local scratch does not. ENOSPC is already fail-loud (audit verdict), so this is about early refusal and leaked disk.
@@ -45,8 +53,8 @@ Provenance: BACKLOG/operability-and-introspection.md#disk-error-audit-followups-
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Mount removes scratch files of this server older than the process start
-- [ ] #2 A local staging write below a configurable free-space floor fails with a clear error before writing
+- [ ] #1 Mount removes recognized leftover scratch files only after proving this server owns them.
+- [ ] #2 A staging write below a configurable free-space floor fails clearly before writing.
 <!-- AC:END -->
 
 ## Definition of Done

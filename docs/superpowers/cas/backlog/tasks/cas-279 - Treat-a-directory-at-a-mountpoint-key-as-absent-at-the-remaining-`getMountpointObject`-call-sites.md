@@ -1,8 +1,6 @@
 ---
 id: CAS-279
-title: >-
-  Treat a directory at a mountpoint key as absent at the remaining
-  `getMountpointObject` call sites
+title: 'Handle directories at local mountpoint keys'
 status: To Do
 assignee: []
 created_date: '2026-07-23'
@@ -35,12 +33,19 @@ ordinal: 346000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the local backend `getMountpointObject` opens a pool subdirectory as a file and throws `CANNOT_READ_FROM_FILE_DESCRIPTOR`
+**Problem.** Some local CAS operations try to read a directory as a file.
+
+**Example.** The read can return `CANNOT_READ_FROM_FILE_DESCRIPTOR` with `Is a directory`.
+
+**Goal.** Handle directories consistently at every mountpoint read.
+
+**Details.**
+- On the local backend `getMountpointObject` opens a pool subdirectory as a file and throws `CANNOT_READ_FROM_FILE_DESCRIPTOR`
 ("Is a directory"). `99b244a9444` fixed `existsFile` and `getStorageObjects` via `Store::mountpointObjectExists`
 (`CA/ContentAddressedMetadataStorage.cpp:1509`, `:1970`). Still unguarded: `CA/ContentAddressedTransaction.cpp:880`, `:1524`,
 `:1527`, `:1693` and `CA/ContentAddressedMetadataStorage.cpp:1749`. S3 has no directories, but RustFS on a filesystem may.
 
-Provenance: BACKLOG/formats-and-storage.md [STATELESS-04286 EISDIR]; scenario entry STATELESS-04286-getmountpoint-eisdir. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+- Provenance: BACKLOG/formats-and-storage.md [STATELESS-04286 EISDIR]; scenario entry STATELESS-04286-getmountpoint-eisdir. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

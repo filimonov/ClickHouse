@@ -1,8 +1,6 @@
 ---
 id: CAS-318
-title: >-
-  Persistent Join and Set tables fail to insert on a CAS disk: tmp/<n>.bin
-  parsed as a part file
+title: Allow persistent Join and Set tables on CAS
 status: To Do
 assignee: []
 created_date: '2026-09-26 22:02'
@@ -35,7 +33,14 @@ ordinal: 397000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Probe 2026-09-27 (docs/superpowers/reports/2026-09-27-cas-non-mergetree-engines-probe.md): INSERT into ENGINE = Join/Set with persistent = 1 and disk = 'cas' throws NOT_IMPLEMENTED 'Autocommit writes are not supported for content part files'. StorageSetOrJoinBase writes <table>/tmp/<n>.bin then replaceFile to <table>/<n>.bin (src/Storages/StorageSet.cpp:114,131,140); the CAS path parser takes the first component after the table uuid as the part component (Parts/PartPathParser.cpp:188-197), so tmp/1.bin is refused as a part file. The Log family (Log, TinyLog, StripeLog) works through the verbatim namespace-file mechanism and has no test either. Fix direction: only part-grammar names (and detached/, moving/) are part components; everything else under the table directory is a table-level path, nested or not. Same rule the table-files-as-refs design study assumes.
+**Problem.** Persistent `Join` and `Set` tables can reject inserts on a CAS disk.
+
+**Example.** An insert into a persistent table returned `NOT_IMPLEMENTED` for `tmp/1.bin`.
+
+**Goal.** Support table-level paths and verify these engines across restarts.
+
+**Details.**
+- Probe 2026-09-27 (docs/superpowers/reports/2026-09-27-cas-non-mergetree-engines-probe.md): INSERT into ENGINE = Join/Set with persistent = 1 and disk = 'cas' throws NOT_IMPLEMENTED 'Autocommit writes are not supported for content part files'. StorageSetOrJoinBase writes <table>/tmp/<n>.bin then replaceFile to <table>/<n>.bin (src/Storages/StorageSet.cpp:114,131,140); the CAS path parser takes the first component after the table uuid as the part component (Parts/PartPathParser.cpp:188-197), so tmp/1.bin is refused as a part file. The Log family (Log, TinyLog, StripeLog) works through the verbatim namespace-file mechanism and has no test either. Fix direction: only part-grammar names (and detached/, moving/) are part components; everything else under the table directory is a table-level path, nested or not. Same rule the table-files-as-refs design study assumes.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

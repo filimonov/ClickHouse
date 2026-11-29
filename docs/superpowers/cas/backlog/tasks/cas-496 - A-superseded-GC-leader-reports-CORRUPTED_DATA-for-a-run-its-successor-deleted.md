@@ -1,6 +1,6 @@
 ---
 id: CAS-496
-title: A superseded GC leader reports CORRUPTED_DATA for a run its successor deleted
+title: "Avoid misleading error logs after a GC leader loses authority"
 status: To Do
 assignee: []
 created_date: '2026-11-16 14:29'
@@ -31,7 +31,27 @@ ordinal: 601000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Soak 2026-11-16 (evidence master/tmp/partb/soak/run2): ch1 was GC leader, its round stalled under chaos; ch2 took the GC lease, committed three rounds and deleted the objects of generations 39 and 40; ch1, still inside its superseded round, read gc/gen/39/attempt/39/blob_target/0/0, got 404 and ended the round with Error, code 246 CORRUPTED_DATA 'CAS source-edge run: object ... is absent' (CA/Gc/CasBlobInDegree.cpp openSourceEdgeRun, fail-closed). Its next tick answered NotALeader. Nothing was committed, data is safe. Defect: the log says data corruption and <Error> 'CA GC round failed' where the leader only lost its lease. Wanted: before reporting an absent run as corruption, re-check the GC lease (the same rule as 'corrupt only under an unchanged _ckpt' in the ref chain reader) and end the round as fenced out. Code predates PR 2831.
+**Problem.** A former garbage collection (GC) leader can log a misleading error after its successor takes over.
+
+**Example.** In the 2026-11-16 soak, `ch1` reported `CORRUPTED_DATA` after `ch2` deleted old runs.
+
+**Goal.** Report proven loss of authority at an appropriate log level.
+
+**Details.**
+- The missing-run classification was delivered in PR 2941.
+
+The remaining question is scheduler log severity.
+- Historical evidence and scope: Soak 2026-11-16 (evidence master/tmp/partb/soak/run2): ch1 was GC leader, its round stalled under chaos; ch2 took the GC lease, committed three rounds and deleted the objects of generations 39 and 40; ch1, still inside its superseded round, read gc/gen/39/attempt/39/blob_target/0/0, got 404 and ended the round with Error, code 246 CORRUPTED_DATA 'CAS source-edge run: object ... is absent' (CA/Gc/CasBlobInDegree.cpp openSourceEdgeRun, fail-closed).
+
+Its next tick answered NotALeader.
+
+Nothing was committed, data is safe.
+
+Defect: the log says data corruption and <Error> 'CA GC round failed' where the leader only lost its lease.
+
+The original request was to re-check the GC lease before reporting an absent run as corruption (the same rule as 'corrupt only under an unchanged _ckpt' in the ref chain reader) and end the round as fenced out.
+
+Code predates PR 2831.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

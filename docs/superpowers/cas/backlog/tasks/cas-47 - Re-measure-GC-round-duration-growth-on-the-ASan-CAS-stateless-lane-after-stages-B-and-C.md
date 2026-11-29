@@ -1,8 +1,6 @@
 ---
 id: CAS-47
-title: >-
-  Re-measure GC round duration growth on the ASan CAS stateless lane after
-  stages B and C
+title: "Measure GC round times again after the planned changes"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -41,13 +39,22 @@ ordinal: 57000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR #2300 CI (2026-09-02, `amd_asan_ubsan cas s3 storage 1/2`): round finish times grew 1.3 to 12 minutes over rounds
+**What.** Measure garbage collection (GC) round times in the same ASan test lane before and after stages B and C.
+
+**Why.** One CI run saw rounds grow from 1.3 to 12 minutes, which can delay reclaimed space.
+
+**Goal.** Compare matched runs and investigate any remaining growth.
+
+**Details.**
+- PR #2300 CI (2026-09-02, `amd_asan_ubsan cas s3 storage 1/2`): round finish times grew 1.3 to 12 minutes over rounds
 117-128 (round 128: candidates=7309, deleted=4591, manifests_deleted=8776); by the end of a two-hour run every round
-exceeded ten minutes. The shutdown hang it fed is bounded by `Pool::beginTeardown` (`CA/Pool/CasPool.cpp:1087`,
-`c80a00aed71`/`9d7e3931c52`); the growth itself is unchecked. Re-run the same load after B1 and the stage C deadline and
+exceeded ten minutes.
+  The shutdown hang it fed is bounded by `Pool::beginTeardown` (`CA/Pool/CasPool.cpp:1087`,
+`c80a00aed71`/`9d7e3931c52`); the growth itself is unchecked.
+  Re-run the same load after B1 and the proposed stage C deadline and
 confirm rounds stay flat.
 
-Provenance: BACKLOG/gc.md#gc-round-duration-superlinear-growth (from the deleted random/pr2300-ci-triage-20260902.md item 1); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+- Provenance: BACKLOG/gc.md#gc-round-duration-superlinear-growth (from the deleted random/pr2300-ci-triage-20260902.md item 1); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

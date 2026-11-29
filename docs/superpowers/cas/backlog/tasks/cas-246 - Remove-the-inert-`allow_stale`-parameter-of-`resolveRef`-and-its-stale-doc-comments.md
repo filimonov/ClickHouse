@@ -1,8 +1,6 @@
 ---
 id: CAS-246
-title: >-
-  Remove the inert `allow_stale` parameter of `resolveRef` and its stale doc
-  comments
+title: "Remove the unused resolveRef stale-read option"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,13 +36,19 @@ ordinal: 311000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CasRefLedger::resolveRef` ignores the parameter (`CA/Pool/CasRefLedger.cpp:285`, `bool /*allow_stale*/`, explained at `:289`):
-one authoritative cached `RefTableState` per mounted writer, nothing to be stale against. It is still declared
-(`CasRefLedger.h:138`, `CasPool.h:588`), forwarded (`CasPool.cpp:1973-1975`) and passed (`CA/Parts/PartFolderAccess.cpp:289,579`),
-and two comments still describe it: `PartFolderAccess.h:61` (`CachedForLoad`, "allow_stale=true") and
-`ContentAddressedTransaction.cpp:1239`. `Freshness` itself stays: `ForceFresh`/`StrictValidate` gate `getView`'s manifest proof.
+**What.** Remove an unused internal parameter and its misleading comments.
 
-Provenance: BACKLOG/docs-and-cleanup.md#resolve-ref-allow-stale-inert-parameter (2031-triage CAS-110); verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Why.** `allow_stale` is passed to `resolveRef`, but the ledger ignores it.
+
+**Goal.** Remove the parameter and stale comments while preserving `Freshness` behavior.
+
+**Details.**
+- `CasRefLedger::resolveRef` ignores the parameter (`CA/Pool/CasRefLedger.cpp:285`, `bool /*allow_stale*/`, explained at `:289`):
+- one authoritative cached `RefTableState` per mounted writer, nothing to be stale against. It is still declared
+- (`CasRefLedger.h:138`, `CasPool.h:588`), forwarded (`CasPool.cpp:1973-1975`) and passed (`CA/Parts/PartFolderAccess.cpp:289,579`),
+- and two comments still describe it: `PartFolderAccess.h:61` (`CachedForLoad`, "allow_stale=true") and
+- `ContentAddressedTransaction.cpp:1239`. `Freshness` itself stays: `ForceFresh`/`StrictValidate` gate `getView`'s manifest proof.
+- Provenance: BACKLOG/docs-and-cleanup.md#resolve-ref-allow-stale-inert-parameter (2031-triage CAS-110); verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

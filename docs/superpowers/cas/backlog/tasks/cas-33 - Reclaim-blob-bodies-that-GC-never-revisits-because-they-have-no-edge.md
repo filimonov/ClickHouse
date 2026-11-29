@@ -1,6 +1,6 @@
 ---
 id: CAS-33
-title: Reclaim blob bodies that GC never revisits because they have no edge
+title: "Reclaim blobs that garbage collection no longer visits"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,13 +35,19 @@ ordinal: 40000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three known shapes leave a blob body that no round examines again: an unmatched `-1` that no-ops against a `+1`
-(56 blobs, 104,755 bytes, flat over 1000+ rounds), a mid-reduce publication that rolls back after its zero marker was
-dropped on carry, and manifest-less blobs after a rebuild (R4 residual). All are retention, not loss; all show up as
-fsck `unaccounted`. Today only `cas-gc-rebuild` or nothing reclaims them. The subtasks size and fix each shape; a shared
-reclaimer (R4 registry) must not reopen the r5-finding-4 vector.
+**Problem.** Some unused blobs may never be revisited by garbage collection. They continue to consume storage.
 
-Parent created by u01 to group three gc.md items of one class; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** One historical run retained 56 blobs for more than 1000 rounds.
+
+**Goal.** Investigate each cause and reclaim confirmed debris without risking live data.
+
+**Details.**
+- Three suspected shapes can leave a blob body that no round examines again: an unmatched `-1` that no-ops against a `+1` (56 blobs, 104,755 bytes, flat over 1000+ rounds), a mid-reduce publication that rolls back after its zero marker was dropped on carry, and manifest-less blobs after a rebuild (R4 residual).
+- All are retention, not loss; the historical text called all of them fsck `unaccounted`.
+- Current detailed fsck can classify stale edges separately as `stale_edge`.
+- Depending on the case, `cas-gc-rebuild` may repair accounting; it does not reclaim every manifest-less body.
+- The subtasks size and fix each shape; a shared reclaimer (R4 registry) must not reopen the r5-finding-4 vector.
+- Parent created by u01 to group three gc.md items of one class; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

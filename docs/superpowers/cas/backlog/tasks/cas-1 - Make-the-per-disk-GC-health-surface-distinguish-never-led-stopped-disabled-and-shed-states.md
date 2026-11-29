@@ -1,8 +1,6 @@
 ---
 id: CAS-1
-title: >-
-  Make the per-disk GC-health surface distinguish never-led, stopped, disabled
-  and shed states
+title: Make per-disk garbage collection health clear to operators
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -46,15 +44,19 @@ ordinal: 1000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The GC-health snapshot (`CasGcScheduler::gcHealth`, `CA/Gc/CasGcScheduler.cpp:469`) feeds `system.cas_mounts`
+**Problem.** Garbage collection health does not clearly show why a disk is idle or how much deletion work remains. An operator can miss growing storage costs.
+
+**Example.** The process-local `pending_reclaim` count can become negative after a restart while it deletes an earlier backlog.
+
+**Goal.** Give operators accurate per-disk health signals and document their states and alert behavior.
+
+**Details.**
+- The GC-health snapshot (`CasGcScheduler::gcHealth`, `CA/Gc/CasGcScheduler.cpp:469`) feeds `system.cas_mounts`
 (`src/Storages/System/StorageSystemContentAddressedMounts.cpp:52-55`, `:201-214`) and the `CASGC*_<disk>` asynchronous
-metrics (`src/Interpreters/ServerAsynchronousMetrics.cpp:385-391`). Three of its four readings are ambiguous or wrong,
-and our own operator docs misread two columns. The first deployment blocks on alerts being in place, and a
-GC-staleness alert built on these values today can never fire on a disk whose GC never succeeded.
+metrics (`src/Interpreters/ServerAsynchronousMetrics.cpp:385-391`). The earlier audit found three ambiguous or wrong readings and two documentation mistakes. The first deployment blocks on alerts being in place. The age now returns `NULL` until a round succeeds, rather than zero; alerts must handle `NULL` explicitly.
 Audit 2026-09-25 (F13, F25) confirmed both the negative backlog and the stuck-at-zero age live on otel.demo.
 Roadmap §3 "Fix misleading metrics" carries the same ask.
-
-Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous (2031-triage CAS-098); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous (2031-triage CAS-098); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-74
-title: >-
-  Redo the S3 keep-alive A/B spike over a non-loopback path at the #2243
-  reporter's rate
+title: "Repeat the S3 connection test at the reported rate"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -42,12 +40,18 @@ ordinal: 99000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The 2026-09-05 spike found the 100-request keep-alive rotation dominant and `http_keep_alive_max_requests=10000` cut `DiskConnectionsCreated` ~100x, but its baseline did not reproduce port pressure: zero `EADDRNOTAVAIL`, TIME_WAIT peak ≤ 11.9% of the range, RustFS on loopback with `tcp_tw_reuse=2`, one to two orders of magnitude below the reporter's ~430 GET/s.
-The recommendation (`http_keep_alive_timeout=30`, `http_keep_alive_max_requests=10000`) shipped as operator config in `docs/en/antalya/cas/configuration.md`, not as a code default; the S3 default stays 100 (`src/IO/S3Defines.h:13`).
-Audit F27 on the otel stand: one new TLS connection per ~98 requests, 109k per day, matching the default of 100. Check the stand's disk config first; it may simply lack the recommendation.
-A valid redo settles `mounts-and-lifecycle.md#issue-2243-port-exhaustion-lease`.
+**What.** Repeat a connection test under conditions closer to the reported deployment.
 
-Provenance: BACKLOG/performance.md#cas-connection-churn-spike-redo; roadmap §2 'Connection churn (verify)'. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Why.** The first test reduced connection creation but did not reproduce port pressure.
+
+**Goal.** Find whether the existing configuration recommendation prevents port exhaustion.
+
+**Details.**
+- The 2026-09-05 spike found the 100-request keep-alive rotation dominant and `http_keep_alive_max_requests=10000` cut `DiskConnectionsCreated` ~100x, but its baseline did not reproduce port pressure: zero `EADDRNOTAVAIL`, TIME_WAIT peak ≤ 11.9% of the range, RustFS on loopback with `tcp_tw_reuse=2`, one to two orders of magnitude below the reporter's ~430 GET/s.
+- The recommendation (`http_keep_alive_timeout=30`, `http_keep_alive_max_requests=10000`) shipped as operator config in `docs/en/antalya/cas/configuration.md`, not as a code default; the S3 default stays 100 (`src/IO/S3Defines.h:13`).
+- Audit F27 on the otel stand: one new TLS connection per ~98 requests, 109k per day, matching the default of 100.
+- Check the stand's disk config first; it may simply lack the recommendation. A valid redo settles `mounts-and-lifecycle.md#issue-2243-port-exhaustion-lease`.
+- Provenance: BACKLOG/performance.md#cas-connection-churn-spike-redo; roadmap §2 'Connection churn (verify)'. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

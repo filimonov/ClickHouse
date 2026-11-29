@@ -1,8 +1,6 @@
 ---
 id: CAS-398
-title: >-
-  Decide on adaptive first-attempt timeouts for control-plane single-attempt
-  clones
+title: 'Decide adaptive timeouts for control requests'
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
@@ -33,9 +31,16 @@ ordinal: 496000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Control-plane single-attempt clones still run under short adaptive first-attempt timeouts, the same class #2555 fixes for blobs. Two overlapping knobs result: the `SingleAttempt` retry profile and the new creation flag, with different verb scope and a second clone when both are set. Either disable adaptive timeouts for every clone (drops `configured_timeouts`, the clone-key tuple and the `hasSingleAttemptClientForTest` edit) or document why control-plane keeps them.
+**What.** Some CAS control requests use short adaptive first-attempt timeouts.
 
-Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/REPORT.md).
+**Why.** A slow first response can time out and trigger another attempt.
+
+**Goal.** Decide and document the timeout policy.
+
+**Details.**
+- Control-plane single-attempt clones still run under short adaptive first-attempt timeouts, the same class #2555 fixes for blobs. Two overlapping knobs result: the `SingleAttempt` retry profile and the new creation flag, with different verb scope and a second clone when both are set. Either disable adaptive timeouts for every clone (might simplify the clone-key tuple and the `hasSingleAttemptClientForTest` edit; the previously named `configured_timeouts` identifier was not found in the current S3 sources) or document why control-plane keeps them.
+
+- Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/REPORT.md).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

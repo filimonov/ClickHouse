@@ -1,8 +1,6 @@
 ---
 id: CAS-320
-title: >-
-  Backport upstream #108922 (MOVE PARTITION TO TABLE commits the destination
-  under the parts lock) to antalya-26.6
+title: "Backport the partition move data-loss fix to 26.6"
 status: To Do
 assignee: []
 created_date: '2026-09-28 15:50'
@@ -37,7 +35,19 @@ ordinal: 399000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On antalya-26.6 StorageMergeTree::movePartitionToTable inserts the moved parts into the destination as PreActive, releases the destination parts lock for the source-side work and commits later; a merge of two active destination neighbours selected in that window spans the moved part's block (getMaxLevelInBetween refuses only a strictly higher level), and dest_transaction.commit then marks the moved part Outdated ('Tried to commit obsolete part ... covered by'), while the source commits its empty covering parts: the rows are active in neither table, the client sees success. Upstream fixed it in PR https://github.com/ClickHouse/ClickHouse/pull/108922 (commit 5f4c7619667, 2026-06-30): dest_transaction.commit(dest_data_parts_lock) inside the same critical section. antalya-26.6 lacks the commit (verified 2026-09-28 by grep). Found while designing the pending-versions rule (docs/superpowers/specs/2026-09-28-mergetree-uncommitted-version-boundary-design.md rev.6-rev.9); draft with a deterministic test: tmp/cas252/issue_move_partition_to_table_covered_by_merge.md (not filed; it is a backport, not an upstream issue).
+**Problem.** A partition move can report success while the moved rows disappear.
+
+**Example.** A destination merge can cover a part before the move commits.
+
+**Goal.** Backport the upstream fix to `antalya-26.6` and prove it with a regression test.
+
+**Details.**
+- The current CAS fork has `dest_transaction.commit(dest_data_parts_lock)` at `src/Storages/StorageMergeTree.cpp:3588`.
+  This task targets 26.6, whose current source was not provided for this review; its status there remains unverified.
+
+- Historical report: On antalya-26.6 StorageMergeTree::movePartitionToTable inserts the moved parts into the destination as PreActive, releases the destination parts lock for the source-side work and commits later; a merge of two active destination neighbours selected in that window spans the moved part's block (getMaxLevelInBetween refuses only a strictly higher level), and dest_transaction.commit then marks the moved part Outdated ('Tried to commit obsolete part ... covered by'), while the source commits its empty covering parts: the rows are active in neither table, the client sees success.
+  Upstream fixed it in PR https://github.com/ClickHouse/ClickHouse/pull/108922 (commit 5f4c7619667, 2026-06-30): dest_transaction.commit(dest_data_parts_lock) inside the same critical section. antalya-26.6 lacks the commit (verified 2026-09-28 by grep).
+  Found while designing the pending-versions rule (docs/superpowers/specs/2026-09-28-mergetree-uncommitted-version-boundary-design.md rev.6-rev.9); draft with a deterministic test: tmp/cas252/issue_move_partition_to_table_covered_by_merge.md (not filed; it is a backport, not an upstream issue).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

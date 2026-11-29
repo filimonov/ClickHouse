@@ -1,6 +1,6 @@
 ---
 id: CAS-461
-title: Decide on a second mount-slot read when a renewal races the relink confirm
+title: Measure relink refusals caused by lease renewal
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:33'
@@ -30,9 +30,15 @@ ordinal: 565000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The relink confirm reads the mount slot once after the ledger snapshot and then checks the body against the ownership the mount holds. The read and the check are two steps. A renewal that commits between them changes the slot ETag and ends its attempt, so the check refuses and the confirm answers `Unknown` on a healthy mount. The refusal is safe: it increments `CASRelinkConfirmRefusedSlotMoved` and the receiver falls back as for any `Unknown`. The window is one request round trip per renewal.
+**What.** Measure how often a lease renewal makes a relink confirmation return `Unknown`. Decide whether to read the mount slot again.
 
-Decide from the measured rate whether the confirm should read the slot a second time when the first check fails and the ownership moved in between. A second read changes the modelled fix (`CaRelinkConfirmCore_fix_a`), so the model must be extended before the code changes.
+**Why.** A safe refusal can make a replica use a slower fetch path. The existing tests observed no such refusals.
+
+**Goal.** Measure a workload with overlapping renewals and confirms. Record the decision and extend the model before any second-read change.
+
+**Details.**
+- The relink confirm reads the mount slot once after the ledger snapshot and then checks the body against the ownership the mount holds. The read and the check are two steps. A renewal that commits between them changes the slot ETag and ends its attempt, so the check refuses and the confirm answers `Unknown` on a healthy mount. The refusal is safe: it increments `CASRelinkConfirmRefusedSlotMoved` and the receiver falls back as for any `Unknown`. The window is one request round trip per renewal.
+- Decide from the measured rate whether the confirm should read the slot a second time when the first check fails and the ownership moved in between. A second read changes the modelled fix (`CaRelinkConfirmCore_fix_a`), so the model must be extended before the code changes.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

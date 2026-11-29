@@ -1,8 +1,6 @@
 ---
 id: CAS-49
-title: >-
-  Refresh fable-review-triage.md B1 after the GcMetaWriter fix of the destructor
-  UAF
+title: "Update the historical GC review with the fix"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -36,15 +34,22 @@ ordinal: 59000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`docs/superpowers/cas/fable-review-triage.md#b1` still describes the `~Gc`/`meta_pool` use-after-free as open; it was fixed by the `GcMetaWriter` extraction (`7a376f141d3`, 2026-08-24; `7f932d31352` on antalya-26.6), after the triage was written against `d26abf94dfc`. Add a closing note to the B1 section; the historical analysis stays.
+**What.** Update the historical review of a GC worker lifetime bug.
 
-Provenance: BACKLOG/gc.md [gc-confirmed-meta-delete-etag-race] UAF note; the deferred docs pass is closed.
+**Why.** The review still presents the old use-after-free as open.
+
+**Goal.** Record the fix and retain the historical analysis.
+
+**Details.**
+- `docs/superpowers/cas/fable-review-triage.md#b1` still describes the `~Gc`/`meta_pool` use-after-free as open; it was fixed by the `GcMetaWriter` extraction (`7a376f141d3`, 2026-08-24; `7f932d31352` on antalya-26.6), after the triage was written against `d26abf94dfc`. Add a closing note to the B1 section; the historical analysis stays.
+
+- Provenance: BACKLOG/gc.md [gc-confirmed-meta-delete-etag-race] UAF note; the deferred docs pass is closed.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 fable-review-triage.md B1 carries a closing note naming `7a376f141d3` / `7f932d31352`
-- [ ] #2 The etag-at-delete race (see the Critical task) is referenced as the remaining open point of that section
+- [ ] #2 Reference the etag-at-delete race and its resolution in CAS-30; it was previously described as open.
 <!-- AC:END -->
 
 ## Definition of Done

@@ -1,6 +1,6 @@
 ---
 id: CAS-71.2
-title: Combine queued same-key submissions into one write in the hot-key lane
+title: "Combine queued writes to the same hot key"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,12 +38,21 @@ ordinal: 93000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Gate: the acceptance run shows queue wait, not the write, dominating a submission at p90.
-Eligible members: same `CasRequests`, not `single_attempt`, no `Liveness` closure, bound deadline not earlier than the leader's. `taken` is set in the same critical section as allocation; "a leader takes this item" and "its caller leaves" are decided under one mutex (a use-after-free was found here in review round 17).
-Chain: each member's `gate(reservedFor(0, 2))`, then `decide` on the candidate; a decline stops the chain; held exceptions are delivered only from a landed batch (as-if-serial). Settle mapping per outcome is in spec rev.26 (invariants HK4, HK7, HK8; tests 1-4, 12, 16).
-A `decide`'s other reads must not observe a key a batch member may write.
+**Problem.** Concurrent catalog writes can spend time waiting for the same key.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 1. Verified 2026-09-26 against 59494ebf366.
+**Example.** Several table operations can queue separate writes to `ref_catalog`.
+
+**Goal.** If measurement justifies it, combine compatible queued writes while preserving each caller’s result.
+
+**Details.**
+- Gate: the acceptance run shows queue wait, not the write, dominating a submission at p90.
+- Eligible members: same `CasRequests`, not `single_attempt`, no `Liveness` closure, the former rule required a bound deadline not earlier than the leader's.
+- Per-request windows replaced that shared-deadline premise; compare policy fields and lease bounds instead. `taken` is set in the same critical section as allocation; "a leader takes this item" and "its caller leaves" are decided under one mutex (a use-after-free was found here in review round 17).
+- Chain: each member's `gate(reservedFor(0, 2))`, then `decide` on the candidate; a decline stops the chain; held exceptions are delivered only from a landed batch (as-if-serial).
+- Settle mapping per outcome is in spec rev.26 (invariants HK4, HK7, HK8; tests 1-4, 12, 16).
+- A `decide`'s other reads must not observe a key a batch member may write.
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 1.
+- Verified 2026-09-26 against 59494ebf366.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

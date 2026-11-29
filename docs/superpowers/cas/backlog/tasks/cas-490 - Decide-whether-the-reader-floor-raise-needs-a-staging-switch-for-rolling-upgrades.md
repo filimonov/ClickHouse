@@ -1,8 +1,6 @@
 ---
 id: CAS-490
-title: >-
-  Decide whether the reader-floor raise needs a staging switch for rolling
-  upgrades
+title: Decide whether generation upgrades need a rolling mode
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
@@ -35,7 +33,15 @@ ordinal: 595000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-OWNER DECISION. One writable mount of a generation 3 build, including `clickhouse-disks cas-drop-member`, raises `min_reader_generation` to 3. Older builds then refuse the pool at their next mount. Today the procedure is to stop all older servers first. Decide whether to add a switch that stages the raise. Same decision family as CAS-410. Follow-up of CAS-487.
+**Problem.** The supported migration stops older servers before advancing the pool reader floor.
+
+**Example.** At `M6`, migration raises the floor to 3 and older builds cannot open the pool.
+
+**Goal.** Decide whether a rolling mode is needed for the generation-3 release line.
+
+**Details.**
+- The earlier writable-mount claim below is obsolete on this branch. A mount never raises the floor; `cas-migrate-pool` raises it at `M6`, and at `M8` to 4 (`docs/en/antalya/cas/operations/migration.md:184-194,307`). Historical 26.8 base behavior differs.
+- Historical context (corrected above where needed): Earlier generation 3 builds raised `min_reader_generation` to 3 on a writable mount, including `clickhouse-disks cas-drop-member`. Current `cas-migrate-pool` performs the raise offline. Older builds then refuse the pool at their next mount. Stop all older servers first. Decide whether a staging switch is needed. This shares a decision family with CAS-410 and follows CAS-487.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

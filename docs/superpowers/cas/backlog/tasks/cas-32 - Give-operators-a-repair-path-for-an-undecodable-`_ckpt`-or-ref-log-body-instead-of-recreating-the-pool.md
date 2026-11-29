@@ -1,8 +1,6 @@
 ---
 id: CAS-32
-title: >-
-  Give operators a repair path for an undecodable `_ckpt` or ref-log body
-  instead of recreating the pool
+title: Provide a safe repair path for damaged CAS checkpoints
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -42,9 +40,17 @@ ordinal: 39000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Today the only remedy is in the stuck-removal warning: "restore the exact object or recreate the pool"
-(`stuckRemovalWarning`, `CA/Gc/CasGc.cpp:162-185`). `publishCkpt` fails on the same undecodable body, so the namespace
-cannot heal itself, and with the pool-wide suppression (see the halted-reclamation task) the whole pool stops reclaiming.
+**Problem.** A damaged checkpoint can block namespace recovery and prevent garbage collection from reclaiming data.
+
+**Example.** The stuck-removal warning says `restore the exact object or recreate the pool`.
+
+**Goal.** Choose and document a safe repair path that preserves data.
+
+**Details.**
+- The warning at `Gc/CasGc.cpp:274-292` applies specifically to an unreadable ref-log body, not every damaged checkpoint. Recovery may require a trusted same-life checkpoint because GC can prune earlier history; reconstruction without backup is not established.
+- Historical context (corrected above where needed): For an unreadable ref-log body, the stuck-removal warning gives this remedy: "restore the exact object or recreate the pool"
+(`stuckRemovalWarning`, `CA/Gc/CasGc.cpp:162-185`). The former `publishCkpt` path failed on an undecodable checkpoint, so the namespace
+could not heal itself, and with the pool-wide suppression (see the halted-reclamation task) the whole pool stops reclaiming.
 Candidates: `SYSTEM CAS FSCK` / `cas-fsck --repair` that rebuilds the checkpoint from the stream, or a
 recreate-on-undecodable arm in the writer. Protocol-adjacent: owner decision on which one.
 
@@ -56,9 +62,9 @@ Provenance: BACKLOG/gc.md#ckpt-damage-no-repair-path part (b); verified 2026-09-
 - [ ] #1 The owner picks the repair mechanism
 - [ ] #2 A test corrupts one `_ckpt` and shows the chosen repair returns the namespace to normal folding without data loss
 - [ ] #3 The runbook names the repair step instead of pool recreation
-- [ ] #4 Repair of a damaged `_ckpt` publishes a checkpoint equal to the one recovery derives, through the normal conditional write
-- [ ] #5 Repair refuses blob bodies, ref-log records and `_pool_meta` with a message that says restore from backup
-- [ ] #6 After repair GC stops holding the namespace and the next round reclaims normally
+- [ ] #4 If fsck repair is chosen, repair of a damaged `_ckpt` publishes a checkpoint equal to the one recovery derives, through the normal conditional write
+- [ ] #5 If fsck repair is chosen, repair refuses blob bodies, ref-log records and `_pool_meta` with a message that says restore from backup
+- [ ] #6 If fsck repair is chosen, after repair GC stops holding the namespace and the next round reclaims normally
 <!-- AC:END -->
 
 ## Definition of Done

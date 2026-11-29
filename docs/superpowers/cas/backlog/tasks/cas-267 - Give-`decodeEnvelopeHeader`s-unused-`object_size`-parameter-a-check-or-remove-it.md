@@ -1,8 +1,6 @@
 ---
 id: CAS-267
-title: >-
-  Give `decodeEnvelopeHeader`'s unused `object_size` parameter a check or remove
-  it
+title: Resolve the unused envelope size argument
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -34,7 +32,15 @@ ordinal: 332000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`decodeEnvelopeHeader(std::string_view, uint64_t /*object_size*/, ObjectKind)` (`CA/Formats/CasBlobEnvelopeFormat.cpp:235`)
+**Problem.** An envelope inspection does not use the object size supplied by its caller.
+
+**Example.** `decodeEnvelopeHeader` ignores `object_size`.
+
+**Goal.** Remove the unused argument or validate it, and decide whether detailed fsck should sample an envelope.
+
+**Details.**
+- `Formats/CasBlobEnvelopeFormat.cpp:235` still ignores the argument. The staging length is computed rather than an independently measured object length.
+- Historical context (corrected above where needed): `decodeEnvelopeHeader(std::string_view, uint64_t /*object_size*/, ObjectKind)` (`CA/Formats/CasBlobEnvelopeFormat.cpp:235`)
 ignores the size its two callers pass (`CA/ContentAddressedTransaction.cpp:317`, S3-staging retag; `CA/Tools/CasInspect.cpp:548`).
 The read path locates the payload by the pool's `blob_header_len`, not by the object's envelope, by design. A wrong offset
 hands MergeTree shifted bytes, which its compressed-block checksums reject, so this is not an integrity gap.

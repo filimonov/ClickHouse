@@ -1,9 +1,6 @@
 ---
 id: CAS-341
-title: >-
-  CAS read retry: give up with the original exception, and do not reissue
-  verdicts on the query (query-level memory limit, overcommit kill, cancel,
-  max_execution_time)
+title: Preserve the original error when CAS reads give up
 status: To Do
 assignee: []
 created_date: '2026-10-01 17:57'
@@ -38,9 +35,18 @@ ordinal: 434000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Observed 2026-10-01 on PR #2463, job "Stateless tests (arm_binary, cas s3 storage, parallel)", test 04023_rollup_totals_memory_limit under randomized MergeTree settings (prewarm_*, use_primary_key_cache): the manifest GET allocates ~1.1 MB under max_memory_usage = 1 MB and throws 241 "Query memory limit exceeded" inside ReadBufferFromS3 (which itself does not retry 241: "Attempt: 1/1"). CasOperation::readLoop (Backend/CasRequests.h) classifies it as transient: refreshAndClassifyReadFault passes only LOGICAL_ERROR / NOT_IMPLEMENTED / BAD_ARGUMENTS / CORRUPTED_DATA through, every DB::Exception is a Poco::Exception, so 241 is reissued 38 times to the policy deadline, then giveUpReadDeadline throws 210 "CAS write could not be committed (read of ...: gave up at the policy deadline after 38 attempt(s)); retrying later (NETWORK_ERROR)". Evidence: tmp/ci-2463/rca.md section 7, tmp/ci-2463/cas_s3.log query b42da83c. Not caused by #2463.
+**Problem.** CAS retries some query errors and can replace the real error with a network error.
 
-Three parts, decided with the owner 2026-10-01:
+**Example.** A memory-limited query returned code 210 after repeated attempts instead of code 241.
+
+**Goal.** Stop retrying terminal query errors and preserve the underlying failure.
+
+**Details.**
+- The observations below are historical. The fixed 90 s deadline became a per-request window, and cold manifest reads now propagate their own memory-limit error.
+
+- Observed 2026-10-01 on PR #2463, job "Stateless tests (arm_binary, cas s3 storage, parallel)", test 04023_rollup_totals_memory_limit under randomized MergeTree settings (prewarm_*, use_primary_key_cache): the manifest GET allocates ~1.1 MB under max_memory_usage = 1 MB and throws 241 "Query memory limit exceeded" inside ReadBufferFromS3 (which itself does not retry 241: "Attempt: 1/1"). CasOperation::readLoop (Backend/CasRequests.h) classifies it as transient: refreshAndClassifyReadFault passes only LOGICAL_ERROR / NOT_IMPLEMENTED / BAD_ARGUMENTS / CORRUPTED_DATA through, every DB::Exception is a Poco::Exception, so 241 is reissued 38 times to the policy deadline, then giveUpReadDeadline throws 210 "CAS write could not be committed (read of ...: gave up at the policy deadline after 38 attempt(s)); retrying later (NETWORK_ERROR)". Evidence: tmp/ci-2463/rca.md section 7, tmp/ci-2463/cas_s3.log query b42da83c. Not caused by #2463.
+
+- Three parts, decided with the owner 2026-10-01:
 (a) Unconditional: when a read or write loop gives up at its deadline, rethrow the LAST underlying exception with its own code and text instead of the 210/NETWORK_ERROR wrapper. "write could not be committed", "network", "retrying later" were all false here; in production they send the operator to the network.
 (b) Do not reissue a verdict on the query itself: 241 at the query level ("Query memory limit exceeded", max_memory_usage) and the overcommit decision ("OvercommitTracker decision: Query was selected to stop"), QUERY_WAS_CANCELLED, TIMEOUT_EXCEEDED raised by max_execution_time (the query budget, not a socket timeout). Nothing a reissue does can change these. Between attempts check the query status so KILL QUERY and max_execution_time interrupt the loop (overlaps CAS-181 / CAS-55).
 (c) Keep retrying genuine environment faults: socket/transport timeouts (Poco::TimeoutException, SOCKET_TIMEOUT) as today; 241 at the total or user level ("Memory limit (total) exceeded", "(for user)") may clear when neighbours finish, so a short bounded reissue (a few attempts, seconds) is acceptable there — not the full policy deadline.

@@ -1,8 +1,6 @@
 ---
 id: CAS-405
-title: >-
-  Choose CAS defaults that survive a two-minute object-store outage without a
-  lost mount
+title: "Keep CAS writes available through a two-minute store outage"
 status: In Progress
 assignee: []
 created_date: '2026-10-18 13:52'
@@ -33,7 +31,17 @@ ordinal: 503000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Goal: losing connectivity to the object store for about 2 minutes passes without a lost mount, without a remount and without client-visible write errors beyond a pause. Today: cas_mount_lease_ttl_ms 30 s, writes give up at the 90 s policy deadline, an attempt is bounded by the disk request_timeout_ms (30 s); RustFS read stalls of 90-100 s already fail CI (#2343). #2516 (observers wait for the declared lease, holder cap 10 min) makes a longer lease safe; #2517 turns an expired lease into a pause. Decide lease TTL and renew period, the write policy deadline, attempt timeouts; cost: slower detection of a dead member, longer GC floor hold. Context: docs/superpowers/cas/2026-10-18-open-items.md#defaults-two-minute-outage.
+**Problem.** A store outage can make CAS writes fail before the connection returns.
+
+**Example.** With the former 30 s lease, an observed outage produced insert errors after 11–19 s.
+
+**Goal.** Choose and validate settings that tolerate a 120 s outage with a pause instead of client errors.
+
+**Details.**
+- The default lease was 30 s; it is now 40 s. The former fixed 90 s policy became a 120 s per-request window. The original 30 s request timeout is historical.
+- Earlier task title:  Choose CAS defaults that survive a two-minute object-store outage without a lost mount.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Goal: losing connectivity to the object store for about 2 minutes passes without a lost mount, without a remount and without client-visible write errors beyond a pause. Today: cas_mount_lease_ttl_ms 30 s, writes give up at the 90 s policy deadline, an attempt is bounded by the disk request_timeout_ms (30 s); RustFS read stalls of 90-100 s already fail CI (#2343). #2516 (observers wait for the declared lease, holder cap 10 min) makes a longer lease safe; #2517 turns an expired lease into a pause. Decide lease TTL and renew period, the write policy deadline, attempt timeouts; cost: slower detection of a dead member, longer GC floor hold. Context: docs/superpowers/cas/2026-10-18-open-items.md#defaults-two-minute-outage.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

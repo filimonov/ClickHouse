@@ -1,8 +1,6 @@
 ---
 id: CAS-39
-title: >-
-  Release the GC lease on a clean stop so a peer takes over without waiting two
-  heartbeats
+title: "Speed up GC takeover after a clean stop"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -39,12 +37,20 @@ ordinal: 49000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`GcScheduler::stop` joins the workers and clears the in-process leader hint but leaves the durable `gc/state` lease
-untouched (`CA/Gc/CasGcScheduler.h:122-126`). A peer then waits about two heartbeat ticks (~2×`gc_interval_sec`, default
-60 s) before stealing. No correctness risk. The roadmap's "Clean shutdown" item asks that a restart cost no lost GC
-round. Proposal: a "resign" write mirroring the mount side's farewell. A new protocol step: owner consult first.
+**Problem.** After a clean stop, a peer waits before taking over garbage collection. Cleanup can miss a round.
 
-Provenance: BACKLOG/gc.md#gc-lease-not-released-on-clean-stop (2031-triage CAS-099); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** With default settings, the wait is about two 60-second heartbeat ticks.
+
+**Goal.** Decide whether a safe lease release should let a peer take over sooner.
+
+**Details.**
+- `GcScheduler::stop` joins the workers and clears the in-process leader hint but leaves the durable `gc/state` lease untouched (`CA/Gc/CasGcScheduler.h:122-126`).
+- A peer then waits about two heartbeat ticks (~2×`gc_interval_sec`, default 60 s) before stealing.
+- No correctness risk.
+- The roadmap's "Clean shutdown" item asks that a restart cost no lost GC round.
+- Proposal: a "resign" write mirroring the mount side's farewell.
+- A new protocol step: owner consult first.
+- Provenance: BACKLOG/gc.md#gc-lease-not-released-on-clean-stop (2031-triage CAS-099); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

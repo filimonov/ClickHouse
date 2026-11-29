@@ -1,6 +1,6 @@
 ---
 id: CAS-24
-title: Invalidate file-cache entries of blobs GC reclaims under a cache disk over CA
+title: Evict reclaimed blobs from the local file cache
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -33,17 +33,23 @@ ordinal: 30000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The opt-in `<type>cache</type>` wrapper over a CA disk serves reads through the cached router, but CA reclamation deletes objects directly, so a reclaimed blob's cache entry is never invalidated. No invalidation hook exists in `R/Gc` on either branch.
-Not a correctness problem: keys are content-addressed, the cache is size-bounded with LRU eviction. The cost is degraded hit rate and lingering local bytes.
-Fix: a reclamation-side hook that drops the cache entry without routing CA deletes through the cache.
+**Problem.** Garbage collection (GC) leaves reclaimed blobs in the opt-in file cache. Those entries occupy space until normal eviction.
 
-Provenance: BACKLOG/performance.md#file-cache-stale-after-gc-reclaim (2031-triage CAS-084). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** A server reads a blob through a `<type>cache</type>` wrapper over a CA disk. GC deletes the blob directly, but its cached segments remain.
+
+**Goal.** Evict locally cached segments after a confirmed reclaim without routing GC deletes through the cache write path.
+
+**Details.**
+- The cached router serves reads, but CA reclamation deletes objects directly. No invalidation hook exists in `R/Gc` on either branch.
+- Keys are content-addressed and the cache is size-bounded with LRU eviction. The cost is lower hit rate and lingering local bytes, not incorrect data.
+- Exact-path removal is local to the GC process and skips pinned segments. Define whether other servers and held segments need prompt eviction. Coordinate with `CAS-284.5`.
+- Provenance: `BACKLOG/performance.md#file-cache-stale-after-gc-reclaim` (2031-triage `CAS-084`). Verified 2026-09-26 against `aefe80eba98` and `0dbbd797792`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 After GC reclaims a blob, its cached segments are removed from the file cache (integration test with a cache disk over CA)
-- [ ] #2 GC deletes still bypass the cache's write path
+- [ ] #1 An integration test with a cache disk over CA verifies cached segments are removed after GC reclaims a blob.
+- [ ] #2 GC deletes still bypass the cache write path.
 <!-- AC:END -->
 
 ## Definition of Done

@@ -1,8 +1,6 @@
 ---
 id: CAS-244
-title: >-
-  Name the storage-class requirement when a CAS read hits an archived object
-  (`InvalidObjectState`)
+title: "Explain archived-object errors on CAS reads"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -41,12 +39,19 @@ ordinal: 309000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A blob moved to Glacier fails with a raw `S3Exception`: `isObjectNotFound` (`CA/Backend/CasObjectStorageBackend.cpp:339-346`)
-classifies only `NO_SUCH_KEY` / `RESOURCE_NOT_FOUND` / `NoSuchKey`, and `InvalidObjectState` appears nowhere in `src/`.
-It fails closed, so this is diagnosability, not correctness. Name the requirement in the error (objects must stay in a
-directly readable storage class) and point at `bucket-requirements.md`. No restore-and-retry path is wanted.
+**Problem.** A read of an archived object fails without explaining the CAS storage-class requirement.
 
-Provenance: BACKLOG/docs-and-cleanup.md#bucket-requirements-lifecycle-worm-glacier (Glacier half, 2031-triage CAS-012); verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Example.** An object in Glacier can return `InvalidObjectState` through an `S3Exception`.
+
+**Goal.** Explain that CAS objects must remain directly readable and keep the read fail-closed.
+
+**Details.**
+- A blob moved to Glacier fails with a raw `S3Exception`: `isObjectNotFound` (`CA/Backend/CasObjectStorageBackend.cpp:339-346`) classifies only `NO_SUCH_KEY` / `RESOURCE_NOT_FOUND` / `NoSuchKey`, and `InvalidObjectState` appears nowhere in `src/`.
+- It fails closed, so this is diagnosability, not correctness.
+- Name the requirement in the error (objects must stay in a directly readable storage class) and point at `bucket-requirements.md`.
+- No restore-and-retry path is wanted.
+- Provenance: BACKLOG/docs-and-cleanup.md#bucket-requirements-lifecycle-worm-glacier (Glacier half, 2031-triage CAS-012); verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+- Normal SQL reads can bypass the CAS backend. Inspect the shared `ReadBufferFromS3::sendRequest` failure boundary as well.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

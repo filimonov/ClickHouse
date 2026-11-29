@@ -1,6 +1,6 @@
 ---
 id: CAS-560
-title: Decide whether the removal-admission flags get named transitions
+title: Decide whether to name removal-admission transitions
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:34'
@@ -27,11 +27,18 @@ ordinal: 665000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`RefTableRuntime` in `Pool/CasRefLedger.h` carries four removal-admission flags (`removal_admission_closed`, `removing_observed`, `removal_write_may_land`, `removal_attempt_active`) written in `CasRefLedger::dropNamespaceImpl`, `CasRefLedger::namespaceLife` and `CasRefLedger::latchRemovingLocked`. A proposal is to put each transition (close for removal, latch may-land, reopen after a proven `Live`) behind a named function so each flag has one writer.
+**What.** The removal-admission state uses four flags with separate write sites.
 
-It was not done in PR 2970: each transition needs its own write, so named wrappers would add one-use members without reducing the write sites. Record the decision; do it only together with a change that touches these flags (CAS-544, CAS-542, CAS-454).
+**Why.** A proposed wrapper would name each transition, but some wrappers would have one call site.
 
-Reported in `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md` (item C1, reverted).
+**Goal.** Record whether to introduce named transitions when related code changes.
+
+**Details.**
+- `RefTableRuntime` in `Pool/CasRefLedger.h` carries four removal-admission flags (`removal_admission_closed`, `removing_observed`, `removal_write_may_land`, `removal_attempt_active`) written in `CasRefLedger::dropNamespaceImpl`, `CasRefLedger::namespaceLife` and `CasRefLedger::latchRemovingLocked`. A proposal is to put each transition (close for removal, latch may-land, reopen after a proven `Live`) behind a named function so each flag has one writer.
+
+- It was not done in PR 2970: each transition needs its own write, so named wrappers would add one-use members without reducing the write sites. Record the decision; do it only together with a change that touches these flags (CAS-544, CAS-542, CAS-454).
+
+- Reported in `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md` (item C1, reverted).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

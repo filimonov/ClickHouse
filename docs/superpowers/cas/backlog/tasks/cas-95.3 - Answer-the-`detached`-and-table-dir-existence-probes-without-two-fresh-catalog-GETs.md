@@ -1,8 +1,6 @@
 ---
 id: CAS-95.3
-title: >-
-  Answer the `detached` and table-dir existence probes without two fresh catalog
-  GETs
+title: Reduce catalog reads for detached-part and table probes
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -40,17 +38,24 @@ ordinal: 133000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`MergeTreeData::getDetachedParts` calls `existsDirectory(<table>/detached)` for every table on every CAS disk of its policy. The `DetachedContainer` branch calls `hasAnyRefWithPrefix` (`R/ContentAddressedMetadataStorage.cpp:1686-1688`, `R/Pool/CasRefLedger.cpp:391`), whose cold runtime path reads the catalog twice.
-Audit F21: 1,300-2,800 such queries per day from the operator user, ~0.9 s each, ~150-200k catalog GETs per day; `namespaceStillLogicallyPresent` from `clearOldTemporaryDirectories` adds ~37k more.
-Fix direction (audit): answer a probe on a namespace this node holds no runtime for from a per-node catalog snapshot with etag revalidation. Align with the node-owned catalog reasoning of decision-5.
+**Problem.** Monitoring detached parts and periodic table cleanup can issue many catalog reads. This adds latency and object-store cost.
 
-Provenance: audit #f21 via BACKLOG/performance.md#scale-findings [startup O(refs)]. Verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Example.** Audit F21 found 1,300-2,800 operator queries per day, taking ~0.9 s each, and ~150-200k catalog GETs per day.
+
+**Goal.** Reduce repeated reads on warm nodes while preserving fresh admission and namespace-removal checks.
+
+**Details.**
+- `MergeTreeData::getDetachedParts` probes `existsDirectory(<table>/detached)` for each table on each CAS disk in its policy. `DetachedContainer` calls `hasAnyRefWithPrefix`. The old pointers `R/ContentAddressedMetadataStorage.cpp:1686-1688` and `R/Pool/CasRefLedger.cpp:391` are now `ContentAddressedMetadataStorage.cpp:1771` and `Pool/CasRefLedger.cpp:489`.
+- The earlier claim that every cold probe reads the catalog twice was too broad. A cold absent or non-Live namespace takes one GET; a cold Live admission takes two; a resident runtime takes none (`Pool/CasRefLedger.cpp:975-1022`).
+- `namespaceStillLogicallyPresent` from `clearOldTemporaryDirectories` added ~37k GETs per day in the audit. Its absence proof is separate from detached monitoring.
+- The audit proposed a per-node catalog snapshot with etag revalidation, aligned with decision-5. Consider one fresh query-scoped observation per CAS pool for cold absent/non-Live answers. Keep exact cold Live admission unless a safe batched design is chosen. Preserve `CAS-378` retirement slots.
+- Provenance: audit #f21 via `BACKLOG/performance.md#scale-findings` [startup O(refs)]. Verified 2026-09-26 against `dd0ed2f263a` and `0dbbd797792`. Parent `CAS-95`; related `CAS-176` and `CAS-95.2`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `SELECT * FROM system.detached_parts` on a warm node issues at most one catalog read per disk, not two per table
-- [ ] #2 `clearOldTemporaryDirectories` issues no catalog GET per table per minute on a warm node
+- [ ] #1 On a warm mixed-disk policy, `SELECT * FROM system.detached_parts` uses at most one catalog read per disk for resident and absent namespaces. State the cold Live budget separately.
+- [ ] #2 Measure and set a separate catalog-read target for `clearOldTemporaryDirectories` on a warm node.
 <!-- AC:END -->
 
 ## Definition of Done

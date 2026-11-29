@@ -1,6 +1,6 @@
 ---
 id: CAS-77
-title: Add a perf-smoke CI gate that fails when per-insert S3 request cost grows
+title: "Track CAS object-store request costs in CI"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,10 +35,16 @@ ordinal: 102000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Each write-path cost was measured and accepted alone (`_ckpt` +4 round trips, O(namespaces) frontier probes per GC round, `HEAD`-before-`PUT` 44% of round requests), but the combined cost of one insert is not tracked as a number that can regress. The 1.59x stage-1 baseline predates `_ckpt`.
-Proposed: a small lane (single insert, wide insert, quiet-GC-round request budget) run as a gate that flags "cost grew N% since the last baseline", counting S3 requests per operation rather than wall time.
+**What.** Add a CI gate for object-store requests per CAS operation.
 
-Provenance: BACKLOG/performance.md#perf-smoke-cost-regression-gate (source doc random/retrospection-archeology.md deleted by u22). Verified 2026-09-26 against 59494ebf366.
+**Why.** Separate measurements do not show a combined per-insert cost regression.
+
+**Goal.** Track single inserts, wide inserts and quiet garbage collection rounds against a baseline.
+
+**Details.**
+- Each write-path cost was measured and accepted alone (`_ckpt` +4 round trips, O(namespaces) frontier probes per GC round, `HEAD`-before-`PUT` 44% of round requests), but the combined cost of one insert is not tracked as a number that can regress. The 1.59x stage-1 baseline predates `_ckpt`.
+Proposed: a small lane (single insert, wide insert, quiet-GC-round request budget) run as a gate that flags "cost grew N% since the last baseline", counting S3 requests per operation rather than wall time.
+- Provenance: BACKLOG/performance.md#perf-smoke-cost-regression-gate (source doc random/retrospection-archeology.md deleted by u22). Verified 2026-09-26 against 59494ebf366.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

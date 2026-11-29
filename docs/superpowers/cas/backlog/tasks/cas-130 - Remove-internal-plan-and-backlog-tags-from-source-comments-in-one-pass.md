@@ -1,6 +1,6 @@
 ---
 id: CAS-130
-title: Remove internal plan and backlog tags from source comments in one pass
+title: "Remove internal plan tags from source comments"
 status: To Do
 assignee: []
 created_date: '2026-08-22'
@@ -36,14 +36,22 @@ ordinal: 169000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-About 239 lines in 72 files under `src`/`programs` carry `B<number>` tags, 60 files outside `CA/` (regex over-matches, treat as
-approximate), e.g. `src/Common/ProfileEvents.cpp:789` (B168), `src/Common/ThreadStatus.h:91` (B90). Eight `M-W` plan
-references remain in `src/Disks/tests/gtest_ca_wiring.cpp:31,332,875,1029,1468,1520,1632` and `gtest_cas_layout.cpp:126`.
-Policy: keep the reason, drop the provenance. One sweep, not a fix round per site; P2 because most hits are in shared code.
+**What.** Source comments still contain internal plan and review tags.
 
-Provenance: BACKLOG/operability-and-introspection.md#internal-provenance-ships (opus review M8) and #b131-repo-hygiene-mw-sweep ([B131]); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Why.** Readers may see a tag without its original context.
 
-Update 2026-11-21: Most B-tags were swept already: 7 files with bracketed B-tags remain on this branch (e.g. src/IO/S3Defines.h, src/IO/S3/PocoHTTPClient.h, src/IO/S3/tests/gtest_aws_s3_client.cpp) plus M-W references in gtest_ca_wiring.cpp (:31 seen). Re-run the sweep to size the rest.
+**Goal.** Remove those tags while preserving each explanation.
+
+**Details.**
+
+- Historically, about 239 lines in 72 files under `src`/`programs` carry `B<number>` tags, 60 files outside `CA/` (regex over-matches, treat as approximate), e.g. `src/Common/ProfileEvents.cpp:789` (B168), `src/Common/ThreadStatus.h:91` (B90).
+  Eight `M-W` plan references remain in `src/Disks/tests/gtest_ca_wiring.cpp:31,332,875,1029,1468,1520,1632` and `gtest_cas_layout.cpp:126`.
+  The 2026-11-22 deep study found 152 CAS comment lines in 44 files, including two `M-W` sites.
+  Policy: keep the reason, drop the provenance.
+  One sweep, not a fix round per site; P2 because most hits are in shared code.
+- Provenance: BACKLOG/operability-and-introspection.md#internal-provenance-ships (opus review M8) and #b131-repo-hygiene-mw-sweep ([B131]); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+- Update 2026-11-21: Most B-tags were swept already: 7 files with bracketed B-tags remain on this branch (e.g. src/IO/S3Defines.h, src/IO/S3/PocoHTTPClient.h, src/IO/S3/tests/gtest_aws_s3_client.cpp) plus M-W references in gtest_ca_wiring.cpp (:31 seen).
+  Re-run the sweep to size the rest.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

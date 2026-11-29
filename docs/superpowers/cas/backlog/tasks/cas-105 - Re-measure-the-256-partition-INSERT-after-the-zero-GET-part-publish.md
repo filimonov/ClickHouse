@@ -1,6 +1,6 @@
 ---
 id: CAS-105
-title: Re-measure the 256-partition INSERT after the zero-GET part publish
+title: "Measure a 256-partition insert after the publish change"
 status: To Do
 assignee: []
 created_date: '2026-07-06'
@@ -36,6 +36,16 @@ ordinal: 143000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** A large partitioned insert can take several seconds while parts publish serially.
+
+**Why.** S11 full recorded about 10 s for 256 partitions, or about 40 ms per part.
+
+**Goal.** Measure the remaining cost and inform the stage-2 decision.
+
+**Details.**
+- The zero-`GET` common path shipped in PR 2831, commit `0aa837e942e`; it is no longer merely scheduled. The 40 ms figure is wall time divided by parts, not measured publish latency. Compare matched fresh pools and builds, including first parent `2b84369e24d`, with the S11 Wide `PARTITION BY bucket` distribution. Add intermediate builds if attributing individual gains. `CAS-287` and `CAS-77` can reuse the results.
+- Historical record, as originally reported; current corrections are above:
+
 A 256-partition INSERT took ~10 s (~40 ms per part), because each partition's part is published serially.
 Concurrent per-partition commit (stage 2) is postponed by user decision (`DRAFT-2`); the zero-GET publish (decision-5, audit F31) cuts per-part latency and is scheduled.
 Measure what is left after it before reopening stage 2.
@@ -45,8 +55,8 @@ Provenance: BACKLOG/performance.md#scale-findings [partitioned-INSERT O(partitio
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Wall time and per-part publish latency of a 256-partition INSERT are recorded before and after the zero-GET publish
-- [ ] #2 The result is attached to the stage-2 draft as its go/no-go input
+- [ ] #1 Record wall time and per-part publish latency for matched 256-partition `INSERT` runs before and after the zero-`GET` change.
+- [ ] #2 Attach the result to the stage-2 draft as its go/no-go input.
 <!-- AC:END -->
 
 ## Definition of Done

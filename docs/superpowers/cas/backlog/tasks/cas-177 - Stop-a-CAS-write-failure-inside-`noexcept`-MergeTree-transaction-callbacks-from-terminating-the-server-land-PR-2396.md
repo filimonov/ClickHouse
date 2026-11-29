@@ -1,8 +1,6 @@
 ---
 id: CAS-177
-title: >-
-  Stop a CAS write failure inside `noexcept` MergeTree-transaction callbacks
-  from terminating the server (land PR #2396)
+title: "Handle cleanup failures after a durable CAS repoint"
 status: In Progress
 assignee:
   - '@filimonov'
@@ -47,6 +45,16 @@ ordinal: 234000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A cleanup failure can make a committed update appear to fail.
+
+**Example.** A transient refusal after a durable repoint can throw during `abandon`.
+
+**Goal.** Keep the durable outcome and report cleanup failures without misreporting the commit.
+
+**Details.**
+- Correction: PR #2396 merged as `a782c4c589a`; `retryMetadataStore` is present in `src/Interpreters/MergeTreeTransaction.cpp:57,372-378`. The historical point fix is not present on the checked line: `ContentAddressedTransaction.cpp:612-619` records the repoint and still calls throwing `abandon`. The 2026-11-22 freeze drops the 26.6 cleanup port. The upstream retry port is merged; the CAS-specific regression remains needed. `CAS-15` overlaps the cleanup surface.
+- Historical record, as originally reported; current corrections are above:
+
 `MergeTreeTransaction::afterCommit` and `rollback` are `noexcept` and write `txn_version.txt` into committed parts; on a CAS disk that is a transaction over a live ref with six throwing steps.
 Observed: PR #2300 CI, ASan cas-s3, "Terminate called" on `COMMIT` in `01169_old_alter_partition_isolation_stress` after a routine "append lane not Ready" refusal.
 Point fix on cas-gc-rebuild only: `ContentAddressedTransaction::abandonBuildBestEffort` (`fb035142262`, tests `CASCommitRollback.AbandonRefused*DoesNotFailCommit`).
@@ -60,9 +68,9 @@ Provenance: BACKLOG/ref-protocol.md#cas-txn-commit-inside-noexcept-aftercommit. 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 PR #2396 is merged, or its replacement is, with the failpoint test `05053_transaction_metadata_store_retry` green
-- [ ] #2 antalya-26.6 no longer calls a throwing `abandon` after a durable repoint in `publishStaging` (point fix ported or made unnecessary by the class fix, stated in the PR)
-- [ ] #3 A forced transient CAS refusal during `COMMIT` on a CAS disk leaves the server running and the transaction visible
+- [ ] #1 Verify merged PR #2396 and its failpoint test `05053_transaction_metadata_store_retry`.
+- [ ] #2 On 26.8, contain cleanup-only `abandon` failures after a durable repoint and surface them in the log.
+- [ ] #3 Force a transient CAS refusal during `COMMIT`. Verify the server runs and the transaction is visible.
 <!-- AC:END -->
 
 ## Definition of Done

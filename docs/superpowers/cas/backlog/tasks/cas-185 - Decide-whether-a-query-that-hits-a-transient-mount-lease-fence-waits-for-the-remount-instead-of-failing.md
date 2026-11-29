@@ -1,8 +1,6 @@
 ---
 id: CAS-185
-title: >-
-  Decide whether a query that hits a transient mount-lease fence waits for the
-  remount instead of failing
+title: 'Decide whether queries wait for a CAS remount'
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -39,12 +37,18 @@ ordinal: 242000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Under S3 endpoint saturation the renewer fenced after 3 attempts in 9068 ms; 371 "mount lease not held" lines followed, almost all self-healing background retries.
-Two tests surfaced it to a synchronous client as `Code: 210 ... mount lease not held`: `01128_generate_random_nested` (INSERT's ref-log append) and `02581_share_big_sets_between_mutation_tasks` (`StorageMergeTree::waitForMutation`). Frequency 2/11137 on the local CA-s3 lane.
-The fence itself is correct and fail-close. Open: should such a query wait for the remount, bounded by its own timeout, and where does that wait belong (ref-lane append, `waitForMutation`, or a disk-level "mount recovering" retry)?
-Related: `txn-metadata-store-noexcept-class-fix` (the same retry-later reaching synchronous callers).
+**Problem.** A query can fail when a mount briefly loses its lease, even if the disk later remounts itself.
 
-Provenance: BACKLOG/ref-protocol.md#cas-transient-lease-fence-surfaces-to-clients. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792: no wait-for-remount path exists.
+**Example.** Under S3 saturation, two tests received `Code: 210 ... mount lease not held` from an `INSERT` and a mutation wait.
+
+**Goal.** Decide whether queries should wait for recovery, and where to put a bounded wait if chosen.
+
+**Details.**
+- The renewer fenced after 3 attempts in 9068 ms. The log then contained 371 `mount lease not held` lines, almost all from self-healing background retries.
+- `01128_generate_random_nested` exposed the error during an `INSERT` ref-log append. `02581_share_big_sets_between_mutation_tasks` exposed it through `StorageMergeTree::waitForMutation`. Frequency was 2/11137 in the local CA-s3 lane.
+- The fence is correct and fail-closed. Options include the ref-lane append, `waitForMutation`, or a disk-level "mount recovering" retry. Any query wait needs a decision about its timeout, `KILL QUERY`, and `max_execution_time`; see the 2026-11-27 note.
+- Related: `txn-metadata-store-noexcept-class-fix` covers the same retry-later reaching synchronous callers.
+- Provenance: `BACKLOG/ref-protocol.md#cas-transient-lease-fence-surfaces-to-clients`. Verified 2026-09-26 against `b1c34d03479` and `0dbbd797792`: no wait-for-remount path existed.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,9 +1,7 @@
 ---
 id: CAS-330
-title: >-
-  Persist the condemn-marker etag in the condemned run row so a new leader can
-  delete the marker (CAS-30 PR3)
-status: To Do
+title: Retire the old marker handover proposal
+status: Done
 assignee: []
 created_date: '2026-09-30 18:58'
 updated_date: '2026-11-22 00:59'
@@ -32,6 +30,14 @@ ordinal: 419000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** Retire a proposal to preserve a marker token across a leader change.
+
+**Why.** The current collector uses durable deletion intents instead of the proposed pinned marker.
+
+**Goal.** Preserve the historical compatibility constraints for reference.
+
+**Details.** The following describes the old proposal, not current behavior:
+
 After CAS-30 PR1 the marker delete is `DELETE .meta If-Match: M`, with M kept in leader memory between graduation (round c+1) and the delete (round c+2). A leader change or restart in between loses M and the marker is left as an orphan `.meta` over an absent body (harmless, bounded to leader changes). Persisting M in the `condemned` run row removes the orphan case.
 
 Blocked until a release whose readers skip unknown keys in `cas_run` rows (CAS-328, PR #2455) runs on every node of every pool: readers of 26.6.4 are strict and would fail with `CORRUPTED_DATA` on the new key. Optional plain key (not `!`): an old reader that skips it just keeps the PR1 behaviour (skip the marker delete).
@@ -55,6 +61,7 @@ Blocked until a release whose readers skip unknown keys in `cas_run` rows (CAS-3
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the current collector uses durable intents and removes their keys in `Gc/CasGc.cpp:1266-1275`; the proposed pinned marker path is absent.
 2026-09-30: only needed under V1 (pinned delete). Owner decision keeps PR1 without pins; this task is relevant only if CAS-329 later adopts V1. Kept as Low.
 <!-- SECTION:NOTES:END -->
 

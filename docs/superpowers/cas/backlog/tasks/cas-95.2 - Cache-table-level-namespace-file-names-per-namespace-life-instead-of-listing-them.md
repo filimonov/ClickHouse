@@ -1,8 +1,6 @@
 ---
 id: CAS-95.2
-title: >-
-  DOUBTFUL: cache table-level namespace file names instead of listing them (cure
-  worse than the disease)
+title: Reconsider caching table-level file names between directory scans
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -43,19 +41,25 @@ ordinal: 132000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`listDirectory` on a table dir (`R/ContentAddressedMetadataStorage.cpp:1801`) merges part names from the in-memory ref table with table-level files (`format_version.txt`, `mutation_*.txt`, `deduplication_logs/...`) that it LISTs via `listNamespaceFiles` (`:1853`, `:1900`).
-`MergeTreeData::clearOldTemporaryDirectories` calls it once per table per minute: the constant 155 LISTs per 10 minutes on a 26-table stand (audit F16).
-These files have no index; `CasPlainObjects::putNamespaceFile`/`removeNamespaceFile` (`R/Pool/CasPlainObjects.cpp:44,72`) are the only writers, and the namespace life includes `server_root_id`, so only this node writes them.
-Fix: one LIST on first use after start, then write-through updates from those two writers.
+**Problem.** Periodic table directory scans issue object-store LIST requests even when file names have not changed. A safe cache design is unresolved.
 
-Provenance: audit #f16 via BACKLOG/performance.md#scale-findings [startup O(refs)]. Verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Example.** `MergeTreeData::clearOldTemporaryDirectories` scans each table once per minute. A 26-table stand issued 155 LISTs per 10 minutes (audit F16).
+
+**Goal.** Revisit a safe way to reduce these requests only if its cost justifies the complexity.
+
+**Details.**
+- `listDirectory` merges in-memory part names with table-level files such as `format_version.txt`, `mutation_*.txt`, and `deduplication_logs/...`. It calls `listNamespaceFiles` to LIST them. The old `R/ContentAddressedMetadataStorage.cpp:1801`, `:1853`, and `:1900` pointers are now `ContentAddressedMetadataStorage.cpp:1927-1940`.
+- These files have no index. `CasPlainObjects::putNamespaceFile` and `removeNamespaceFile` (`R/Pool/CasPlainObjects.cpp:44,72`) write them; namespace life includes `server_root_id`.
+- The original proposal used one LIST after start and write-through updates. The owner rejected that mechanism on 2026-09-27. Plain `_files/` writes are unsealed, and a stale name can prevent table loading after an unclean restart. See the detailed design history below.
+- A later invalidate-on-write candidate saves scans between writes but needs review. Start/settle counters alone miss a LIST entirely inside an active write. It needs a fresh enumeration after each write; it cannot meet the old no-LIST-after-write criterion. The former targets were no LIST on the second scan and zero `CASRootList` per minute on an idle node with tables; `CASRootList` also includes other traffic.
+- Provenance: audit #f16 via `BACKLOG/performance.md#scale-findings` [startup O(refs)]. Verified 2026-09-26 against `dd0ed2f263a` and `0dbbd797792`. Parent `CAS-95`; issue https://github.com/Altinity/ClickHouse/issues/2439.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A second `listDirectory` of the same table dir issues no S3 LIST
-- [ ] #2 A file added or removed through `putNamespaceFile`/`removeNamespaceFile` is reflected in the next listing without a LIST
-- [ ] #3 Steady-state `CASRootList` on an idle node with tables is zero per minute
+- [ ] #1 If reopened, measure exact `_files/` LISTs on repeated table directory scans.
+- [ ] #2 Verify files added or removed through `putNamespaceFile` or `removeNamespaceFile` appear correctly after re-enumeration.
+- [ ] #3 State and measure the idle request target without counting unrelated `CASRootList` traffic.
 <!-- AC:END -->
 
 ## Definition of Done

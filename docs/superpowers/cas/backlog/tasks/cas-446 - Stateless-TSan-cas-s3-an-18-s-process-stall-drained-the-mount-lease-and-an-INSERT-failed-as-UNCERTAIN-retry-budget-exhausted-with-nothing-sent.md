@@ -1,8 +1,6 @@
 ---
 id: CAS-446
-title: >-
-  Stateless TSan cas-s3: an 18 s process stall drained the mount lease and an
-  INSERT failed as UNCERTAIN (retry budget exhausted) with nothing sent
+title: "Clarify lease-related write failures after process stalls"
 status: To Do
 assignee: []
 created_date: '2026-11-10 22:56'
@@ -41,6 +39,14 @@ ordinal: 549000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A process stall can pause CAS writes, and a related failure message may mislead operators.
+
+**Example.** An 18 s stall caused an insert to fail in the TSan lane.
+
+**Goal.** Report the actual outcome and decide how to handle stalls at the current lease default.
+
+**Details.**
+
 PR 2801 @3963b4f40ec, job `Stateless tests (amd_tsan, cas s3 storage, parallel, 1/2)`, test `01171_mv_select_insert_isolation_long`: `INSERT INTO tmp SELECT 2, nm FROM mv` failed with `Code: 210 ... stageManifest: part-manifest PUT at '.../0000000000000001-0000000000003293/000001.zst' is UNCERTAIN (retry budget exhausted) — nothing conclusive was named`. Logs: tmp/review_2801/regression/st01171/ (server.log, server.err.log, job.log).
 
 Timeline (server log, UTC):

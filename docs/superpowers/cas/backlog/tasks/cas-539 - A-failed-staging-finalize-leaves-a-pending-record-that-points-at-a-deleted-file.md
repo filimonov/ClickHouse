@@ -1,8 +1,6 @@
 ---
 id: CAS-539
-title: >-
-  A failed staging finalize leaves a pending record that points at a deleted
-  file
+title: "Prevent a failed finalize from leaving a deleted upload source"
 status: To Do
 assignee: []
 created_date: '2026-11-25 03:42'
@@ -14,21 +12,30 @@ ordinal: 644000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found by the review of the inline-placement spec (`tmp/intents/gaps/SPEC-INLINE-REVIEW2-astra.md`, finding 5), confirmed in code by the spec author. Independent of inline placement.
+**Problem.** A failed staging finalize can leave a pending upload pointing to a deleted local file.
+
+**Example.** If a caller continues the transaction and writes the same content, commit may select that file.
+
+**Goal.** Keep the entry and source consistent, or prevent the transaction from committing.
+
+**Details.**
+- Found by the review of the inline-placement spec (`tmp/intents/gaps/SPEC-INLINE-REVIEW2-astra.md`, finding 5), confirmed in code by the spec author.
+- Independent of inline placement.
 
 - `stageBlobPartFile` pushes the pending record before `buildFor` and `putEntry` finish (`ContentAddressedTransaction.cpp:915-917`).
 - A failed finalize cancels the buffer and removes the local file (`:2153-2162`, `src/IO/WriteBuffer.cpp:98-102`).
 - Lookups take the FIRST record of a ref (`:241-243`, `:1995`), so a later successful write of the same content can select the deleted file as its upload source.
 - With S3 staging the durable finalize precedes the callback; a later failure leaves private staging debris for the sweeper.
 
-Reachability: needs a caller that keeps writing in the same transaction after a failed finalize. None is known; MergeTree was not searched for one.
+- Reachability: needs a caller that keeps writing in the same transaction after a failed finalize.
+- None is known; `MergeTree` was not searched for one.
 
-Line numbers are from `f1eead38b8d`.
+- Line numbers are from `f1eead38b8d`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A search of MergeTree callers says whether any keeps writing after a failed finalize
+- [ ] #1 A search of `MergeTree` callers says whether any keeps writing after a failed finalize
 - [ ] #2 A red test: fail the staging callback, write the same content again, commit; the upload source must exist
 - [ ] #3 Entry and its source are installed atomically, or the transaction becomes uncommittable after a partial installation
 <!-- AC:END -->

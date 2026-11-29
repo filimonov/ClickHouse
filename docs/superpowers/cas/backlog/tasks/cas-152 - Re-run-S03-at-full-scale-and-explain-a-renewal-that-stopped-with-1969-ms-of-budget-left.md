@@ -1,8 +1,6 @@
 ---
 id: CAS-152
-title: >-
-  Re-run S03 at full scale and explain a renewal that stopped with 1,969 ms of
-  budget left
+title: 'Re-run the full-scale S03 lease renewal soak'
 status: To Do
 assignee: []
 created_date: '2026-09-01'
@@ -39,17 +37,20 @@ ordinal: 195000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S03 at `--scale full` (2026-09-01T06:53, `RUN_HISTORY.md:710`) failed with `Code: 210 ... mount lease not held`.
-`system.ca_event_log` showed two anomalies the #2244 fix (`7f932d31352`) should prevent:
-- ch2 sent 1 attempt and stopped with `remaining_confirmed_budget_ms = 1969` and `stop_cause = continue`, so a justified retry
-  was not issued (budget arithmetic, the `now + margin < confirmed_deadline` term, or the loop exit).
-- ch1's single attempt took 23,755 ms against a 30 s TTL, far above the 5 s attempt timeout.
-Storage was saturated (RustFS 256/256 permits, 503 after ~5 s). The engine migration `37c9bd4356b` and `9a6bcb68aca`
-(budget an attempt by its whole envelope, fuse a first attempt hung in connect) may have closed both; no run since.
-Does not reproduce at `dev`/`ci`. The later `mount_conflict`/`live_double_start` events are the no-wall-clock-trust rule
-working, not the fault.
+**What.** Repeat the full-scale `S03` soak on current code and investigate any renewal anomalies.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#renewal-gives-up-with-budget-left; verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Why.** An earlier run lost a mount lease under storage saturation. A later fix may have addressed it, but full-scale acceptance remains open.
+
+**Goal.** Record the run and identify a code path for any remaining early stop or attempt overrun.
+
+**Details.**
+- At `--scale full` on 2026-09-01T06:53, `RUN_HISTORY.md:710` recorded `Code: 210 ... mount lease not held`.
+- `system.ca_event_log` showed two anomalies that the #2244 fix `7f932d31352` should prevent. On ch2, renewal stopped after 1 attempt with `remaining_confirmed_budget_ms = 1969` and `stop_cause = continue`. Check budget arithmetic, `now + margin < confirmed_deadline`, and loop exit.
+- On ch1, one attempt took 23,755 ms against a 30 s TTL and a 5 s attempt timeout. RustFS had 256/256 permits in use and returned 503 after ~5 s.
+- Engine migration `37c9bd4356b` and `9a6bcb68aca` budgeted an attempt by its whole envelope and fused a first attempt hung in connect. They may have addressed both anomalies.
+- The original run did not reproduce at `dev`/`ci`. Issue #2431 later reproduced a related early fence at dev scale; see the note below.
+- Later `mount_conflict` and `live_double_start` events followed the no-wall-clock-trust rule; they were not the fault.
+- Provenance: `BACKLOG/mounts-and-lifecycle.md#renewal-gives-up-with-budget-left`. Verified 2026-09-26 against `b1c34d03479` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

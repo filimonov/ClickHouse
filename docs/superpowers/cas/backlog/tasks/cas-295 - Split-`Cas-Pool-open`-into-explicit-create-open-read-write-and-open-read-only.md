@@ -1,8 +1,6 @@
 ---
 id: CAS-295
-title: >-
-  Split `Cas::Pool::open` into explicit create, open read-write and open
-  read-only
+title: 'Require an explicit request to create a CAS pool'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -41,14 +39,16 @@ ordinal: 372000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The roadmap's `Store::open` is now `Cas::Pool::open` (`CA/Pool/CasPool.cpp:383`). One call does three jobs: on an empty prefix it mints
-a fresh `_pool_meta` (`BootstrapResidual::EmptyOrProbeOnly`), on an existing pool it mounts writable, and a flag makes it read-only
-(`PoolConfig::read_only`, `CA/Pool/CasPool.h:224`). `openForDecommission` (`CasPool.h:426`) is a fourth entry.
-The risk is implicit creation: a mistyped `pool_prefix` on a writable disk silently creates a new empty pool, and the data looks gone.
-DRAFT-51 wants a further `reader` mode.
-Open question for the owner: how creation is requested (a disk setting, a `SYSTEM CAS` verb, or first-mount only with an explicit flag).
+**Problem.** A writable CAS disk can create an empty pool when its prefix is mistyped. Data then appears to be missing.
 
-Provenance: umbrella-roadmap.md section 5 bullet '`Store::open` modes'; filed 2026-09-26 (user decision). Related: DRAFT-51. Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** An empty `pool_prefix` location takes the bootstrap path and creates `_pool_meta`.
+
+**Goal.** Require an explicit creation request and distinguish creation from read-write and read-only opens.
+
+**Details.**
+- The roadmap's `Store::open` is now `Cas::Pool::open` (`CA/Pool/CasPool.cpp:383`; now `:447`). It creates `_pool_meta` for `BootstrapResidual::EmptyOrProbeOnly`, opens an existing pool writable, or uses `PoolConfig::read_only` (`CA/Pool/CasPool.h:224`). `openForDecommission` (`CasPool.h:426`) is a fourth entry.
+- DRAFT-51 wants a further `reader` mode. The owner must choose how creation is requested: a disk setting, a `SYSTEM CAS` verb, or first-mount only with an explicit flag.
+- Provenance: `umbrella-roadmap.md` section 5 bullet `Store::open` modes; filed 2026-09-26 by user decision. Related: DRAFT-51. Verified 2026-09-26 against `c16a2589f56` (`cas-gc-rebuild`) and `8d62c314ec1` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

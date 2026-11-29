@@ -1,8 +1,6 @@
 ---
 id: CAS-307
-title: >-
-  Rerun S06 at HEAD and explain its last three reds, which report
-  `CASManifestHead=0` as a failure
+title: "Explain the three historical S06 failures"
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:36'
@@ -38,12 +36,15 @@ ordinal: 386000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S06's newest `RUN_HISTORY.md` rows are red with no recorded cause: 2026-09-02 23:41 (d4d067291156) and 2026-09-03 00:13 and 00:23 (8b26f0872b0d), rows 714-717. A pass at 00:22 on the same sha sits between them.
-The run reports (`runs/20260903T002301_S06_seed1/report.md`) fail only "scan issues no manifest HEAD", while printing `CASManifestHead=0` against an expected `== 0`.
-All three runs predate 36789e7bbe0 ("S06 fences the reader path", 2026-09-03 02:24 +0200), which reworked this verdict (`utils/ca-soak/scenarios/cards/s06_s08_manifest_parts.py:320-326`). They are most likely failing-first runs made while that card change was being written.
-No S06 run exists after that commit, so the card's current verdict is unmeasured. Under the no-known-reds rule, this row must be closed by a rerun or a root cause.
+**What.** Three old S06 failures still lack a recorded cause.
 
-Provenance: utils/ca-soak/scenarios/RUN_HISTORY.md:714-717 (no BACKLOG.md entry records them); related earlier S06 records BACKLOG.md#S06-20260705T215757-1 and #S06-20260705T220753-1 are run records. Verified 2026-09-26 against 66087be0ffb (cas-gc-rebuild).
+**Why.** A report failed `scan issues no manifest HEAD` while showing `CASManifestHead=0`, the expected value.
+
+**Goal.** Record the evidence for each failure, or explicitly say its cause is unconfirmed.
+
+**Details.**
+- Historically, S06's newest `RUN_HISTORY.md` rows were red with no recorded cause: 2026-09-02 23:41 (d4d067291156) and 2026-09-03 00:13 and 00:23 (8b26f0872b0d), rows 714-717. A pass at 00:22 on the same sha sits between them. The run reports (`runs/20260903T002301_S06_seed1/report.md`) fail only "scan issues no manifest HEAD", while printing `CASManifestHead=0` against an expected `== 0`. All three runs predate 36789e7bbe0 ("S06 fences the reader path", 2026-09-03 02:24 +0200), which reworked this verdict (`utils/ca-soak/scenarios/cards/s06_s08_manifest_parts.py:320-326`). They are most likely failing-first runs made while that card change was being written. That historical review found no S06 run after that commit. Later dev and ci runs passed on 2026-11-19 (`RUN_HISTORY.md:643,651,697,711`). Under the no-known-reds rule, this row must be closed by a rerun or a root cause.
+- Provenance: utils/ca-soak/scenarios/RUN_HISTORY.md:714-717 (no BACKLOG.md entry records them); related earlier S06 records BACKLOG.md#S06-20260705T215757-1 and #S06-20260705T220753-1 are run records. Verified 2026-09-26 against 66087be0ffb (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

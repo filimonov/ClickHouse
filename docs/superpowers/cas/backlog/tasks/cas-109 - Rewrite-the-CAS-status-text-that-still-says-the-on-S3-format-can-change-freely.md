@@ -1,6 +1,6 @@
 ---
 id: CAS-109
-title: Rewrite the CAS status text that still says the on-S3 format can change freely
+title: Correct the CAS format compatibility policy in public docs
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -34,12 +34,20 @@ ordinal: 147000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-decision-4 froze the on-S3 format at `26.6.4.20001.altinityantalya`; later changes ship a new format version with a
+**Problem.** Public pages say CAS format changes need no compatibility. The accepted policy requires a compatibility path.
+
+**Example.** `roadmap.md` says a format change needs only a version bump.
+
+**Goal.** Make the documented format freeze and upgrade policy consistent.
+
+**Details.**
+
+- decision-4 froze the on-S3 format at `26.6.4.20001.altinityantalya`; later changes ship a new format version with a
 compatibility path. The user docs still say the opposite: `docs/en/antalya/cas/index.md:77-80` ("Pre-release means the
 format can change cheaply, with zero compatibility ..."), `docs/en/antalya/cas/roadmap.md:12` and `:88` ("the format and
 settings surface can still change ... pre-release"). An operator planning a first deployment reads these pages first.
 
-Provenance: BACKLOG/operability-and-introspection.md#b180-format-freeze (side note); verified 2026-09-26 against dd0ed2f263a. Related decision-4.
+- Provenance: BACKLOG/operability-and-introspection.md#b180-format-freeze (side note); verified 2026-09-26 against dd0ed2f263a. Related decision-4.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

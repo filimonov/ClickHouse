@@ -1,8 +1,6 @@
 ---
 id: CAS-91
-title: >-
-  Bound the orphan-manifest sweep's nominations per round by bytes as well as by
-  count
+title: "Check and bound the bytes read by orphan manifest sweeps"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -37,12 +35,18 @@ ordinal: 126000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`planManifestCursorPage` caps nominations by count only (`nomination_budget`, `CA/Gc/CasOrphanManifestSweep.cpp:671,738`;
-`manifest_sweep_delete_budget_keys` default 100). Manifests may be up to the stored-object limit, so a page of large bodies
-is unbounded in bytes per round (the source estimates ~25 GiB at 256 MiB manifests). Observed manifests are small
+**Problem.** GC limits the number of nominated manifests but may read very large bodies.
+
+**Example.** The old source estimate is about 25 GiB for 100 manifests of 256 MiB each.
+
+**Goal.** Measure the actual read path and add a byte limit if needed.
+
+**Details.**
+- `planManifestCursorPage` caps nominations by count only (`nomination_budget`, `CA/Gc/CasOrphanManifestSweep.cpp:671,738`;
+`manifest_sweep_delete_budget_keys` default 100). Manifests may be up to the stored-object limit, so count alone permits a large byte total per round (the source estimates ~25 GiB at 256 MiB manifests). Observed manifests are small
 (otel.demo p99 68 KiB, max 912 KiB, audit F29), so first confirm which sweep step reads bodies and how much per round.
 
-Provenance: BACKLOG/gc.md [orphan-sweep-byte-budget]. Verified 2026-09-26 against 59494ebf366 (count-only budget).
+- Provenance: BACKLOG/gc.md [orphan-sweep-byte-budget]. Verified 2026-09-26 against 59494ebf366 (count-only budget).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-311
-title: >-
-  Report on the GC leader how many live precommit bindings belong to writer
-  epochs that can no longer drain them
+title: Show stale writer bindings on the GC leader
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:44'
@@ -43,24 +41,27 @@ ordinal: 390000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Stale precommit bindings are cleaned only by their own writer: the stale-precommit sweep retries until clean and emits
-`precommit_reclaim` events (fixed after the 2026-07-13 S13 dangling-precommit regression). GC never mutates a writer's ref table.
-While a binding lives it keeps its manifest body active for the orphan sweep (`CA/Gc/CasOrphanManifestSweep.cpp:217-218`).
-A writer that dies again, or stays wedged, before a verified-clean sweep leaves those bindings with no second line of defense,
-and nothing on the leader shows it: the existing counters (`CASRefSweepDeferred`, `CASRefSweepRearmed`,
-`CASRefStalePrecommitsReclaimed`, `src/Common/ProfileEvents.cpp:823-825`) count only on the writer.
-Cheap first step, no protocol change: count per round the live precommit bindings whose writer epoch is below the current
-mount epoch of that server, and show it in the GC log or `system.cas_mounts`. A GC-side reclaim of such bindings is a new
-protocol capability and needs a spec revision of the responsibility boundary; it is not part of this task.
+**Problem.** Stale writer bindings can keep manifest bodies alive without a signal on the garbage collection (GC) leader. Only their writer cleans them.
 
-Provenance: utils/ca-soak/scenarios/BACKLOG.md#S13-20260713T172032-3 (triage .superpowers/sdd/s13-triage-report.md Q4 recommendation 3); verified 2026-09-26 against 66087be0ffb (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6). Related: CAS-52 (undrained writer cleanup duties pin the build floor).
+**Example.** A writer is killed after `precommitAdd`, or dies again before its cleanup finishes. Its bindings remain, and the leader does not show how many are stranded.
+
+**Goal.** Give operators a bounded indication of bindings from superseded writer epochs. Do not change the cleanup protocol.
+
+**Details.**
+- The stale-precommit sweep retries until clean and emits `precommit_reclaim` events. This fixed the 2026-07-13 S13 dangling-precommit regression. GC never mutates a writer's ref table.
+- A live binding keeps its manifest body active for the orphan sweep. The former pointer `CA/Gc/CasOrphanManifestSweep.cpp:217-218` is now `CasOrphanManifestSweep.cpp:317-318`.
+- `CASRefSweepDeferred`, `CASRefSweepRearmed`, and `CASRefStalePrecommitsReclaimed` count on the writer only. The former pointer was `src/Common/ProfileEvents.cpp:823-825`.
+- Count bindings older than their server's current mount epoch and expose the count in the GC log or `system.cas_mounts`. A dead writer does not itself advance its epoch, so this comparison cannot identify every stranded binding.
+- The orphan sweep reads one page per round, so a routine count is a sample, not a pool census. Distinguish superseded epochs, positively fenced epochs, and missing evidence. See `docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md`, section `CAS-311`.
+- GC-side reclaim needs a spec revision of the responsibility boundary and is out of scope.
+- Provenance: `utils/ca-soak/scenarios/BACKLOG.md#S13-20260713T172032-3`, `.superpowers/sdd/s13-triage-report.md` Q4 recommendation 3. Verified 2026-09-26 against `66087be0ffb` (`cas-gc-rebuild`) and `8d62c314ec1` (`altinity/antalya-26.6`). `CAS-52` covers undrained writer cleanup duties that pin the build floor. `CAS-358` changes sweep owner views.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A GC round records the number of live precommit bindings older than their server's current mount epoch, per namespace or in total
-- [ ] #2 A test with a writer killed after `precommitAdd` and never remounted shows the count nonzero until the binding is reclaimed
-- [ ] #3 The operator docs say what a persistent nonzero value means and which action clears it
+- [ ] #1 A GC round reports a bounded count of sampled live bindings older than the server's current mount epoch, with coverage and incomplete-work indicators.
+- [ ] #2 A test shows a superseded binding counted until it is reclaimed, and a never-remounted writer classified without claiming its epoch advanced.
+- [ ] #3 Operator docs explain a persistent nonzero count and the action that clears it.
 <!-- AC:END -->
 
 ## Definition of Done

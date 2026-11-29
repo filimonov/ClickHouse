@@ -1,6 +1,6 @@
 ---
 id: CAS-106
-title: Check that GC reclaims during S11's delete phase once rounds finish in minutes
+title: "Measure GC reclamation during the S11 delete phase"
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -37,9 +37,17 @@ ordinal: 144000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-In S11 at scale, GC did not reclaim while the delete phase ran; pool bytes grew until after it ended. Same O(N) GC-lag family as the rounds-in-minutes spec, but not shown to be fixed by it.
+**What.** Measure reclaimed bytes during the full-scale S11 delete phase.
 
-Provenance: BACKLOG/performance.md#scale-findings [S11 capacity]. Verified 2026-09-26 against dd0ed2f263a.
+**Why.** A previous run accumulated pool bytes until the delete phase ended.
+
+**Goal.** Confirm that reclamation keeps up after the planned GC changes, or identify the blocking phase.
+
+**Details.**
+- In S11 at scale, GC did not reclaim while the delete phase ran; pool bytes grew until after it ended.
+  Same O(N) GC-lag family as the rounds-in-minutes spec, but not shown to be fixed by it.
+
+- Provenance: BACKLOG/performance.md#scale-findings [S11 capacity]. Verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

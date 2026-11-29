@@ -1,8 +1,6 @@
 ---
 id: CAS-36
-title: >-
-  Apply the mount-lease floor to every listed manifest in the paged orphan
-  sweep, catalog row or not
+title: "Finish protecting rowless manifests and decide fenced-lease cleanup"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -40,14 +38,35 @@ ordinal: 46000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`planManifestCursorPage` (`CA/Gc/CasOrphanManifestSweep.cpp`) skips `prefixEligibleUnder` for a listed key whose namespace has no row in the post-LIST catalog cut: the floor lookup sits inside `if (catalog_entry)`, and the key goes straight to `candidates`. The comment's premise ("creation publishes its row before any life-owned object") is false: `stageManifest` writes the body, and the `Creating` row appears only in `precommitAdd` via `namespaceLife` -> `createNamespace`. So a live build's freshly staged body in a namespace without a row (first write, or rebirth after row deletion) is deletable by the GC leader. `sweepNamespace` applies the floor first and unconditionally.
-Today this is contained only by `promote` re-reading the body and failing closed on absence. PR #2528 (CAS-176.3) removes that read for the writer's own staged manifest, so the same race ends in a committed ref over a deleted body: the audit class returns to data loss (2031-triage CAS-022 downgraded it to P2 because of the re-read).
-Decision (owner, 2026-10-12): the floor needs no catalog. The key carries the namespace, the namespace carries `server_root_id`, and `floorForNamespace` reads `gc/server-roots/<srid>/mount` from that alone. Run `prefixEligibleUnder` for every listed key and drop the `catalog_entry` guard around it. No lease at all means not eligible, as in `sweepNamespace`: decommission drains the victim's manifests under its claim and keeps the slot while debris remains, so a root with no lease has nothing left to reclaim. The farewell marker (`min_active_build_sequence == UINT64_MAX`) keeps dead-root debris eligible. The other `catalog_entry`-gated checks (recovery authority, `Creating`, owner view, §6 premise) stay as they are; they protect owned bodies, which a rowless namespace has none of.
-Cost: one extra lease GET per rowless namespace per page, already cached in `floor_by_ns`.
+**Problem.** Garbage collection once could delete a manifest while a writer published it. The core safeguard is now present, but related lease rules remain open.
 
-Provenance: BACKLOG/gc.md#orphan-sweep-absent-catalog-row-window (2031-triage CAS-022), reframed 2026-09-26 as a proof task, reframed again 2026-10-12 as a fix after PR #2528. Verified 2026-10-12 against e98f1286 (PR #2528 head on antalya-26.6): floor block at `:761-775`, rowless nomination at `:885-920`.
+**Example.** The sweep checks the build floor and rechecks changed catalog rows before deleting candidates.
 
-Update 2026-11-21: Core fix (floor for every listed manifest, no catalog_entry guard) is in the branch via PR 2528. Remaining scope: AC #6 (`gc_fenced` counts as retired: not in the floor predicate at Gc/CasOrphanManifestSweep.cpp:559), AC #7 (series doc amendment), plus whichever of AC #1/#3/#5 the PR left out (farewell and lower-epoch tests, why-comment, prepass before the catalog read). Re-plan against current code.
+**Goal.** Resolve the remaining ordering, fenced-lease and documentation requirements with tests.
+
+**Details.**
+- Historically, `planManifestCursorPage` (`CA/Gc/CasOrphanManifestSweep.cpp`) skipped `prefixEligibleUnder` for a listed key whose namespace has no row in the post-LIST catalog cut: the floor lookup sat inside `if (catalog_entry)`, and the key went straight to `candidates`.
+- The comment's premise ("creation publishes its row before any life-owned object") is false: `stageManifest` writes the body, and the `Creating` row appears only in `precommitAdd` via `namespaceLife` -> `createNamespace`.
+- At that time, the GC leader could delete a live build's freshly staged body in a namespace without a row (first write, or rebirth after row deletion).
+- `sweepNamespace` applies the floor first and unconditionally.
+- At that time this was contained only by `promote` re-reading the body and failing closed on absence.
+- PR #2528 (CAS-176.3) removes that read for the writer's own staged manifest, so the same race would have ended in a committed ref over a deleted body without the safeguard: the audit class returns to data loss (2031-triage CAS-022 downgraded it to P2 because of the re-read).
+- Historical decision (owner, 2026-10-12): the floor needs no catalog.
+- The key carries the namespace, the namespace carries `server_root_id`, and `floorForNamespace` reads `gc/server-roots/<srid>/mount` from that alone.
+- That decision called for running `prefixEligibleUnder` for every listed key and dropping the `catalog_entry` guard around it.
+- The decision says no lease at all means not eligible, as in `sweepNamespace`: decommission drains the victim's manifests under its claim and keeps the slot while debris remains, so a root with no lease has nothing left to reclaim.
+- The farewell marker (`min_active_build_sequence == UINT64_MAX`) keeps dead-root debris eligible.
+- The other `catalog_entry`-gated checks (recovery authority, `Creating`, owner view, §6 premise) stay as they are; they protect owned bodies, which a rowless namespace has none of.
+- Cost: one extra lease GET per rowless namespace per page, already cached in `floor_by_ns`.
+- Provenance: BACKLOG/gc.md#orphan-sweep-absent-catalog-row-window (2031-triage CAS-022), reframed 2026-09-26 as a proof task, reframed again 2026-10-12 as a fix after PR #2528.
+- Verified 2026-10-12 against e98f1286 (PR #2528 head on antalya-26.6): floor block at `:761-775`, rowless nomination at `:885-920`.
+- Update 2026-11-21: Core fix (floor for every listed manifest, no catalog_entry guard) is in the branch via PR 2528.
+- Remaining scope: AC #6 (`gc_fenced` counts as retired: not in the floor predicate at Gc/CasOrphanManifestSweep.cpp:559), AC #7 (series doc amendment), plus whichever of AC #1/#3/#5 the PR left out (farewell and lower-epoch tests, why-comment, prepass before the catalog read).
+- Re-plan against current code.
+- Current code calls the predicate `buildPrefixEligibleUnderFloor`.
+- It samples floors after the catalog cut, then rechecks the catalog for candidate changes.
+- This differs from the prepass in AC #1.
+- `gc_fenced` is not part of the floor predicate.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -57,7 +76,7 @@ Update 2026-11-21: Core fix (floor for every listed manifest, no catalog_entry g
 - [ ] #3 gtest: the same body under a lease with the farewell marker, or with a lower writer epoch, is deleted
 - [ ] #4 `CursorPageDeletesObservedBodyWhenCatalogOmitsNamespace` is flipped: no lease at all retains the body, and the test comment states why (decommission drains under its claim)
 - [ ] #5 The two sweep paths apply the same floor rule and the §6 comment no longer claims the row precedes the body
-- [ ] #6 `prefixEligibleUnder` treats `gc_fenced` like the farewell marker: every build sequence of a fenced lease's epoch is eligible (gtest: rowless body under a `gc_fenced` lease with `min_active_build_sequence` at or below the key's sequence is deleted; gtest: a `+1` precommit edge with an absent body under a `gc_fenced` lease is skipped as `dead_precommit_skipped`, not clamped)
+- [ ] #6 `buildPrefixEligibleUnderFloor` (formerly `prefixEligibleUnder`) treats `gc_fenced` like the farewell marker: every build sequence of a fenced lease's epoch is eligible (gtest: rowless body under a `gc_fenced` lease with `min_active_build_sequence` at or below the key's sequence is deleted; gtest: a `+1` precommit edge with an absent body under a `gc_fenced` lease is skipped as `dead_precommit_skipped`, not clamped)
 - [ ] #7 The sentence in docs/superpowers/specs/2026-10-07-cas-mount-lease-series-design.md ("Получение заново после фенса GC") that says the fenced body keeps protecting `(E, seq >= m)` is amended to the new rule, with the argument from the CAS-36 spec §6
 <!-- AC:END -->
 

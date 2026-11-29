@@ -1,6 +1,6 @@
 ---
 id: CAS-445
-title: Aarch64 CAS aggregate-functions regression suites fail on p_value snapshots
+title: Fix Aarch64 aggregate-function regression snapshots
 status: To Do
 assignee: []
 created_date: '2026-11-10 22:23'
@@ -31,7 +31,15 @@ ordinal: 548000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-RegressionTestsAarch64 / CASAggregateFunctions (1-3) and CASS3CacheAggregateFunctions (1-3) are red on PR 2805 @41d4a78eeb9 (run 42864462634); the RegressionTestsRelease variants of the same six suites are green. Artifact cas_aggregate_functions_1-artifacts-aarch64_zookeeper (tmp/lanes/ci/pr2805_logs/arm_aggfn_1/nice-new-fails.log.txt): 496 Fail scenarios, all 'check output against snapshot' against tests/snapshots/steps.py.<function>>=26.8.aarch64.snapshot, functions studentTTest (412), welchTTest (75), analysisOfVariance (7); the difference is the last digit of p_value (0.2519310730478018 expected, 0.2519310730478017 actual). No CAS code is involved: the queries run on plain tables and the snapshot files live in the regression repo. The non-CAS RegressionTestsAarch64 / AggregateFunctions job is skipped on PRs, so the base-level status on aarch64 is unverified. Needed: a run of the plain aarch64 AggregateFunctions suite on antalya-26.8 to confirm it fails the same way, then the fix is in Altinity/clickhouse-regression (regenerate or tolerance-compare the >=26.8.aarch64 snapshots).
+**What.** Fix aggregate-function snapshot comparisons on Aarch64.
+
+**Why.** The regression suites report failures when the last `p_value` digit differs.
+
+**Goal.** Check whether snapshots need regeneration or a tolerance comparison.
+
+**Details.**
+- The non-CAS Aarch64 suites also failed on base run 43246617309, as recorded below. Their status was unverified at the time of the first report.
+- RegressionTestsAarch64 / CASAggregateFunctions (1-3) and CASS3CacheAggregateFunctions (1-3) are red on PR 2805 @41d4a78eeb9 (run 42864462634); the RegressionTestsRelease variants of the same six suites are green. Artifact cas_aggregate_functions_1-artifacts-aarch64_zookeeper (tmp/lanes/ci/pr2805_logs/arm_aggfn_1/nice-new-fails.log.txt): 496 Fail scenarios, all 'check output against snapshot' against tests/snapshots/steps.py.<function>>=26.8.aarch64.snapshot, functions studentTTest (412), welchTTest (75), analysisOfVariance (7); the difference is the last digit of p_value (0.2519310730478018 expected, 0.2519310730478017 actual). No CAS code is involved: the queries run on plain tables and the snapshot files live in the regression repo. The non-CAS RegressionTestsAarch64 / AggregateFunctions job is skipped on PRs. Its status was initially unverified, but the base run later confirmed the same failures. The proposed fix is in Altinity/clickhouse-regression (regenerate or tolerance-compare the >=26.8.aarch64 snapshots).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

@@ -1,8 +1,7 @@
 ---
 id: CAS-249
 title: >-
-  Attribute the residency `Unknown` of the relink confirm to a refusal event and
-  a trace line
+  Explain when a relink confirmation cannot find a resident table
 status: To Do
 assignee: []
 created_date: '2026-06-07'
@@ -41,6 +40,15 @@ ordinal: 314000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** An operator cannot see why a relink confirmation could not check a table. The confirmation may return `Unknown` without a counter or trace.
+
+**Example.** A busy pool evicts a table from its cache. A relink returns `Unknown`, but no refusal event explains it.
+
+**Goal.** Make both missing-table states visible to operators. Keep the confirmation conservative.
+
+**Details.**
+- Current code: `CasRefLedger.cpp:571-576` returns silently for both states. The old line pointers below refer to an earlier revision.
+- 
 Rule 2 (residency) of `CasRefLedger::confirmExactRef` (`CA/Pool/CasRefLedger.cpp:447-460`) returns `ConfirmAnswer::Unknown` for a
 namespace absent from `ref_name_slots` or with no current runtime, before the `refuse` lambda (`:470`) that gives every other
 refusal a `CASRelinkConfirmRefused*` event and a TRACE line. Cache-budget eviction, catalog-life removal and remount all erase

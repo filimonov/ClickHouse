@@ -1,8 +1,6 @@
 ---
 id: CAS-213
-title: >-
-  Cover pool-member decommission under load in ca-soak: SQL verb, live workload,
-  and a kill at each phase
+title: Qualify decommission under load with six interruption points
 status: In Progress
 assignee: []
 created_date: '2026-09-26'
@@ -37,19 +35,25 @@ ordinal: 270000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S45 (`utils/ca-soak/scenarios/cards/s45_decommission_hidden_removing.py`, validated live 2026-08-03) decommissions a killed victim with the
-`cas-drop-member` CLI (`:83-91`) on an idle cluster. No scenario uses `SYSTEM CAS DROP POOL MEMBER`, none runs a workload during the
-decommission, and none kills the decommission mid-run. Also uncovered: the fail-closed refusal of a mid-retirement victim with namespace
-debris until GC namespace cleanup catches up.
+**What.** Qualify S47 decommission under live load on the combined product build.
 
-Provenance: BACKLOG/testing-and-ci.md [b200-decommission-under-load]; verified 2026-09-26 against 8b87aa15d21. Related: CAS-156.3.
+**Why.** The recorded run has one failing check, so the full recovery scenario is not yet qualified.
+
+**Goal.** Prove workload overlap, recovery and rejoin across all six interruption points.
+
+**Details.**
+- S45 (`utils/ca-soak/scenarios/cards/s45_decommission_hidden_removing.py`, validated live 2026-08-03) decommissions a killed victim with the `cas-drop-member` CLI (`:83-91`) on an idle cluster.
+- At filing, no scenario used `SYSTEM CAS DROP POOL MEMBER`, ran a workload during decommission, or killed decommission mid-run. S47 now covers these cases; its recorded qualification is not fully green.
+- Also uncovered: the fail-closed refusal of a mid-retirement victim with namespace debris until GC namespace cleanup catches up.
+- Provenance: BACKLOG/testing-and-ci.md [b200-decommission-under-load]; verified 2026-09-26 against 8b87aa15d21.
+- Related: CAS-156.3.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A scenario runs `SYSTEM CAS DROP POOL MEMBER` against a dead member while the survivors insert and merge, and ends with no victim rows and a clean fsck
-- [ ] #2 A chaos variant kills the decommission at each phase and a re-run converges
-- [ ] #3 The mid-retirement refusal is observed and then clears once GC catches up
+- [ ] #1 S47 runs `SYSTEM CAS DROP POOL MEMBER` on the combined build with measured survivor inserts and merges; fsck is clean
+- [ ] #2 S47 kills decommission at each of six steps and follows the current rerun rule
+- [ ] #3 The victim refuses service during retirement, then rejoins empty after the required rerun
 <!-- AC:END -->
 
 ## Definition of Done

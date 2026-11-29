@@ -1,8 +1,6 @@
 ---
 id: CAS-370
-title: >-
-  Detect late zombie writes to namespace `_files/` and decide whether table
-  files move to namespace refs
+title: "Detect late writes to table files after a lease takeover"
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
@@ -42,9 +40,24 @@ ordinal: 464000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`_files/<name>` keys are scoped by namespace life, so a same-srid zombie and its successor share them; `casPutObject`/`casRemoveObject` are fenced only by lease admission. Harm at the MergeTree level, silent until the successor's next restart: phantom mutation from a client-failed `ALTER` (F1), `tmp_mutation_k` name collisions via the per-process `insert_increment` (F5), `removeCurrent` deleting the successor's version after a pause before `HEAD` (F10), missed dedup (F7, F9). Needs a ≥ 16 s stall after admission. Upstream ordering: `MergeTreeSink::commitPart` writes the dedup log before the part commit, so a plain crash can silently drop a retried insert (F8).
+**Problem.** A delayed object-store request may change table files after another server takes over.
 
-Now: detector (~100–150 lines) — `_files` keys whose LastModified (store clock) is after the successor's takeover and whose ETag it did not write; fsck flags `mutation_N` equal to a part's min block. Later: store table files as namespace refs using `ManifestEntry.inline_bytes` (no new wire fields; ~400–700 lines; one-way pool flag plus import, 26.6.4 readers would not see them). Details: docs/superpowers/cas/2026-10-12-late-request-audit/objects/files.md. Found by the late-request audit of base `d76b59f9295` (`altinity/antalya-26.6-20261008`) on 2026-10-12; harm is inferred from code unless marked verified.
+**Example.** A delayed `ALTER` write could appear as a mutation after the successor restarts.
+
+**Goal.** Measure advisory detection and decide whether table files need stronger protection.
+
+**Details.**
+- The proposed detector below is a historical option, not a proven design.
+- Store timestamps and writer provenance must be captured; matching a mutation number is only a heuristic.
+- Detection must be advisory and report ambiguous coverage.
+- Historical account: `_files/<name>` keys are scoped by namespace life, so a same-srid zombie and its successor share them; `casPutObject`/`casRemoveObject` are fenced only by lease admission.
+- Harm at the MergeTree level, silent until the successor's next restart: phantom mutation from a client-failed `ALTER` (F1), `tmp_mutation_k` name collisions via the per-process `insert_increment` (F5), `removeCurrent` deleting the successor's version after a pause before `HEAD` (F10), missed dedup (F7, F9).
+- Needs a ≥ 16 s stall after admission.
+- Upstream ordering: `MergeTreeSink::commitPart` writes the dedup log before the part commit, so a plain crash can silently drop a retried insert (F8).
+- Historical account: Now: detector (~100–150 lines) — `_files` keys whose LastModified (store clock) is after the successor's takeover and whose ETag it did not write; fsck flags `mutation_N` equal to a part's min block.
+- Later: store table files as namespace refs using `ManifestEntry.inline_bytes` (no new wire fields; ~400–700 lines; one-way pool flag plus import, 26.6.4 readers would not see them).
+- Details: docs/superpowers/cas/2026-10-12-late-request-audit/objects/files.md.
+- Found by the late-request audit of base `d76b59f9295` (`altinity/antalya-26.6-20261008`) on 2026-10-12; harm is inferred from code unless marked verified.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

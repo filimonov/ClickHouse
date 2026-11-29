@@ -1,8 +1,6 @@
 ---
 id: CAS-425
-title: >-
-  Shared warm read cache for CAS blobs: a separate `GET` endpoint for immutable
-  blobs in front of a read-only S3 cache
+title: Measure and share a warm cache for CAS blobs
 status: To Do
 assignee: []
 created_date: '2026-10-28 08:34'
@@ -42,12 +40,21 @@ ordinal: 528000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A query on node A warms A's filesystem cache; the same data queried on node B hits a cold cache and goes to S3 again. Goal: a blob warmed by one node is warm for every node, with the smallest possible change in ClickHouse.
+**Problem.** Each server has a separate local read cache.
+
+**Example.** A query on node B can fetch data from S3 again after node A has already read it.
+
+**Goal.** Measure cross-node reuse before deciding whether to build a shared cache.
+
+**Details.**
+- The origin retry below is a proposed exception, not an approved fallback. It conflicts with the no-fallback rule and requires an owner decision.
+
+- A query on node A warms A's filesystem cache; the same data queried on node B hits a cold cache and goes to S3 again. Goal: a blob warmed by one node is warm for every node, with the smallest possible change in ClickHouse.
 
 **Design**
 - One shared read cache between the nodes and the bucket, off-the-shelf: `nginx-s3-gateway` (SigV4 to the bucket, `proxy_cache` on disk, `GET`/`HEAD` only, read-only credentials). Any equivalent HTTP cache works.
 - One new disk setting, `blob_read_endpoint` (name open): only `GET` of bodies under `blobs/` goes through it. All control traffic (`refs/`, `gc/`, `sessions/`, mounts, every `HEAD`, `LIST`, conditional `PUT`, `DELETE`) keeps going to the store directly, so the cache is outside the correctness path.
-- Fallback: an error or timeout from the cache endpoint retries the same `GET` against the store. This fallback is allowed because it never changes an outcome, only latency.
+- Fallback: an error or timeout from the cache endpoint retries the same `GET` against the store. This fallback was proposed because it changes latency, but it requires an explicit exception to the no-fallback rule.
 - No invalidation: a blob key is its content hash and the body is immutable. The cache needs no CAS knowledge.
 - The per-node filesystem cache stays as L1.
 
@@ -64,7 +71,7 @@ A query on node A warms A's filesystem cache; the same data queried on node B hi
 <!-- AC:BEGIN -->
 - [ ] #1 A blob read once through node A is served from the cache endpoint to node B, verified by cache hit counters in an integration test with two nodes and one cache
 - [ ] #2 Control traffic never hits the cache endpoint, asserted in the same test by the cache's access log
-- [ ] #3 Stopping the cache mid-query degrades to direct store reads with no query failure
+- [ ] #3 Test the owner-approved cache outage contract when the cache stops mid-query; the original proposal retries direct store reads without query failure.
 - [ ] #4 Repeat-read share measured on the otel.demo stand and recorded in the task before implementation
 <!-- AC:END -->
 

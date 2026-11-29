@@ -1,8 +1,6 @@
 ---
 id: CAS-343
-title: >-
-  Bound one CAS control-plane attempt by a wall-clock deadline: the attempt
-  envelope is only a per-socket-operation timeout
+title: 'Bound CAS control-plane attempts by a wall-clock deadline'
 status: To Do
 assignee: []
 created_date: '2026-10-02 05:58'
@@ -39,21 +37,22 @@ ordinal: 436000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The lease arithmetic assumes one control-plane attempt ends within the attempt envelope (`cas_attempt_timeout_ms + 2 × connect cap`, 7 s by default): write admission reserves two envelopes plus the margin before the lease deadline so that no request is in flight when authority ends. The transport does not enforce that bound. In `PocoHTTPClient` the request timeout becomes the socket send and receive timeout, which bounds one socket operation; every `recv` or `send` restarts it (`SocketImpl::receiveBytes`, `sendBytes`). No deadline for the whole attempt exists in `PocoHTTPClient`, the AWS SDK path, `S3::Client`, the CAS backend or the CAS request engine; `CasOperation::fits` checks the deadline only before an attempt is issued.
+**Problem.** One CAS control request can run longer than the time reserved for it. A stalled request can delay an operation and may outlive the server's authority to write.
 
-Worst cases found by reading the code at `e1c38ca7478` (nothing was run):
-- one stalled phase: 7 s, the envelope holds;
-- several phases each near its timeout: 12 s for a `GET` with a stalled body, 17 s or more for a `PUT` with `Expect: 100-continue`;
-- a response that trickles (one byte every 4 s): unbounded;
-- up to 11 requests inside one attempt through `307` redirects (`s3_max_redirects`) or the `S3::Client::doRequest` loop; a region re-sign; a `HeadBucket` region probe; a reconnect after a failed first write;
-- a client-side throttler (`s3_max_get_rps`, `s3_max_put_rps`; off by default): unbounded;
-- credentials fetched at signing (STS, web identity, GCP OAuth token): not bounded by the envelope.
+**Example.** A response that sends one byte every 4 s can keep a request alive without a whole-attempt deadline. This is a code-reading scenario, not a reproduced data-loss incident.
 
-Consequence: a conditional write admitted with the full reserve can still be in flight after the holder's lease deadline and after an observer was entitled to fence the slot. The stall cases stay inside the reserve plus the observer's margin by a small amount; the trickle, redirect, throttler and credential cases do not. Pre-existing; found while checking the settings UX notes (`docs/superpowers/specs/2026-10-02-cas-mount-lease-settings-ux-notes.md`, open question 2).
+**Goal.** Bound each control-plane attempt across all of its transport phases. Establish separately what the bound guarantees about client return, the last send, and late application by the store.
 
-Proposed fix (from the study): one absolute deadline per attempt, set by the CAS backend in a scope around the call (`now + envelope`), read by `PocoHTTPClient` at each request start and by `Poco::Net::HTTPSession`, whose connect, send and receive clamp their timeout to the time left and throw a timeout once it has passed. The session travels inside the response, so the clamp also covers the body read. This touches shared code (`base/poco`, `src/IO/S3`), so it needs a decision on where the deadline lives before any edit.
-
-Study: `tmp/issue-2431/ux/q2-request-deadline.md` (phase table with file, function and line for every claim).
+**Details.**
+- Lease arithmetic reserves two envelopes plus the margin before admitting a write. An envelope is `cas_attempt_timeout_ms + 2 × connect cap`, 7 s by default. The intent is to leave no request in flight when authority ends.
+- `PocoHTTPClient` turns the request timeout into socket send and receive timeouts. Each `recv` or `send` restarts the relevant operation timeout (`SocketImpl::receiveBytes`, `sendBytes`). The reviewed `PocoHTTPClient`, AWS SDK path, `S3::Client`, CAS backend, and CAS request engine had no whole-attempt deadline. `CasOperation::fits` checks before issuing an attempt, not during it.
+- Code review at `e1c38ca7478` found these worst cases; nothing was run: one stalled phase takes 7 s and fits the envelope; phases near their timeouts can take 12 s for a `GET` with a stalled body or 17 s or more for a `PUT` with `Expect: 100-continue`; a trickle of one byte every 4 s is unbounded.
+- One attempt can issue up to 11 requests through `307` redirects (`s3_max_redirects`) or the `S3::Client::doRequest` loop. It can also re-sign for a region, probe `HeadBucket`, or reconnect after a failed first write. Client-side `s3_max_get_rps` and `s3_max_put_rps` throttlers are off by default but unbounded. Signing credentials from STS, web identity, or a GCP OAuth token are also outside the envelope.
+- A conditional write can remain in flight after its lease deadline and after another observer may fence the slot. The simple stalls stay within the reserve plus the observer's margin by a small amount; the trickle, redirects, throttler, and credentials do not. A late store application and data loss remain unproven.
+- The proposed design sets one absolute deadline in the CAS backend around the call (`now + envelope`). `PocoHTTPClient` checks it at each request start. `Poco::Net::HTTPSession` clamps connect, send, and receive timeouts to the time left and throws when time expires. The session travels with the response, covering the body read. Shared code in `base/poco` and `src/IO/S3` needs an ownership decision.
+- Request retry policy now uses per-request `request_window_ms`, rather than a frozen 90 s policy deadline. A window limits starting further attempts; it does not by itself bound an in-flight attempt. Catalog updates have a 100-decision or submission cap and read before retry.
+- Blob upload cancellation is now checked during uploads for query and background stops. This does not establish a deadline for every in-flight control-plane request. The 2026-11-27 note describes the older observed behavior and must be read in that scope.
+- Pre-existing finding from `docs/superpowers/specs/2026-10-02-cas-mount-lease-settings-ux-notes.md`, open question 2. Study: `tmp/issue-2431/ux/q2-request-deadline.md` has the phase table with files, functions, and lines.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

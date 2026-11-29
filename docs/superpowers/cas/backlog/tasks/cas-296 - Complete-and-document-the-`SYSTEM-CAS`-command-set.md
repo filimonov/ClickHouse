@@ -1,6 +1,6 @@
 ---
 id: CAS-296
-title: Complete and document the `SYSTEM CAS` command set
+title: 'Complete and document the `SYSTEM CAS` command set'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -37,13 +37,17 @@ ordinal: 373000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Seven verbs exist (`src/Parsers/ASTSystemQuery.h:154-160`, access types `src/Access/Common/AccessType.h:355-361`): `GC RUN`, `GC REBUILD`,
-`GC STOP`, `GC START`, `FSCK`, `FORGET`, `DROP POOL MEMBER`. All seven are in `docs/en/sql-reference/statements/system.md`.
-Missing from the roadmap's set: `MOUNT` and `UNMOUNT`.
-Per-verb fixes stay in their own tasks: CAS-54 (stop a running round), CAS-55 (FSCK timeouts), CAS-132 (GC RUN outcome column),
-CAS-156.3 and CAS-157 (DROP POOL MEMBER).
+**Problem.** Operators lack explicit CAS mount and unmount commands and a single reference for all CAS commands.
 
-Provenance: umbrella-roadmap.md section 7 bullet '`SYSTEM CAS ...` commands'; filed 2026-09-26 (user decision). Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** `SYSTEM CAS MOUNT` and `SYSTEM CAS UNMOUNT` are absent from `ASTSystemQuery`.
+
+**Goal.** Complete the command set and document each command's behavior in one operator reference.
+
+**Details.**
+- Seven verbs exist (`src/Parsers/ASTSystemQuery.h:154-160`, now `:172-178`; access types `src/Access/Common/AccessType.h:355-361`): `GC RUN`, `GC REBUILD`, `GC STOP`, `GC START`, `FSCK`, `FORGET`, and `DROP POOL MEMBER`.
+- The original review said all seven were in `docs/en/sql-reference/statements/system.md`. That path is absent in the current tree; `docs/en/antalya/cas/configuration.md:485-486` lists them. CAS-296.2 owns the complete operator reference.
+- CAS-296.1 owns `MOUNT` and `UNMOUNT`. Per-verb fixes stay in CAS-54 (stop a running round), CAS-55 (FSCK timeouts), CAS-132 (GC RUN outcome column), and CAS-156.3 and CAS-157 (DROP POOL MEMBER).
+- Provenance: `umbrella-roadmap.md` section 7 bullet `SYSTEM CAS ...` commands; filed 2026-09-26 by user decision. Verified 2026-09-26 against `c16a2589f56` (`cas-gc-rebuild`) and `8d62c314ec1` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

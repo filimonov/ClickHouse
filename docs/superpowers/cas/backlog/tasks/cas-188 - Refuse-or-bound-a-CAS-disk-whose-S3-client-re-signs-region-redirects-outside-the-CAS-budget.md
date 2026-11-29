@@ -1,8 +1,6 @@
 ---
 id: CAS-188
-title: >-
-  Refuse or bound a CAS disk whose S3 client re-signs region redirects outside
-  the CAS budget
+title: "Bound or reject unbudgeted S3 region redirects"
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -35,16 +33,24 @@ ordinal: 245000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Every CAS request runs through `CasRequests`/`CasOperation` with `Retry::standard()` (90 s budget); the old `CasRequestController` is gone.
-The S3 client's redirect loop (`S3::Client::doRequest`, `src/IO/S3/Client.cpp:730-787`) re-issues a request up to `max_redirects` times outside that budget when `detect_region` is true.
-`detect_region` holds for an AWS endpoint whose host names no region (`Client.cpp:334`, `PocoHTTPClient.cpp:198-200`), so a CAS disk can be `aws-global` by configuration today. No guard exists.
+**Problem.** Region redirects can make extra S3 requests outside the intended CAS attempt budget.
 
-Provenance: BACKLOG/ref-protocol.md#ref-protocol-rev6 [timeout-retry RFC residuals]. The source's 'CAS disks are not aws-global today' is a configuration fact, not a code guarantee. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+**Example.** A writable CAS disk using an unresolved AWS global region may re-sign and resend requests.
+
+**Goal.** Require a resolved region or bring redirects under the CAS budget.
+
+**Details.**
+- The old description routed CAS requests through `CasRequests` / `CasOperation` and used `Retry::standard()` with a 90 s budget; that fixed deadline is gone. `request_window_ms` now gives each request its own window, and decisions are capped at 100.
+- The old `CasRequestController` is gone.
+- The S3 client's redirect loop (`S3::Client::doRequest`, `src/IO/S3/Client.cpp:730-787`) re-issues a request up to `max_redirects` times outside that budget when `detect_region` is true.
+- The lower transport attempt is not necessarily bounded end to end by the request window. `detect_region` holds when the effective AWS region is `aws-global`; a region-less endpoint can cause this (`Client.cpp:334`, `PocoHTTPClient.cpp:198-200`), so a CAS disk can be `aws-global` by configuration today.
+- No guard exists.
+- Provenance: BACKLOG/ref-protocol.md#ref-protocol-rev6 [timeout-retry RFC residuals]. The source's 'CAS disks are not aws-global today' is a configuration fact, not a code guarantee. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A CAS disk configured with a region-less AWS endpoint is either refused at mount with a message naming the fix, or its redirects count against the CAS request budget (test for the chosen behavior)
+- [ ] #1 An unresolved AWS region is rejected at mount with a fix, or its redirects count against the CAS request budget. Test the chosen behavior. A region-less endpoint with an explicit regional setting remains valid.
 <!-- AC:END -->
 
 ## Definition of Done

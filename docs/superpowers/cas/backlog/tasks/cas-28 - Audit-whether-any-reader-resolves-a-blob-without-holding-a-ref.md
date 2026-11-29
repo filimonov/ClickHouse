@@ -1,6 +1,6 @@
 ---
 id: CAS-28
-title: Audit whether any reader resolves a blob without holding a ref
+title: Audit whether readers keep blobs alive while reading
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,16 +35,23 @@ ordinal: 34000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Cross-node GC has no fence for a reader that holds no ref (R1/X1 ephemeral reader pin). For normal MergeTree this is covered: namespaces are per-server, `DataPart` lifetime holds the ref, and a live ref resolving to an absent object surfaces `FILE_DOESNT_EXIST` (INV-NO-DANGLE).
-Before designing a pin, enumerate the read paths and show whether a ref-less reader exists at all (backup, `clickhouse-disks`, cross-node relink fetch are the candidates).
+**What.** Inventory CAS read paths and identify what keeps each blob alive until reading finishes.
 
-Provenance: BACKLOG/performance.md#read-write [R1/X1]. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Why.** Cross-node garbage collection (GC) has no fence for a reader without a ref, a live reference that protects data. Such a reader could encounter a deleted blob.
+
+**Goal.** Determine whether a ref-less reader needs a new pin, and file a concrete design task if it does.
+
+**Details.**
+- R1/X1 proposed an ephemeral reader pin. In normal `MergeTree`, namespaces are per-server and `DataPart` lifetime holds the ref. A live ref resolving to an absent object surfaces `FILE_DOESNT_EXIST` (INV-NO-DANGLE).
+- Check backup, `clickhouse-disks`, and cross-node relink fetch. The deep study found SQL backup holds part pointers, relink precommits before confirm, and CLI reads hold only a blob window. Decide whether generic CLI reads of a changing pool require stable bytes or only quiescent/best-effort access.
+- Related: `CAS-25`, `CAS-56`, `CAS-478`, and `CAS-508`. See `docs/superpowers/specs/2026-07-14-cas-readonly-replica-snapshot-pin-design.md` and `docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md`, section `CAS-28`.
+- Provenance: `BACKLOG/performance.md#read-write` [R1/X1]. Verified 2026-09-26 against `aefe80eba98` and `0dbbd797792`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A written enumeration of every CA read entry point states which ref pins it
-- [ ] #2 Either no ref-less reader exists (item closed with the enumeration) or a concrete path and a design task are filed
+- [ ] #1 List every CA read entry point and the ref that pins it, if any.
+- [ ] #2 Record that no ref-less reader exists, or file a design task naming a concrete path.
 <!-- AC:END -->
 
 ## Definition of Done

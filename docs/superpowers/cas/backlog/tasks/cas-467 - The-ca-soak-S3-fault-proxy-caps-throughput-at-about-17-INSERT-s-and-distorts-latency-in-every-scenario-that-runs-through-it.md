@@ -1,8 +1,6 @@
 ---
 id: CAS-467
-title: >-
-  The ca-soak S3 fault proxy caps throughput at about 17 INSERT/s and distorts
-  latency in every scenario that runs through it
+title: "Remove the soak proxy throughput bottleneck"
 status: To Do
 assignee: []
 created_date: '2026-11-11 23:41'
@@ -34,7 +32,15 @@ ordinal: 571000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`utils/ca-soak` fault proxy `s3_fault_proxy.py` is a threaded Python server that opens a new upstream connection per request. Measured 2026-11-11 (master/tmp/cas297/runs/mt100_proxy_saturated against a direct rerun): 16 writers reach 17 INSERT/s through it with p50 0.18 s, synchronized 10-45 s stalls and 10702 `502 Bad Gateway` answers (10485 CAS reissues); with the disk pointed at RustFS directly the same load gives 201 INSERT/s, p50 0.03 s, no reissue. Every soak card that uses `docker-compose-s3faultproxy.yml` measures the proxy when it reports latency, GC round time or request counts; fault-injection outcomes (error counts, lease events) are not affected. Options: keep-alive upstream connections and a process pool, or replace it with toxiproxy for hang/latency faults and keep the Python proxy for the semantic faults only.
+**What.** The soak proxy can dominate performance measurements.
+
+**Why.** One run reached 17 inserts per second through the proxy, versus 173 per second on average directly.
+
+**Goal.** Make performance measurements representative of the object store.
+
+**Details.**
+- Current correction: the direct run averaged 173 INSERT/s; 201 INSERT/s was its best minute. The 502 count is approximate, as explained in the notes.
+- `utils/ca-soak` fault proxy `s3_fault_proxy.py` is a threaded Python server that opens a new upstream connection per request. Measured 2026-11-11 (master/tmp/cas297/runs/mt100_proxy_saturated against a direct rerun): 16 writers reach 17 INSERT/s through it with p50 0.18 s, synchronized 10-45 s stalls and 10702 `502 Bad Gateway` answers (10485 CAS reissues); with the disk pointed at RustFS directly the same load gives 201 INSERT/s, p50 0.03 s, no reissue. Every soak card that uses `docker-compose-s3faultproxy.yml` measures the proxy when it reports latency, GC round time or request counts; fault-injection outcomes (error counts, lease events) are not affected. Options: keep-alive upstream connections and a process pool, or replace it with toxiproxy for hang/latency faults and keep the Python proxy for the semantic faults only.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

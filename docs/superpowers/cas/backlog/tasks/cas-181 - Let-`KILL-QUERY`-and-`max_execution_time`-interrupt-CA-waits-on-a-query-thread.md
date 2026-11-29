@@ -1,6 +1,6 @@
 ---
 id: CAS-181
-title: Let `KILL QUERY` and `max_execution_time` interrupt CA waits on a query thread
+title: Make query cancellation interrupt CAS waits
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -36,11 +36,20 @@ ordinal: 238000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Every CA wait (ref-lane single flight, leader election, namespace recovery, part-folder single flight) is bounded by the I/O under it: 16 attempts / 90 s per request, 120 s `recovery_retry_budget_ms`, or a fence loss.
+**Problem.** A query waiting for another CAS operation can ignore cancellation.
+
+**Example.** `KILL QUERY` can leave a query blocked behind a part-folder build.
+
+**Goal.** Let query-owned waits respond promptly to cancellation and time limits.
+
+**Details.**
+- The 16-attempt / 90 s and 120 s recovery bounds below are historical. Current requests use `request_window_ms`, and recovery is capped at eight walks. Blob uploads now respond to stops promptly.
+
+- Every CA wait (ref-lane single flight, leader election, namespace recovery, part-folder single flight) is bounded by the I/O under it: 16 attempts / 90 s per request, 120 s `recovery_retry_budget_ms`, or a fence loss.
 None polls query cancellation: `grep isCancelled|QueryStatus|checkTimeLimit` over the CA tree is empty on both branches. A query parked behind a slow leader cannot be killed, and several bounded waits in a row add up to minutes.
 Fix: thread the standard cancellation poll into waits that run on a query thread; read path and single flight first, ledger waits after.
 
-Provenance: BACKLOG/ref-protocol.md#no-query-cancellation-checks (2031-triage CAS-015). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+- Provenance: BACKLOG/ref-protocol.md#no-query-cancellation-checks (2031-triage CAS-015). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

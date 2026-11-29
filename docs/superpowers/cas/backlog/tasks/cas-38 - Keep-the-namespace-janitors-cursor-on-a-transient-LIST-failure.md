@@ -1,6 +1,6 @@
 ---
 id: CAS-38
-title: Keep the namespace janitor's cursor on a transient LIST failure
+title: "Keep janitor progress after a transient listing failure"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -35,15 +35,21 @@ ordinal: 48000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`NamespaceJanitor::runOnePage` resets the durable cursor to an empty `GcMaintenanceState` on any LIST exception
-(`CA/Gc/CasNamespaceJanitor.cpp:38-46`), not only on a deterministic rejection. With one page per round, a backend
-whose LIST fails at a comparable rate pins the janitor at the head of the prefix and dead-life debris never drains.
-Not loss. Fix: keep the cursor on a transient failure; reset only on a deterministic rejection or after N consecutive
-failures. Spec B4 changes the pacing knobs, not this.
+**Problem.** A listing failure on the first page of a janitor pass can reset saved progress. Repeated failures can delay cleanup.
 
-Provenance: BACKLOG/gc.md#janitor-cursor-rewind-on-list-error (2031-triage CAS-078); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** A transient `LIST` error can send the next pass back to the start of the namespace prefix.
 
-Update 2026-11-21: Remaining scope is the first page of a pass only: it still resets the cursor on any LIST failure (CasNamespaceJanitor.cpp:77-82). Later pages already keep the cursor.
+**Goal.** Keep progress on transient errors while handling deterministic cursor rejection.
+
+**Details.**
+- `NamespaceJanitor::runOnePage` historically reset the durable cursor to an empty `GcMaintenanceState` on any LIST exception (`CA/Gc/CasNamespaceJanitor.cpp:38-46`), not only on a deterministic rejection.
+- A backend whose LIST fails at a comparable rate pins the janitor at the head of the prefix and dead-life debris never drains.
+- Not loss.
+- Fix: keep the cursor on a transient failure; reset only on a deterministic rejection or after N consecutive failures.
+- Spec B4 changes the pacing knobs, not this.
+- Provenance: BACKLOG/gc.md#janitor-cursor-rewind-on-list-error (2031-triage CAS-078); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+- Update 2026-11-21: Remaining scope is the first page of a pass only: it resets the cursor on a LIST failure unless a query stop was requested (CasNamespaceJanitor.cpp:77-82).
+- Later pages already keep the cursor.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-202
-title: >-
-  Delete the test-only `ShardReducer` and `manifestCleanupShard` or make the
-  round driver use them
+title: Decide the fate of test-only manifest cleanup routing
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -40,14 +38,23 @@ ordinal: 259000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`ShardReducer` and `manifestCleanupShard` (`CA/Gc/CasGcShardPlan.h:58`, `:62`) have no production caller on either branch.
-The live sharded fold buckets by `blobShard` and calls `foldDeltasIntoGeneration` directly (`CA/Gc/CasGc.cpp:3328`, `:3372`, `:4319`);
-`CasGc.cpp:3343` names `ShardReducer` only in a comment. Tests of the dead API prove nothing about the running fold.
-`manifestCleanupShard` is the only routing function for the part-manifest cleanup axis, so deleting it must be a stated decision.
+**What.** A test-only routing function is not used by the running cleanup code.
 
-Provenance: BACKLOG/testing-and-ci.md#shard-reduce-api-production-dead; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Why.** `manifestCleanupShard` is exercised by tests but has no production caller.
 
-Update 2026-11-21: ShardReducer is already deleted (75fb01405ab). Remaining scope: decide whether to delete the test-only manifestCleanupShard (Gc/CasGcShardPlan.h:58, .cpp:7) with its tests in gtest_cas_gc_shard_plan.cpp:162+, or wire it into part-manifest cleanup routing; record the decision in the commit message.
+**Goal.** Remove the unused route or use it in production, and record the decision.
+
+**Details.**
+- Current review: Gc/CasGcShardPlan.h:58 and Gc/CasGcShardPlan.cpp:7 retain manifestCleanupShard; ShardReducer has been removed.
+- Correction: `ShardReducer` was removed in `75fb01405ab`. The decision about `manifestCleanupShard` remains.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `ShardReducer` and `manifestCleanupShard` (`CA/Gc/CasGcShardPlan.h:58`, `:62`) have no production caller on either branch.
+  - The live sharded fold buckets by `blobShard` and calls `foldDeltasIntoGeneration` directly (`CA/Gc/CasGc.cpp:3328`, `:3372`, `:4319`); `CasGc.cpp:3343` names `ShardReducer` only in a comment.
+  - Tests of the dead API prove nothing about the running fold.
+  - `manifestCleanupShard` is the only routing function for the part-manifest cleanup axis, so deleting it must be a stated decision.
+  - Provenance: BACKLOG/testing-and-ci.md#shard-reduce-api-production-dead; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+  - Update 2026-11-21: ShardReducer is already deleted (75fb01405ab).
+  - Remaining scope: decide whether to delete the test-only manifestCleanupShard (Gc/CasGcShardPlan.h:58, .cpp:7) with its tests in gtest_cas_gc_shard_plan.cpp:162+, or wire it into part-manifest cleanup routing; record the decision in the commit message.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -68,7 +75,7 @@ Update 2026-11-21: ShardReducer is already deleted (75fb01405ab). Remaining scop
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (2583e3427aa, by 'shard-reduce-api-production-dead')
+- First recorded: 2026-08-21 (2583e3427aa, by 'shard-reduce-api-production-dead')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

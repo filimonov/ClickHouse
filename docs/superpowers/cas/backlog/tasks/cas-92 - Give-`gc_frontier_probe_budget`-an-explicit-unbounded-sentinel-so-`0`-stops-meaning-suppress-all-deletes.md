@@ -1,8 +1,6 @@
 ---
 id: CAS-92
-title: >-
-  Give `gc_frontier_probe_budget` an explicit unbounded sentinel so `0` stops
-  meaning 'suppress all deletes'
+title: "Clarify the internal GC frontier probe budget"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,21 +37,30 @@ ordinal: 127000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Every other GC budget reads `0` as unbounded; `gc_frontier_probe_budget` reads `0` as "probe nothing", and one unprobed
-namespace suppresses all destruction for the round. The default is spelled `std::numeric_limits<uint64_t>::max()`
-(`CA/Pool/CasPool.h:155`) because tests drive the exhaustion path with `0`. An operator who sets `0` by analogy
-stops GC deletes permanently, and a finite value that fits ten namespaces becomes a GC stop for a larger pool.
+**What.** Review how the internal frontier probe budget represents an unlimited budget.
+
+**Why.** A zero budget suppresses GC destruction, unlike other budget conventions.
+
+**Goal.** Decide whether this test-only seam needs a clearer contract.
+
+**Details.**
+- Every other GC budget reads `0` as unbounded; `gc_frontier_probe_budget` reads `0` as "probe nothing", and one unprobed
+namespace suppresses all destruction for the round.
+  The default is spelled `std::numeric_limits<uint64_t>::max()`
+(`CA/Pool/CasPool.h:155`) because tests drive the exhaustion path with `0`. If exposed as a disk setting, `0` would stop GC deletes permanently.
+  A finite value that fits ten namespaces would stop GC in a larger pool.
+  No disk configuration mapping was found in the current code.
 Spec C2 leaves this budget out of scope. Revisit after B1, which replaces the frontier probes' role in discovery.
 
-Provenance: BACKLOG/gc.md#gc-round-budgets-not-backpressure class E. Verified 2026-09-26 against 59494ebf366.
+- Provenance: BACKLOG/gc.md#gc-round-budgets-not-backpressure class E. Verified 2026-09-26 against 59494ebf366.
 
-Update 2026-11-21: The knob appears in PoolConfig (Pool/CasPool.h:156) and tests only; it is not in ContentAddressedSettings.cpp or configuration.md. If no user config path exists, the operator-footgun story does not hold and the task shrinks to a naming cleanup (or closes); confirm how, if at all, a disk config reaches PoolConfig::gc_frontier_probe_budget before acting.
+- Update 2026-11-21: The knob appears in PoolConfig (Pool/CasPool.h:156) and tests only; it is not in ContentAddressedSettings.cpp or configuration.md. If no user config path exists, the operator-footgun story does not hold and the task shrinks to a naming cleanup (or closes); confirm how, if at all, a disk config reaches PoolConfig::gc_frontier_probe_budget before acting.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The setting has one documented unbounded spelling consistent with the other budgets, and tests reach exhaustion another way
-- [ ] #2 A configured value that suppresses deletes logs a Warning naming the setting
+- [ ] #1 Decide and document the internal budget’s unbounded value; preserve a way to test exhaustion.
+- [ ] #2 If exposed as a disk setting, warn when its configured value suppresses deletes.
 <!-- AC:END -->
 
 ## Definition of Done

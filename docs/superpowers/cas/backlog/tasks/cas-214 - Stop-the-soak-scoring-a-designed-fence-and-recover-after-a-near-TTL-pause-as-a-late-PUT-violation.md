@@ -1,8 +1,6 @@
 ---
 id: CAS-214
-title: >-
-  Stop the soak scoring a designed fence-and-recover after a near-TTL pause as a
-  late-PUT violation
+title: Score recovered lease fences correctly in the soak
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -39,13 +37,18 @@ ordinal: 272000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GCS soak `ca_live_20260904_r2`: a `both pause` of 29 s against a 30 s lease TTL fenced `ch2`; its ref lane went `CASRefNeedsRecovery`, then
-remounted normally. The data model matched byte for byte and fsck was clean, yet the checkpoint aborted the driver as a "LATE-PUT FENCING VIOLATION".
-`PAUSE` draws 5-60 s (`utils/ca-soak/soak/chaos.py:16`) against a 30 s TTL, and `CASRefNeedsRecovery` is a cumulative must-stay-zero counter
-(`soak/signals.py:94`, gate at `soak/run.py:871`), so one correct recovery keeps it nonzero forever.
-Options: classify a pause within 1 s of the TTL, or longer, as `freeze_long`; or exempt the counter when the lane has since remounted and the model matches.
+**Problem.** A valid lease recovery can fail the soak checkpoint.
 
-Provenance: BACKLOG/testing-and-ci.md#soak-harness-needsrecovery-after-near-ttl-pause; verified 2026-09-26 against 8b87aa15d21 (harness is not on antalya-26.6). Not a duplicate of CAS-162.
+**Example.** After a 29-second pause against a 30-second lease, a clean remount was scored as a late PUT violation.
+
+**Goal.** Accept a proven recovery while retaining the integrity gates.
+
+**Details.**
+- GCS soak `ca_live_20260904_r2`: a `both pause` of 29 s against a 30 s lease TTL fenced `ch2`; its ref lane went `CASRefNeedsRecovery`, then remounted normally.
+- The data model matched byte for byte and fsck was clean, yet the checkpoint aborted the driver as a "LATE-PUT FENCING VIOLATION". `PAUSE` draws 5-60 s (`utils/ca-soak/soak/chaos.py:16`) against a 30 s TTL, and `CASRefNeedsRecovery` is a cumulative must-stay-zero counter (`soak/signals.py:94`, gate at `soak/run.py:871`), so one correct recovery keeps it nonzero forever.
+- Options: classify a pause within 1 s of the TTL, or longer, as `freeze_long`; or exempt the counter when the lane has since remounted and the model matches.
+- Provenance: BACKLOG/testing-and-ci.md#soak-harness-needsrecovery-after-near-ttl-pause; verified 2026-09-26 against 8b87aa15d21 (harness is not on antalya-26.6).
+- Not a duplicate of CAS-162.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

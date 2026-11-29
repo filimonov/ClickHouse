@@ -1,8 +1,6 @@
 ---
 id: CAS-314
-title: >-
-  Remove the 'previews only shard 0' misdiagnosis from the S31 card's docstring
-  and verdict text
+title: "Correct the S31 garbage collection preview description"
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:44'
@@ -36,12 +34,17 @@ ordinal: 393000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`previewDeletes` scans every blob-target shard (`CA/Gc/CasGc.cpp:4629-4636`, since `5f5fa5f7906`), and the S31 card's own
-2026-07-18 RCA calls "previews only shard 0" a misdiagnosis (`utils/ca-soak/scenarios/cards/s28_s33_corner.py:593-600`).
-The card still states the old claim in its module docstring (`:14-16`), in the "scale used" verdict's expectation (`:515`) and
-in the comment before the dry run (`:555-556`), so a reader of a report sees a product defect that does not exist.
+**What.** S31 reports a product defect that its own investigation disproved.
 
-Provenance: utils/ca-soak/scenarios/BACKLOG.md#S31-20260713T174441-1 and #S31-20260718T001753-1 (both fixed; this is the leftover prose); verified 2026-09-26 against 66087be0ffb (cas-gc-rebuild).
+**Why.** The verdict says `previewDeletes` scans only shard 0, but it scans every shard.
+
+**Goal.** Describe the comparison S31 actually makes.
+
+**Details.**
+- `previewDeletes` scans every blob-target shard (`CA/Gc/CasGc.cpp:4629-4636`, since `5f5fa5f7906`), and the S31 card's own 2026-07-18 RCA calls "previews only shard 0" a misdiagnosis (`utils/ca-soak/scenarios/cards/s28_s33_corner.py:593-600`).
+- The card still states the old claim in its module docstring (`:14-16`), in the "scale used" verdict's expectation (`:515`) and in the comment before the dry run (`:555-556`), so a reader of a report sees a product defect that does not exist.
+
+- Provenance: utils/ca-soak/scenarios/BACKLOG.md#S31-20260713T174441-1 and #S31-20260718T001753-1 (both fixed; this is the leftover prose); verified 2026-09-26 against 66087be0ffb (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

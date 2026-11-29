@@ -1,8 +1,6 @@
 ---
 id: CAS-281
-title: >-
-  Reproduce `NUMBER_OF_COLUMNS_DOESNT_MATCH` through a materialized view in the
-  `cas_s3_cache_atomic_insert` regression suite
+title: Investigate column-count errors in atomic insert tests
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,17 +33,35 @@ ordinal: 348000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The Altinity regression suite `cas_s3_cache_atomic_insert` failed with `NUMBER_OF_COLUMNS_DOESNT_MATCH` through a materialized
-view during the PR #2300 CI series (item R3 of the r2-series plan, recorded in `4344c878234`). The notes directory
-`tmp/pr2300-cicd-watch/` is gone, so only the error and the suite name survive. It is not known whether CAS is involved.
+**What.** Investigate the column-count failure in the atomic insert regression suite.
 
-Provenance: BACKLOG/formats-and-storage.md#cas-r2-r3-numcolumns-repro; the suite lives in the Altinity regression repository, not under tests/. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+**Why.** The error can prevent the suite from reaching its materialized view and rollback checks.
+
+**Goal.** Compare the recovered cases across storage policies and repair the test fixtures.
+
+**Details.**
+- The Altinity regression suite `cas_s3_cache_atomic_insert` failed with `NUMBER_OF_COLUMNS_DOESNT_MATCH` through a materialized view during the PR #2300 CI series (item R3 of the r2-series plan, recorded in `4344c878234`).
+  The notes directory `tmp/pr2300-cicd-watch/` is gone, so the original statement was not recovered.
+  It is not known whether CAS is involved.
+
+- Provenance: BACKLOG/formats-and-storage.md#cas-r2-r3-numcolumns-repro;
+  the suite lives in the Altinity regression repository, not under tests/.
+  Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+
+- The 2026-11-22 deep study recovered two candidate fixtures.
+  Archived CAS and cache-over-CAS runs show a three-expression `INSERT` aimed at eight columns.
+  The planner rejects it before the materialized view runs.
+  The plain-policy result and identity with the original PR #2300 statement remain unverified.
+  Compare both recovered cases on all three policies with matching analyzer and transaction settings.
+  Include a no-view control.
+  Fix the two fixtures with explicit columns, and keep circular-view and `throwIf` rollback checks distinct.
+  See `docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md`, section CAS-281.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The statement pair is run on plain, CAS and cache-over-CAS policies, and the report says which policies fail
-- [ ] #2 A failure on CAS only becomes a bug task with a stateless repro; a failure everywhere is closed as not CAS
+- [ ] #1 Run both recovered cases on plain, CAS and cache-over-CAS policies. Record which fail.
+- [ ] #2 Repair the fixtures and verify their view and rollback outcomes. File a CAS-only failure with a stateless repro; close a shared failure as not CAS.
 <!-- AC:END -->
 
 ## Definition of Done

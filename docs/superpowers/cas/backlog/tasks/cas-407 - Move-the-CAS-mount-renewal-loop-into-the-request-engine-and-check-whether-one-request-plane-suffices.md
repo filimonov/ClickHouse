@@ -1,8 +1,6 @@
 ---
 id: CAS-407
-title: >-
-  Move the CAS mount renewal loop into the request engine and check whether one
-  request plane suffices
+title: "Model whether mount renewal can use one request plane"
 status: To Do
 assignee: []
 created_date: '2026-10-18 21:13'
@@ -34,7 +32,16 @@ ordinal: 510000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Review simplification 6 of https://github.com/Altinity/ClickHouse/pull/2517: the until-definitive loop in MountLeaseRenewer::renewOn (refusal pause, read-to-observe, same-tuple reissue) belongs in CasOperation's write loop. Open question to settle first on the models: the startup and bounded (decommission admin) renewals run on the fenced mount_requests plane, while the remount re-anchor already runs on the open lease plane bounded only by untilLeaseSafe and its liveness predicate. If CaMountRenewRetryCore and CaRenewalDriver show that the liveness predicate covers what the mount fence adds for startup (generation and lost checks), the renewer can drop mount_requests and use one plane. That is a behaviour change: model first, then code. After CAS-406.
+**What.** Study moving the renewal retry loop into the request engine.
+
+**Why.** A single request plane may simplify the implementation, but could change admission safety.
+
+**Goal.** Model the safety properties first and change the code only if they hold.
+
+**Details.**
+- Earlier task title:  Move the CAS mount renewal loop into the request engine and check whether one request plane suffices.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Review simplification 6 of https://github.com/Altinity/ClickHouse/pull/2517: the until-definitive loop in MountLeaseRenewer::renewOn (refusal pause, read-to-observe, same-tuple reissue) belongs in CasOperation's write loop. Open question to settle first on the models: the startup and bounded (decommission admin) renewals run on the fenced mount_requests plane, while the remount re-anchor already runs on the open lease plane bounded only by untilLeaseSafe and its liveness predicate. If CaMountRenewRetryCore and CaRenewalDriver show that the liveness predicate covers what the mount fence adds for startup (generation and lost checks), the renewer can drop mount_requests and use one plane. That is a behaviour change: model first, then code. After CAS-406.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

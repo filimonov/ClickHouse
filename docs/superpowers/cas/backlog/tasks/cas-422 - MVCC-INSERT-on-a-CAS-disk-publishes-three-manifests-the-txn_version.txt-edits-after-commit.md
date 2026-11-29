@@ -1,8 +1,6 @@
 ---
 id: CAS-422
-title: >-
-  MVCC INSERT on a CAS disk publishes three manifests: the txn_version.txt edits
-  after commit
+title: "Reduce extra manifests for transactional inserts"
 status: To Do
 assignee: []
 created_date: '2026-10-23 05:42'
@@ -33,7 +31,18 @@ ordinal: 525000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Measured 2026-10-23 on antalya-26.8 (owner-Move series, local object storage): BEGIN TRANSACTION; INSERT ... 1000 rows; COMMIT on a CAS disk costs manifest_put=3, build_publish=2, ref_move=1, ref_repoint=1, build_abort=1. The part itself is one manifest (publish under tmp_insert_* + Move). The two extra manifests come from txn_version.txt being written into the already committed part (storeVersionMetadata / appendCSNToVersionMetadata): two in-place edits of all_1_1_0 within 1 ms, the first staged a manifest and was abandoned (build_abort), the second was published by repoint. Spec 2026-10-07 §9 expected 1 manifest after the commit-order change; it is 3. Oracle: system.cas_log on the test's disk (events above). Not a correctness issue: data and the ref are right; cost only.
+**Problem.** A transactional insert creates extra manifests for version metadata.
+
+**Example.** A measured insert created 3 manifests for one part.
+
+**Goal.** Avoid unnecessary edits or prove and test that they are needed.
+
+**Details.**
+- Measured on 2026-10-23 on antalya-26.8, using the owner-Move series and local object storage. `BEGIN TRANSACTION; INSERT ... 1000 rows; COMMIT` on a CAS disk produced `manifest_put=3`, `build_publish=2`, `ref_move=1`, `ref_repoint=1`, and `build_abort=1`.
+- The part itself needs one manifest: publish under `tmp_insert_*`, then Move.
+- The other two manifests came from writing `txn_version.txt` into the committed part. `storeVersionMetadata` and `appendCSNToVersionMetadata` made two edits to `all_1_1_0` within 1 ms. The first staged manifest was abandoned (`build_abort`); the second was published by repoint.
+- Spec 2026-10-07 §9 expected 1 manifest after the commit-order change; the run produced 3. The oracle was `system.cas_log` on the test disk.
+- The data and ref were correct. The observed issue was cost.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

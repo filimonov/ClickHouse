@@ -1,8 +1,6 @@
 ---
 id: CAS-237
-title: >-
-  Page `deletePrefixWholesale` through `forEachListedKey` instead of its own
-  `op.list` loop
+title: Share GC listing code without changing budget boundaries
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -36,18 +34,26 @@ ordinal: 302000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`deletePrefixWholesale` (`CA/Gc/CasGc.cpp:3725-3750`) hand-rolls `op.list(prefix, cursor, kListPageLimit, ...)` pagination.
-`forEachListedKey` (`CA/Backend/CasRequests.h:278`) now takes a `ListedKeyFn` returning `bool` (`:133`), the stop-on-true
-hook this loop needed to stop at its object budget. It is the last hand-rolled listing loop in GC; the page hook
-(`CasGc.cpp:84`) then counts its pages like every other listing. Called for the generation hand-off reclaim (`:1080`),
-whose budget CAS-29.11 may change.
+**What.** GC has a separate listing loop for wholesale prefix deletion.
 
-Provenance: BACKLOG/docs-and-cleanup.md#minor [C2-followups] (narrowed: the hook exists, `CasRefIntake.cpp` is gone); verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Why.** `deletePrefixWholesale` pages with `op.list` and stops when its object budget is exhausted.
+
+**Goal.** Share page-aware listing code only if it preserves the exact budget and cursor behavior.
+
+**Details.**
+- Current review: Gc/CasGc.cpp:5067-5101 already counts pages and needs the last-page boundary; a key-only callback cannot preserve it.
+- Correction: The existing loop already counts pages. A key-only callback cannot preserve the final page boundary; use page-aware reuse or leave the loop in place.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `deletePrefixWholesale` (`CA/Gc/CasGc.cpp:3725-3750`) hand-rolls `op.list(prefix, cursor, kListPageLimit, ...)` pagination.
+  - `forEachListedKey` (`CA/Backend/CasRequests.h:278`) now takes a `ListedKeyFn` returning `bool` (`:133`), the stop-on-true hook this loop needed to stop at its object budget.
+  - It is the last hand-rolled listing loop in GC; the page hook (`CasGc.cpp:84`) then counts its pages like every other listing.
+  - Called for the generation hand-off reclaim (`:1080`), whose budget CAS-29.11 may change.
+  - Provenance: BACKLOG/docs-and-cleanup.md#minor [C2-followups] (narrowed: the hook exists, `CasRefIntake.cpp` is gone); verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `deletePrefixWholesale` lists through `forEachListedKey` and stops at its budget via the callback
+- [ ] #1 If listing is shared, preserve exact budget and page cursor boundaries using a page-aware API.
 - [ ] #2 The existing wholesale-reclaim gtests pass unchanged and the page counter covers this listing
 <!-- AC:END -->
 
@@ -62,7 +68,7 @@ Provenance: BACKLOG/docs-and-cleanup.md#minor [C2-followups] (narrowed: the hook
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-07-13 (45a6c8ee2b6, by 'C2-followups')
+- First recorded: 2026-07-13 (45a6c8ee2b6, by 'C2-followups')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

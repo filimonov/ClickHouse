@@ -1,8 +1,6 @@
 ---
 id: CAS-29.14
-title: >-
-  Log one Information line per GC round with duration, keys listed, deletes,
-  carry and whether the deadline was hit
+title: "Complete the GC round summary in the text log"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -44,6 +42,17 @@ ordinal: 175000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Some GC attempts have no text summary, and summaries lack carry and deadline fields.
+
+**Example.** A deferred attempt is recorded in the system table but has no Information line.
+
+**Goal.** Make the remaining fields and logging policy explicit.
+
+**Details.**
+- Correction: `runRoundLogged` now logs `Success`, `Aborted`, `Error`, and `Stopped`. It deliberately omits `Deferred` and `NotALeader`; see the dated notes.
+
+Historical evidence and implementation context:
+
 At the default `Information` level a CAS node logs no GC round at all: the scheduler logs a round only when teardown
 stops it or another leader blocks it, and the fold has two `LOG_INFO` sites for rare paths. Of 73 log sites in `Gc/`
 and `Pool/`, 12 are Info. Everything the otel.demo audit found came from `cas_gc_log`, `cas_log`, `metric_log` and
@@ -56,7 +65,7 @@ Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (F28, one of the 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every finished or aborted round emits exactly one `LOG_INFO` line from the scheduler with the fields above
+- [ ] #1 The scheduler logs one `LOG_INFO` summary for each outcome chosen by the owner, with carry and `deadline_hit` when available.
 - [ ] #2 A gtest or stateless test captures the line for a `GC RUN` and checks its round number matches `cas_gc_log`
 <!-- AC:END -->
 

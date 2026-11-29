@@ -1,6 +1,6 @@
 ---
 id: CAS-326
-title: Make the GC round number monotonic across a lost or undecodable `gc/state`
+title: Investigate GC round regression after loss of state
 status: To Do
 assignee: []
 created_date: '2026-09-30 14:20'
@@ -37,6 +37,16 @@ ordinal: 413000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A legacy marker-based pool may reuse lower garbage collection (GC) round numbers after losing `gc/state`. A delayed marker delete might then target a newer marker.
+
+**Example.** A frozen GC process could resume with a high `condemn_round` after a recovery has written a lower one. Reachability remains unproven.
+
+**Goal.** Prove whether the legacy race is reachable and decide whether supported marker releases need a fix. Use durable authority for any proposed bound.
+
+The current intent protocol checks a per-incarnation deletion intent instead of the legacy marker (`CA/Pool/CasPartWriteTxn.cpp:433-460`). A wall-clock value or a LIST maximum alone does not prove an upper bound. For current recovery see `CAS-44`, `CAS-141`, and `CAS-506`. The historical details below describe `antalya-26.6`, not current intent GC.
+
+**Details.**
+
 Round numbers can go backwards after `gc/state` is lost. Line numbers at antalya-26.6 @e2dd0f5d343, `Gc/CasGc.cpp`: a normal round takes `state.round + 1` (`:643`) and commits by CAS on the `gc/state` etag (`:1124`); the lease acquire copies the round (`:4899-4977`); `rebuildBaseline` takes `max(max_fence_round, state.round, max_gen) + 1` (`:4681`); bootstrap on an absent `gc/state` starts at 0 (`:4909-4916`). So a rebuild from an undecodable state is bounded below only by surviving fence and generation numbers, and new rounds can be lower than rounds already stamped into blob `.meta` objects.
 Why it matters: the fix of CAS-30 (spec `docs/superpowers/specs/2026-09-30-cas-gc-meta-delete-names-its-condemnation-design.md`, section 3, limit of P1/P2) compares `condemn_round` values. After such a rebuild a `.meta` delete job of a GC process that stayed frozen through the recovery carries a high round and could delete a marker written after the rebuild with a lower round. CAS-30 accepts this corner (owner decision 2026-09-30) together with an operator rule: restart every node of the pool before a rebuild that follows a lost `gc/state`.
 Direction, not verified: start the round after a bootstrap or rebuild from a value that is above any round the pool could have stamped (for example derived from wall-clock time). To check first: everything that depends on the magnitude or density of round numbers (generation and fence key names and their ordering, `condemn_round < current_round` in the graduation rule, pruning of superseded generations), and the dependence on the node clock.

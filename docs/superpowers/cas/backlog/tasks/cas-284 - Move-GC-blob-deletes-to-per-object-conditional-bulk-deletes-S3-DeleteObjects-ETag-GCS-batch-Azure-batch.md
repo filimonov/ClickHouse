@@ -1,8 +1,7 @@
 ---
 id: CAS-284
 title: >-
-  Move GC blob deletes to per-object conditional bulk deletes (S3 DeleteObjects
-  ETag, GCS batch, Azure batch)
+  Batch conditional GC blob deletes to reduce storage requests
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -47,17 +46,27 @@ ordinal: 351000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GC deletes garbage blobs one key at a time with an exact-token conditional `DELETE` (`removeObjectIfTokenMatches`, `CA/Backend/CasObjectStorageBackend.cpp:964`); only write-once families batch (`removeManyWriteOnce`, `497c521b6dd`), and a backend without `DeleteObjects` (GCS) falls back to one admitted delete per key (`CA/Gc/CasGc.cpp:1132`, `:3692`). Audit F7: six requests per garbage blob; T9: 944,155 single-key deletes in 90 min, which 1000-key batches cut to ~945 requests. All three stores accept a per-object precondition inside a bulk delete: S3 `DeleteObjects` with `ETag` per `<Object>` (1000/request; vendored SDK `ObjectIdentifier::SetETag` exists), GCS batch with `ifGenerationMatch` per nested `DELETE` (~100/request), Azure Blob Batch with `If-Match` per sub-request (256/request). Semantics are per object, not all-or-nothing: a mismatched key stays, the rest are deleted, which is what GC wants. Owner decision: decision-7 (2026-09-26); research note `docs/superpowers/cas/conditional_bulk_delete_support.md`.
+**Problem.** Garbage collection (GC) deletes blob bodies one at a time. Large cleanup rounds cost more object-store requests.
 
-Provenance: DRAFT-13 (archived), gc.md#gc-multidelete-conditional-gap, audit F7, roadmap section 2 "Cheaper GC per garbage blob".
+**Example.** Audit T9 counted 944,155 single-key deletes in 90 minutes. Batches of 1000 could reduce that to about 945 requests.
+
+**Goal.** Batch conditional blob deletes where the store proves it supports per-object conditions. Preserve exact-token safety and each blob’s outcome.
+
+**Details.**
+- The current body delete uses `removeObjectIfTokenMatches` in `CA/Backend/CasObjectStorageBackend.cpp:987`. Write-once families already batch through `removeManyWriteOnce` (`497c521b6dd`). Stores without `DeleteObjects`, such as GCS, use admitted single-key deletes.
+- Audit F7 counted six requests per garbage blob. T9 spans four object families; do not attribute all its requests to body deletes.
+- S3 `DeleteObjects` accepts an `ETag` per `<Object>` (1000 per request); the vendored SDK has `ObjectIdentifier::SetETag`. GCS batch supports `ifGenerationMatch` on nested `DELETE` requests (about 100 per request). Azure Blob Batch supports `If-Match` per sub-request (256 per request).
+- Results are per object: a mismatched key stays while other keys are deleted. Qualify each provider before enabling the path. Decision-7 (2026-09-26) chose this direction; see `docs/superpowers/cas/conditional_bulk_delete_support.md`.
+- `CAS-284.1` and `CAS-284.4` establish the contract and probe; `CAS-284.5` consumes it. `CAS-284.2` and `CAS-284.3` cover other providers, with `CAS-275` for Azure. `CAS-29.2` already provides fan-out. Intent cleanup already batches; validate the current intent lifecycle rather than assuming legacy `.meta` deletion.
+- Provenance: DRAFT-13 (archived), `gc.md#gc-multidelete-conditional-gap`, audit F7, and roadmap section 2 "Cheaper GC per garbage blob". Earlier pointers were `CA/Backend/CasObjectStorageBackend.cpp:964` and `CA/Gc/CasGc.cpp:1132` and `:3692`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 GC's pending_deletes phase issues conditional bulk deletes on S3-dialect stores and the per-blob outcome classification (Removed/Mismatch/Gone/DeleteMarker) is unchanged
-- [ ] #2 A per-object token mismatch inside a batch leaves that key in place and is classified Mismatch; the other keys of the batch are deleted
-- [ ] #3 The capability probe proves per-key conditional bulk delete per store before the bulk path is enabled; an unsupporting store keeps the single-key exact-token delete, never an unconditional batch
-- [ ] #4 On the otel.demo workload the request count of pending_deletes per garbage blob drops from six to at most three (marker PUT, batched conditional DELETE share, batched meta DELETE share), measured in cas_gc_log
+- [ ] #1 `pending_deletes` batches conditional deletes on qualified S3-dialect stores and preserves `Removed`/`Mismatch`/`Gone`/`DeleteMarker` outcomes.
+- [ ] #2 A token mismatch leaves that key in place and reports `Mismatch`; other batch members are deleted.
+- [ ] #3 A capability probe proves per-key conditions before enabling batches; unsupported stores retain exact-token single-key deletes.
+- [ ] #4 Measure current S3 wire requests per reclaimed blob across the intent lifecycle and separately for `pending_deletes` in `cas_gc_log`. The legacy `otel.demo` target was six to at most three (marker `PUT`, batched conditional `DELETE` share, batched meta `DELETE` share); agree a current target with the owner.
 <!-- AC:END -->
 
 ## Definition of Done

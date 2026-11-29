@@ -1,8 +1,6 @@
 ---
 id: CAS-553
-title: >-
-  Part-folder single-flight followers rebuild after every stopped leader: they
-  can starve and reread verified corruption
+title: Prevent repeated part-view rebuilds after stopped leaders
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
@@ -25,17 +23,24 @@ ordinal: 658000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-In `CachedPartFolderAccess` (`Parts/PartFolderAccess.cpp`) a cold-build leader whose owner stopped publishes `LeaderStopped` to its followers instead of its exception, and each follower loops to build again.
+**Problem.** A live reader can repeatedly wait for stopped readers building the same part view.
+
+**Example.** Repeatedly killed leaders can keep a follower waiting and rereading a corrupt manifest.
+
+**Goal.** Bound follower handoffs and share established corruption errors.
+
+**Details.**
+- In `CachedPartFolderAccess` (`Parts/PartFolderAccess.cpp`) a cold-build leader whose owner stopped publishes `LeaderStopped` to its followers instead of its exception, and each follower loops to build again.
 - Starvation: the failed leader removes the in-flight entry before the followers wake. A newly arriving reader can take the slot, be killed during a failed read and publish another `LeaderStopped` before the original follower rejoins. Under sustained turnover a live follower waits through any number of stopped leaders.
 - Corruption: a leader that read and verified a manifest whose embedded ref is wrong, then stopped before publishing, hands its followers `LeaderStopped`, and they reread the same corrupt immutable object.
 
-Consequence: unbounded waiting for a live query under kill turnover, and repeated reads of a known-corrupt object.
+- Consequence: unbounded waiting for a live query under kill turnover, and repeated reads of a known-corrupt object.
 
-The cancellation path is new in PR 2970; the uncapped rejoin after a leader's memory-limit failure exists before it.
+- The cancellation path is new in PR 2970; the uncapped rejoin after a leader's memory-limit failure exists before it.
 
-Fix direction: publish an established decode or identity failure to followers, and reserve `LeaderStopped` for a read the stop actually cut short; after one stopped-leader handoff, a follower builds on its own.
+- Fix direction: publish an established decode or identity failure to followers, and reserve `LeaderStopped` for a read the stop actually cut short; after one stopped-leader handoff, a follower builds on its own.
 
-Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r4-sol.md` (backlog, manifest follower) and `AB-FINAL-REVIEW-r2-astra.md` (finding on followers rereading verified corruption).
+- Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r4-sol.md` (backlog, manifest follower) and `AB-FINAL-REVIEW-r2-astra.md` (finding on followers rereading verified corruption).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

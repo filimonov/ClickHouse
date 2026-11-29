@@ -1,8 +1,6 @@
 ---
 id: CAS-29.12
-title: >-
-  Read each manifest body once per GC round by memoizing decoded edges per
-  `ManifestId` (spec A4)
+title: "Cut repeated manifest reads during garbage collection"
 status: To Do
 assignee: []
 created_date: '2026-09-25'
@@ -45,18 +43,23 @@ ordinal: 173000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Gc::foldManifestEdges` (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:1265-1284`) takes and
-decodes one manifest body per emitted edge, with no reuse: `CASRefManifestBodyFoldGets == CASRefEmittedEdges`
-(1,346,534 since restart on otel.demo). A part's lifetime reads manifest A on publish, A on repoint, B on repoint and B on drop.
-With multi-hour rounds all four fall into one round. ~1.85M GET/day, 29% of all GETs, the dominant term of
-`fold_ref_intake` (6000-6800 s per round) (audit F4, conclusion 6).
-Bodies are immutable at write-once keys, so a per-round memo of decoded edge lists keyed by `ManifestId`, bounded by
-total edge count and re-reading past the bound, changes no decision: same edges, same order.
-The read path already has an LRU decode cache (`CasManifestReader::readManifestShared`, `Pool/CasManifestReader.h:52`);
-reuse its cache primitive rather than add a second shape.
-Measure first (audit verification item): count distinct `ManifestId` per round against edges to size the bound.
+**Problem.** Garbage collection can read the same manifest many times in one round. This increases object-store requests and may slow cleanup.
 
-Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (A4 = F4). The repoint elision (CAS-83) removes half of the same reads at the source; DRAFT-14 is decided after both. Verified 2026-09-26 against d4be7f7045a and 0dbbd797792: no memo in `foldManifestEdges` on either.
+**Example.** The otel.demo audit counted about 1.85 million such GETs per day.
+
+**Goal.** Measure repeat reads on current workloads. Cache decoded bodies only if the measured benefit justifies the cost.
+
+**Details.**
+- Historically, `Gc::foldManifestEdges` (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:1265-1284`) takes and decodes one manifest body per emitted edge, with no reuse: `CASRefManifestBodyFoldGets == CASRefEmittedEdges` (1,346,534 since restart on otel.demo).
+- A part's lifetime reads manifest A on publish, A on repoint, B on repoint and B on drop.
+- With multi-hour rounds all four fall into one round.
+- ~1.85M GET/day, 29% of all GETs, the dominant term of `fold_ref_intake` (6000-6800 s per round) (audit F4, conclusion 6).
+- Bodies are immutable at write-once keys, so a per-round memo of decoded edge lists keyed by `ManifestId`, bounded by total edge count and re-reading past the bound, is intended to preserve edge order and decisions, but its absence and authority implications require review.
+- The read path already has an LRU decode cache (`CasManifestReader::readManifestShared`, `Pool/CasManifestReader.h:52`); reuse its cache primitive rather than add a second shape.
+- Measure first (audit verification item): count distinct `ManifestId` per round against edges to size the bound.
+- Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (A4 = F4).
+- The repoint elision (CAS-83) removes repeated reads at the source; the earlier half-read estimate needs remeasurement; DRAFT-14 is decided after both.
+- Verified 2026-09-26 against d4be7f7045a and 0dbbd797792: no memo in `foldManifestEdges` on either.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

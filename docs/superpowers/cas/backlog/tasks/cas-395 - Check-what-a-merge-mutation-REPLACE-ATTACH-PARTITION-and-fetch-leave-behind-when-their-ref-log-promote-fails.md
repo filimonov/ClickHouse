@@ -1,8 +1,6 @@
 ---
 id: CAS-395
-title: >-
-  Check what a merge, mutation, REPLACE/ATTACH PARTITION and fetch leave behind
-  when their ref-log promote fails
+title: Reproduce outcomes of failed part publication for each operation
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
@@ -33,8 +31,15 @@ ordinal: 493000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The INSERT case is reproduced (a promote-stage _ckpt give-up after a durable PUT, rolled back in memory, replayed by recovery after a restart). CI shows merges, mutations, REPLACE/ATTACH PARTITION and fetch failing at promote too. Their visible effect differs, e.g. a mutation result or a replaced partition reappearing after a restart while the operation reported failure. For each: reproduce with the stall proxy (tmp/dupcheck/rig/stall_proxy.py, .skip counter targets the promote _ckpt GET), state the outcome and whether it is acceptable. Also: ReplicatedMergeTree on CAS (by code the part has no Keeper entry and is detached as unexpected), async_insert=1, the unresolved-PUT (wedge) promote case.
-Reproduction and analysis: tmp/dupcheck/REPORT.md (CAS base fef96d50e69).
+**What.** Reproduce uncertain part publication for merges, mutations, partition operations and fetches. Record each outcome.
+
+**Why.** An operation may report failure even though a durable write landed. Its visible result can differ by operation.
+
+**Goal.** Produce an outcome table and decide whether each result is acceptable. Test temporary promotion, final `Move`, and Keeper registration separately.
+
+**Details.**
+- The following checkpoint reproduction describes the older format. Generation 3 changed checkpoint authority, so verify the current failure cuts before using the rig.
+- On the historical base, the INSERT case was reproduced (a promote-stage _ckpt give-up after a durable PUT, rolled back in memory, replayed by recovery after a restart). CI shows merges, mutations, REPLACE/ATTACH PARTITION and fetch failing at promote too. Their visible effect may differ, e.g. a mutation result or a replaced partition reappearing after a restart while the operation reported failure. For each: reproduce with the stall proxy (tmp/dupcheck/rig/stall_proxy.py, .skip counter targets the promote _ckpt GET), state the outcome and whether it is acceptable. Also: ReplicatedMergeTree on CAS (by code the part has no Keeper entry and is detached as unexpected), async_insert=1, the unresolved-PUT (wedge) promote case. Reproduction and analysis: tmp/dupcheck/REPORT.md (CAS base fef96d50e69).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

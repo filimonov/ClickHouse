@@ -1,8 +1,6 @@
 ---
 id: CAS-206
-title: >-
-  Pin three CAS request classifications by name: write-path unmodeled error,
-  `EntityTooLarge`, and `makeCasWriteRetryLaterExceptionPtr`
+title: Test three CAS request error classifications
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -39,12 +37,23 @@ ordinal: 263000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Left by the deletion of `gtest_cas_request_control.cpp`. Each shares its path with a tested sibling, so none is a live risk, but none is pinned:
-1. no write-path twin of `CASRequests.AnUnmodeledStoreErrorOnAReadIsReissuedNotSurfaced` (`T/gtest_cas_requests.cpp:2018`) shows an unmodeled or `SlowDown` `S3Exception` falling to ambiguity, not `Refused`;
-2. `EntityTooLarge` is not tested by name (`isEntityTooLargeError` in the refusal chain at `CA/Backend/CasRequests.cpp:240`; siblings `MalformedXML`/`AccessDenied` are);
-3. `makeCasWriteRetryLaterExceptionPtr` (`CA/Backend/CasRequests.h:89`) has no test against `throwCasWriteRetryLater` (`:83`).
+**What.** Add tests for three request error classifications.
 
-Provenance: BACKLOG/testing-and-ci.md#request-control-classification-gaps; verified 2026-09-26 against 8b87aa15d21.
+**Why.** The current tests do not directly pin each named classification.
+
+**Goal.** Make each classification fail a focused test if its behavior changes.
+
+**Details.**
+- Left by the deletion of `gtest_cas_request_control.cpp`.
+  Each shares its path with a tested sibling, so none is a live risk, but none is pinned:
+  1. no write-path twin of `CASRequests.AnUnmodeledStoreErrorOnAReadIsReissuedNotSurfaced` (`T/gtest_cas_requests.cpp:2018`) shows an unmodeled or `SlowDown` `S3Exception` falling to ambiguity, not `Refused`; 2. `EntityTooLarge` is not tested by name (`isEntityTooLargeError` in the refusal chain at `CA/Backend/CasRequests.cpp:240`;
+  siblings `MalformedXML`/`AccessDenied` are); 3. `makeCasWriteRetryLaterExceptionPtr` (`CA/Backend/CasRequests.h:89`) has no test against `throwCasWriteRetryLater` (`:83`).
+
+- Provenance: BACKLOG/testing-and-ci.md#request-control-classification-gaps;
+  verified 2026-09-26 against 8b87aa15d21.
+
+- Current correction: separate bulk-delete tests now cover `EntityTooLarge` by name (`gtest_cas_s3_bulk_delete_fallback.cpp:469-505`);
+  they do not establish this request-classification test.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-224
-title: >-
-  Remove the last 36 test-frame by-reference captures from `PoolConfig` hooks in
-  the pool and mount gtests
+title: Audit CAS test callback lifetimes
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,18 +36,32 @@ ordinal: 282000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-ASan caught a use-after-free in `gtest_cas_ref_writer.cpp` (fixed `a726e933419`): a `Pool` outlives its test frame through a background publish's
-`shared_from_this()`, and deferred teardown calls a hook that captured a dead local by reference. Of the original 92 `_fn = [&` sites in 10 files,
-36 remain: 18 in `T/gtest_cas_pool.cpp` and 18 in `T/gtest_cas_mount.cpp`, same on antalya. A known sanitizer defect class is fixed at every sibling site, not backlogged.
-Each site needs a read: over half of the ref-writer sites needed shared state, not a by-value copy.
-Alternative that removes the class: `Pool` teardown stops calling config hooks and snapshots the clock values it needs at construction.
+**What.** Audit test callbacks that may outlive their fixtures.
 
-Provenance: BACKLOG/testing-and-ci.md#poolconfig-hooks-capture-by-reference; counts re-measured 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Why.** A callback can access destroyed test state and cause an ASan failure.
+
+**Goal.** Fix callbacks whose owners or workers can outlive their captured state.
+
+**Details.**
+- ASan caught a use-after-free in `gtest_cas_ref_writer.cpp` (fixed `a726e933419`): a `Pool` outlives its test frame through a background publish's `shared_from_this()`, and deferred teardown calls a hook that captured a dead local by reference.
+  Of the original 92 `_fn = [&` sites in 10 files, 36 remained at the 2026-09-26 count: 18 in `T/gtest_cas_pool.cpp` and 18 in `T/gtest_cas_mount.cpp`, same on antalya.
+  The earlier review sought to fix this sanitizer defect class at every sibling site.
+  Each site needs a read: over half of the ref-writer sites needed shared state, not a by-value copy.
+  Alternative that removes the class: `Pool` teardown stops calling config hooks and snapshots the clock values it needs at construction.
+
+- Provenance: BACKLOG/testing-and-ci.md#poolconfig-hooks-capture-by-reference;
+  counts re-measured 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+
+- Current correction: the same grep pattern finds 20 sites in `gtest_cas_pool.cpp` and 15 in `gtest_cas_mount.cpp`.
+  The 2026-11-22 deep study found those 35 hits to be direct-runtime hooks or synchronous locals.
+  Audit escaping callbacks across suites instead of treating every match as unsafe.
+  Include the three decommission callbacks and `LeaseReleasesPoolBeforeDecrementing`.
+  The 26.6 test-only backport was dropped at the 2026-11-22 freeze.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No `PoolConfig` hook in CAS gtests captures a test-frame local by reference, or `Pool` teardown no longer calls config hooks
+- [ ] #1 Audit callback owners and worker lifetimes, including aliases and captured fixture state. Fix unsafe captures, or stop teardown from calling config hooks.
 - [ ] #2 `gtest_cas_pool.cpp` and `gtest_cas_mount.cpp` pass 5 consecutive ASan runs
 <!-- AC:END -->
 

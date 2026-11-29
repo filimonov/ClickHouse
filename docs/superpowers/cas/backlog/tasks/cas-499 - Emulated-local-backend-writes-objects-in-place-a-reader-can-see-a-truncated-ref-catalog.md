@@ -1,8 +1,6 @@
 ---
 id: CAS-499
-title: >-
-  Emulated local backend writes objects in place: a reader can see a truncated
-  ref catalog
+title: "Publish local CAS objects atomically"
 status: To Do
 assignee: []
 created_date: '2026-11-18 17:13'
@@ -36,7 +34,19 @@ ordinal: 604000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On a pool over local object storage, `ObjectStorageBackend::emuWrite` (`CasObjectStorageBackend.cpp:495`) writes every emulated object, the ref catalog included, through the plain branch of `LocalObjectStorage::writeObject` (`LocalObjectStorage.cpp:630`), which truncates the file on open. A reader can then see a partial object: through `stream` (holds `emu_mutex` only for the open), after a write that threw before `finalize`, or through a second backend instance on the same path. Seen once: stateless test `04284_cas_backup_pointer_holding` under -j4 logged `CAS cas_ref_catalog: truncated object (line without terminator)` (CORRUPTED_DATA) from a background `dropTableFinally`; the drop retried and succeeded; not reproduced in 6 reruns. Older than the blob-intents branch (unchanged since `0aa837e942e`); an S3 store cannot show it. Smallest fix: temporary file plus rename as `emuPublishBlobAtomically` does; blocker: `listUnder` lists the directory before taking the lock (`:1105`), so the temporary key would appear in emulated listings of refs, `blob-intents/` and `gc/gen/`: the fix must hide temporary names from listings. Related: the emulated backend's token table never shrinks; the `CasBackend.h` comment still calls the backend tests-and-development only while the docs describe a single-node setup on it.
+**Problem.** A local CAS reader can see a partly written object, including the catalog of live references.
+
+**Example.** A background table drop saw `CAS cas_ref_catalog: truncated object (line without terminator)` and retried successfully.
+
+**Goal.** Readers see complete objects when local CAS metadata is replaced.
+
+**Details.**
+- `ObjectStorageBackend::emuWrite` in `CasObjectStorageBackend.cpp:495` calls the plain `LocalObjectStorage::writeObject` path at `LocalObjectStorage.cpp:630`. The call truncates the file on open. The current `emuWrite` is at `CasObjectStorageBackend.cpp:504`.
+- A reader can observe a partial object through `stream`, which holds `emu_mutex` only for the open. A failed write before `finalize`, or another backend instance on the same path, can also expose it.
+- In stateless test `04284_cas_backup_pointer_holding` under `-j4`, a background `dropTableFinally` logged `CAS cas_ref_catalog: truncated object (line without terminator)` with `CORRUPTED_DATA`. The drop retried and succeeded. Six reruns did not reproduce it.
+- The behavior predates the `blob-intents` branch and was unchanged since `0aa837e942e`. An S3 store cannot show this local-file behavior.
+- One option is a temporary file and rename, as in `emuPublishBlobAtomically`. But `listUnder` lists the directory before taking the lock, formerly at `:1105`. It must hide temporary names from listings of refs, `blob-intents/` and `gc/gen/`.
+- The emulated backend's token table never shrinks. The comment in `CasBackend.h` calls the backend tests-and-development only, while the docs describe a single-node setup.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

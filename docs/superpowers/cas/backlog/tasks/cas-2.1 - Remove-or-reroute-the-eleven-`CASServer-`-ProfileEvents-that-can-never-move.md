@@ -1,6 +1,6 @@
 ---
 id: CAS-2.1
-title: Remove or reroute the eleven `CASServer*` ProfileEvents that can never move
+title: Resolve unreachable CAS server request counters
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -42,15 +42,21 @@ ordinal: 7000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`classifyCasNs` (`CA/Backend/CasInstrumentedBackend.cpp:119-136`) returns only Blob, Manifest, Root, Gc and Other. The
+**Problem.** Eleven server request counters never record traffic. Their names suggest to operators that they measure server metadata activity.
+
+**Example.** Requests under `gc/server-roots/` count as `CASGC*`, so `CASServer*` counters stay at zero.
+
+**Goal.** Remove unreachable counters or deliberately route server traffic to them, with the dashboard impact documented.
+
+**Details.**
+- `classifyCasNs` (`CA/Backend/CasInstrumentedBackend.cpp:119-136`) now also classifies blob intents, but never returns Server. The
 `Server` row of `cas_event_table` (`:109-112`) and its eleven documented events (`src/Common/ProfileEvents.cpp:886-896`)
 are unreachable: the per-server control subtree lives under `<prefix>/gc/server-roots/<srid>/` and classifies as Gc,
 deliberately since `44e41878ff0` (pinned by `src/Disks/tests/gtest_cas_backend.cpp:304-308`).
 Option A: delete the row and the eleven events. Option B: classify `/gc/server-roots/` as `Server` before the `/gc/` rule,
 which moves mount/lease/epoch traffic out of `CASGC*` and is dashboard-visible, so it needs a deliberate call.
 Mount and lease activity stays observable meanwhile through `system.cas_log` and `system.cas_mounts`.
-
-Provenance: BACKLOG/operability-and-introspection.md#profileevents-surface-residuals (a); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#profileevents-surface-residuals (a); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

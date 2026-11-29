@@ -1,6 +1,6 @@
 ---
 id: CAS-80
-title: Teach `partFileMustStayBlob` the default compressed and skip-index file names
+title: Route common index and mark files directly to blobs
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -35,11 +35,22 @@ ordinal: 105000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`partFileMustStayBlob` (`R/ContentAddressedTransaction.cpp:67-75`) accepts `primary.idx`, `.bin`, `.mrk`/`.mrk2`/`.mrk3` and `.cmrk`/`.cmrk2`/`.cmrk3`. It misses `primary.cidx` (the default, `compress_primary_key = true`), `.mrk4`/`.cmrk4`, and skip-index `.idx`/`.idx2` files.
-Those go through `CaInlineWriteBuffer` and are buffered whole in memory before the 1 MiB spill cap applies: no correctness or bloat defect, but avoidable memory and a double write for wide indexes. Unchanged since `c623713479f` on both branches.
-Fix: add the default names; log once when an unknown extension takes the buffered path. The size-based inline decision is the separate `CAS-16`.
+**Problem.** Some common index and mark files first take the inline buffer path.
 
-Provenance: BACKLOG/performance.md#part-file-suffix-allowlist-memory (2031-triage CAS-014); roadmap §3. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Example.** A large `primary.cidx` can use extra memory and a scratch write before spilling to a blob.
+
+**Goal.** Route these known files directly to blobs and identify unknown names.
+
+**Details.**
+- `partFileMustStayBlob` (`R/ContentAddressedTransaction.cpp:67-75`) accepts `primary.idx`, `.bin`, `.mrk`/`.mrk2`/`.mrk3` and `.cmrk`/`.cmrk2`/`.cmrk3`.
+  It misses `primary.cidx` (the default, `compress_primary_key = true`), `.mrk4`/`.cmrk4`, and skip-index `.idx`/`.idx2` files.
+  Those go through `CaInlineWriteBuffer` and are buffered whole in memory before the 1 MiB spill cap applies: no single-large-file correctness or bloat defect, but avoidable memory and a double write for wide indexes.
+  Unchanged since `c623713479f` on both branches.
+  Fix: add the default names;
+  log once when an unknown extension takes the buffered path.
+  The size-based inline decision is the separate `CAS-16`.
+- Provenance: BACKLOG/performance.md#part-file-suffix-allowlist-memory (2031-triage CAS-014);
+  roadmap §3. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

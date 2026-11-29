@@ -1,8 +1,6 @@
 ---
 id: CAS-85
-title: >-
-  Dump `system.cas_gc_log` into CI artifacts so round and phase durations are
-  visible per run
+title: "Collect CAS garbage collection logs from CI runs"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,14 +36,18 @@ ordinal: 120000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The GC backlog runaway on the msan/tsan CAS lanes (#2298) was diagnosed from a local rig because CI keeps no GC history:
-`dump_system_tables` exports `query_log`, `trace_log`, `metric_log`, `part_log` and others but not `cas_gc_log`
-(`ci/jobs/scripts/clickhouse_proc.py:1260-1272`, the `TABLES` list). The dump already opens CAS disks read-only.
-Add `cas_gc_log` (and consider `cas_log` within the row limit) on CAS lanes only.
+**What.** Preserve garbage collection logs from CAS stateless CI runs, including runs that time out.
 
-Provenance: BACKLOG/gc.md#janitor-page-hardcoded ask 5. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (no cas_gc_log in the list on either).
+**Why.** Missing history makes failed and timed-out runs harder to diagnose.
 
-Update 2026-11-21: The dump of cas_gc_log and cas_log landed in 9fddee6d03b (ci/jobs/scripts/clickhouse_proc.py:1374, merged via 0aa837e942e). Remaining scope: a shard killed by the job time limit, and a green run, upload no dump, so those runs still have no GC history.
+**Goal.** Make the required logs available without affecting non-CAS lanes.
+
+**Details.**
+- Run #2298 exposed a GC backlog runaway on the MSan and TSan CAS lanes. The investigation used a local rig because CI had no GC history.
+- In the 2026-09-26 checked versions, `dump_system_tables` exported `query_log`, `trace_log`, `metric_log`, `part_log` and other tables, but not `cas_gc_log`. The old `TABLES` list was at `ci/jobs/scripts/clickhouse_proc.py:1260-1272`. The dump already opened CAS disks read-only.
+- The original request was to add `cas_gc_log` on CAS lanes and consider `cas_log` within the row limit. Provenance: `BACKLOG/gc.md#janitor-page-hardcoded` ask 5; verified against `59494ebf366` and `0dbbd797792`.
+- On 2026-11-21, the task recorded that `cas_gc_log` and `cas_log` dumps had landed in `9fddee6d03b`, merged via `0aa837e942e`. The current optional table list is at `ci/jobs/scripts/clickhouse_proc.py:1374`.
+- A green run or a shard killed by the job time limit still uploads no dump, according to the update. CAS-321.2 also covers the time-limit gap.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-518
-title: >-
-  After a pool is opened for writing by 26.8 the older release line cannot open
-  it, and there is no way back
+title: "Document how to prepare for the one-way 26.6 upgrade"
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:34'
@@ -22,13 +20,17 @@ ordinal: 623000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-After migration step M6 (the first writable 26.8 mount raises `min_reader_generation`) 26.6 refuses to mount the pool. A failed upgrade cannot be rolled back, and there is no rollback procedure. CAS-117 covers only future format moves, CAS-410 and CAS-490 are owner decisions on the one-way raise.
+**Problem.** An upgrade can pass a point where the older release cannot open the pool. Operators lack a complete rollback preparation procedure.
 
-Trigger: any upgrade from 26.6 to 26.8 that has to be undone after the first writable mount.
+**Example.** After migration step M6, 26.6 refuses the pool even if the 26.8 upgrade fails later.
 
-What would close it: a documented rollback procedure (or a documented statement that none exists and what to do before step M6, such as a pool copy), consistent with the decision in CAS-410 and CAS-490.
+**Goal.** Document a safe rollback procedure, or state that none exists and explain preparation before M6.
 
-Not known: whether a safe rollback is possible at all after M6.
+**Details.**
+- The old description said the first writable 26.8 mount raises `min_reader_generation`. Now the offline `cas-migrate-pool` tool raises it at M6, before the writable mount.
+- The docs now state that the M6 changes cannot be undone. They do not explain a complete preparation and recovery procedure, such as a safe pool copy.
+- CAS-117 covers future format moves. CAS-410 and CAS-490 record decisions on the one-way raise. Keep this guidance consistent with those decisions.
+- Whether any safe rollback after M6 is possible remains an owner decision.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

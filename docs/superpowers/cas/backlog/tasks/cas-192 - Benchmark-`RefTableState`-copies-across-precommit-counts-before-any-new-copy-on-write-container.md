@@ -1,8 +1,6 @@
 ---
 id: CAS-192
-title: >-
-  Benchmark `RefTableState` copies across precommit counts before any new
-  copy-on-write container
+title: "Measure ref-state copy costs at different precommit counts"
 status: To Do
 assignee: []
 created_date: '2026-07-21'
@@ -35,11 +33,17 @@ ordinal: 249000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`RefTableState::precommits` is a plain `std::set` (`R/Pool/CasRefProtocol.h:254`), deep-copied per scratch copy; it is bounded only by the ~64 MiB admission byte budget, not the 1,000-op cap.
-Every "O(1) ~58 ns copy" benchmark used a one-precommit fixture (`benchmark_cas_ref_protocol.cpp:151-178`); only row-count sweeps exist.
-Run a precommit-count sweep (1, 100, 10,000) first. CAS-78 (`CAS-78`) lists copy-on-write as an option and needs this number.
+**What.** Measure how copying a ref table changes as pending precommits accumulate.
 
-Provenance: BACKLOG/ref-protocol.md#ref-ledger-consult-followups-2026-07-21 (precommits std::set). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+**Why.** The existing one-precommit fixture cannot show the cost of copying many precommits.
+
+**Goal.** Record a precommit-count sweep before selecting a copy-on-write design.
+
+**Details.**
+- `RefTableState::precommits` is a plain `std::set` (`R/Pool/CasRefProtocol.h:254`), deep-copied per scratch copy; it is bounded only by the ~64 MiB admission byte budget, not the 1,000-op cap.
+- Every "O(1) ~58 ns copy" benchmark used a one-precommit fixture (`benchmark_cas_ref_protocol.cpp:151-178`); only row-count sweeps exist.
+- Run a precommit-count sweep (1, 100, 10,000) first. CAS-78 (`CAS-78`) lists copy-on-write as an option and needs this number.
+- Provenance: BACKLOG/ref-protocol.md#ref-ledger-consult-followups-2026-07-21 (precommits std::set). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

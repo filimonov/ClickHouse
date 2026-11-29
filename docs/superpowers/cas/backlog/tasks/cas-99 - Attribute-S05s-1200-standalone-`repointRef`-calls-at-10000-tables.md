@@ -1,6 +1,6 @@
 ---
 id: CAS-99
-title: 'Attribute S05''s 1,200 standalone `repointRef` calls at 10,000 tables'
+title: "Find the cause of extra reference updates in the full-scale soak"
 status: To Do
 assignee: []
 created_date: '2026-09-01'
@@ -38,6 +38,16 @@ ordinal: 137000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** The full-scale soak recorded unexplained reference updates. Their effect on CAS users is not yet known.
+
+**Why.** The S05 run saw 1,200 updates for 10,000 tables, where the test expected zero.
+
+**Goal.** Identify the operations and decide whether they need a fix.
+
+**Details.**
+- The earlier removal hypothesis is unproven. The deep study says historical rename bypassed the counted path; current ordinary removal skips rename and unlink. Re-run full S05 with the original sparse profile on a dedicated pool. Pin samples to one server incarnation, map namespaces to table UUIDs, and join windowed `ref_repoint`, `ref_move`, drop and publish rows with part and cleanup logs. See `CAS-83`, `CAS-146`, `CAS-15` and `CAS-220`.
+- Historical record, as originally reported; current corrections are above:
+
 S05 at `--scale full` (2026-09-01, 10,000 tables, one insert each) observed `CASRefRepoint` = 1,200 where the card expects 0 (`utils/ca-soak/scenarios/cards/s03_s05_scale.py:179-192`). It does not reproduce at `dev` or `ci`.
 `CASRefRepoint` is incremented only in `CachedPartFolderAccess::repointRef` (`R/Parts/PartFolderAccess.cpp:545`), whose production caller is the committed-part branch of `ContentAddressedTransaction` (`R/ContentAddressedTransaction.cpp:421`).
 Leading hypothesis: these are the `delete_tmp_*` repoints of part removal after merges (gc.md `[PART-REMOVAL-REPOINT]`, audit F2), which only appear once old parts expire inside the window. If so, the card's premise is wrong and the two findings are one.
@@ -49,7 +59,7 @@ Provenance: BACKLOG/performance.md#s05-standalone-repoints. Verified 2026-09-26 
 <!-- AC:BEGIN -->
 - [ ] #1 The operation behind the repoints is named from `cas_log` `ref_repoint` rows or a stack sample
 - [ ] #2 Its count is shown to scale with tables, parts or GC rounds
-- [ ] #3 Either the finding is merged into `[PART-REMOVAL-REPOINT]` and S05's verdict excludes that path, or a separate bug is filed
+- [ ] #3 Explain the S05 verdict. Merge a proven removal finding into `[PART-REMOVAL-REPOINT]`, or file a separate bug.
 <!-- AC:END -->
 
 ## Definition of Done

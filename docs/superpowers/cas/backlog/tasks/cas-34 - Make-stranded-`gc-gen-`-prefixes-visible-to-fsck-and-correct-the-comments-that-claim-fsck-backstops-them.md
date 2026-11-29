@@ -1,8 +1,6 @@
 ---
 id: CAS-34
-title: >-
-  Make stranded `gc/gen/` prefixes visible to fsck and correct the comments that
-  claim fsck backstops them
+title: Show stranded GC generations in fsck
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,7 +36,15 @@ ordinal: 44000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three comments in `runRegularRound`'s hand-off block (`CA/Gc/CasGc.cpp:1031-1032,1052,1072`) say a skipped or crashed
+**Problem.** Leftover GC generation objects can consume storage without appearing in fsck.
+
+**Example.** A stranded `gc/gen/` snapshot can contain bytes proportional to the number of edges.
+
+**Goal.** Add a bounded advisory inventory and correct inaccurate comments.
+
+**Details.**
+- `Gc/CasGc.cpp:1501` still calls fsck the backstop. The current generation cleanup drains prefixes before advancing its cursor (`Gc/CasGc.cpp:5135-5141`); do not assume every interrupted cleanup strands a prefix. Exclude adopted and pinned generations.
+- Historical context (corrected above where needed): Three comments in `runRegularRound`'s hand-off block (`CA/Gc/CasGc.cpp:1031-1032,1052,1072`) say a skipped or crashed
 generation prefix is left to fsck, but `runFsck` lists only namespace roots, blobs and manifests
 (`CA/Tools/CasFsck.cpp:529,730,915`) and never `gc/`. Such prefixes (whole snapshot runs, O(edges) bytes) appear in no
 counter and no size. Owed: fix the prose, add a bounded advisory count of `gc/gen/` generations below

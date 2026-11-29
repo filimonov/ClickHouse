@@ -1,8 +1,6 @@
 ---
 id: CAS-123
-title: >-
-  Count relink-confirm outcomes on the receiver and tell refusal from transport
-  failure
+title: Show relink confirmation outcomes on the receiver
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -41,13 +39,22 @@ ordinal: 161000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The sender now counts refusals per reason (`CASRelinkConfirmRefused*`, `src/Common/ProfileEvents.cpp:817-821`, `5740d2a2953`),
+**Problem.** An operator cannot tell a refused confirmation from a transport failure at the receiver.
+
+**Example.** Both can surface as `NO_REPLICA_HAS_PART`; the sender logs refusal details at Debug.
+
+**Goal.** Count outcomes and report whether the confirmation was refused or undelivered.
+
+**Details.**
+- The receiver now logs transport exceptions at information level in `DataPartsExchange.cpp:1769`; the final error still combines the outcomes.
+
+- The sender now counts refusals per reason (`CASRelinkConfirmRefused*`, `src/Common/ProfileEvents.cpp:817-821`, `5740d2a2953`),
 but there is no counter for proven confirms, and the receiver collapses a refusal, a transport failure and a timeout into one
 `NO_REPLICA_HAS_PART` (`src/Storages/MergeTree/DataPartsExchange.cpp:1611-1633`); the sender logs the reason at Debug
 (`:294`, `:308`). Issue #2233's logs could not distinguish them even in principle; with these counters its adjudication would
 have taken minutes. Keep `DataPartsExchange.cpp` changes minimal (shared file).
 
-Provenance: BACKLOG/operability-and-introspection.md#issue-2233-followups item (4), carrying [relink-confirm-busy-lane] (b)/(c); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+- Provenance: BACKLOG/operability-and-introspection.md#issue-2233-followups item (4), carrying [relink-confirm-busy-lane] (b)/(c); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

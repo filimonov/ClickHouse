@@ -1,8 +1,6 @@
 ---
 id: CAS-242
-title: >-
-  Tie `PartPathParser`'s `detached` and `moving` names to the `MergeTreeData`
-  constants
+title: Keep part directory names in sync with MergeTree
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -36,12 +34,19 @@ ordinal: 307000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CA/Parts/PartPathParser.h:25,41` hardcode `kDetachedDirName = "detached"` and `kMovingDirName = "moving"` instead of using
+**What.** Tie the parser directory names to the `MergeTreeData` constants.
+
+**Why.** A future upstream rename could otherwise make the parser misinterpret paths.
+
+**Goal.** Make a mismatch fail at build time.
+
+**Details.**
+- `CA/Parts/PartPathParser.h:25,41` hardcode `kDetachedDirName = "detached"` and `kMovingDirName = "moving"` instead of using
 `MergeTreeData::DETACHED_DIR_NAME` / `MOVING_DIR_NAME` (`src/Storages/MergeTree/MergeTreeData.h:227-228`). If upstream ever renames
 either directory, the parser misparses part paths silently. If including `MergeTreeData.h` is too heavy for this header,
 a `static_assert` of equality in a `.cpp` that already includes both is enough.
 
-Provenance: BACKLOG/docs-and-cleanup.md#orphan-triage-2026-08-04 [partpathparser-duplicated-path-constants]; verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+- Provenance: BACKLOG/docs-and-cleanup.md#orphan-triage-2026-08-04 [partpathparser-duplicated-path-constants]; verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

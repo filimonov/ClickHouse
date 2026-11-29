@@ -1,8 +1,6 @@
 ---
 id: CAS-33.2
-title: >-
-  Size and close the leak of a blob published mid-reduce and rolled back after
-  its zero marker was dropped
+title: "Measure blobs stranded by a rolled-back publication"
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -38,13 +36,20 @@ ordinal: 42000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A blob absent at its condemn `HEAD` but present when the merge closes it is not condemned that round, and its zero
-marker is per-generation and dropped on carry (`CA/Gc/CasBlobInDegree.cpp:106`). For ordinary garbage this is correct:
-present at the merge implies a publisher and an edge. The residue is a publication that lands mid-phase and then rolls
-back: no edge, never revisited until a rebuild. The HEAD read-ahead widens the window but did not open the class.
-Not sized. The fix is a carried marker (run format change, decision-4) or a sweep, not a change in the fold.
+**Problem.** A rolled-back publication may leave an unused blob that GC does not revisit. The frequency is unknown.
 
-Provenance: BACKLOG/gc.md#gc-reduce-zero-marker-dropped-on-carry; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** A blob can arrive after the cleanup check and lose its zero marker before rollback.
+
+**Goal.** Measure this case and choose a safe way to reclaim it.
+
+**Details.**
+- A blob absent at its condemn `HEAD` but present when the merge closes it is not condemned that round, and its zero marker is per-generation and dropped on carry (`CA/Gc/CasBlobInDegree.cpp:106`).
+- For ordinary garbage this is correct: present at the merge implies a publisher and an edge.
+- The residue is a publication that lands mid-phase and then rolls back: no edge, never revisited until a rebuild.
+- The HEAD read-ahead widens the window but did not open the class.
+- Not sized.
+- The fix is a carried marker (run format change, decision-4) or a sweep, not a change in the fold.
+- Provenance: BACKLOG/gc.md#gc-reduce-zero-marker-dropped-on-carry; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-12
-title: Report one size unit in `previewDeletes` and `cas-gc-dryrun`
+title: "Use one size unit in garbage-collection previews"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,6 +35,16 @@ ordinal: 18000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The dry-run report mixes blob sizes with and without the header.
+
+**Example.** With the default 256-byte header, two candidate rows can use different units.
+
+**Goal.** Report sizes in a consistent unit.
+
+**Details.**
+- The historical `retiredLogicalSize` pointer below is stale. Current `previewDeletes` uses `observed->size` and `rec.size`; the condemnation path subtracts `blob_header_len`.
+- Historical task detail and provenance follow:
+
 `Gc::previewDeletes` (`CA/Gc/CasGc.cpp:4608`) stores the raw HEAD size, header included, for zero-in-degree candidates
 (`:4645`) but the payload-only stored size for retired-in-snapshot rows (`:4671`, written through `retiredLogicalSize`,
 `:286`). `clickhouse-disks cas-gc-dryrun` prints the column raw (`programs/disks/CommandCaGcDryRun.cpp:47`), so a sum

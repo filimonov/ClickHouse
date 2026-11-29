@@ -1,8 +1,6 @@
 ---
 id: CAS-107
-title: >-
-  Build a validated GC-cadence and snapshot-size model for sizing a production
-  pool
+title: "Give operators a measured model for GC capacity and costs"
 status: To Do
 assignee: []
 created_date: '2026-07-03'
@@ -41,12 +39,20 @@ ordinal: 145000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Operators have no way to predict GC round time, snapshot size or S3 request budget from their workload. The defaults review before the first deployment needs one (roadmap §7).
+**What.** Build and validate a model of GC time, snapshot size, and object-store requests.
+
+**Why.** Operators need estimates to size a pool and plan its storage costs.
+
+**Goal.** Publish sizing guidance with stated assumptions and measured error.
+
+**Details.**
+- Operators have no way to predict GC round time, snapshot size or S3 request budget from their workload.
+  The defaults review before the first deployment needs one (roadmap §7).
 Data points: a live-AWS round took 30-40 s; audit F29 shows the GC snapshot run growing 11-12 MiB -> 125 MiB per round with the condemned backlog, rewritten every round.
 
-Provenance: BACKLOG/performance.md#scale-findings [Capacity model]. Verified 2026-09-26 against dd0ed2f263a.
+- Provenance: BACKLOG/performance.md#scale-findings [Capacity model]. Verified 2026-09-26 against dd0ed2f263a.
 
-Update 2026-11-21: The round-time half of the model exists (notes 2026-11-11/12: T = rho*I/(1-rho), holds for rho up to about 0.5, checked on otel.demo and the stand). Remaining scope: snapshot-bytes and request-per-day terms (AC #1), a check against a soak run (AC #2), and operator sizing guidance in docs/en/antalya/cas (AC #3; none found).
+- Update 2026-11-21: The round-time half of the model exists (notes 2026-11-11/12: T = rho*I/(1-rho), holds for rho up to about 0.5, checked on otel.demo and the stand). Remaining scope: snapshot-bytes and request-per-day terms (AC #1), a check against a soak run (AC #2), and operator sizing guidance in docs/en/antalya/cas (AC #3; none found).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

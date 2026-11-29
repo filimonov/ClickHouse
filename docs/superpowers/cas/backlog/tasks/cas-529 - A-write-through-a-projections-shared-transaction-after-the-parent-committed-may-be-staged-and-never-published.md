@@ -1,8 +1,6 @@
 ---
 id: CAS-529
-title: >-
-  A write through a projection's shared transaction after the parent committed
-  may be staged and never published
+title: "Check writes through committed projection transactions"
 status: To Do
 assignee: []
 created_date: '2026-11-23 22:17'
@@ -18,7 +16,19 @@ ordinal: 634000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found by tracing while reviewing the release of CAS copy sources after commit. In src/Storages/MergeTree/DataPartStorageOnDiskFull.cpp a projection's part storage keeps a shared_ptr to its parent's transaction for the part's lifetime; its beginTransaction and commitTransaction return early on has_shared_transaction; its writeFile, and the in-flight read overlays in DataPartStorageOnDiskBase.cpp (tryGetInFlightFileSize, hasInFlightDirectory, listInFlightDirectory, tryGetInFlightStorageObjects, tryReadFileInFlight), go through that shared pointer. Not ruled out by reading: IMergeTreeDataPart::writeMetadata called on a projection part AFTER the parent's commit: its beginTransaction would do nothing and its writeFile would stage into the committed ContentAddressedTransaction, where nothing publishes it: a silently lost write on a CAS disk. No caller doing this was found, none was excluded. To do: find every caller of writeMetadata / writeFile on a projection part after the parent's commit (ALTER metadata version, transaction version files, MODIFY / MATERIALIZE on parts with projections); a stateless test on a CAS disk for each; then either a guard in ContentAddressedTransaction::stagingFor and the staged-source branch of moveDirectory (LOGICAL_ERROR, with a death test built on a full DiskObjectStorage) or a fix of the caller. A guard without the trace was written and withdrawn on 2026-11-23 (it could abort debug builds on an untraced path). Related: CAS-508.
+**Problem.** A projection write after its parent commits may be staged without being published. No such caller has been confirmed.
+
+**Example.** A projection metadata write could use the parent’s already committed transaction.
+
+**Goal.** Trace callers, test reachable cases, and guard or fix any unsafe path.
+
+**Details.**
+- Found while reviewing release of CAS copy sources after commit. In `src/Storages/MergeTree/DataPartStorageOnDiskFull.cpp`, projection part storage retains a `shared_ptr` to its parent's transaction for the part's lifetime.
+- Its `beginTransaction` and `commitTransaction` return early on `has_shared_transaction`. Its `writeFile` uses the shared pointer. So do the in-flight overlays in `DataPartStorageOnDiskBase.cpp`: `tryGetInFlightFileSize`, `hasInFlightDirectory`, `listInFlightDirectory`, `tryGetInFlightStorageObjects`, and `tryReadFileInFlight`.
+- If `IMergeTreeDataPart::writeMetadata` runs on a projection after the parent commits, `beginTransaction` does nothing. `writeFile` could stage data in a committed `ContentAddressedTransaction` with nothing left to publish it. No such caller was found or excluded.
+- Trace all projection `writeMetadata` and `writeFile` callers after parent commit. Check ALTER metadata version, transaction version files, and MODIFY / MATERIALIZE on parts with projections. Add a CAS-disk stateless test for each reachable case.
+- Then guard `ContentAddressedTransaction::stagingFor` and the staged-source branch of `moveDirectory` with `LOGICAL_ERROR`, including a death test on a full `DiskObjectStorage`, or fix the caller.
+- A guard without the trace was written and withdrawn on 2026-11-23 because it could abort debug builds on an untraced path. Related: CAS-508.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

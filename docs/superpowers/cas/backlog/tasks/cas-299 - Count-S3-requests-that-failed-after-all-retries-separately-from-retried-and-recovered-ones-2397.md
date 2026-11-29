@@ -1,8 +1,6 @@
 ---
 id: CAS-299
-title: >-
-  Count S3 requests that failed after all retries separately from
-  retried-and-recovered ones (#2397)
+title: Count S3 requests that fail after retries
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:37'
@@ -42,16 +40,21 @@ ordinal: 378000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On a healthy 2-replica production cluster (AWS us-east-1, 24.6 h) `system.errors` showed 118,692 / 31,494 `S3_ERROR` (code 499). A
-review read them as lost compare-and-swap races; the real lost-race count was 784 / 1,390 (0.04-0.09%), 23x fewer.
-`S3_ERROR` tracks `ReadBufferFromS3RequestsErrors` (118,389 / 28,610); `S3SingleAttemptRetryConsultations` equals the read errors, so
-they were retried and recovered. `system.errors` keeps only `last_error_message` (`PreconditionFailed` on one replica, `Timeout` on the
-other) and `text_log` has no matching lines, so nothing an operator can read separates "hiccup" from "failed".
-Ask (core, not CAS): a counter for S3 requests that ultimately failed after retries, per verb, and a documented meaning for
-`S3_ERROR` in `system.errors`. `S3ReadRequestsThrottling` (1,637 on one replica) was a real throttling signal buried in the same mass.
-Explicitly not requested: lowering log levels. The CAS half (which counter shows contention) is an AC on CAS-2.
+**Problem.** S3 error counts mix recovered attempts with requests that ultimately fail.
 
-Provenance: GitHub issue #2397 requests 1-2 (open), reconciled by u17-github-cas 2026-09-26. Request 3 (CAS contention signal) → add_ac on CAS-2; 412/409 log noise → CAS-168, CAS-175. Reporter's cluster is a real deployment (Boris), so origin:canary and the High floor apply.
+**Example.** A production replica reported 118,692 `S3_ERROR` occurrences during 24.6 hours.
+
+**Goal.** Count final request failures separately and document what `system.errors` counts.
+
+**Details.**
+- On a healthy 2-replica production cluster (AWS us-east-1, 24.6 h) `system.errors` showed 118,692 / 31,494 `S3_ERROR` (code 499). A review read them as lost compare-and-swap races; the report counted 784 / 1,390 lost races (0.04-0.09%).
+  The original review described this as 23x fewer; that factor is approximate and depends on the comparison. `S3_ERROR` tracks `ReadBufferFromS3RequestsErrors` (118,389 / 28,610); `S3SingleAttemptRetryConsultations` equals the read errors, so they were retried and recovered. `system.errors` keeps only `last_error_message` (`PreconditionFailed` on one replica, `Timeout` on the other) and `text_log` has no matching lines, so nothing an operator can read separates "hiccup" from "failed".
+  Ask (core, not CAS): a counter for S3 requests that ultimately failed after retries, per verb, and a documented meaning for `S3_ERROR` in `system.errors`. `S3ReadRequestsThrottling` (1,637 on one replica) was a real throttling signal buried in the same mass.
+  Explicitly not requested: lowering log levels.
+  The CAS half (which counter shows contention) is an AC on CAS-2.
+- Provenance: GitHub issue #2397 requests 1-2 (open), reconciled by u17-github-cas 2026-09-26.
+  Request 3 (CAS contention signal) → add_ac on CAS-2; 412/409 log noise → CAS-168, CAS-175.
+  Reporter's cluster is a real deployment (Boris), so origin:canary and the High floor apply.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

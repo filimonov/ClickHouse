@@ -1,6 +1,6 @@
 ---
 id: CAS-135
-title: Attribute S3 requests made on GC worker pools to the phase that scheduled them
+title: "Attribute GC worker requests to their phases"
 status: To Do
 assignee: []
 created_date: '2026-09-03'
@@ -43,6 +43,17 @@ ordinal: 177000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** GC phase reports miss storage requests made by worker threads.
+
+**Example.** A LIST test reported 21 pages but zero `S3ListObjects` in the phase row.
+
+**Goal.** Attribute worker requests to their scheduling phase and round.
+
+**Details.**
+- Correction: The current intent-based tree has no `meta_pool_wait` phase or `CasGcMetaWriter`. Attribute its remaining worker requests to the scheduling phase and round.
+
+Historical evidence and implementation context:
+
 `GcPhaseTimer` diffs the round thread's `ProfileEvents` snapshot
 (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGcPhaseTimer.h:42-65`). Requests made by a read-ahead
 worker or a `meta_pool` job land on that worker's counters. So the S3 verb counts on `fold_ref_intake` and `fold_reduce`
@@ -56,7 +67,7 @@ Provenance: BACKLOG/gc.md#gc-phase-rows-lose-worker-requests. Verified 2026-09-2
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A gtest with `gc_read_concurrency > 1` sees the same `S3GetObject` count on `fold_ref_intake` as with concurrency 1
-- [ ] #2 `meta_pool_wait` rows carry the verb counts of the jobs they waited for, and the column description no longer calls it empty
+- [ ] #2 Worker LIST, read-ahead, intent creation and deletion requests appear in the scheduling phase and round totals.
 <!-- AC:END -->
 
 ## Definition of Done

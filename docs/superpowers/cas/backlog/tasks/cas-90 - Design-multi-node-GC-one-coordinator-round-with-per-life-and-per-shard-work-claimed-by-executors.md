@@ -1,8 +1,6 @@
 ---
 id: CAS-90
-title: >-
-  Design multi-node GC: one coordinator round with per-life and per-shard work
-  claimed by executors
+title: "Design distributed GC work and resume after interruption"
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -42,7 +40,14 @@ ordinal: 125000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Attempt-scoped generations, the prerequisite, are done; the multi-worker claim and scheduler are not built.
+**What.** Design one coordinated GC round with work shared across servers.
+
+**Why.** A single worker and restarts can make large rounds take hours.
+
+**Goal.** Specify claims, barriers, recovery, and compatible on-store objects.
+
+**Details.**
+- Attempt-scoped generations, the prerequisite, are done; the multi-worker claim and scheduler are not built.
 Spec section 7 records the target: one leader as coordinator, one seal and one `gc/state` CAS; work units per life (probe,
 intake into per-shard delta runs, cleanup), per blob-hash shard (reduce, graduation, redelete, outcomes, markers) and
 coordinator-only (cut, lease, barriers, seal, prune, hand-off). Resume of an interrupted round is the same change: a
@@ -50,7 +55,7 @@ per-life completion marker in the attempt prefix is both the executor's done rec
 finished phases (two restarts during intake cost four hours each on otel.demo, 2026-09-25).
 Claim and done markers are new object kinds: new format version and compatibility path (decision-4).
 
-Provenance: BACKLOG/gc.md [distributed gc_shards>1 parallel GC] (u01's pointer bullet merges here). Roadmap §2 'Multi-node GC (later)'.
+- Provenance: BACKLOG/gc.md [distributed gc_shards>1 parallel GC] (u01's pointer bullet merges here). Roadmap §2 'Multi-node GC (later)'.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

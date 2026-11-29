@@ -1,6 +1,6 @@
 ---
 id: CAS-283
-title: Port the CAS S3 keep-alive recommendation to altinity/antalya-26.6
+title: 'Apply CAS S3 keep-alive settings to test configurations'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -40,17 +40,24 @@ ordinal: 350000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`05e7fc2bdee` (cas-gc-rebuild) recommends `http_keep_alive_timeout = 30` and `http_keep_alive_max_requests = 10000` on every CAS S3 disk: in `docs/en/antalya/cas/configuration.md`, in the stateless-lane CAS storage policy and in every `test_cas_*` disk config. It is not on `altinity/antalya-26.6`.
+**What.** Some CAS S3 test disk definitions omit the recommended connection settings.
+
+**Why.** The 2026-11-22 review found seven such blocks on 26.6.
+
+**Goal.** Apply the recommendation to the remaining in-scope test configurations.
+
+**Details.**
+- `05e7fc2bdee` (cas-gc-rebuild) recommends `http_keep_alive_timeout = 30` and `http_keep_alive_max_requests = 10000` on every CAS S3 disk: in `docs/en/antalya/cas/configuration.md`, in the stateless-lane CAS storage policy and in every `test_cas_*` disk config. The historical port reached `altinity/antalya-26.6` by another route. The 2026-11-22 review found seven missing test disk blocks in six XML files; the freeze dropped the 26.6 half. Recheck 26.8, including its database-backup fixture.
 With the generic S3 default of 100 requests per connection, a connection is torn down every ~100 CAS requests and its port cycles through `TIME_WAIT`; under sustained load that exhausts ephemeral ports and starves the mount-lease renewal (commit message of `05e7fc2bdee`, issue #2243). Audit F27 measured one new TLS connection per ~98 requests, 109k per day, on the otel.demo stand.
 The recommendation is operator config, not a code default; CAS-74 decides whether it becomes one.
 
-Provenance: BACKLOG.md#inbox [cas-keep-alive-recommendation-backport], queued by the u11-specs-c grooming unit; verified 2026-09-26: `05e7fc2bdee` is not an ancestor of altinity/antalya-26.6.
+- Provenance: BACKLOG.md#inbox [cas-keep-alive-recommendation-backport], queued by the u11-specs-c grooming unit; verified 2026-09-26: `05e7fc2bdee` is not an ancestor of altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The docs section and the disk-config changes of `05e7fc2bdee` (or an equivalent) are on altinity/antalya-26.6
-- [ ] #2 Every S3-backed CAS disk definition in the test and stateless-lane configs of altinity/antalya-26.6 sets both settings
+- [ ] #1 Confirm the remaining in-scope S3 CAS test disks use the recommendation from `05e7fc2bdee`.
+- [ ] #2 Each in-scope S3 CAS test disk sets both keep-alive settings.
 <!-- AC:END -->
 
 ## Definition of Done

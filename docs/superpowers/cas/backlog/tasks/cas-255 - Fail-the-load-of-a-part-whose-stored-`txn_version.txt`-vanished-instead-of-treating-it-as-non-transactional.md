@@ -1,8 +1,6 @@
 ---
 id: CAS-255
-title: >-
-  Fail the load of a part whose stored `txn_version.txt` vanished instead of
-  treating it as non-transactional
+title: "Fail closed when stored transaction metadata disappears"
 status: To Do
 assignee: []
 created_date: '2026-09-17'
@@ -44,17 +42,22 @@ ordinal: 320000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`VersionMetadataOnDisk::loadMetadata` (`src/Interpreters/MergeTreeTransaction/VersionMetadataOnDisk.cpp:48-95`) returns
-`NonTransactionalTID`/`NonTransactionalCSN` when neither `txn_version.txt` nor its `.tmp` exists. That is right for a part that
-never had the file and wrong for one whose file was stored and then lost. `ReplaceFileOperation::execute`
-(`src/Disks/DiskObjectStorage/MetadataStorages/Local/MetadataStorageFromDiskTransactionOperations.cpp:428`) can lose the
-destination when both the move and its undo fail.
-With the bounded retry of PR #2396, a retried `setAndStoreRemovalTID(EmptyTID)` reloads the synthesized record and accepts it,
-so a running snapshot can see a part created after it.
-Fix: if the in-memory info says a record was stored (`storing_version > 0`) and no file is found, throw a `CORRUPTED_DATA`-class
-error, not `LOGICAL_ERROR` (input-reachable). Generic MergeTree code, upstream-portable; a separate PR after #2396.
+**Problem.** A part can reload missing transaction metadata as if it were never transactional.
 
-Provenance: BACKLOG/formats-and-storage.md#version-metadata-reload-fail-closed; found by a codex review of the retry branch. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+**Example.** A failed replacement and failed undo can leave no `txn_version.txt`.
+
+**Goal.** Reject confirmed loss when the live part knows the file was stored.
+
+**Details.**
+- The live version check prevents the originally claimed immediate snapshot visibility change. Cold restart needs durable evidence of prior persistence; decide that scope separately. `VersionMetadataOnDisk.cpp:56-100,220-243` still synthesizes and version-checks the record.
+
+- Historical report: `VersionMetadataOnDisk::loadMetadata` (`src/Interpreters/MergeTreeTransaction/VersionMetadataOnDisk.cpp:48-95`) returns `NonTransactionalTID`/`NonTransactionalCSN` when neither `txn_version.txt` nor its `.tmp` exists. That is right for a part that never had the file and wrong for one whose file was stored and then lost. `ReplaceFileOperation::execute` (`src/Disks/DiskObjectStorage/MetadataStorages/Local/MetadataStorageFromDiskTransactionOperations.cpp:428`) can lose the destination when both the move and its undo fail.
+  With the bounded retry of PR #2396, a retried `setAndStoreRemovalTID(EmptyTID)` reloads the synthesized record and accepts it, so a running snapshot can see a part created after it.
+  Fix: if the in-memory info says a record was stored (`storing_version > 0`) and no file is found, throw a `CORRUPTED_DATA`-class error, not `LOGICAL_ERROR` (input-reachable).
+  Generic MergeTree code, upstream-portable; a separate PR after #2396.
+
+- Historical report: Provenance: BACKLOG/formats-and-storage.md#version-metadata-reload-fail-closed; found by a codex review of the retry branch.
+  Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

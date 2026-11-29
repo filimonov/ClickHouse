@@ -1,8 +1,6 @@
 ---
 id: CAS-252
-title: >-
-  Land the fix for concurrent mutations that register out of order and silently
-  skip one
+title: "Land the concurrent mutation ordering fix on target branches"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -45,23 +43,31 @@ ordinal: 317000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`StorageMergeTree::prepareMutationEntry` allocates the block number and writes `mutation_N.txt` outside
-`currently_processing_in_background_mutex`; registration happens later in `addPreparedMutationEntry`
-(`src/Storages/StorageMergeTree.cpp:889`, `:927`). `selectPartsToMutate` (`:1775`) bounds the range only by the map's end, so a
-task running between two registrations applies the later mutation alone and the part never gets the earlier one, while
-`is_done = 1`. Two concurrent lightweight `DELETE`s are enough. Not CAS-specific; CAS only widens the window (198 us vs 21 us).
-Upstream master has the same bound. Unfixed on both cas-gc-rebuild and antalya-26.6.
-A fix exists on `feature/antalya-26.6/fix-mutation-registration-race` (`c4b2ef2c1e6` + `27758e5de46`): bound by the lowest
-in-flight mutation block, postpone reason `EARLIER_MUTATION_NOT_REGISTERED`, failpoint `mt_pause_before_mutation_registration`,
-test `05027_mutations_register_out_of_order.sh`. It was reverted on the CAS branches by user decision (2026-09-09): it ships
-as its own pull request, not inside CAS.
+**Problem.** Concurrent mutations once could silently skip an earlier mutation.
 
-Provenance: BACKLOG/replication.md#mutation-registration-race; observed in CI as the `cas_lightweight_delete` survivors of PR #2300 and reproduced by 05027 (not a review-only hypothesis); revert reason = user decision 2026-09-09 to keep generic fixes off the CAS branches (reverts c8d14a95d3a, a04846cfdeb carry no reason). Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** Two concurrent lightweight `DELETE` commands left rows after reporting success.
+
+**Goal.** Ensure the fix and regression test reach the target release and upstream.
+
+**Details.**
+- The current CAS fork now holds a committing block during registration and postpones later mutations: `src/Storages/StorageMergeTree.cpp:1014,2004,2184-2211`.
+  This corrects the historical claim below that both branches are unfixed.
+  The 26.6 and upstream landing requirements still need verification.
+
+- Historical report: `StorageMergeTree::prepareMutationEntry` allocates the block number and writes `mutation_N.txt` outside `currently_processing_in_background_mutex`; registration happens later in `addPreparedMutationEntry` (`src/Storages/StorageMergeTree.cpp:889`, `:927`). `selectPartsToMutate` (`:1775`) bounds the range only by the map's end, so a task running between two registrations applies the later mutation alone and the part never gets the earlier one, while `is_done = 1`.
+  Two concurrent lightweight `DELETE`s are enough.
+  Not CAS-specific; CAS only widens the window (198 us vs 21 us).
+  Upstream master has the same bound. Unfixed on both cas-gc-rebuild and antalya-26.6.
+  A fix exists on `feature/antalya-26.6/fix-mutation-registration-race` (`c4b2ef2c1e6` + `27758e5de46`): bound by the lowest in-flight mutation block, postpone reason `EARLIER_MUTATION_NOT_REGISTERED`, failpoint `mt_pause_before_mutation_registration`, test `05027_mutations_register_out_of_order.sh`.
+  It was reverted on the CAS branches by user decision (2026-09-09): it ships as its own pull request, not inside CAS.
+
+- Historical report: Provenance: BACKLOG/replication.md#mutation-registration-race; observed in CI as the `cas_lightweight_delete` survivors of PR #2300 and reproduced by 05027 (not a review-only hypothesis); revert reason = user decision 2026-09-09 to keep generic fixes off the CAS branches (reverts c8d14a95d3a, a04846cfdeb carry no reason).
+  Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A pull request with the fix and `05027_mutations_register_out_of_order.sh` targets antalya-26.6 and passes CI
+- [ ] #1 An equivalent fix and regression test land on `antalya-26.6` and pass CI
 - [ ] #2 An upstream ClickHouse pull request or issue with the same fix and test is open
 - [ ] #3 The test fails without the fix and passes with it
 <!-- AC:END -->

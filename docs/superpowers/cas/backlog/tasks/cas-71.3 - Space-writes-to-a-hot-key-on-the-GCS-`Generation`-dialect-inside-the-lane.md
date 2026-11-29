@@ -1,6 +1,6 @@
 ---
 id: CAS-71.3
-title: Space writes to a hot key on the GCS `Generation` dialect inside the lane
+title: "Measure and reduce GCS hot-key throttling"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -43,12 +43,18 @@ ordinal: 94000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GCS answers `429 SlowDown` above about one mutation per second per object; `ref_catalog` and `_ckpt` are the hot keys.
-Gate: the 429/`SlowDown` count on the catalog key over the parallel stateless suite on the `gcs` lane after phase A (owner: "GCS will say if we are too fast").
-Design (spec rev.26, INV-HK9, tests 17-18): `write_spacing_ms` constructor argument (`Pool` passes 1000 on `Generation`, 0 elsewhere); `Lane::last_write_end_ms` set by a no-throw guard; before the write, `op.pause` the smaller of the remainder and the leader's window; erase a lane only when its queue is empty and its last write is older than the interval.
-`BACKLOG/gcs.md#gcs-hot-control-keys-429` proposes a narrower `_ckpt` coalescing (A1); reconcile the two before starting either.
+**Problem.** GCS can throttle repeated writes to the same control object. Concurrent CAS operations may slow down or fail.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 2. Verified 2026-09-26 against 59494ebf366.
+**Example.** A busy `ref_catalog` key can receive `429 SlowDown` responses.
+
+**Goal.** Measure the current workload and pace writes if the gate justifies it.
+
+**Details.**
+- GCS answers `429 SlowDown` above about one mutation per second per object; `ref_catalog` and `_ckpt` were named as hot keys; PR 2831 changed checkpoint writes as noted below.
+  Gate: the 429/`SlowDown` count on the catalog key over the parallel stateless suite on the `gcs` lane after phase A (owner: "GCS will say if we are too fast").
+  Design (spec rev.26, INV-HK9, tests 17-18): `write_spacing_ms` constructor argument (`Pool` passes 1000 on `Generation`, 0 elsewhere); `Lane::last_write_end_ms` set by a no-throw guard; before the write, `op.pause` the smaller of the remainder and the leader's window; erase a lane only when its queue is empty and its last write is older than the interval. `BACKLOG/gcs.md#gcs-hot-control-keys-429` proposes a narrower `_ckpt` coalescing (A1); reconcile the two before starting either.
+
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 2. Verified 2026-09-26 against 59494ebf366.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

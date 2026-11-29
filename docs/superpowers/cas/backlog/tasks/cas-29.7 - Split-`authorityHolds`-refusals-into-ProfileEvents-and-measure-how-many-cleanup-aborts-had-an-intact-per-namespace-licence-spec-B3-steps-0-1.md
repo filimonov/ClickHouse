@@ -1,9 +1,7 @@
 ---
 id: CAS-29.7
-title: >-
-  Split `authorityHolds` refusals into ProfileEvents and measure how many
-  cleanup aborts had an intact per-namespace licence (spec B3 steps 0-1)
-status: To Do
+title: Measure why reference cleanup refuses deletes
+status: Done
 assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-22 00:57'
@@ -42,7 +40,15 @@ ordinal: 113000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Before its first chunk `cleanupRefObjects` requires `current_catalog.etag == folded.catalog_cut->etag`, equality of the whole
+**What.** Measure why reference cleanup refused deletion under the old whole-catalog check.
+
+**Why.** Unrelated table changes could prevent cleanup and let old objects accumulate.
+
+**Goal.** Determine whether a per-namespace licence is justified. The code now uses that licence, so the old refusal measurement is obsolete.
+
+**Details.**
+- This is the historical investigation. The catalog etag no longer decides whether cleanup deletes a chunk.
+- Before its first chunk `cleanupRefObjects` requires `current_catalog.etag == folded.catalog_cut->etag`, equality of the whole
 pool catalog with the fold's cut (`CA/Gc/CasGc.cpp:3586-3597`, `authorityHolds`), and one refusal stops the whole pass (`:3690`).
 Any CREATE or DROP of another table between fold and cleanup changes the etag. Run 8 of the msan rig: of 85
 `ref_object_cleanup` rows, 37 read nothing (no checkpoint), 40 built a chunk and were refused at the catalog comparison,
@@ -52,9 +58,9 @@ Step 1: ProfileEvents per stop reason (etag only with row and life unchanged / r
 moved) plus planned-but-undeleted objects per round; one 60-90 min local ca-s3 stateless run in a release build.
 Relaxing the etag comparison is not allowed at this step.
 
-Provenance: BACKLOG/gc.md#covered-log-cleanup-aborts-on-catalog-etag plan steps 0-1. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (etag comparison identical).
+- Provenance: BACKLOG/gc.md#covered-log-cleanup-aborts-on-catalog-etag plan steps 0-1. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (etag comparison identical).
 
-Update 2026-11-21: Counters (AC #1) are delivered by 28e4e4956a6 in the branch. Remaining scope: the written share of refusals with row and life unchanged (AC #2) and the step-2 justification statement (AC #3); the 2026-11-11 note already states etag-only refusals dominate and CAS-29.8 is justified.
+- Update 2026-11-21: Counters (AC #1) are delivered by 28e4e4956a6 in the branch. Remaining scope: the written share of refusals with row and life unchanged (AC #2) and the step-2 justification statement (AC #3); the 2026-11-11 note already states etag-only refusals dominate and CAS-29.8 is justified.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -75,6 +81,8 @@ Update 2026-11-21: Counters (AC #1) are delivered by 28e4e4956a6 in the branch. 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the whole-catalog refusal premise is gone; `Gc/CasGc.cpp:4902-4910` uses the per-life licence and compares the etag only for a counter.
+
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `cleanupRefObjects` is 2026-07-12 (d372bf410d4); the finding itself has no record before this migration, so the creation date stays 2026-09-26.

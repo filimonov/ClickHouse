@@ -1,8 +1,6 @@
 ---
 id: CAS-198
-title: >-
-  Add tests for the real-provider contract row, CA dispatch through
-  `DiskObjectStorageTransaction`, and local-store partial writes
+title: Test provider contracts and CAS transaction wiring
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -40,15 +38,29 @@ ordinal: 255000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three of review 14's highest-risk gaps still have no test.
-1. No contract row runs the backend contract suite against a real provider (`RealProvider`/`ProviderContract`: zero matches).
-2. No gtest builds a `DiskObjectStorage` over CA metadata; the wiring tests call the metadata storage's `createTransaction`
-   directly (`T/gtest_ca_wiring.cpp:902`), so the dispatch and operation order of `DiskObjectStorageTransaction` on a CA disk is unpinned.
-3. `LocalObjectStorage::writeObject` writes in place with no temp-plus-rename (`src/Disks/DiskObjectStorage/ObjectStorages/Local/LocalObjectStorage.cpp:284-310`).
-   A concurrent reader or a crash can see a partial body; the blob size check is what must refuse it, and nothing tests that.
-Already covered and not in scope: `Expect: 100-continue` (`IOTestAwsS3Client.ExpectContinueOnlyWhenThresholdPositive`) and the listing TOCTOU (`T/gtest_local_object_storage.cpp`).
+**What.** Cover three gaps in the CAS test suite.
 
-Provenance: BACKLOG/testing-and-ci.md [review-14-coverage-gaps]; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6). The Expect sub-point was stale in the source.
+**Why.** The suite does not fully exercise provider behavior, transaction dispatch, or truncated local blobs.
+
+**Goal.** Run the real-provider contract and add focused transaction and corrupt-body tests.
+
+**Details.**
+- Three of review 14's highest-risk gaps still have no test. 1.
+  No contract row runs the backend contract suite against a real provider (`RealProvider`/`ProviderContract`: zero matches). 2.
+  No gtest builds a `DiskObjectStorage` over CA metadata;
+  the wiring tests call the metadata storage's `createTransaction`    directly (`T/gtest_ca_wiring.cpp:902`), so the dispatch and operation order of `DiskObjectStorageTransaction` on a CA disk is unpinned. 3.
+  Historically, `LocalObjectStorage::writeObject` wrote in place with no temp-plus-rename (`src/Disks/DiskObjectStorage/ObjectStorages/Local/LocalObjectStorage.cpp:284-310`).    A concurrent reader or an interrupted write could see a partial body;
+  the blob size check is what must refuse it, and nothing tests that.
+  Already covered and not in scope: `Expect: 100-continue` (`IOTestAwsS3Client.ExpectContinueOnlyWhenThresholdPositive`) and the listing TOCTOU (`T/gtest_local_object_storage.cpp`).
+
+- Provenance: BACKLOG/testing-and-ci.md [review-14-coverage-gaps];
+  verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+  The Expect sub-point was stale in the source.
+
+- Current code stages conditional writes and renames them (`LocalObjectStorage.cpp:619`, `:471`).
+  Unconditional writes still use the target path (`:632`).
+  CAS local blob publication is atomic according to the 2026-11-22 deep study.
+  A truncated-body adoption test remains useful.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

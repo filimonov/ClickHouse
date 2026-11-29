@@ -1,8 +1,6 @@
 ---
 id: CAS-221
-title: >-
-  Run a 4-hour continuous chaos soak to the end and show server RSS stays flat
-  through hour 4
+title: "Complete a four-hour chaos soak and measure server memory"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -46,13 +44,15 @@ ordinal: 279000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-No soak has run 4 hours with chaos. The only attempt (2026-06-28) stopped at ~106 min on the TTL-band oracle, since fixed
-(`utils/ca-soak/scenarios/RUN_HISTORY.md:70`); a `workers=6` attempt was stopped because the pool grew 2.4 GB/min against a 60 GiB watchdog floor (`:68`).
-An earlier hour-4 run ended in a server out-of-memory at ~49 GiB RSS (B165). The streaming `publishBlob` path (`fe80d150eec7`) should have removed the
-full-body copy, but nothing has re-measured it. A long soak is the only evidence of long-running stability before a customer cluster.
-Remaining blockers: fsck reaching a verdict at scale, the janitor page budget and batched deletes (2026-09-16 MSan RCA K1-K3), and the harness's false failures.
+**What.** A four-hour chaos soak has not established long-running stability.
 
-Provenance: BACKLOG/testing-and-ci.md [4h-continuous-chaos-soak]; absorbs [B165] (operability-and-introspection.md#b165-server-oom-hour4-soak, merged by u09-oper-c). Verified 2026-09-26 against 8b87aa15d21. Priority High, M1: the only long-running stability evidence before the first deployment.
+**Why.** A 2026-06-28 attempt stopped at about 106 minutes; an earlier run reached about 49 GiB RSS.
+
+**Goal.** Complete the soak, verify the pool, and record memory through hour four.
+
+**Details.**
+- No qualifying soak has completed 4 hours with chaos and a complete final verdict. One attempt (2026-06-28) stopped at ~106 min on the TTL-band oracle, since fixed (`utils/ca-soak/scenarios/RUN_HISTORY.md:70`); a `workers=6` attempt was stopped because the pool grew 2.4 GB/min against a 60 GiB watchdog floor (`:68`). An earlier hour-4 run ended in a server out-of-memory at ~49 GiB RSS (B165). The streaming `publishBlob` path (`fe80d150eec7`) should have removed the full-body copy, but nothing has re-measured it. A long soak would provide evidence of long-running stability before a customer cluster. Remaining blockers: fsck reaching a verdict at scale, the janitor page budget and batched deletes (2026-09-16 MSan RCA K1-K3), and the harness's false failures.
+- Provenance: BACKLOG/testing-and-ci.md [4h-continuous-chaos-soak]; absorbs [B165] (operability-and-introspection.md#b165-server-oom-hour4-soak, merged by u09-oper-c). Verified 2026-09-26 against 8b87aa15d21. Priority High, M1: the only long-running stability evidence before the first deployment.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

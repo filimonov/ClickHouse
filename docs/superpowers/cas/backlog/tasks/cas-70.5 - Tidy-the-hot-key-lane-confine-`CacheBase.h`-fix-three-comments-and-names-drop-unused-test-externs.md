@@ -1,8 +1,6 @@
 ---
 id: CAS-70.5
-title: >-
-  Tidy the hot-key lane: confine `CacheBase.h`, fix three comments and names,
-  drop unused test externs
+title: "Clean up hot-key includes, comments and test declarations"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,13 +37,19 @@ ordinal: 89000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-- `R/Backend/CasRequests.h:5` includes `CasHotKeys.h`, which includes `Common/CacheBase.h` (`CasHotKeys.h:4`), into every includer. A forward declaration of `CasHotKeys` plus an out-of-line `CasRequests` destructor confines it.
-- `CASRequestConflictPause`'s description says "no transport fault preceded it" (`src/Common/ProfileEvents.cpp:947`); accurate is "in the same inner write".
-- `kWaitSlice` (`CasHotKeys.cpp:40`) breaks the directory's `SCREAMING_SNAKE` constant naming.
-- The `Leave` guard comment says it "allocates nothing" (`CasHotKeys.cpp:91`); true only under the lock, the log line after it allocates.
-- Unused externs: `CASHotKeyReadStarts`, `CASRequestReissue` in `gtest_cas_ref_catalog.cpp:2149-2152`; `CASRequestConflictPause` in `gtest_cas_pool.cpp:4684`.
+**What.** The hot-key implementation has avoidable include and maintenance noise.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred items 3-6 and 8). Verified 2026-09-26 against 59494ebf366.
+**Why.** Including `CasRequests.h` also brings in `Common/CacheBase.h`.
+
+**Goal.** Narrow the include and correct the listed comments, name and declarations.
+
+**Details.**
+- - `R/Backend/CasRequests.h:5` includes `CasHotKeys.h`, which includes `Common/CacheBase.h` (`CasHotKeys.h:4`), into every includer.
+- A forward declaration of `CasHotKeys` plus an out-of-line `CasRequests` destructor confines it. - `CASRequestConflictPause`'s description says "no transport fault preceded it" (`src/Common/ProfileEvents.cpp:947`); accurate is "in the same inner write". - The former `kWaitSlice` (`CasHotKeys.cpp:40`) broke the directory's `SCREAMING_SNAKE` constant naming.
+- The current code uses `kOwnerStopSlice`; recheck its naming. - The `Leave` guard comment says it "allocates nothing" (`CasHotKeys.cpp:91`); true only under the lock, the log line after it allocates. - Unused externs: `CASHotKeyReadStarts`, `CASRequestReissue` in `gtest_cas_ref_catalog.cpp:2149-2152`; `CASRequestConflictPause` in `gtest_cas_pool.cpp:4684`.
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred items 3-6 and 8).
+- Verified 2026-09-26 against 59494ebf366.
+- The original `kWaitSlice` name has been replaced by `kOwnerStopSlice`; assess the current name before changing it.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

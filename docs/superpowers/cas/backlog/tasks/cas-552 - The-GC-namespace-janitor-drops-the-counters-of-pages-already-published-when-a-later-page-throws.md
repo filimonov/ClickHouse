@@ -1,8 +1,6 @@
 ---
 id: CAS-552
-title: >-
-  The GC namespace janitor drops the counters of pages already published when a
-  later page throws
+title: Record completed GC cleanup pages when a later page fails
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
@@ -25,15 +23,17 @@ ordinal: 657000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-In `Gc/CasGc.cpp` the janitor phase accumulates its counters and emits `CASGCNamespaceCleanupLeaks` and the phase metrics after its loop. If page one advances the cursor after deleting keys or recording leaks, and page two throws (for example under a kill), the rethrow skips that accounting.
+**Problem.** Garbage collection can omit completed cleanup work from its counters after it is stopped. Operators then see too few deletions and leaks.
 
-Consequence: `system.cas_gc_log` and the profile events understate completed janitor work and leaks.
+**Example.** Page one deletes keys and records leaks; page two is killed. The completed page is missing from `system.cas_gc_log` and profile events.
 
-New in PR 2970; before it the accounting ran after the catch.
+**Goal.** Record completed pages even when a later page throws.
 
-Fix direction: emit the counters of completed pages on scope exit, as ref cleanup already does.
-
-Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r6-astra.md` (backlog, exceptional janitor exit).
+**Details.**
+- `Gc/CasGc.cpp` accumulates the janitor counters and emits `CASGCNamespaceCleanupLeaks` and phase metrics after its loop. A stopped-owner rethrow skips this accounting.
+- PR 2970 introduced this behavior; previously accounting ran after the catch.
+- Emit completed page counters on scope exit, as ref cleanup already does.
+- Report: `tmp/intents/gaps/AB-FINAL-REVIEW-r6-astra.md` (backlog, exceptional janitor exit).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

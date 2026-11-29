@@ -1,8 +1,6 @@
 ---
 id: CAS-17
-title: >-
-  Re-measure the wide CA-S3 insert on HEAD: S3-native staging and client
-  concurrency
+title: Measure current wide inserts with both staging modes
 status: To Do
 assignee: []
 created_date: '2026-07-24'
@@ -35,11 +33,19 @@ ordinal: 23000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Stage 1 took the 10M rows x 30 columns x 500 parts CA-S3 `INSERT` from 58.41 s to 30.26 s (1.59x plain S3), still ~87% network-bound. That figure predates `_ckpt` and the mandatory blob HEAD, so it is no longer a valid baseline.
-Two unmeasured levers: (1) S3-native staging (`staging_backend = s3`, opt-in, `R/ContentAddressedSettings.cpp:86`): local staging moves every blob's bytes twice. (2) S3 client concurrency: 16-33 concurrent PUT threads may be client-capped.
-Baseline and stage-1 reports were deleted in `f5c01e88d01`; the old 268.8 HEAD/part estimate predates unconditional publication.
+**What.** Measure wide CAS inserts against plain S3 and compare staging and client concurrency.
 
-Provenance: BACKLOG/performance.md#writepath-candidates-post-stage1 items 1-2. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Why.** The old 10M-row run predates later protocol changes and cannot establish current performance.
+
+**Goal.** Record current timings, request counts, and concurrency limits.
+
+**Details.**
+- Stage 1 took the 10M rows x 30 columns x 500 parts CA-S3 `INSERT` from 58.41 s to 30.26 s (1.59x plain S3), still ~87% network-bound.
+  That figure predates `_ckpt` and the mandatory blob HEAD, so it is no longer a valid baseline.
+  Two unmeasured levers: (1) S3-native staging (`staging_backend = s3`, opt-in, `R/ContentAddressedSettings.cpp:86`): local staging moves every blob's bytes twice. (2) S3 client concurrency: 16-33 concurrent PUT threads may be client-capped.
+  Baseline and stage-1 reports were deleted in `f5c01e88d01`;
+  the old 268.8 HEAD/part estimate predates unconditional publication.
+- Provenance: BACKLOG/performance.md#writepath-candidates-post-stage1 items 1-2. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

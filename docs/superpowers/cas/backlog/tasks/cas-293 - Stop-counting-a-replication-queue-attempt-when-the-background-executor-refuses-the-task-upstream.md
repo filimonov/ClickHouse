@@ -1,8 +1,6 @@
 ---
 id: CAS-293
-title: >-
-  Stop counting a replication-queue attempt when the background executor refuses
-  the task (upstream)
+title: Do not count rejected replication tasks as attempts
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -40,15 +38,15 @@ ordinal: 367000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`scheduleDataProcessingJob` selects a queue entry first. Selection builds `CurrentlyExecuting`, which does `++entry->num_tries`
-and sets `last_attempt_time` (`src/Storages/MergeTree/ReplicatedMergeTreeQueue.cpp:2019`). It then ignores the result of all four
-`schedule*Task` calls (`src/Storages/StorageReplicatedMergeTree.cpp:4390-4432`). `trySchedule` returns false when the executor is at
-`max_tasks_count` (`src/Storages/MergeTree/MergeTreeBackgroundExecutor.cpp:169`).
-So while the common, fetch or merge pool is full, an entry's `num_tries` grows without the entry running. `num_tries` sets the
-exponential postpone after a failure (`ReplicatedMergeTreeQueue.cpp:1637`) and is what operators read in `system.replication_queue`.
-Same code on upstream/master. The observation behind the roadmap bullet is not recorded.
+**Problem.** A full background executor can increase a replication entry’s attempt count without running it.
 
-Provenance: umbrella-roadmap.md section 4 bullet '`num_tries` when the common pool is full'; filed 2026-09-26 (user decision). The bullet was introduced in 74f60f0a3a5 with no source observation. Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild), 8d62c314ec1 (altinity/antalya-26.6) and upstream/master.
+**Example.** A rejected `scheduleFetchTask` still follows selection, which increments `num_tries`.
+
+**Goal.** Count an attempt only when the executor accepts the task.
+
+**Details.**
+- `scheduleDataProcessingJob` selects a queue entry first. Selection builds `CurrentlyExecuting`, which does `++entry->num_tries` and sets `last_attempt_time` (`src/Storages/MergeTree/ReplicatedMergeTreeQueue.cpp:2019`). It then ignores the result of all four `schedule*Task` calls (`src/Storages/StorageReplicatedMergeTree.cpp:4390-4432`). `trySchedule` returns false when the executor is at `max_tasks_count` (`src/Storages/MergeTree/MergeTreeBackgroundExecutor.cpp:169`). So while the common, fetch or merge pool is full, an entry's `num_tries` grows without the entry running. `num_tries` sets the exponential postpone after a failure (`ReplicatedMergeTreeQueue.cpp:1637`) and is what operators read in `system.replication_queue`. Same code on upstream/master. The observation behind the roadmap bullet is not recorded.
+- Provenance: umbrella-roadmap.md section 4 bullet '`num_tries` when the common pool is full'; filed 2026-09-26 (user decision). The bullet was introduced in 74f60f0a3a5 with no source observation. Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild), 8d62c314ec1 (altinity/antalya-26.6) and upstream/master.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

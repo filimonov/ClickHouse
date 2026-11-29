@@ -1,8 +1,6 @@
 ---
 id: CAS-65
-title: >-
-  Reject unprefixed CAS setting names once external configs use the `cas_`
-  spelling
+title: "Reject old CAS setting names after migration"
 status: To Do
 assignee: []
 created_date: '2026-08-25'
@@ -41,15 +39,20 @@ ordinal: 79000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Scheduled removal, not a defect. `ContentAddressedSettings::loadFromConfig` (`CA/ContentAddressedSettings.cpp:115-222`) still accepts the unprefixed
-spelling, applies it and emits one aggregated `LOG_WARNING` (`:218-222`). While the window is open, a stale config runs with a warning nobody reads.
-Trigger: the CAS configurations in the `clickhouse-regression` suite are on the `cas_` spelling (external; not checkable from this repo).
-Work: replace the warning and apply loop with a throw listing every unprefixed name and its `cas_` spelling; rewrite
-`LegacySpellingStillLoadsDuringMigrationWindow` and `PartialMigrationLoadsAndReportsEveryLegacyKey` (`src/Disks/tests/gtest_cas_settings.cpp:248`, `:256`)
-into one test that pins the rejection; drop the deprecation text from `docs/en/antalya/cas/configuration.md` (section `#migration-from-unprefixed-keys`)
-and `docs/en/operations/storing-data.md`. Keep this separate from the spec C2 rule that removed `cas_gc_round_*` keys stay accepted as no-ops for one release.
+**What.** Plan the removal of unprefixed CAS setting names.
 
-Provenance: BACKLOG/operability-and-introspection.md#cas-config-prefix-window (landed with 917600b122b); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). Blocked on the external clickhouse-regression migration.
+**Why.** The loader still accepts those names with a warning during migration.
+
+**Goal.** Reject old names only after external configurations have migrated.
+
+**Details.**
+- Scheduled removal, not a defect. `ContentAddressedSettings::loadFromConfig` (`CA/ContentAddressedSettings.cpp:115-222`) still accepts the unprefixed spelling, applies it and emits one aggregated `LOG_WARNING` (`:218-222`).
+- While the window is open, a stale config runs with a warning nobody reads.
+- Trigger: the CAS configurations in the `clickhouse-regression` suite are on the `cas_` spelling (external; not checkable from this repo).
+- Work: replace the warning and apply loop with a throw listing every unprefixed name and its `cas_` spelling; rewrite `LegacySpellingStillLoadsDuringMigrationWindow` and `PartialMigrationLoadsAndReportsEveryLegacyKey` (`src/Disks/tests/gtest_cas_settings.cpp:248`, `:256`) into one test that pins the rejection; drop the deprecation text from `docs/en/antalya/cas/configuration.md` (section `#migration-from-unprefixed-keys`) and `docs/en/operations/storing-data.md`.
+- Keep this separate from the spec C2 rule that removed `cas_gc_round_*` keys stay accepted as no-ops for one release.
+- Provenance: BACKLOG/operability-and-introspection.md#cas-config-prefix-window (landed with 917600b122b); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Blocked on the external clickhouse-regression migration.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

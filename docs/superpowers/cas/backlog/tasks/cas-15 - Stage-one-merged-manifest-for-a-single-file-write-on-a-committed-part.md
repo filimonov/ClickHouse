@@ -1,6 +1,6 @@
 ---
 id: CAS-15
-title: Stage one merged manifest for a single-file write on a committed part
+title: Avoid building two manifests for a single-file change
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,12 +38,25 @@ ordinal: 21000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A single-file write/unlink on a committed part stages and precommits a scratch manifest for the EDGE-BEFORE-OBSERVE closure, then republishes a second, merged manifest and abandons the scratch build (`R/ContentAddressedTransaction.cpp:390-398`, abandon at `:436`).
-Cost per changed file: 2 manifest PUTs, ~4 ledger appends, one GC deletion; a mutation multiplies this by the part count. Repoint also emits one `cas_log` row per carried-forward leaf.
-Fix: stage the merged manifest once through the existing two-phase `PartFolderAccess::prepareEntries` + `promote` handle (`R/Parts/PartFolderAccess.h:275`).
-Distinct from the higher-volume `delete_tmp_*` repoint (gc.md `[PART-REMOVAL-REPOINT]`, audit F2). Protocol-adjacent: needs an explicit owner go-ahead (AGENTS.md invariant 5).
+**Problem.** Changing a file in a committed part can create two manifests and extra ledger work.
 
-Provenance: BACKLOG/performance.md#standalone-write-scratch-manifest-cost (2031-triage CAS-056). Compounds gc.md#ca-log-tables-restart-cost via audit-row volume. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** One changed file can cost two manifest PUTs, about four ledger appends, and one garbage collection deletion.
+
+**Goal.** Build and protect one merged manifest while preserving safe publication.
+
+**Details.**
+- A single-file write/unlink on a committed part stages and precommits a scratch manifest for the EDGE-BEFORE-OBSERVE closure, then republishes a second, merged manifest and abandons the scratch build (`R/ContentAddressedTransaction.cpp:390-398`, abandon at `:436`).
+  Cost per changed file: 2 manifest PUTs, ~4 ledger appends, one GC deletion;
+  a mutation multiplies this by the part count.
+  Repoint also emits one `cas_log` row per carried-forward leaf.
+  Fix: stage the merged manifest once through the existing two-phase `PartFolderAccess::prepareEntries` + `promote` handle (`R/Parts/PartFolderAccess.h:275`).
+  Distinct from the higher-volume `delete_tmp_*` repoint (gc.md `[PART-REMOVAL-REPOINT]`, audit F2).
+  Protocol-adjacent: needs an explicit owner go-ahead (AGENTS.md invariant 5).
+- Provenance: BACKLOG/performance.md#standalone-write-scratch-manifest-cost (2031-triage CAS-056).
+  Compounds gc.md#ca-log-tables-restart-cost via audit-row volume.
+  Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+- The source line numbers above are historical;
+  see the current code cited in the review report.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

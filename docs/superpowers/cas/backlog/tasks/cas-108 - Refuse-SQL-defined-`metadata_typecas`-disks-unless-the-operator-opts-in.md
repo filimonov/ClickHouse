@@ -1,6 +1,6 @@
 ---
 id: CAS-108
-title: Refuse SQL-defined `metadata_type=cas` disks unless the operator opts in
+title: "Require opt-in for SQL-created CAS disks"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -40,16 +40,18 @@ ordinal: 146000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`disk(type=object_storage, metadata_type=cas, ...)` in `CREATE TABLE` builds a CAS disk through `DiskFromAST` with no gate:
-any user with `CREATE TABLE` joins a process-wide shared pool, may use server credentials, gets a pool-wide view of other
-namespaces and starts background work, all without a `SYSTEM CAS` grant or an operator-declared `storage_configuration`.
-The disk creator ignores its `custom_disk` flag (`src/Disks/DiskObjectStorage/RegisterDiskObjectStorage.cpp:31-37`, unnamed
-`bool, bool`), and the `"cas"` factory (`MetadataStorageFactory.cpp:219`) has none either. Template one file over: the
-`use_fake_transaction` rejection (`RegisterDiskObjectStorage.cpp:97-100`). Design and TDD plan are written: server setting
-`cas_allow_unsafe_dynamic_disks` (default `false`), checked before any disk-construction side effect; server-configured
-disks are unaffected. Open on both branches. Originally fable umbrella-review B1 (P1).
+**Problem.** SQL can create a CAS disk without a CAS-specific operator opt-in.
 
-Provenance: BACKLOG/operability-and-introspection.md#dynamic-cas-disk-no-gate and #cas-custom-disk-privilege-bypass (final-checks-todo.md 9.B3); verified 2026-09-26 against dd0ed2f263a (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). Related: docs-and-cleanup.md#pool-trust-boundary-undocumented (docs only).
+**Example.** A user with `CREATE TABLE` can specify `disk(metadata_type='cas', ...)`.
+
+**Goal.** Require explicit opt-in before a dynamic CAS disk can access or register a pool.
+
+**Details.**
+- `disk(type=object_storage, metadata_type=cas, ...)` in `CREATE TABLE` builds a CAS disk through `DiskFromAST` with no gate: any user with `CREATE TABLE` joins a process-wide shared pool, may use server credentials, gets a pool-wide view of other namespaces and starts background work, all without a `SYSTEM CAS` grant or an operator-declared `storage_configuration`.
+- The earlier review said the disk creator ignored `custom_disk` (`src/Disks/DiskObjectStorage/RegisterDiskObjectStorage.cpp:31-37`, then unnamed `bool, bool`). It now uses the flag for remote host filtering. The `"cas"` factory (`MetadataStorageFactory.cpp:219`) still has no CAS-specific opt-in. Template one file over: the `use_fake_transaction` rejection (`RegisterDiskObjectStorage.cpp:97-100`). Design and TDD plan are written: server setting `cas_allow_unsafe_dynamic_disks` (default `false`), checked before any disk-construction side effect; server-configured disks are unaffected. Open on both branches.
+- Originally fable umbrella-review B1 (P1).
+- Provenance: BACKLOG/operability-and-introspection.md#dynamic-cas-disk-no-gate and #cas-custom-disk-privilege-bypass (final-checks-todo.md 9.B3); verified 2026-09-26 against dd0ed2f263a (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Related: docs-and-cleanup.md#pool-trust-boundary-undocumented (docs only).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

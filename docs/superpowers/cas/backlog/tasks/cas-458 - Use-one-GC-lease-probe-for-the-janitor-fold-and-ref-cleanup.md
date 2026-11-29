@@ -1,6 +1,6 @@
 ---
 id: CAS-458
-title: 'Use one GC lease probe for the janitor, fold and ref cleanup'
+title: Share the GC lease check used by cleanup
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
@@ -29,6 +29,16 @@ ordinal: 562000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** GC cleanup uses a separate check for the same lease as other GC work.
+
+**Example.** A future lease-field change could make the two checks disagree.
+
+**Goal.** Share the check and decide whether cleanup requests need a fence.
+
+**Details.**
+- Current behavior is fail-closed; this is preventive internal work.
+- Original evidence and design context follow.
+
 `Gc::refreshAuthority` reads `gc/state`, compares owner and seq, and publishes `authority_held`, which the janitor and fold jobs pass as the fence of their `admit`/`resume` ops. Ref cleanup (`licenceForChunk` in `CA/Gc/CasGc.cpp`, added by CAS-29.8) opens `admit` with no fence and repeats the read-and-compare inline against `adopted_lease` before each chunk. Two definitions of "this GC still leads" can drift when the lease tuple gains a field. The unfenced op also means the engine cannot refuse the delete request itself after the lease is lost; only the per-chunk check does. Behaviour is fail-closed today; this is a structure follow-up.
 <!-- SECTION:DESCRIPTION:END -->
 

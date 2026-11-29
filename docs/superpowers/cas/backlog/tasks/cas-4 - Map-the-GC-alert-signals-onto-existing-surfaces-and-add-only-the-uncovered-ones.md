@@ -1,8 +1,6 @@
 ---
 id: CAS-4
-title: >-
-  Map the GC alert signals onto existing surfaces and add only the uncovered
-  ones
+title: Document usable garbage collection alerts and fill signal gaps
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -47,15 +45,23 @@ ordinal: 10000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Candidate GC signals filed 2026-08-04: heartbeat lag, B170 event classes, retired-list age, and an invariant alert.
+**What.** Map each proposed garbage collection alert to the signals already available. Add only signals required by approved alerts that are missing.
+
+**Why.** Operators need actionable alerts for stalled cleanup and storage errors. Existing metrics and logs overlap, but their limits are not collected in one recipe.
+
+**Goal.** Publish an alert mapping with clear handling for missing data, resets, and disabled GC. Test any new signals.
+
+**Details.**
+- `operations/monitoring.md` has a `CasGcStale` example, but no complete mapping for the proposed set. CAS-1.2 and CAS-1.3 cover scheduler state and durable backlog; CAS-289.2 owns alert rules.
+- Strict S3 5xx alerting needs status-labeled telemetry; choose an external source or add server export. Distinguish final unsettled writes from individual ambiguous attempts.
+- Candidate GC signals filed 2026-08-04: heartbeat lag, B170 event classes, retired-list age, and an invariant alert.
 Much may already be covered by `system.cas_gc_log`, `system.cas_mounts` and the `CASGC*` metrics; no GC-log column
 was added since (`src/Interpreters/ContentAddressedGarbageCollectionLog.h:38-49`). Audit F25 now lists which signals are
 worth a dashboard row and which are useless, and roadmap §3 names the alert set (lease lost, renewal retries, GC round
 age, backlog growth, conditional-write unresolved rate, S3 5xx; not `S3ReadRequestsErrors`).
 Do the overlap check first; only the fields no existing surface can answer are the real ask.
 Round-duration watchdog and fold-window events are tracked separately in `gc.md` ("GC round progress observability").
-
-Provenance: BACKLOG/operability-and-introspection.md#gc-observability-field-list (2026-08-04 orphan triage); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#gc-observability-field-list (2026-08-04 orphan triage); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

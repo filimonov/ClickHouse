@@ -1,6 +1,6 @@
 ---
 id: CAS-196
-title: Refuse a second `precommitAdd` on the same `PartWriteTxn`
+title: "Guard the single precommit binding"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -32,6 +32,16 @@ ordinal: 253000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A repeated precommit can overwrite the only cleanup record.
+
+**Example.** A second `precommitAdd` can replace the saved binding and leave the first one untracked.
+
+**Goal.** Reject a second attempt and avoid claiming ownership on an idempotent re-add.
+
+**Details.**
+- No production path is known to call `precommitAdd` twice today. Current assignments remain at `Pool/CasPartWriteTxn.cpp:819-826`; successful calls set `Durable` at `:894`. Reject repeats before changing the saved binding, including after ambiguity or a no-op. Preserve the exact committed-match decision and make `abandon` a no-op for an unowned binding.
+- Historical record, as originally reported; current corrections are above:
+
 `PartWriteTxn` holds one precommit binding (`precommit_target_ns`, `precommit_final_ref`, `precommit_manifest`, `R/Pool/CasPartWriteTxn.h:378-380`), and every consumer assumes one.
 `precommitAdd` (`R/Pool/CasPartWriteTxn.cpp:702`) overwrites it on every call (`:742-745`); a second call would orphan the first binding. No production path calls it twice today.
 Also decide: the idempotent re-add arm still ends `Durable` (`:801`), so a later `abandon` appends a removal for a binding this build never owned and fails loudly.
@@ -42,8 +52,8 @@ Provenance: BACKLOG/ref-protocol.md#precommit-add-single-slot-guard (2031-triage
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A second `precommitAdd` is refused; its test is a death test under `DEBUG_OR_SANITIZER_BUILD`, where `LOGICAL_ERROR` aborts
-- [ ] #2 The idempotent re-add arm leaves `abandon` a no-op for a binding it never owned (gtest)
+- [ ] #1 Refuse a second `precommitAdd`. Use a death test under `DEBUG_OR_SANITIZER_BUILD` for `LOGICAL_ERROR`.
+- [ ] #2 Use a gtest to verify `abandon` is a no-op after an unowned idempotent re-add.
 <!-- AC:END -->
 
 ## Definition of Done

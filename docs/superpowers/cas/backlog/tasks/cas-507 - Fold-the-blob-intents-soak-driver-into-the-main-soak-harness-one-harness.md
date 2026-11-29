@@ -1,6 +1,6 @@
 ---
 id: CAS-507
-title: Fold the blob-intents soak driver into the main soak harness; one harness
+title: "Combine the blob-intent workload with the main soak harness"
 status: To Do
 assignee: []
 created_date: '2026-11-19 22:48'
@@ -33,7 +33,14 @@ ordinal: 612000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two soak harnesses exist. The main one, `utils/ca-soak/soak/`, has the fault set (`chaos.py`: kill, restart, short `docker pause`, a long freeze of one replica past the mount-lease TTL plus the GC fence margin, store outage). A second one was written for the blob deletion intents work under `tmp/intents/soak/` (`soak.sh <seconds> <binary>`, `driver.py`): a workload of 40 fixed contents re-inserted and dropped, cross-table copies (`ATTACH PARTITION FROM`, `MOVE PARTITION`, clone), an oracle that counts intents against GC rows and treats seven fsck categories as hard, and only kill -9 as a fault. Its 2 h runs said nothing about a deposed but alive GC leader, because a killed process does not wake up. Do: move the workload and the oracle of the lane driver into the main harness as a profile; keep one fault module; delete the scratch harness; make the README say which profile answers which question. Interim state (2026-11-19): the lane driver calls the main harness's fault module for pause / long freeze.
+**What.** The blob-intent workload and its consistency checks live in a separate soak driver.
+
+**Why.** A killed GC leader never wakes up, so a kill-only run cannot check a living deposed leader.
+
+**Goal.** Share the main fault module and retain the workload and oracle in one harness.
+
+**Details.**
+- Two soak harnesses exist. The main one, `utils/ca-soak/soak/`, has the fault set (`chaos.py`: kill, restart, short `docker pause`, a long freeze of one replica past the mount-lease TTL plus the GC fence margin, store outage). A second one was written for the blob deletion intents work under `tmp/intents/soak/` (`soak.sh <seconds> <binary>`, `driver.py`): a workload of 40 fixed contents re-inserted and dropped, cross-table copies (`ATTACH PARTITION FROM`, `MOVE PARTITION`, clone), an oracle that counts intents against GC rows and treats seven fsck categories as hard, and originally only `kill -9` as a fault. Its 2 h runs said nothing about a deposed but alive GC leader, because a killed process does not wake up. Do: move the workload and the oracle of the lane driver into the main harness as a profile; keep one fault module; delete the scratch harness; make the README say which profile answers which question. Since 2026-11-19 the lane driver calls the main harness's fault module for pause / long freeze. `tmp/intents/soak/soak.sh:213-223` still starts those faults.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

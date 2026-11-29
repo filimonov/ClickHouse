@@ -1,8 +1,6 @@
 ---
 id: CAS-488
-title: >-
-  Drop the catalog `GET` from the positive ref append (Part B of the one-request
-  append)
+title: Pin the catalog-read contract after a remount
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
@@ -33,7 +31,16 @@ ordinal: 593000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Part B of CAS-487 (spec `docs/superpowers/specs/2026-11-14-cas-one-request-ref-append-design.md`, section 7). After CAS-487 a positive ref append costs 2 requests plus a catalog `GET`. Part B writes the terminal removal record first, so the append no longer needs the catalog read. It also subsumes CAS-176.1, CAS-454 and CAS-367, and rewrites the code of CAS-367 and CAS-455.
+**Problem.** The request-saving change has shipped, but a remount refusal lacks a catalog-read regression check.
+
+**Example.** A positive append should avoid a catalog `GET`, including when a remount causes refusal.
+
+**Goal.** Add the missing focused regression check.
+
+**Details.**
+- The terminal-first design described below did not ship. The warm-path optimization did; the remount assertion remains open.
+
+- The original Part B proposal for CAS-487 (spec `docs/superpowers/specs/2026-11-14-cas-one-request-ref-append-design.md`, section 7). Before the delivered optimization, a positive ref append was expected to cost 2 requests plus a catalog `GET`. The proposal would write the terminal removal record first, so the append would no longer need the catalog read. That ordering did not ship. The proposal also sought to subsume CAS-176.1, CAS-454 and CAS-367, and rewrite the code of CAS-367 and CAS-455. CAS-454, CAS-367 and CAS-455 remain separate work.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

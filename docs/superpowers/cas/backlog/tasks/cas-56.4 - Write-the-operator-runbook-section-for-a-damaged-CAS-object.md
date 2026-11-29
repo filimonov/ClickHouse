@@ -1,6 +1,6 @@
 ---
 id: CAS-56.4
-title: Write the operator runbook section for a damaged CAS object
+title: Write safe recovery guidance for a damaged CAS object
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -37,20 +37,26 @@ ordinal: 70000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`docs/en/antalya/cas/operations/` has no section for a damaged object; `troubleshooting.md:22` covers only a dangling read.
-The section must cover: how the condition announces itself (suppressed rounds naming the namespace, the fsck row, `CASRefNeedsRecovery`);
-why there is no urgency (GC has frozen everything irreversible); the asymmetry (an absent `_ckpt` triggers cold recovery, a corrupt one
-does not, so the last-resort move is to DELETE a damaged derived object, never hand-edit it); the repair sequence; what not to do
-(`DROP POOL MEMBER` is for dead members; never hand-delete blob bodies or ref-log records; never restore bytes from an unofficial copy);
-and when the answer is backup/restore. `_pool_meta` is restore-only: `pool_id` is a random u128 minted at creation, not derivable.
+**Problem.** Operators lack a complete runbook for damaged CAS control objects. Unsafe repair can make recovery worse.
 
-Provenance: BACKLOG/operability-and-introspection.md#damaged-object-repair item 4 and #pool-meta-bootstrap-blocks-dr-tools (c); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). The repair steps land once fsck-repair-derived-objects is done.
+**Example.** A damaged `_ckpt` can produce a `chain_broken` finding, but deleting it may remove required authority.
+
+**Goal.** Give operators a tested, evidence-first recovery procedure and clear escalation options.
+
+**Details.**
+- `docs/en/antalya/cas/operations/` lacks a complete damaged-object section. The former `troubleshooting.md:22` covered only a dangling read.
+- Explain suppressed rounds naming the namespace, the fsck row, and `CASRefNeedsRecovery`. Distinguish hard findings from incomplete coverage and transport outcomes. Preserve exact bytes, key and observed version; check the lane and GC phase.
+- Correct the original claim that GC froze everything irreversible: suppression is scoped to the detecting pass. Do not claim there is no urgency.
+- The original proposal said an absent `_ckpt` triggers cold recovery, a corrupt one does not, and recommended `DELETE` of a damaged derived object as a last resort. That deletion can remove required authority. Distinguish a missing mandatory checkpoint from legal absence before publication or after retirement; follow `CAS-32` for recovery.
+- Explain the repair sequence and when backup/restore is needed. `DROP POOL MEMBER` is for dead members. Never hand-edit objects, hand-delete blob bodies or ref-log records, or restore bytes from an unofficial copy.
+- `_pool_meta` is restore-only: `pool_id` is a random u128 minted at creation, not derivable. SQL backups cannot restore pool identity.
+- Provenance: `BACKLOG/operability-and-introspection.md#damaged-object-repair` item 4 and `#pool-meta-bootstrap-blocks-dr-tools` (c); verified 2026-09-26 against `59494ebf366` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`). The repair steps depend on `fsck-repair-derived-objects` and requalification against the delivery branch.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The runbook section exists under `docs/en/antalya/cas/operations/` with an explicit anchor and covers every point above
-- [ ] #2 Each command in it was run against a damaged pool in a test or soak scenario
+- [ ] #1 An anchored runbook under `docs/en/antalya/cas/operations/` covers the evidence, safety limits and recovery options above
+- [ ] #2 Each command was run against a damaged pool in a test or soak scenario
 <!-- AC:END -->
 
 ## Definition of Done

@@ -1,8 +1,6 @@
 ---
 id: CAS-565
-title: >-
-  Upstream: mask query cancellation in finalizers so a killed query's cleanup
-  gets the store's answer
+title: "Finish masking cancellation during cleanup"
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
@@ -27,15 +25,27 @@ ordinal: 670000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The S3 client replaces any failed answer with the killed query's exception (`src/IO/S3/Client.cpp`), on every S3 disk. Finalizers that run on a killed query's thread inherit that: `MergeTreeTransaction::afterCommit` and `rollback` (both `noexcept`), and `~TemporaryTableHolder`. An expected `404` or `412` in their cleanup becomes `QUERY_WAS_CANCELLED` or `TIMEOUT_EXCEEDED`, so the cleanup takes its failure path. Work they hand to a pool through `threadPoolCallbackRunner` inherits the query's thread group and the same substitution.
+**Problem.** Cancellation can hide an object-store response during cleanup.
 
-Consequence: cleanup that should succeed fails or logs an error after a kill. PR 2970 keeps CAS at parity with a plain S3 disk here and leaves this out on purpose, because it needs shared code.
+**Example.** A killed query can turn an expected `404` or `412` into a cancellation exception.
 
-Exists before PR 2970, on any S3 disk.
+**Goal.** Cover any remaining finalizers and verify cleanup on a plain S3 disk.
 
-Fix direction: a scoped "cancellation is masked" state on the thread that the S3 client and `CurrentThread::checkIfNotCancelled` honour, installed by these finalizers and carried into `threadPoolCallbackRunner` tasks. Upstream first.
+**Details.**
+- The mask and propagation now exist in `ThreadStatus.h:339` and `ThreadPool.cpp:550,1118`. `MergeTreeTransaction` finalizers hold it at `MergeTreeTransaction.cpp:343,401`.
+  The historical unqualified claim below predates PR #2974; the remaining finalizer coverage needs verification.
 
-Listed as a known, accepted item in `/home/mfilimonov/workspace/ClickHouse/cas-pr1/tmp/final-review5/CONTEXT.md`. Related: CAS-177 (a CAS write failure inside the same `noexcept` callbacks).
+- Historical report: The S3 client replaces any failed answer with the killed query's exception (`src/IO/S3/Client.cpp`), on every S3 disk. Finalizers that run on a killed query's thread inherit that: `MergeTreeTransaction::afterCommit` and `rollback` (both `noexcept`), and `~TemporaryTableHolder`.
+  An expected `404` or `412` in their cleanup becomes `QUERY_WAS_CANCELLED` or `TIMEOUT_EXCEEDED`, so the cleanup takes its failure path. Work they hand to a pool through `threadPoolCallbackRunner` inherits the query's thread group and the same substitution.
+
+- Historical report: Consequence: cleanup that should succeed fails or logs an error after a kill. PR 2970 keeps CAS at parity with a plain S3 disk here and leaves this out on purpose, because it needs shared code.
+
+- Historical report: Exists before PR 2970, on any S3 disk.
+
+- Historical report: Fix direction: a scoped "cancellation is masked" state on the thread that the S3 client and `CurrentThread::checkIfNotCancelled` honour, installed by these finalizers and carried into `threadPoolCallbackRunner` tasks.
+  Upstream first.
+
+- Historical report: Listed as a known, accepted item in `/home/mfilimonov/workspace/ClickHouse/cas-pr1/tmp/final-review5/CONTEXT.md`. Related: CAS-177 (a CAS write failure inside the same `noexcept` callbacks).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

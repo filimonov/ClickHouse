@@ -1,8 +1,6 @@
 ---
 id: CAS-385
-title: >-
-  Collect the late-request residuals that only lease timing guards, as input to
-  the lease and timeout redesign
+title: "Decide how to handle late requests across mount lifetimes"
 status: To Do
 assignee: []
 created_date: '2026-10-13 10:25'
@@ -36,15 +34,23 @@ ordinal: 479000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Inputs for the paused mount-lease series (docs/superpowers/cas/2026-10-12-mount-lease-series-state/README.md) and CAS-343. Each entry is a race that no store precondition closes; only the admission fence (local lease timing) stops a paused process. Decide per entry: accept and document, or close by design.
+**What.** Collect races where a delayed request can affect a later mount.
 
-- Decommission admin paused before its LIST of roots/<srid>/: meanwhile the decommission is rerun to a clean farewell, the srid is re-added, and the new member writes roots objects. The old admin resumes, lists and deletes them. roots/ keys carry no epoch, so the store cannot tell lives apart. Source: review of docs/superpowers/specs/2026-10-13-cas-member-lifecycle-design.md (tmp/noclock/lifecycle/review-codex.md finding 2, review-opus.md finding 3). Owner decision 2026-10-13: document and track here.
-- A late drain attempt that hits identical roots/<srid>/ bytes after a rejoin.
-- A tombstone left over a live successor if the decommission tool dies before its rollback (availability only).
-- A blind rerun after a killed tool and a rejoin drains the rejoined member. Operator rule: check system.cas_mounts first.
-- Old-binary races during a rolling upgrade.
-- A 26.6.4 starter paused across a decommission and racing rejoins (mixed-version only).
-- The remaining late-request classes listed in docs/superpowers/cas/2026-10-12-late-request-audit/README.md.
+**Why.** These cases need an explicit safety decision in the lease and timeout redesign.
+
+**Goal.** For each case, accept and document the risk or choose a design that closes it.
+
+**Details.**
+- Earlier task title:  Collect the late-request residuals that only lease timing guards, as input to the lease and timeout redesign.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Inputs for the paused mount-lease series (docs/superpowers/cas/2026-10-12-mount-lease-series-state/README.md) and CAS-343. Each entry is a race that no store precondition closes; only the admission fence (local lease timing) stops a paused process. Decide per entry: accept and document, or close by design.
+- - Decommission admin paused before its LIST of roots/<srid>/: meanwhile the decommission is rerun to a clean farewell, the srid is re-added, and the new member writes roots objects. The old admin resumes, lists and deletes them. roots/ keys carry no epoch, so the store cannot tell lives apart. Source: review of docs/superpowers/specs/2026-10-13-cas-member-lifecycle-design.md (tmp/noclock/lifecycle/review-codex.md finding 2, review-opus.md finding 3). Owner decision 2026-10-13: document and track here.
+  - A late drain attempt that hits identical roots/<srid>/ bytes after a rejoin.
+  - A tombstone left over a live successor if the decommission tool dies before its rollback (availability only).
+  - A blind rerun after a killed tool and a rejoin drains the rejoined member. Operator rule: check system.cas_mounts first.
+  - Old-binary races during a rolling upgrade.
+  - A 26.6.4 starter paused across a decommission and racing rejoins (mixed-version only).
+  - The remaining late-request classes listed in docs/superpowers/cas/2026-10-12-late-request-audit/README.md.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

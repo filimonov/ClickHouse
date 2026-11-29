@@ -1,6 +1,6 @@
 ---
 id: CAS-16
-title: 'Design read-request reduction: inline-by-size placement and one-GET part open'
+title: Design fewer object-store requests when opening parts
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -41,20 +41,25 @@ ordinal: 22000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Reads of CA parts pay one GET per blob; small files are inlined into the manifest only by a file-type predicate (`partFileMustStayBlob`, `R/ContentAddressedTransaction.cpp:67`) under a fixed `INLINE_CAP = 1 MiB` constant (`:100`), not by size and not configurable.
-Scope (B121/B202): inline by size (drop the file-type predicate, inline below ~512 KiB), weigh the wide-part medium-column regression, keep a `.bin` carve-out; cut per-blob GET cost; one-GET part open.
-Stage-1 write-side view: ~239 PUT per part on the wide insert; folding marks and minor streams into the manifest would cut PUTs too. First confirm whether the threshold should be a setting or stays a constant.
-Raising the inline share hits the aggregate 16 MiB inline cap, which has no spill path (`formats-and-storage.md#manifest-inline-budget-no-spill`).
-Related, not superseding: audit F9 (part-folder view rebuilds), F15/F16 (LIST on directory probes, #2439). The opt-in file-cache disk covers re-read-heavy workloads.
+**What.** Design a way to reduce object-store requests for part reads and writes. Consider placing small files inside the manifest and opening a part with one metadata GET.
 
-Provenance: BACKLOG/performance.md#read-write [B121/B202/one-GET-open] + #writepath-candidates-post-stage1 item 3; an orphaned 2026-08-04 triage finding (DownloadPart/relink-fetch read cost) folded in as confirmation. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Why.** Each separate blob costs a GET to read. The wide insert measured about 239 PUTs per part.
+
+**Goal.** Choose and measure a placement rule and state a realistic part-open request target.
+
+**Details.**
+- CAS part reads pay one GET per blob. `partFileMustStayBlob` chooses which file types may be inlined, under a fixed `INLINE_CAP = 1 MiB`; it is not a size-based placement rule or setting. The old `R/ContentAddressedTransaction.cpp:67` and `:100` pointers are now `ContentAddressedTransaction.cpp:90` and `:129`.
+- Scope B121/B202: consider dropping the file-type predicate and inlining below ~512 KiB, while keeping a `.bin` carve-out. Weigh the wide-part medium-column regression and cut per-blob GET cost. Decide whether the threshold is a setting or constant.
+- Folding marks and minor streams into the manifest could also reduce PUTs. More inline data reaches the aggregate 16 MiB cap, which has no spill path (`formats-and-storage.md#manifest-inline-budget-no-spill`; see `CAS-257`).
+- A one-GET target must distinguish a recovered namespace from cold ref recovery and blob reads. Related, not superseding: audit F9 (part-folder view rebuilds), F15/F16 (directory-probe LIST, #2439). The opt-in file-cache disk covers re-read-heavy workloads. See `CAS-25`, `CAS-80`, `CAS-321`, and `CAS-321.7`.
+- Provenance: `BACKLOG/performance.md#read-write` [B121/B202/one-GET-open] and `#writepath-candidates-post-stage1` item 3. An orphaned 2026-08-04 triage finding on `DownloadPart`/relink-fetch read cost confirmed it. Verified 2026-09-26 against `aefe80eba98` and `0dbbd797792`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A design picks the inline rule (size threshold, carve-outs, setting vs constant) with measured PUT/GET counts and wall time before and after on the wide-insert and a read benchmark
-- [ ] #2 The design states whether readers of format v1 accept the new placement unchanged (decision-4) and how it interacts with the 16 MiB aggregate cap
-- [ ] #3 Per-part GET count on open is measured on current HEAD and the target is stated
+- [ ] #1 Pick the inline rule, including threshold, carve-outs and setting versus constant. Measure PUTs, GETs and wall time before and after on wide insert and a read benchmark.
+- [ ] #2 State whether format v1 readers accept the placement unchanged (decision-4), and how it interacts with the 16 MiB cap.
+- [ ] #3 Measure per-part GETs on open at current HEAD and state the target.
 <!-- AC:END -->
 
 ## Definition of Done

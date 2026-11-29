@@ -1,7 +1,7 @@
 ---
 id: CAS-1.4
-title: Fix the two operator-doc lines that misread the GC-health columns
-status: To Do
+title: Correct the mount lease checks in operator guidance
+status: Done
 assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-22 00:59'
@@ -38,21 +38,23 @@ ordinal: 5000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-GC-health columns are NULL on every peer row by design (`docs/en/antalya/cas/architecture/mounts-and-leases.md:270`).
-`operations/migration.md:206` still tells the operator to check the victim's `last_success_age_seconds` before
-`SYSTEM CAS DROP POOL MEMBER`; the victim's row never carries it, and the liveness signals are `state` and `expires_at`.
-`operations/troubleshooting.md:20` offers "`last_success_age_seconds` not climbing" as evidence the mount lease is
-renewing; GC success and lease renewal are unrelated clocks. Prose-only: batch with the deferred docs pass.
+**Problem.** Older guidance confused garbage collection health with mount lease renewal.
 
-Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous item 4; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild).
+**Example.** It suggested checking `last_success_age_seconds` before `SYSTEM CAS DROP POOL MEMBER` and while checking renewal.
 
-Update 2026-11-21: Only AC #2 remains: migration.md no longer mentions last_success_age_seconds (AC #1 holds); troubleshooting.md:20 still cites it as lease-renewal evidence.
+**Goal.** Operators use the correct signals for renewal and member removal.
+
+**Details.**
+- GC-health columns are `NULL` on every peer row by design (`docs/en/antalya/cas/architecture/mounts-and-leases.md:270`). GC success and lease renewal are unrelated clocks.
+- The old `operations/migration.md:206` named the victim's `last_success_age_seconds`; it no longer does. The victim's row never carries it. The earlier suggestion to use `state` and `expires_at` alone was incomplete: removal requires a terminal slot.
+- The old `operations/troubleshooting.md:20` suggested `last_success_age_seconds` not climbing as renewal evidence. It now checks `system.cas_mounts.expires_at` moving forward.
+- Prose-only; batch with the deferred docs pass. Provenance: `BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous` item 4; verified 2026-09-26 against `aefe80eba98` (`cas-gc-rebuild`). The 2026-11-21 update considered only AC #2 outstanding.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `migration.md` names `state` and `expires_at` as the victim's liveness signals and no longer mentions GC-health columns there
-- [ ] #2 `troubleshooting.md` checks lease renewal only through `expires_at` moving forward
+- [ ] #1 `migration.md` requires a terminal slot and does not use GC-health columns as liveness evidence
+- [ ] #2 `troubleshooting.md` checks lease renewal through `expires_at` moving forward
 <!-- AC:END -->
 
 ## Definition of Done
@@ -66,6 +68,8 @@ Update 2026-11-21: Only AC #2 remains: migration.md no longer mentions last_succ
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the old guidance is gone; `operations/troubleshooting.md:20,34` and `operations/migration.md:446-453` use expiry for renewal and a terminal slot for removal.
+
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `expires_at` is 2026-06-28 (2243419abe5); the finding itself has no record before this migration, so the creation date stays 2026-09-26.

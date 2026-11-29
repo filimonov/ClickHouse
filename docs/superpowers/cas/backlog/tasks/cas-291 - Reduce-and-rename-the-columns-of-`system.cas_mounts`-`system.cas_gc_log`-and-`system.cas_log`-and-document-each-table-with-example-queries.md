@@ -1,8 +1,6 @@
 ---
 id: CAS-291
-title: >-
-  Reduce and rename the columns of `system.cas_mounts`, `system.cas_gc_log` and
-  `system.cas_log`, and document each table with example queries
+title: Make CAS system tables easier to understand
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -43,13 +41,20 @@ ordinal: 365000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`system.cas_mounts` has 20 columns (`src/Storages/System/StorageSystemContentAddressedMounts.cpp`), `system.cas_gc_log` 29
-(`src/Interpreters/ContentAddressedGarbageCollectionLog.cpp`), `system.cas_log` 19 (`src/Interpreters/ContentAddressedLog.cpp`).
-Several names describe internals rather than what an operator reads (`min_active_build_sequence`, `gc_fenced`, `renewal_sequence`,
-`at_version`). The schema is cheaper to change before the first deployment than after.
-Column-level fixes already filed are inputs, not duplicates: CAS-1, CAS-1.1, CAS-1.3, CAS-132, CAS-133, CAS-159.
+**Problem.** Some CAS system table columns expose internal names that operators must decipher.
 
-Provenance: umbrella-roadmap.md section 3 bullet 'Simplify the system tables'; filed 2026-09-26 (user decision). Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** An operator must interpret `min_active_build_sequence` and `gc_fenced` when inspecting a mount.
+
+**Goal.** Agree on a stable, understandable schema and document useful queries.
+
+**Details.**
+- The original review counted 20 columns in `system.cas_mounts` (`src/Storages/System/StorageSystemContentAddressedMounts.cpp`), `system.cas_gc_log` 29 (`src/Interpreters/ContentAddressedGarbageCollectionLog.cpp`), `system.cas_log` 19 (`src/Interpreters/ContentAddressedLog.cpp`).
+  Several names describe internals rather than what an operator reads (`min_active_build_sequence`, `gc_fenced`, `renewal_sequence`, `at_version`).
+  The schema is cheaper to change before the first deployment than after.
+  The 2026-11-22 study counted 24, 31 and 19 physical columns, respectively.
+  Column-level fixes already filed are inputs, not duplicates: CAS-1, CAS-1.1, CAS-1.3, CAS-132, CAS-133, CAS-159.
+- Provenance: umbrella-roadmap.md section 3 bullet 'Simplify the system tables'; filed 2026-09-26 (user decision).
+  Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-424
-title: >-
-  Run CAS on an S3-compatible store without conditional writes:
-  Keeper-serialized conditional mode in `ObjectStorageBackend`
+title: 'Investigate safe CAS support for stores without conditional writes'
 status: To Do
 assignee: []
 created_date: '2026-10-28 08:34'
@@ -48,31 +46,38 @@ ordinal: 527000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A store that does not enforce `If-None-Match`/`If-Match` cannot host a CAS pool today: `Cas::Probe` refuses the mount at open (fail-closed). Add a third `ObjectStorageBackend::Mode` next to `Native` and `EmulatedSingleProcess` that serializes every conditional write and exact-token delete through a Keeper lock, so such stores become usable without a proxy and without touching the protocol's step sequence.
+**What.** CAS cannot safely mount a store that ignores conditional writes.
 
-**Mechanism**
+**Why.** A writable mount fails the conditional capability probe.
+
+**Goal.** Design a safe, qualified alternative before implementing support.
+
+**Details.**
+- A store that does not enforce `If-None-Match`/`If-Match` cannot host a CAS pool today: `Cas::Probe` refuses the mount at open (fail-closed). A proposed third `ObjectStorageBackend::Mode` beside `Native` and `EmulatedSingleProcess` used Keeper locks. The 2026-11-22 review found that proposal unsafe. A delayed request can apply after its session loses the lock; require a proven fence or durable authority before implementation.
+
+- **Earlier proposed mechanism (unsafe; retained for design history)**
 - Conditional `write`/`remove`: take a per-key ephemeral lock in Keeper, `HEAD`, compare the ETag with `expected_value`, `PUT`/`DELETE`, release. The incarnation value stays the store's ETag, so the value-implies-content invariant and `supportsListTokens` are unchanged.
-- Fence: a Keeper session loss between lock and `PUT` reports the write as `Unresolved`; the request contract already settles that by reading the key back. Keeper loss is write unavailability for the pool, never data loss.
+- Fence: a Keeper session loss between lock and `PUT` reports the write as `Unresolved`; the original proposal assumed read-back settles that. It cannot fence an old request that applies later; Keeper loss can therefore lead to data loss.
 - Replacement for "only the proxy holds the bucket keys": `_pool_meta` records the Keeper ensemble identity at pool creation; a mount through a different ensemble is refused. Two clusters with separate Keepers on one bucket would otherwise defeat the lock.
 - `Cas::Probe` in this mode cannot prove store-side enforcement (there is none); it verifies the lock path instead and logs that the pool runs in emulated mode.
 - Bulk conditional deletes (decision-7) have no store-side precondition in this mode: either per-key locks around a keys-only batch, or the single-key exact-token path. Pick in the spec.
 
-**Why not a caching S3 proxy that emulates conditionals.** Only ClickHouse nodes access the bucket, so the proxy's two advantages (S3-API transparency for other consumers, credentials as the fence) are not needed; the proxy adds an HA service in the write path. The `_pool_meta` Keeper binding gives the fence at zero infrastructure.
+- **Why not a caching S3 proxy that emulates conditionals.** Only ClickHouse nodes access the bucket, so the proxy's two advantages (S3-API transparency for other consumers, credentials as the fence) are not needed; the proxy adds an HA service in the write path. The proposed `_pool_meta` Keeper binding was intended as a fence without extra infrastructure. It cannot fence delayed requests and must not be treated as sufficient.
 
-**Open before the spec**
+- **Open before the spec**
 - Which stores are in scope (which MinIO/Ceph RGW versions, others). Decides whether the task is worth doing at all.
 - Whether the `Native` capability probe can still run its op battery on a weak store to detect partial support (for example `If-None-Match` honoured, `If-Match` ignored).
 
-Protocol-adjacent: the step sequence is unchanged, but the primitive's enforcement moves from the store to Keeper, so the spec goes through adversarial review (decision-1 scope).
+- Protocol-adjacent: the step sequence is unchanged, but the primitive's enforcement moves from the store to Keeper, so the spec goes through adversarial review (decision-1 scope).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A pool on a store that fails the native conditional probe mounts writable in the Keeper-serialized mode and passes the CAS gtest gate plus the shared-pool integration test
 - [ ] #2 A mount through a Keeper ensemble other than the one recorded in `_pool_meta` is refused
-- [ ] #3 A Keeper session lost between lock and PUT surfaces as `Unresolved` and is settled by the existing read-back, with a test
+- [ ] #3 Tests prove a delayed `PUT` or `DELETE` cannot violate safety after Keeper session loss. An `Unresolved` result and read-back alone are insufficient.
 - [ ] #4 The probe logs the emulated mode at mount and refuses the mode on a store that passes the native probe unless explicitly configured
-- [ ] #5 Spec reviewed adversarially before implementation
+- [ ] #5 A spec proves the fence and passes adversarial review before implementation.
 <!-- AC:END -->
 
 ## Definition of Done

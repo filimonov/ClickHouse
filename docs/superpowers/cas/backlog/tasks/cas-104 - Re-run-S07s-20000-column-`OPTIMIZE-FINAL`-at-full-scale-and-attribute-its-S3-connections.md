@@ -1,8 +1,6 @@
 ---
 id: CAS-104
-title: >-
-  Re-run S07's 20,000-column `OPTIMIZE FINAL` at full scale and attribute its S3
-  connections
+title: Measure stalled merges on very wide tables
 status: To Do
 assignee: []
 created_date: '2026-07-06'
@@ -37,11 +35,20 @@ ordinal: 142000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S07's 20,000-column `OPTIMIZE FINAL` stalled in an S3 retry storm caused by ephemeral-port exhaustion. Requests and connections scale with the column count.
+**What.** Re-run the wide-table merge experiment at full scale.
+
+**Why.** A prior run stalled for over four minutes and lost its mount lease.
+
+**Goal.** Identify the connection source and document a remedy if it still exhausts ports.
+
+**Details.**
+- The dates below are historical: later dev/ci S07 rows exist, but a full-scale replay is not established.
+
+- S07's 20,000-column `OPTIMIZE FINAL` stalled in an S3 retry storm caused by ephemeral-port exhaustion. Requests and connections scale with the column count.
 No full-scale S07 run has happened since (`utils/ca-soak/scenarios/RUN_HISTORY.md`, last S07 rows dev/ci on 2026-08-31 and 2026-09-01).
 Candidate causes are open in u05: 100-request keep-alive rotation and connection resets from over-long read ranges. The 2026-09-25 audit did not cover this workload shape.
 
-Provenance: BACKLOG/performance.md#scale-findings [wide-part O(columns)] (+ orphaned 2026-08-04 triage duplicate). Verified 2026-09-26 against dd0ed2f263a.
+- Provenance: BACKLOG/performance.md#scale-findings [wide-part O(columns)] (+ orphaned 2026-08-04 triage duplicate). Verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

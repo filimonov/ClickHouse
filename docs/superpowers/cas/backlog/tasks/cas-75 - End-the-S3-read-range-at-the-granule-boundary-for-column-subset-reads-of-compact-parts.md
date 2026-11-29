@@ -1,8 +1,6 @@
 ---
 id: CAS-75
-title: >-
-  End the S3 read range at the granule boundary for column-subset reads of
-  compact parts
+title: Limit compact-part S3 reads to the needed granule range
 status: To Do
 assignee:
   - '@ilejn'
@@ -49,19 +47,25 @@ ordinal: 100000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Issue #2332: concurrent `SELECT FINAL` over compact parts resets S3 connections, exhausts ephemeral ports and costs the mount lease with no store outage. The read stops mid-granule with up to `remote_read_min_bytes_for_seek` = 4 MiB left in the requested range, so the connection cannot be reused. The same happens on plain S3.
-The drain-remainder patch (branch `fix/antalya-26.6/s3-drain-buffered-remainder`) recovers at most ~7.8 KiB, and 0 bytes once any body read happened; research ranks it third.
-Ranked first: do not create the remainder. Bound the range via `MergeTreeReaderStream::adjustRightMark` (`src/Storages/MergeTree/MergeTreeReaderStream.cpp:246`) and its `setReadUntilPosition` call (`:270`) feeding `ReadBufferFromS3::setReadUntilPosition` (`src/IO/ReadBufferFromS3.cpp:500`). Upstream-portable, no vendored Poco change.
-First step: measure where the over-long ranges come from on the 229-part repro (`DiskConnectionsReset` per query).
+**Problem.** Concurrent reads of compact parts can reset S3 connections and exhaust local ports. A CAS server can then lose its mount lease even when the store is healthy.
 
-Provenance: BACKLOG/performance.md#s3-drain-remainder-read-range-fix. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Example.** In issue #2332, concurrent `SELECT FINAL` lost the mount lease for 35 s on a 229-part workload.
+
+**Goal.** Measure the source of unfinished ranges and reduce connection resets without changing query results.
+
+**Details.**
+- A read can stop mid-granule with up to `remote_read_min_bytes_for_seek` = 4 MiB left in the requested range. The connection cannot be reused. Plain S3 is also affected.
+- The drain-remainder patch on `fix/antalya-26.6/s3-drain-buffered-remainder` recovers at most ~7.8 KiB, and 0 bytes after any body read. Research ranks it third; first is avoiding the remainder.
+- Investigate bounding the range through `MergeTreeReaderStream::adjustRightMark` (`src/Storages/MergeTree/MergeTreeReaderStream.cpp:246`) and `setReadUntilPosition` (`:270`), feeding `ReadBufferFromS3::setReadUntilPosition` (`src/IO/ReadBufferFromS3.cpp:500`, now `:536`). The compact reader still adjusts through the assigned range. A compact-caller bound may be needed. This is upstream-portable and needs no vendored Poco change.
+- First measure `DiskConnectionsReset` per query and trace ranges and completion on the 229-part repro. New request-pressure cuts may mask the old rate. Compare CAS and plain S3 with matched conditions. Related: `CAS-74`, `CAS-104`, and `CAS-321`.
+- Provenance: `BACKLOG/performance.md#s3-drain-remainder-read-range-fix`. Verified 2026-09-26 against `59494ebf366` and `0dbbd797792`. See https://github.com/Altinity/ClickHouse/issues/2332 and https://github.com/ClickHouse/ClickHouse/issues/122103.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On the #2332 repro, `DiskConnectionsReset` per query drops to near zero with the fix, with query results unchanged
-- [ ] #2 A stateless test or gtest pins the range end at the granule boundary for a column-subset read of a compact part
-- [ ] #3 The patch is shaped as an upstream PR (motivation outside CAS stated)
+- [ ] #1 On the #2332 repro, `DiskConnectionsReset` per query drops to near zero and results remain unchanged.
+- [ ] #2 A stateless test or gtest verifies the range end for a compact-part column-subset read.
+- [ ] #3 Shape the patch as an upstream PR and state its motivation outside CAS.
 <!-- AC:END -->
 
 ## Definition of Done

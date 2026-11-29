@@ -1,8 +1,6 @@
 ---
 id: CAS-168
-title: >-
-  Log retryable HTTP statuses (429, 409, 5xx) of the single-attempt S3 client at
-  Debug in `PocoHTTPClient`
+title: "Reduce retryable S3 status log noise"
 status: To Do
 assignee: []
 created_date: '2026-09-05'
@@ -47,6 +45,16 @@ ordinal: 214000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Successful CAS retries can leave misleading errors in the server log.
+
+**Example.** A GCS smoke produced 174 and 161 error lines per node in 8 minutes.
+
+**Goal.** Log retryable statuses at Debug for the single-attempt client.
+
+**Details.**
+
+Historical evidence and implementation context:
+
 Every 429 / 409 that the CAS engine resolves and reissues still prints `<Error> AWSClient: Response status: 429, Too Many Requests` from `PocoHTTPClient::makeRequestInternalImpl`'s status branch (`src/IO/S3/PocoHTTPClient.cpp:740`, the `HTTP_NOT_FOUND != status_code || !is404Expected()` arm), same on both branches.
 GCS smoke 2026-09-05: 174 / 161 such Error lines per node in 8 minutes. otel.demo: ~110 `409 Conflict` Error lines per day (audit F28), part of the ~3k lines/day of conditional-write noise in roadmap §3.
 The two thrown-exception sites were demoted already (`08c2a2ec25e`, `7ec4d8b0c39`); this is the third site of the 2026-09-04 log-level proposal.

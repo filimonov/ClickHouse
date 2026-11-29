@@ -1,9 +1,7 @@
 ---
 id: CAS-386
-title: >-
-  Pre-CAS prune can delete the adopted generation's fold seal when keep=1 and no
-  blob run points at it
-status: To Do
+title: Protect the adopted GC seal when retaining one generation
+status: Done
 assignee: []
 created_date: '2026-10-13 19:14'
 updated_date: '2026-11-24 20:18'
@@ -35,6 +33,18 @@ ordinal: 481000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The old prune could delete the current GC seal before a competing round won.
+
+**Example.** With `keep = 1`, an all-carry round could delete the adopted seal before losing its state update.
+
+**Goal.** Keep the adopted seal readable even when a round loses.
+
+**Details.**
+- The current implementation clamps retention to two and has a regression test.
+- Original evidence and design context follow.
+
+Historical premise, now fixed:
+
 pruneSupersededGenerations (Gc/CasGc.cpp:3766) runs before the round's gc/state CAS with prune_floor = new_generation - gc_snapshot_generations_to_keep. With keep = 1 the floor is the adopted generation G. referenced_generations (CasGc.cpp:971-979) holds only the generations blob RunRefs physically live in, so a G whose shards were all pure-carry (its blob runs live in H < G) is unreferenced and its whole prefix, fold seal included, is deleted. If that leader then loses its CAS, the adopted seal is gone: the next fold throws at CasGc.cpp:1791 and the pool needs SYSTEM CAS GC REBUILD. Found by the codex review of the CAS-358 spec (tmp/cas358/codex_spec_review_2.md finding 2); independent of the owned-manifest family, which only adds another object to the same prefix. Likely fix: always include the adopted generation (state.snap_generation) in referenced_generations, or never let prune_floor reach it.
 <!-- SECTION:DESCRIPTION:END -->
 
@@ -56,6 +66,8 @@ pruneSupersededGenerations (Gc/CasGc.cpp:3766) runs before the round's gc/state 
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, `Gc/CasGc.cpp:5123` clamps retention to at least two; `tests/gtest_cas_gc_round.cpp:2091` tests `keep = 1` after a lost commit.
+
 2026-10-13: sibling CAS-40 (adopted seal naming a run that prune reclaimed, losing leader's pre-CAS prune vs a winner's newer seal) is the same prune-before-CAS family; this task is the sharper case where the ADOPTED generation's own prefix, fold seal included, is the victim. One fix likely closes both: include state.snap_generation in referenced_generations.
 <!-- SECTION:NOTES:END -->
 

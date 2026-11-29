@@ -1,8 +1,6 @@
 ---
 id: CAS-150
-title: >-
-  Log the mount fence and self-remount timeline at the default level: cause,
-  begin, and total time to Live
+title: 'Log each mount fence and self-remount timeline'
 status: In Progress
 assignee: []
 created_date: '2026-07-28'
@@ -46,17 +44,19 @@ ordinal: 193000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-An operator cannot reconstruct a lease-loss episode from the server log. What exists: the renewal outcome
-(`deliverMountRenewObservability`, `CA/Pool/CasServerRoot.cpp:336`, Warning "fenced after N attempts") and one line per remount
-attempt with its step (`CA/Pool/CasPool.cpp:1283-1297`). Missing: a line when the local fence arms (with the cause: renewal
-budget, GC fence-out, foreign interference), a remount-begin line, and a remount-complete line with the total fence-to-Live
-duration. Physical renewal retries are Debug only (`CasServerRoot.cpp:350-356`).
-Evidence: a 7-minute msan CA-s3 fence window (run `07f8398acddff2c`) held zero lease lines; on the canary the audit found no
-renewal retries at the default level (F28), and issue #2421 dropped the lease there. The real-GCS soak (2026-09-04) lost the
-lease to a DNS outage that the remount log did not name as DNS.
-The totals are the measurement the blast-radius design question waits for.
+**Problem.** Operators cannot reconstruct a mount lease loss from the default server log. They cannot tell how long recovery took.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#mount-fence [fence-window observability], plus the DNS-naming ask of #remount-backoff-no-jitter and the measurement step of [fence-window blast radius]; verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** A 7-minute MSan CA-s3 fence window in run `07f8398acddff2c` had no lease lines.
+
+**Goal.** Log the cause and duration of each lease-loss episode, including the start and end of self-remount.
+
+**Details.**
+- `deliverMountRenewObservability` in `CA/Pool/CasServerRoot.cpp:336` reports renewal outcomes at Warning, including `fenced after N attempts`. Physical retries at `CasServerRoot.cpp:350-356` are Debug only.
+- `CA/Pool/CasPool.cpp:1283-1297` logs each remount attempt and its step. The local fence still needs a cause, such as renewal budget, GC fence-out, or foreign interference. It also needs a remount-begin line and total fence-to-`Live` time.
+- Canary audit F28 found no default-level renewal retries. Issue #2421 initially appeared to show a canary lease loss; the correction below identifies the actual cause.
+- The real-GCS soak on 2026-09-04 lost a lease during a DNS outage. The remount log did not name DNS.
+- The total recovery time informs the fence-window blast-radius design question.
+- Provenance: `BACKLOG/mounts-and-lifecycle.md#mount-fence` [fence-window observability], plus the DNS-naming ask of #remount-backoff-no-jitter and the measurement step of [fence-window blast radius]. Verified 2026-09-26 against `b1c34d03479` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

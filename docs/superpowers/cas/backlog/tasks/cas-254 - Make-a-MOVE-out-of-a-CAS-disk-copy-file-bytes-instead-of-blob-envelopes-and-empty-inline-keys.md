@@ -1,8 +1,6 @@
 ---
 id: CAS-254
-title: >-
-  Make a MOVE out of a CAS disk copy file bytes instead of blob envelopes and
-  empty inline keys
+title: Copy file contents when moving parts off a CAS disk
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -38,7 +36,16 @@ ordinal: 319000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`DataSourceDescription::operator==` ignores `metadata_type` (`src/Disks/DiskType.cpp:35-38`), so a CAS s3 disk and a plain
+**Problem.** Moving parts from CAS to a plain object-storage disk may copy the wrong bytes or fail.
+
+**Example.** A same-endpoint `MOVE PARTITION` can encounter an empty inline object key.
+
+**Goal.** Move actual file contents and verify the result on both move paths.
+
+**Details.**
+- The following is the original code-reading finding; current copy handling needs end-to-end verification.
+
+- `DataSourceDescription::operator==` ignores `metadata_type` (`src/Disks/DiskType.cpp:35-38`), so a CAS s3 disk and a plain
 s3 disk on the same endpoint compare equal and `DiskObjectStorage::copyFile` (`src/Disks/DiskObjectStorage/DiskObjectStorage.cpp:291-322`)
 takes the raw server-side copy. `clonePart` branches only on the destination (`src/Storages/MergeTree/DataPartStorageOnDiskBase.cpp:790`),
 so `MOVE PART`/`PARTITION` or a TTL move from CAS to such a disk copies `[envelope][payload]` for blobs and an empty key for
@@ -48,7 +55,7 @@ Open PR #2415 fixes the same `copyFileImpl` path for `BACKUP` (inline bytes via 
 via `getObjectPayloadOffset`); it probably covers this path too, but no test proves it.
 Alternatives: refuse the move on a CA source, or make the equality see `metadata_type` (generic code, needs the upstream-consult step).
 
-Provenance: BACKLOG/formats-and-storage.md#move-out-copies-envelope-bytes ([mixed-ca-tiered-topology]); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6). Code-reading finding, so capped at Medium by the priority rule; raise it if the CAS-116 migration run hits it.
+- Provenance: BACKLOG/formats-and-storage.md#move-out-copies-envelope-bytes ([mixed-ca-tiered-topology]); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6). Code-reading finding, so capped at Medium by the priority rule; raise it if the CAS-116 migration run hits it.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

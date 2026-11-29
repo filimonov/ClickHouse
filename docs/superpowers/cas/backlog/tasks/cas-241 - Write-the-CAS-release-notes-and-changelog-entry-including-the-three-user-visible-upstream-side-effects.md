@@ -1,8 +1,6 @@
 ---
 id: CAS-241
-title: >-
-  Write the CAS release notes and changelog entry, including the three
-  user-visible upstream side effects
+title: Publish CAS release and upgrade notes
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -37,21 +35,29 @@ ordinal: 306000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-No changelog line exists for CAS: `CHANGELOG.md` and `docs/changelogs/` have zero hits for content-addressed or antalya. `CHANGELOG.md`
+**Problem.** Operators may miss behavior changes when adopting or upgrading CAS.
+
+**Example.** CAS disk commands now return a failure status in batch mode, which scripts may need to handle.
+
+**Goal.** Publish verified, version-specific CAS feature and upgrade notes through the release process.
+
+**Details.**
+
+- No changelog line exists for CAS: `CHANGELOG.md` and `docs/changelogs/` have zero hits for content-addressed or antalya. `CHANGELOG.md`
 is assembled from PR "Changelog entry" fields, so the fix is a "New Feature" entry in the CAS PR description plus the Antalya
 release notes, not a hand edit. Behavior changes an upgrading user can hit and must be told about:
-- `clickhouse-disks --query` now exits with the failing command's code (carve-out is CAS-61; no changelog line yet).
+- The earlier claim that `clickhouse-disks --query` exits with the failing command's code is too broad: in 26.8 CAS command failures latch exit status 1 (carve-out is CAS-61; no changelog line yet).
 - the `lazy_load_tables` `SYSTEM`-command behavior change (written up nowhere).
 - `cas_log` and `cas_gc_log` ship enabled by default (`programs/server/config.xml:1201,1321`).
 - unknown CAS config keys are now rejected (`73f49694b37`).
 - on `gcs_hmac`, every request is GOOG4-signed and `x-amz-*` headers are handled strictly (`fable-review-triage.md` M-item, point 2).
 
-Provenance: BACKLOG/docs-and-cleanup.md#cas-changelog-entry-missing (from final-checks-todo.md item 12b) and [CHANGELOG-unknown-config-key-rejection]. Verified 2026-09-26 against 6eb16e1cc56.
+- Provenance: BACKLOG/docs-and-cleanup.md#cas-changelog-entry-missing (from final-checks-todo.md item 12b) and [CHANGELOG-unknown-config-key-rejection]. Verified 2026-09-26 against 6eb16e1cc56.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The CAS PR description has a 'New Feature' changelog entry
+- [ ] #1 The authoritative CAS feature release record has a 'New Feature' changelog entry
 - [ ] #2 The Antalya release notes list all five behavior changes above, each with the setting or command it concerns
 <!-- AC:END -->
 

@@ -1,8 +1,6 @@
 ---
 id: CAS-161
-title: >-
-  Map `CLOCK_BOOTTIME` per platform in `base/base/time.h` so CAS builds on
-  Darwin
+title: 'Make the CAS mount clock compile on Darwin'
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -41,13 +39,17 @@ ordinal: 207000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two unconditional `clock_gettime(CLOCK_BOOTTIME, ...)` reads (`CA/Pool/CasMountRuntime.cpp:78`, `CA/Pool/CasServerRoot.cpp:95`)
-compile everywhere because `dbms` sources are not `OS_LINUX`-guarded. `CLOCK_BOOTTIME` is Linux-only; FreeBSD aliases it to
-`CLOCK_UPTIME`, Darwin has no drop-in (`CLOCK_UPTIME_RAW` excludes sleep). Compile error on Darwin, zero runtime exposure.
-Fix: extend the existing `CLOCK_MONOTONIC_COARSE` shim in `base/base/time.h` with a `CLOCK_BOOTTIME` mapping and note that
-Darwin's substitute weakens, not breaks, the suspend argument (`CasMountRuntime.h:125`). Roadmap §5 "Portability".
+**Problem.** The CAS mount code uses a Linux-only clock without a portable mapping. A Darwin build cannot compile it.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#boottime-not-portable; verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** `clock_gettime(CLOCK_BOOTTIME, ...)` appears in `CA/Pool/CasMountRuntime.cpp:78` and `CA/Pool/CasServerRoot.cpp:95` (now `:83` and `:100`).
+
+**Goal.** Compile the mount code on Darwin while preserving Linux behavior and documenting the clock's suspend semantics.
+
+**Details.**
+- `dbms` sources are not `OS_LINUX`-guarded. `CLOCK_BOOTTIME` is Linux-only; FreeBSD aliases it to `CLOCK_UPTIME`. Darwin has no drop-in: `CLOCK_UPTIME_RAW` excludes sleep.
+- Extend the `CLOCK_MONOTONIC_COARSE` shim in `base/base/time.h` with a `CLOCK_BOOTTIME` mapping. A Darwin substitute weakens the suspend argument in `CasMountRuntime.h:125`; document that trade-off and verify safety before choosing it.
+- The original audit considered this a build issue with zero runtime exposure. Roadmap §5 calls it "Portability".
+- Provenance: `BACKLOG/mounts-and-lifecycle.md#boottime-not-portable`. Verified 2026-09-26 against `b1c34d03479` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

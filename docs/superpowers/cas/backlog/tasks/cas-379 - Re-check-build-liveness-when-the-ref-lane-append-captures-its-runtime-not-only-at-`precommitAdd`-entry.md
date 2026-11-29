@@ -1,8 +1,6 @@
 ---
 id: CAS-379
-title: >-
-  Re-check build liveness when the ref-lane append captures its runtime, not
-  only at `precommitAdd` entry
+title: Check build liveness when capturing the ref runtime
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
@@ -43,7 +41,16 @@ ordinal: 473000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`precommitAdd` passes `requireAlive`; cancellation or namespace rebirth happens before the generic append captures its runtime; the old closure can then grant ownership in the successor life. Promotion has a matching epoch-check gap. Code steps verified; committed-data loss inferred. docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-ref.md (finding 2). Found by the codex model-atomicity audit (wave 2) on 2026-10-12; code steps verified by codex, harm as marked.
+**Problem.** A cancelled build may leave an owner in a newly created namespace life. A similar gap affects promotion after a remount.
+
+**Example.** A drop cancels a build after `precommitAdd` checks `requireAlive`. The old append can then create a stray precommit in the successor life.
+
+**Goal.** Check build liveness and its original namespace life and writer epoch when the append captures its runtime. Establish whether the race is reachable.
+
+**Details.**
+- The generic append can capture its runtime after cancellation or namespace rebirth. Promotion has a matching epoch-check gap.
+- The code steps were verified; committed-data loss was inferred, not reproduced. The later recheck found only a leak.
+- The codex model-atomicity audit found this on 2026-10-12: `docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-ref.md`, finding 2.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

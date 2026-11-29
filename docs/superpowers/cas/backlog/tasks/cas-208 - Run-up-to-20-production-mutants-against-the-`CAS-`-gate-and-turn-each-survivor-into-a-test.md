@@ -1,8 +1,6 @@
 ---
 id: CAS-208
-title: >-
-  Run up to 20 production mutants against the `CAS*` gate and turn each survivor
-  into a test
+title: Check whether CAS tests detect production mutations
 status: To Do
 assignee: []
 created_date: '2026-09-03'
@@ -39,13 +37,23 @@ ordinal: 265000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The request-contract migration rewrote most CAS unit tests. The static vacuity audit (`docs/superpowers/cas/2026-09-03-test-vacuity-audit.md`)
-ranked tests DISCRIMINATING / WEAK / TAUTOLOGICAL with a killing mutant each; the dynamic half was never run (deferred by the user 2026-09-03).
-A mutant no test kills is a hole in the suite. Procedure: one-line production mutants only, one incremental `build_debug` build and one
-`CAS*` run each, revert and check `git status --porcelain -- src` is empty before the next. Cost: ~3-4 hours of a cheap agent, sequential.
-An abort in the debug build counts as killed by an assertion.
+**What.** Run the deferred mutation battery against the CAS test gate.
 
-Provenance: BACKLOG/testing-and-ci.md#cas-unit-test-mutation-battery; verified 2026-09-26 (no battery report exists).
+**Why.** A test can pass without detecting the behavior it claims to cover.
+
+**Goal.** Record each result and add tests for surviving mutations.
+
+**Details.**
+- The request-contract migration rewrote most CAS unit tests.
+  The static vacuity audit (`docs/superpowers/cas/2026-09-03-test-vacuity-audit.md`) ranked tests DISCRIMINATING / WEAK / TAUTOLOGICAL with a killing mutant each;
+  the dynamic half was never run (deferred by the user 2026-09-03).
+  A mutant no test kills is a hole in the suite.
+  Procedure: one-line production mutants only, one incremental `build_debug` build and one `CAS*` run each, revert and check `git status --porcelain -- src` is empty before the next.
+  Cost: ~3-4 hours of a cheap agent, sequential.
+  An abort in the debug build counts as killed by an assertion.
+
+- Provenance: BACKLOG/testing-and-ci.md#cas-unit-test-mutation-battery;
+  verified 2026-09-26 (no battery report exists).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

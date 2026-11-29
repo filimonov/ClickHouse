@@ -1,8 +1,6 @@
 ---
 id: CAS-226
-title: >-
-  Find the test that writes `test`, `test1`, `test2` into the repo-root cwd and
-  move its output to the per-test dir
+title: "Find the test that leaves files in the repository root"
 status: To Do
 assignee: []
 created_date: '2026-07-15'
@@ -38,11 +36,16 @@ ordinal: 284000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`clickhouse-local`'s default database overlays the cwd, so stray `test`/`test1`/`test2` files shadow `default.test` and fail ~19 `clickhouse-local`
-tests in any full run started from a poisoned checkout. The producer was never found. The shared worktree still collects fresh untracked
-test litter at the root (for example `03371_qbit_read_write_test_*.clickhouse`, `test_resize1`), not proven to be the same producer.
+**What.** Find the test that leaves `test`, `test1` and `test2` in the repository root.
 
-Provenance: BACKLOG/testing-and-ci.md [GATE-DEBRIS]; checked 2026-09-26 against 8b87aa15d21 (no debris present now).
+**Why.** The files can make local test runs fail.
+
+**Goal.** Keep test output in its test directory and prevent known debris from poisoning a run.
+
+**Details.**
+- `clickhouse-local` overlays its default database on the current working directory. Stray `test`, `test1` and `test2` files can shadow `default.test` and fail ~19 `clickhouse-local` tests in a full run.
+- The producer was not found. The shared worktree also collected fresh untracked files such as `03371_qbit_read_write_test_*.clickhouse` and `test_resize1`; these are not proven to have the same producer.
+- Provenance: `BACKLOG/testing-and-ci.md` [GATE-DEBRIS]. The 2026-09-26 check against `8b87aa15d21` found no debris at that time.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

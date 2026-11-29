@@ -1,8 +1,6 @@
 ---
 id: CAS-264
-title: >-
-  Reclaim this mount's S3 staging debris periodically and show it in
-  introspection
+title: Reclaim and report stale S3 staging objects
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -39,18 +37,27 @@ ordinal: 329000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-With opt-in `staging_backend=s3`, an aborted transaction leaves its staging objects in place on purpose (they are re-readable
-publication sources). `sweepOwnMountStaging` (`CA/Pool/CasServerRoot.cpp:1804`) has one call site, at mount start
-(`CA/ContentAddressedMetadataStorage.cpp:893`), so debris of every killed INSERT, failed mutation and aborted MOVE accumulates
-for the whole uptime. GC never lists `staging/`, and fsck uses the same prefix, so it is not reported as `unaccounted`.
-A dead member's staging is drained by `SYSTEM CAS DROP POOL MEMBER`. Off by default; every restart clears it.
+**Problem.** Stale staging objects can remain in object storage and add cost.
 
-Provenance: BACKLOG/formats-and-storage.md#s3-staging-reclaim-only-at-mount-start (2031-triage CAS-081); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** With `staging_backend=s3`, a lost staging deletion can leave objects until a later mount sweep.
+
+**Goal.** Periodically reclaim safely retired staging objects and report their count and size.
+
+**Details.**
+- Current review: ContentAddressedMetadataStorage.cpp:929 calls sweepOwnMountStaging at mount; CasServerRoot.cpp:2287-2312 filters by writer epoch.
+- Correction: The old abort claim is obsolete: abort cleanup was added in PR A. A writer-epoch filter protects live objects; an age filter alone does not establish ownership. A restart only attempts predecessor cleanup, which can fail.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - Earlier, with opt-in `staging_backend=s3`, an aborted transaction left its staging objects in place on purpose (they are re-readable publication sources).
+  - `sweepOwnMountStaging` (`CA/Pool/CasServerRoot.cpp:1804`) has one call site, at mount start (`CA/ContentAddressedMetadataStorage.cpp:893`), so the review expected debris of every killed `INSERT`, failed mutation and aborted `MOVE` to accumulate for the whole uptime.
+  - GC never lists `staging/`, and fsck uses the same prefix, so it is not reported as `unaccounted`.
+  - A dead member's staging is drained by `SYSTEM CAS DROP POOL MEMBER`.
+  - It was off by default; the earlier review expected every restart to clear it.
+  - Provenance: BACKLOG/formats-and-storage.md#s3-staging-reclaim-only-at-mount-start (2031-triage CAS-081); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A periodic sweep of `staging/<server_root_id>/` runs with an age filter that cannot reach an in-flight staging object
+- [ ] #1 A bounded periodic sweep reclaims safe predecessor epochs under `staging/<server_root_id>/`. Protect in-flight objects.
 - [ ] #2 Staging object count and bytes appear in a system table or fsck output
 <!-- AC:END -->
 
@@ -65,9 +72,9 @@ Provenance: BACKLOG/formats-and-storage.md#s3-staging-reclaim-only-at-mount-star
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (55c650b8635, by 's3-staging-reclaim-only-at-mount-start')
+- First recorded: 2026-08-21 (55c650b8635, by 's3-staging-reclaim-only-at-mount-start')
 
-2026-10-14: abort now deletes staging (PR A https://github.com/Altinity/ClickHouse/pull/2566). A periodic sweep can delete keys below the live epoch (PR B https://github.com/Altinity/ClickHouse/pull/2567 key layout). The remaining leak is killed or crashed writers until restart.
+- 2026-10-14: abort now deletes staging (PR A https://github.com/Altinity/ClickHouse/pull/2566). A periodic sweep can delete keys below the live epoch (PR B https://github.com/Altinity/ClickHouse/pull/2567 key layout). The remaining leak is killed or crashed writers until restart.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

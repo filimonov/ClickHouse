@@ -1,6 +1,6 @@
 ---
 id: CAS-18
-title: Record a matched before/after benchmark of the mandatory blob HEAD
+title: Measure the cost of the mandatory blob HEAD
 status: To Do
 assignee: []
 created_date: '2026-08-23'
@@ -37,11 +37,20 @@ ordinal: 24000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The blob-publication protocol is fixed (2026-08-23, decision-1): one HEAD before every publish decision, no conditional creation, no metadata GET on a fresh miss. Its performance acceptance is still open: the only measurement is target-only, not a matched pair.
-The otel.demo audit counts HEAD misses (F10: 7.8k/h, equal to `CASBlobHeadMiss`) but does not attribute blob HEAD/PUT latency (F30: fan-out threads unattributed).
-This is an acceptance record only; the result cannot reopen the protocol.
+**What.** Measure the fixed blob-publication policy with a matched before-and-after benchmark.
 
-Provenance: BACKLOG/performance.md#mandatory-blob-head-cost. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792. Must not contradict decision-1. Dependency on the wide-insert remeasurement is a shared-harness judgment call (same CA-default stateless harness and baseline binary), not stated in the source.
+**Why.** The otel.demo audit reports 7.8k HEAD misses per hour but does not attribute their latency.
+
+**Goal.** Record and obtain owner acceptance of comparable timings and request counts.
+
+**Details.**
+- The blob-publication protocol is fixed (2026-08-23, decision-1): one HEAD before every publish decision, no conditional creation, no metadata GET on a fresh miss.
+  Its performance acceptance is still open: the only measurement is target-only, not a matched pair.
+  The otel.demo audit counts HEAD misses (F10: 7.8k/h, equal to `CASBlobHeadMiss`) but does not attribute blob HEAD/PUT latency (F30: fan-out threads unattributed).
+  This is an acceptance record only;
+  the result cannot reopen the protocol.
+- Provenance: BACKLOG/performance.md#mandatory-blob-head-cost.
+  Verified 2026-09-26 against aefe80eba98 and 0dbbd797792. Must not contradict decision-1. Dependency on the wide-insert remeasurement is a shared-harness judgment call (same CA-default stateless harness and baseline binary), not stated in the source.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

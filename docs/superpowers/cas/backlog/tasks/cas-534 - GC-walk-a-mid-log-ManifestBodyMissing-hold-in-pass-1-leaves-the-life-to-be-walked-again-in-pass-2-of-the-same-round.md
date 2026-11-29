@@ -1,8 +1,6 @@
 ---
 id: CAS-534
-title: >-
-  GC walk: a mid-log ManifestBodyMissing hold in pass 1 leaves the life to be
-  walked again in pass 2 of the same round
+title: Avoid walking a held namespace twice in one GC round
 status: To Do
 assignee: []
 created_date: '2026-11-24 09:29'
@@ -14,9 +12,17 @@ ordinal: 639000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found while implementing manifest read-ahead (2026-11-24, cas-pr1 at 1f844e18a12, before that change). A hold raised in the middle of a ref log's edges (ManifestBodyMissing) during pass 1 leaves the namespace's expected key set, so pass 2 of the same round walks the same life again. Seen at gc_io_concurrency 16: a duplicate anomaly, one extra ref-log take, one extra manifest take and a third GET of the held manifest. Not checked: what the round records if the missing body appears between the two walks (the first walk held, the second applies). The new read-ahead tests place their holds in pass 2 to stay independent of this.
+**Problem.** Garbage collection can walk a held namespace twice in one round. This repeats requests and reports the same anomaly twice.
 
-To do: reproduce in a unit test at widths 1 and 16; decide whether a held life must be final for the round; check the appearing-body case for consistency of staged deltas.
+**Example.** At `gc_io_concurrency` 16, a missing manifest caused one extra ref-log take, one extra manifest take and a third `GET` of the manifest.
+
+**Goal.** Decide whether a hold must end the namespace walk for the round. Verify staged changes remain consistent if the missing body appears between walks.
+
+**Details.**
+- Found on 2026-11-24 while implementing manifest read-ahead, at `cas-pr1` commit `1f844e18a12`, before that change.
+- A mid-log `ManifestBodyMissing` hold in pass 1 leaves the namespace's expected key set. Pass 2 walks that life again in the same round. `Gc/CasGc.cpp:3712` sets the hold; `:3927-3937` selects unfinished walks by expected key.
+- It was not checked what the round records when the first walk holds and the second applies after the body appears. New read-ahead tests place holds in pass 2 to stay independent of this behavior.
+- Reproduce at widths 1 and 16 and test the appearing-body case.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

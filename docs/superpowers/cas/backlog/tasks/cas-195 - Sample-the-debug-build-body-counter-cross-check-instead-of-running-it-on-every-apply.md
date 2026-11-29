@@ -1,8 +1,6 @@
 ---
 id: CAS-195
-title: >-
-  Sample the debug-build body-counter cross-check instead of running it on every
-  apply
+title: "Reduce debug-build ref counter checks during replay"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -34,11 +32,17 @@ ordinal: 252000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`RefTableState::debugAssertBodyCounters` recomputes body totals and `owned_manifests` from scratch on every `applyTxnInPlace` (`R/Pool/CasRefProtocol.cpp:585`) and every `admits` preview (`:730`) under `DEBUG_OR_SANITIZER_BUILD`.
-That turns the in-place apply's O(K+N) back into O(K*N) in exactly the builds soak and correctness runs use. Release builds are unaffected.
-Sample it: every `admits` preview, and `applyTxnInPlace` only on the first apply after an install or under a test-only flag. Do not delete the assert.
+**What.** Reduce the cost of replay in debug and sanitizer builds.
 
-Provenance: BACKLOG/ref-protocol.md#debug-body-counter-assert-on-replay (2031-triage CAS-054). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+**Why.** Each transaction recomputes all body counters, even during a long replay.
+
+**Goal.** Keep the assertion and sample it during replay; retain full checks on previews.
+
+**Details.**
+- `RefTableState::debugAssertBodyCounters` recomputes body totals and `owned_manifests` from scratch on every `applyTxnInPlace` (`R/Pool/CasRefProtocol.cpp:585`) and every `admits` preview (`:730`) under `DEBUG_OR_SANITIZER_BUILD`.
+- That turns the in-place apply's O(K+N) back into O(K*N) in exactly the builds soak and correctness runs use. Release builds are unaffected.
+- Sample it: every `admits` preview, and `applyTxnInPlace` only on the first apply after an install or under a test-only flag. Do not delete the assert.
+- Provenance: BACKLOG/ref-protocol.md#debug-body-counter-assert-on-replay (2031-triage CAS-054). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

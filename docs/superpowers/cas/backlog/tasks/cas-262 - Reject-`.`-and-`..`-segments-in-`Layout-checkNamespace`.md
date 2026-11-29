@@ -1,6 +1,6 @@
 ---
 id: CAS-262
-title: 'Reject `.` and `..` segments in `Layout::checkNamespace`'
+title: Reject dot segments in CAS namespaces
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -32,10 +32,18 @@ ordinal: 327000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Layout::checkNamespace` (`CA/Formats/CasLayout.cpp:322-342`) rejects an empty namespace, empty segments and the reserved
+**Problem.** A malformed namespace can contain `.` or `..` segments.
+
+**Example.** `Layout::checkNamespace` accepts a namespace containing `..`.
+
+**Goal.** Reject exact dot segments and correct the validation comments.
+
+**Details.**
+- The local storage backend also enforces its own base; the old escape claim below is not established. No normal production path is known to generate such a namespace. See `Formats/CasLayout.cpp:383-406`.
+- Historical context (corrected above where needed): `Layout::checkNamespace` (`CA/Formats/CasLayout.cpp:322-342`) rejects an empty namespace, empty segments and the reserved
 `_files`/`_manifests` segments, but not `.` or `..`. Every sibling validator (`validateServerRootId`, `isCanonicalRefName`,
 `isCleanRelativeNamespaceFileName`, the manifest entry-path check) rejects them, and two comments claim parity.
-On the emulated local backend keys are filesystem paths, so a `..` segment would escape the pool root. No production path
+On the emulated local backend keys are filesystem paths, so the earlier review raised a possible `..` escape from the pool root; the local backend also enforces its own base. No production path
 builds such a namespace today (identifiers are escaped or hex UUIDs).
 
 Provenance: BACKLOG/formats-and-storage.md#checknamespace-admits-dot-segments (2031-triage CAS-091); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).

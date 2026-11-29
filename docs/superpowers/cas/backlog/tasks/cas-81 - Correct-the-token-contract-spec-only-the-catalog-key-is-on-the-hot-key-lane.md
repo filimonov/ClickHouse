@@ -1,6 +1,6 @@
 ---
 id: CAS-81
-title: 'Correct the token-contract spec: only the catalog key is on the hot-key lane'
+title: Correct which shared key uses the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -32,9 +32,17 @@ ordinal: 106000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md`, `readModifyWrite` section, says a key several writers of one pool share "is written through the hot-key lane ... and never conflicts with itself". Its own site table puts only `CasRefCatalog::casUpdateImpl` on the lane; `PoolMeta::admitOrValidate`, `publishCkpt`, `allocateWriterEpoch`, `computeHeartbeatFloor` and `Gc::acquireOrRenewLease` are read-modify-write sites on shared keys that stay on the raw engine. State the claim for the catalog key only (hot-key lane task-1 review, item 4, 2026-09-04).
+**What.** Correct the backend token-contract spec about shared keys.
 
-Provenance: tmp/task-1-review.md item 4 (hot-key lane task 1 review, diff e59fe7e8e4b..c22ae7b9c9b); the deferred docs pass is closed.
+**Why.** It overstates which writes use the queue that serializes catalog updates.
+
+**Goal.** Describe the catalog lane and its exceptions accurately.
+
+**Details.**
+
+- `docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md`, `readModifyWrite` section, says a key several writers of one pool share "is written through the hot-key lane ... and never conflicts with itself". Its own site table puts only `CasRefCatalog::casUpdateImpl` on the lane; `PoolMeta::admitOrValidate`, `publishCkpt`, `allocateWriterEpoch`, `computeHeartbeatFloor` and `Gc::acquireOrRenewLease` are read-modify-write sites on shared keys that stay on the raw engine. Scope the claim to catalog submissions on one lane instance; completed-removal erasure bypasses it. State the claim for the catalog key only (hot-key lane task-1 review, item 4, 2026-09-04).
+
+- Provenance: tmp/task-1-review.md item 4 (hot-key lane task 1 review, diff e59fe7e8e4b..c22ae7b9c9b); the deferred docs pass is closed.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

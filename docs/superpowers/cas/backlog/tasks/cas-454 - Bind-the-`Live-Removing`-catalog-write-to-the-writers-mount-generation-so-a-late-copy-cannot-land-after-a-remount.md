@@ -1,8 +1,6 @@
 ---
 id: CAS-454
-title: >-
-  Bind the `Live -> Removing` catalog write to the writer's mount generation so
-  a late copy cannot land after a remount
+title: Prevent an old removal write from affecting a remounted table
 status: To Do
 assignee: []
 created_date: '2026-11-11 16:16'
@@ -34,10 +32,15 @@ ordinal: 558000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`dropNamespaceImpl` (`CA/Pool/CasRefLedger.cpp`) keeps the write lane closed when the outcome of `beginRemoving` is unknown. The in-memory flag dies with the runtime: after a remount the lane is open again, and a wire request of the old mount generation can still land and move the row to `Removing` under live writes.
-A durable fix needs a format change: a catalog revision or a `removal_by` field carrying the mount generation, checked by whoever acts on a `Removing` row. The catalog format is frozen since 26.6.4, so this is a versioned change with a compatibility plan.
-Decision of CAS-367 acceptance criterion 3: not done in the late-request audit bundle; the lane stays closed until a retried removal completes or the disk is remounted.
-Provenance: tmp/noclock/drafts/prep/367/REVIEW.md (needs verification).
+**Problem.** A delayed namespace removal can land after the disk remounts. It can mark a table as removing while the new mount is writing.
+
+**Example.** `DROP` sends `Live -> Removing` but its outcome is unknown. After remount, the old request lands and a later append stops.
+
+**Goal.** Prevent stale removal requests from retiring a table used by a new mount. Cover runtime detachment as well as remount.
+
+**Details.**
+- A format change is one proposed solution, not an established requirement. Terminal-first ordering may make the late write harmless without changing the catalog format. See the notes and `CAS-542`.
+- `dropNamespaceImpl` (`CA/Pool/CasRefLedger.cpp`) keeps the write lane closed when the outcome of `beginRemoving` is unknown. The in-memory flag dies with the runtime: after a remount the lane is open again, and a wire request of the old mount generation can still land and move the row to `Removing` under live writes. The original proposed durable fix needed a format change: a catalog revision or a `removal_by` field carrying the mount generation, checked by whoever acts on a `Removing` row. The catalog format has been frozen since 26.6.4, so that proposal needs a versioned change and compatibility plan. Decision of CAS-367 acceptance criterion 3: not done in the late-request audit bundle; the lane stays closed until a retried removal completes or the disk is remounted. Provenance: tmp/noclock/drafts/prep/367/REVIEW.md (needs verification).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

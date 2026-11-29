@@ -1,8 +1,6 @@
 ---
 id: CAS-145
-title: >-
-  Add a soak card that loses `gc/state`, sees the guard refuse, runs `GC
-  REBUILD`, and converges
+title: Exercise GC state rebuild under live load
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -37,13 +35,20 @@ ordinal: 187000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-No soak card exercises the disaster-recovery path end to end. None of `utils/ca-soak/scenarios/cards/*.py` removes or
-damages `gc/state`. The gtests cover rebuild pieces on the in-memory backend (`src/Disks/tests/gtest_cas_gc_rebuild.cpp`).
-The rebuild deliberately over-protects: an unowned alive manifest's edges are kept
-(`CASGCRebuild.UnownedAliveManifestOverProtected`, `:579`). The leak this leaves is bounded and fsck-visible only in
-principle; nobody has measured it on a real pool under load.
+**What.** Exercise recovery after losing or corrupting `gc/state` on a real pool.
 
-Provenance: BACKLOG/gc.md [gc-rebuild follow-ups] parts (b) and (c). Verified 2026-09-26 against d4be7f7045a.
+**Why.** Unit tests alone do not measure the retained garbage after a rebuild under load.
+
+**Goal.** Verify the guard, rebuild and GC convergence, and measure the retained residue.
+
+**Details.**
+- No soak card exercises the disaster-recovery path end to end.
+- None of `utils/ca-soak/scenarios/cards/*.py` removes or damages `gc/state`.
+- The gtests cover rebuild pieces on the in-memory backend (`src/Disks/tests/gtest_cas_gc_rebuild.cpp`).
+- The rebuild deliberately over-protects: an unowned alive manifest's edges are kept (`CASGCRebuild.UnownedAliveManifestOverProtected`, `:579`).
+- The leak this leaves is bounded and fsck-visible only in principle; nobody has measured it on a real pool under load.
+- Provenance: BACKLOG/gc.md [gc-rebuild follow-ups] parts (b) and (c).
+- Verified 2026-09-26 against d4be7f7045a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

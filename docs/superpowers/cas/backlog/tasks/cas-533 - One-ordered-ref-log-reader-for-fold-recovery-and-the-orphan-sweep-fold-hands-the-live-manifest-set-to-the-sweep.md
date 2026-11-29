@@ -1,8 +1,6 @@
 ---
 id: CAS-533
-title: >-
-  One ordered ref-log reader for fold, recovery and the orphan sweep; fold hands
-  the live manifest set to the sweep
+title: Share ref-log reads between GC and the orphan sweep
 status: To Do
 assignee: []
 created_date: '2026-11-24 08:43'
@@ -14,17 +12,20 @@ ordinal: 638000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The ref log is read in order by three separate implementations, each with its own rule for the end of the chain and for read-ahead:
-1. Gc/CasGc.cpp: planRefStops plus the fold walk (stop found by exact GETs; read-ahead up to the last record planning read present).
-2. Pool/CasRefProtocol.cpp: recoverRefTableDetailedFromAuthority(Bounded), used by the orphan manifest sweep, cas-fsck, rebuild and mount recovery (reads until a key is absent; read-ahead up to an old frontier, else 4 keys).
-3. Pool/CasRefProtocol.cpp: cold cursor resolution (point reads, no read-ahead).
-Two read-ahead mechanisms exist: GcReadAhead and KeyReader with a wrapper over it.
+**Problem.** Garbage collection and the orphan sweep repeatedly read the same reference logs. This adds object-store requests and slows cleanup.
 
-Cost seen: the decode-error rule had to be applied at four sites (2026-11-23); the arithmetic read-ahead of 2026-11-24 fixed only reader 1; the sweep re-reads on every page the same logs the fold read in the same round (PR 2542: about 956k successful reads per day on a pool with 800 tables) and knows nothing of the stops the fold planned.
+**Example.** PR 2542 measured about 956k successful reads per day on a pool with 800 tables. The sweep re-reads logs already read by the fold on every page.
 
-Step 1: one ordered reader (one stop plan, one read-ahead, one chain validation); the fold walk and the recovery walk are built on it. Step 2: the fold, having read the logs, hands the set of live manifests to the orphan sweep, so the sweep does not rebuild it per page (owner's requirement of 2026-11-23: the knowledge of where a log ends serves both phases without repeated requests).
+**Goal.** Share one ordered reader and pass the live manifest set from the fold to the sweep.
 
-Needs a short spec and a review before code. Related: CAS-29.1 (drop the global listing; one exact probe per live life), CAS-358 (sweep replay cadence and the snapshot owner view), CAS-532 (parallel planning: do it inside the common reader, not as a fourth loop), CAS-501 (manifest read-ahead).
+**Details.**
+- Three implementations read ref logs in order. `Gc/CasGc.cpp` uses `planRefStops` and the fold walk: exact `GET`s find the stop, and read-ahead reaches the last record planning found present.
+- `Pool/CasRefProtocol.cpp` uses `recoverRefTableDetailedFromAuthority(Bounded)` for the orphan manifest sweep, `cas-fsck`, rebuild and mount recovery. It reads until a key is absent, with read-ahead to an old frontier or else 4 keys.
+- The same file resolves cold cursors with point reads and no read-ahead. Two read-ahead mechanisms exist: `GcReadAhead` and a wrapper over `KeyReader`.
+- The decode-error rule needed changes at four sites on 2026-11-23. Arithmetic read-ahead on 2026-11-24 fixed only the first reader. The sweep does not know the fold's planned stops.
+- Step 1: build the fold and recovery walks on one ordered reader, with one stop plan, read-ahead and chain validation.
+- Step 2: pass the live manifest set from the fold to the orphan sweep. The owner required this on 2026-11-23 so both phases share the log end without repeated requests.
+- Write and review a short spec first. Related: CAS-29.1 (one exact probe per live life), CAS-358 (sweep replay cadence and snapshot owner view), CAS-532 (parallel planning in the common reader), CAS-501 (manifest read-ahead).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

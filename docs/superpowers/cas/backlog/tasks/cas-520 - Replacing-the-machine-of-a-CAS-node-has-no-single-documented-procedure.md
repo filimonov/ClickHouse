@@ -1,6 +1,6 @@
 ---
 id: CAS-520
-title: Replacing the machine of a CAS node has no single documented procedure
+title: "Write a tested CAS node replacement procedure"
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:35'
@@ -19,13 +19,16 @@ ordinal: 625000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The steps are scattered: drop the member from the pool (`cas-drop-member`), return it, and the `server_uuid` handling. There is no single procedure for replacing a node's machine.
+**Problem.** The steps for replacing a CAS node are scattered across the documentation.
 
-Trigger: any hardware replacement or migration of a server that has a CAS disk.
+**Example.** After a machine fails, an operator must work out the order of member removal and identity handling.
 
-What would close it: one runbook in the operations docs covering the whole sequence, tested on a replica. Related: CAS-156 (re-add with a new `server_uuid`, Done), CAS-163 (a cloned running server can keep a lease on both copies).
+**Goal.** Provide one complete replacement runbook and test it on a replica.
 
-Not known: the exact order of steps for a machine that dies without a clean shutdown.
+**Details.**
+- Cover `cas-drop-member`, returning the member and `server_uuid` handling. A replacement that takes over an existing data directory must retain its uuid and `cas_server_root_id`, as the migration guide now says.
+- CAS-156 covers re-adding with a new `server_uuid` and is Done. CAS-163 covers a cloned running server keeping a lease on both copies.
+- The exact order after a machine dies without a clean shutdown is not known.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

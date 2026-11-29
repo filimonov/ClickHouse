@@ -1,8 +1,6 @@
 ---
 id: CAS-227
-title: >-
-  Give every TLA runner a per-invocation metadir and document it and the
-  explicit-ASSUME-for-empty-sets rule in `models/README.md`
+title: "Give each TLA run its own metadata directory"
 status: To Do
 assignee: []
 created_date: '2026-07-30'
@@ -38,12 +36,16 @@ ordinal: 285000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two overlapping TLC runs sharing a metadir corrupt each other: `CaB140DangleMerge`'s `m_merged` config went red that way and passed on a clean
-metadir (20692441 states, 9 s). `run_tlc.sh:74` and `run_ebo.sh:40` now derive a unique `run_id`, but about 18 runners still build a static path,
-including the incident's own `run_b140danglemerge.sh:29`, `run_gclease.sh:27`, `run_mount.sh:158`, `run_refcatalog.sh:96`.
-`models/README.md` states neither this convention nor the explicit-`ASSUME` rule for empty entity sets that `CaBuildRootPrecommit` follows.
+**What.** Concurrent model-checking runs can corrupt each other’s results.
 
-Provenance: BACKLOG/testing-and-ci.md#tla-runner-static-metadir (source's 'mostly fixed' is wrong) and #empty-set-survey-residues (README convention); verified 2026-09-26 against 8b87aa15d21.
+**Why.** A shared directory made `CaB140DangleMerge` fail until it ran cleanly.
+
+**Goal.** Isolate every run and document the model conventions.
+
+**Details.**
+
+- Two overlapping TLC runs sharing a metadir corrupt each other: `CaB140DangleMerge`'s `m_merged` config went red that way and passed on a clean metadir (20692441 states, 9 s). `run_tlc.sh:74` and `run_ebo.sh:40` now derive a unique `run_id`, but about 18 runners still build a static path, including the incident's own `run_b140danglemerge.sh:29`, `run_gclease.sh:27`, `run_mount.sh:158`, `run_refcatalog.sh:96`. `models/README.md` states neither this convention nor the explicit-`ASSUME` rule for empty entity sets that `CaBuildRootPrecommit` follows.
+- Provenance: BACKLOG/testing-and-ci.md#tla-runner-static-metadir (source's 'mostly fixed' is wrong) and #empty-set-survey-residues (README convention); verified 2026-09-26 against 8b87aa15d21.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

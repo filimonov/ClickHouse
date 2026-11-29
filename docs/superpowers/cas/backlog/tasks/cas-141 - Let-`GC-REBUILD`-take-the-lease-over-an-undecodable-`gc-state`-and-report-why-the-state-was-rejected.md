@@ -1,8 +1,6 @@
 ---
 id: CAS-141
-title: >-
-  Let `GC REBUILD` take the lease over an undecodable `gc/state` and report why
-  the state was rejected
+title: Repair undecodable GC state and explain the refusal
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -42,17 +40,28 @@ ordinal: 183000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-An undecodable `gc/state` is the disaster `GC REBUILD` exists for, and it cannot recover it.
-`rebuildBaseline` classifies the bytes correctly: its decode sits in an empty `catch (...)`
-(`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:4073-4080`).
-It then calls `acquireOrRenewLease` (`:4206`), which decodes the same bytes again with no `try` (`:4761`).
-So `GC REBUILD FORCE` throws `CORRUPTED_DATA` in exactly that case.
-The only workaround, deleting `gc/state` from S3 by hand, is documented nowhere.
-The empty catch also drops the decode message, so the operator cannot tell real damage from an environmental failure.
-No gtest covers rebuild over garbage `gc/state` bytes (`src/Disks/tests/gtest_cas_gc_rebuild.cpp` covers absent state and damaged seals only).
-Fix: the rebuild's lease acquisition treats an undecodable current body as replaceable under the observed etag. Regular rounds keep failing closed.
+**Problem.** A damaged GC state stops collection, and the rebuild command cannot repair it.
 
-Provenance: BACKLOG/gc.md#rebuild-cannot-recover-undecodable-gc-state (opus review B8) and #rebuild-gcstate-decode-reason-unreported (2031-triage CAS-069). Same entry path as CAS-44. Verified 2026-09-26 against d4be7f7045a and 0dbbd797792 (identical).
+**Example.** With garbage in `gc/state`, `GC REBUILD FORCE` reaches the same decoder and fails with `CORRUPTED_DATA`.
+
+**Goal.** Support a safe recovery path and report why the state could not be decoded. Keep regular rounds fail-closed.
+
+**Details.**
+- Current review: Gc/CasGc.cpp:5451-5463,5596,6160: the decode error is swallowed and lease acquisition decodes again.
+- Correction: Treat replacing undecodable state under the observed etag as an option, not an established safe fix. Recovery must preserve holds and fence prior requests.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - An undecodable `gc/state` is the disaster `GC REBUILD` exists for, and it cannot recover it.
+  - `rebuildBaseline` classifies the bytes correctly: its decode sits in an empty `catch (...)` (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:4073-4080`).
+  - It then calls `acquireOrRenewLease` (`:4206`), which decodes the same bytes again with no `try` (`:4761`).
+  - So `GC REBUILD FORCE` throws `CORRUPTED_DATA` in exactly that case.
+  - The only workaround, deleting `gc/state` from S3 by hand, is documented nowhere.
+  - The empty catch also drops the decode message, so the operator cannot tell real damage from an environmental failure.
+  - No gtest covers rebuild over garbage `gc/state` bytes (`src/Disks/tests/gtest_cas_gc_rebuild.cpp` covers absent state and damaged seals only).
+  - Fix: the rebuild's lease acquisition treats an undecodable current body as replaceable under the observed etag.
+  - Regular rounds keep failing closed.
+  - Provenance: BACKLOG/gc.md#rebuild-cannot-recover-undecodable-gc-state (opus review B8) and #rebuild-gcstate-decode-reason-unreported (2031-triage CAS-069).
+  - Same entry path as CAS-44.
+  - Verified 2026-09-26 against d4be7f7045a and 0dbbd797792 (identical).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -74,7 +83,7 @@ Provenance: BACKLOG/gc.md#rebuild-cannot-recover-undecodable-gc-state (opus revi
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-069')
+- First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-069')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

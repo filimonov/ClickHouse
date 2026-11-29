@@ -1,6 +1,6 @@
 ---
 id: CAS-169
-title: Count S3 throttling (429 / 503 `SlowDown`) on CAS control writes by key class
+title: "Count throttled CAS writes by object class"
 status: To Do
 assignee: []
 created_date: '2026-09-02'
@@ -40,6 +40,16 @@ ordinal: 215000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Storage throttling counters do not identify the CAS object class.
+
+**Example.** The otel.demo audit found 537 events in a week but could only infer their source.
+
+**Goal.** Count throttled control writes by key class and document the signal.
+
+**Details.**
+
+Historical evidence and implementation context:
+
 No `ProfileEvents` split `SlowDown` / 429 on CAS control writes by key class (`_ckpt`, `ref_catalog`, `gc/state`, lease objects); the generic `S3WriteRequestsThrottling` has no key.
 otel.demo: 537 throttling events in the week, 49-154 per day outside restarts; the audit could only infer by correlation that the throttled requests are the writers' `_log` / `_ckpt` / manifest PUTs (F26, PLAUSIBLE). `blob_storage_log` does not record throttled attempts that later succeed (F29).
 Needed as the before/after measurement for A1 (`_ckpt`), spec B1 (GC LIST removal) and hot-key phase B (`ref_catalog`).

@@ -1,6 +1,6 @@
 ---
 id: CAS-275
-title: 'Implement and validate CAS on Azure Blob Storage, starting with azurite'
+title: 'Support CAS on Azure Blob Storage'
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -42,14 +42,21 @@ ordinal: 340000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-AWS S3 and GCS passed real-store exact-delete and GC validation (2026-07-03); Azure never started. `CA/` has no Azure backend,
+**Problem.** A CAS disk cannot use Azure Blob Storage today.
+
+**Example.** An operator selecting Azure has no CAS conditional backend.
+
+**Goal.** Support and validate Azure after deciding its release scope.
+
+**Details.**
+- A 2026-07-03 report recorded real-store exact-delete and GC validation for AWS S3 and GCS. The later GA review records a pending live GCS gate; Azure CAS has not started. `CA/` has no Azure backend,
 only an enum entry in `CA/Primitives/CasTypes.h`. Roadmap §1 lists Azure with azurite under "More backends".
 First decide whether to build the provider-neutral conditional-operations layer from
 `docs/superpowers/specs/2026-08-21-cas-object-storage-conditional-operations-proposal.md`; the refactor is justified mainly if
 Azure is the next backend. Azure needs the same contracts as S3/GCS: conditional create and replace, token-exact delete,
 trusted cold LIST (decision-2), mandatory blob HEAD before PUT (decision-1).
 
-Provenance: BACKLOG/formats-and-storage.md [GATE #1: Azure]; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+- Provenance: BACKLOG/formats-and-storage.md [GATE #1: Azure]; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

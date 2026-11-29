@@ -1,8 +1,6 @@
 ---
 id: CAS-147
-title: >-
-  Make `SYSTEM SHUTDOWN` under the watchdog a graceful shutdown instead of an
-  immediate termination (upstream)
+title: "Make `SYSTEM SHUTDOWN` graceful under the watchdog"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -41,17 +39,22 @@ ordinal: 189000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`SYSTEM SHUTDOWN` sends `kill(0, SIGTERM)` to the whole process group (`src/Interpreters/InterpreterSystemQuery.cpp:419`).
-In a container that group holds the watchdog, which forwards every signal except `SIGINT` to the server
-(`src/Daemon/BaseDaemon.cpp:673-679`). So the server gets `SIGTERM` twice within a millisecond, and a second
-delivery means immediate termination.
-clickhouse-operator 0.27.2 restarts a host on every config change with `SYSTEM SHUTDOWN`, so every such restart
-on otel.demo was unclean. All four restarts in the week were unclean: no ref-lane drain (`_ckpt` write cancelled),
-a 36.5 s wait on the stale-looking mount lease, a recovery seal, and GC round 1383 lost after 2 h 38 min (audit F17, F28).
-This affects any ClickHouse under the watchdog, not only CAS. Fix: signal only the server's own pid, or have the
-watchdog not forward a signal whose `si_pid` is the child. Check upstream master first.
+**Problem.** `SYSTEM SHUTDOWN` can terminate a server before CAS finishes shutdown.
 
-Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (F17, one of the nine findings not threaded elsewhere). Verified 2026-09-26 against d4be7f7045a and 0dbbd797792: `kill(0, SIGTERM)` and the forwarding branch unchanged.
+**Example.** A restart on `otel.demo` waited 36.5 s for a stale-looking mount lease.
+
+**Goal.** Shut down cleanly and release the mount lease.
+
+**Details.**
+- The current fork still signals the process group at `src/Interpreters/InterpreterSystemQuery.cpp:422`; the watchdog forwards `SIGTERM` at `src/Daemon/BaseDaemon.cpp:715-727`.
+
+- Historical report: `SYSTEM SHUTDOWN` sends `kill(0, SIGTERM)` to the whole process group (`src/Interpreters/InterpreterSystemQuery.cpp:419`). In a container that group holds the watchdog, which forwards every signal except `SIGINT` to the server (`src/Daemon/BaseDaemon.cpp:673-679`).
+  So the server gets `SIGTERM` twice within a millisecond, and a second delivery means immediate termination. clickhouse-operator 0.27.2 restarts a host on every config change with `SYSTEM SHUTDOWN`, so every such restart on otel.demo was unclean. All four restarts in the week were unclean: no ref-lane drain (`_ckpt` write cancelled), a 36.5 s wait on the stale-looking mount lease, a recovery seal, and GC round 1383 lost after 2 h 38 min (audit F17, F28).
+  This affects any ClickHouse under the watchdog, not only CAS.
+  Fix: signal only the server's own pid, or have the watchdog not forward a signal whose `si_pid` is the child. Check upstream master first.
+
+- Historical report: Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (F17, one of the nine findings not threaded elsewhere).
+  Verified 2026-09-26 against d4be7f7045a and 0dbbd797792: `kill(0, SIGTERM)` and the forwarding branch unchanged.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

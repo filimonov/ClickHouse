@@ -1,8 +1,6 @@
 ---
 id: CAS-519
-title: >-
-  There is no rehearsed whole-pool disaster restore: the pool has no backup of
-  its own
+title: "Rehearse restoring tables after loss of a CAS pool"
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:34'
@@ -22,13 +20,17 @@ ordinal: 624000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The pool has no backup of its own. Restoring the tables into a new pool from SQL `BACKUP` was never rehearsed; CAS-115 (runbook for `BACKUP`/`RESTORE`, In Progress) covers part of it and the guide is not verified on the current build.
+**Problem.** Operators have no rehearsed whole-pool disaster restore.
 
-Trigger: loss or corruption of the bucket or of the pool's control objects (the repair tools are missing: CAS-506, CAS-32, CAS-56).
+**Example.** If the bucket or its control objects are lost, an operator must restore tables into a new pool without a verified runbook.
 
-What would close it: a rehearsal on a real-size pool (restore the tables into a new pool from a `BACKUP`), with the measured time and a runbook; or a decision to state the pool-level backup as out of scope.
+**Goal.** Rehearse the restore at real size and document its time and steps, or decide that pool-level backup is out of scope.
 
-Not known: restore time at real volume, and whether `BACKUP` of a CAS database works on every supported store (issue #2760: fails on an empty object on RustFS).
+**Details.**
+- The pool has no backup of its own. A restore of tables to a new pool from SQL `BACKUP` has not been rehearsed at real size. The docs describe ordinary `BACKUP` and `RESTORE` for tables; they do not establish this rehearsal.
+- CAS-115 covers part of the `BACKUP`/`RESTORE` runbook and was In Progress when this was filed. Its guide was not verified on the current build.
+- Missing repair tools are tracked by CAS-506, CAS-32 and CAS-56.
+- Restore time at real volume is unknown. It is also unknown whether `BACKUP` of a CAS database works on every supported store: issue #2760 reports failure on an empty object on RustFS.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

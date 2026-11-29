@@ -1,8 +1,6 @@
 ---
 id: CAS-297
-title: >-
-  Review every CAS default before the first deployment and record the evidence
-  for each
+title: 'Review CAS defaults and document when to change them'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -45,17 +43,19 @@ ordinal: 376000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The roadmap lists "defaults reviewed" as a first-deployment blocker. There are 31 CAS disk settings (`CA/ContentAddressedSettings.cpp`)
-plus MergeTree and S3 settings that CAS relies on.
-Defaults with evidence against them already: `gc_round_ref_cleanup_budget` 5000 (the cap caused the `_log` growth loop, audit F14;
-spec C2 / CAS-29.11 removes the budgets), `manifest_decode_cache_bytes` 128 MiB (full on the canary, F25), `part_folder_cache_bytes`
-64 MiB (weight bug CAS-22), keep-alive (one new TLS connection per ~98 requests, F27; CAS-283, CAS-74),
-`concurrent_part_removal_threshold_for_remote_disk` 16.
-Lease and request timing: `mount_lease_ttl_ms` 30000, `mount_renew_period_ms` 10000, `attempt_timeout_ms` 5000,
-`lease_safety_margin_ms` 2000. Concurrency: `gc_read_concurrency` 16, `gc_meta_pool_size` 16, `gc_shards` 1, `gc_interval_sec` 60.
-Inputs from other tasks: the decode-cache and parallel-removal tasks of this unit, CAS-107 (sizing model), CAS-128 (unexposed knobs).
+**What.** Review CAS defaults for the target release and give operators guidance for changing them.
 
-Provenance: umbrella-roadmap.md section 7 bullet 'Defaults review before the first deployment'; filed 2026-09-26 (user decision). Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Why.** Poor defaults can increase object-store cost, fill caches, or make an outage more disruptive. The roadmap makes a defaults review a first-deployment blocker.
+
+**Goal.** Record evidence and a decision for each setting, then apply and document approved changes.
+
+**Details.**
+- The original inventory had 31 CAS disk settings (`CA/ContentAddressedSettings.cpp`), plus `MergeTree` and S3 settings that CAS relies on. The 2026-11-11 review below inventoried 32 disk settings and other constants; refresh it for the target release.
+- The original evidence flagged `gc_round_ref_cleanup_budget` 5000: the cap caused the `_log` growth loop (audit F14); spec C2 / CAS-29.11 removes budgets. It also flagged `manifest_decode_cache_bytes` 128 MiB (full on the canary, F25), `part_folder_cache_bytes` 64 MiB (weight bug CAS-22), keep-alive (one new TLS connection per ~98 requests, F27; CAS-283, CAS-74), and `concurrent_part_removal_threshold_for_remote_disk` 16.
+- The original lease and request defaults were `mount_lease_ttl_ms` 30000, `mount_renew_period_ms` 10000, `attempt_timeout_ms` 5000, and `lease_safety_margin_ms` 2000. The current lease TTL is 40000 ms; the period remains 10000 ms (`ContentAddressedSettings.cpp:81-82`).
+- Original concurrency defaults: `gc_read_concurrency` 16, `gc_meta_pool_size` 16, `gc_shards` 1, and `gc_interval_sec` 60. The five count budgets discussed in the notes now default to 0; `gc_round_graduation_budget` is retired (`ContentAddressedSettings.cpp:72-80`).
+- Inputs include this unit's decode-cache and parallel-removal tasks, CAS-107 (sizing model), and CAS-128 (unexposed knobs).
+- Provenance: `umbrella-roadmap.md` section 7 bullet 'Defaults review before the first deployment'; filed 2026-09-26 by user decision. Verified 2026-09-26 against `c16a2589f56` (`cas-gc-rebuild`) and `8d62c314ec1` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-589
-title: >-
-  A lease renewal can time out once under
-  `max_remote_write_network_bandwidth_for_server`
+title: "Investigate slow lease renewals under a write limit"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
@@ -15,7 +13,16 @@ ordinal: 694000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the shaped stand with a server-wide write limit, the renewal PUT of the 336-byte mount object took 3 to 16 s several times and recovered on its first retry (tmp/soak-2970/guard/REPORT.md; LEDGER 2026-11-27 22:47). Renewals are not paced by the upload guard (the throttler counter does not move while a mount renews idle), so the cause is unproven: link saturation by paced bodies, the store's 503 answers, or the proxy. Measure first; a renewal that keeps timing out would refuse work on the disk.
+**Problem.** A lease renewal can take several seconds under a server-wide write limit.
+
+**Example.** A 336-byte renewal took 3 to 16 seconds and recovered on its first retry.
+
+**Goal.** Find the cause and prevent repeated timeouts from refusing disk work.
+
+**Details.**
+- On the shaped stand with a server-wide write limit, the renewal PUT of the 336-byte mount object took 3 to 16 s several times and recovered on its first retry (tmp/soak-2970/guard/REPORT.md; LEDGER 2026-11-27 22:47).
+- Renewals are not paced by the upload guard (the throttler counter does not move while a mount renews idle), so the cause is unproven: link saturation by paced bodies, the store's 503 answers, or the proxy.
+- Measure first; a renewal that keeps timing out would refuse work on the disk.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

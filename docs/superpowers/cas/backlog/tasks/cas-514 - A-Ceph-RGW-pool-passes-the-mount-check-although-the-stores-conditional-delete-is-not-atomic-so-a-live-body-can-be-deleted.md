@@ -1,8 +1,6 @@
 ---
 id: CAS-514
-title: >-
-  A Ceph RGW pool passes the mount check although the store's conditional delete
-  is not atomic, so a live body can be deleted
+title: "Reject unsafe Ceph RGW stores or document the risk"
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:34'
@@ -23,17 +21,22 @@ ordinal: 619000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-CAS mounts on Ceph RGW (19.2.7, 20.2.1 and later) because the mount probe passes, but the store does not keep the contract CAS relies on. Public issue: https://github.com/Altinity/ClickHouse/issues/2868.
+**Problem.** CAS can mount on Ceph RGW even when its deletes are not atomic. A garbage collection race could delete a live blob.
 
-What happens: conditional `DeleteObject` is not atomic in any current RGW release (in 23 of 3,200 races of `DeleteObject(IfMatch=v1)` against `PutObject(v2, IfMatch=v1)` both requests succeed). An unconditional `PutObject` racing a delete of the same key can return 200 without writing (4 of 3,200 rounds). From reading the code: a GC exact delete that coincides with a re-publication of the same body deletes the new body, and the reference dangles. The loss was inferred from the code and the RGW reproduction in the issue; it was not reproduced through CAS.
+**Example.** On stock Ceph RGW `20.2.5`, competing conditional writes and deletes both succeeded in 23 of 3,200 races.
 
-Trigger: any pool on Ceph RGW with concurrent publish and GC delete of the same body. `bucket-requirements.md` does not mention Ceph and says the mount check is the gate.
+**Goal.** Refuse unsafe stores at mount, or explicitly document that Ceph RGW is unsupported.
 
-Evidence: the reproduction in the issue (stock v20.2.5); the first version of the issue (quoted `If-Match` on `PutObject`) was corrected in a later comment: that part is fixed in Ceph 19.2.7 and 20.2.1. The Ceph tracker issue 80924 concerns a different detail (prefix comparison) that does not affect CAS.
-
-What would close it: a refusal at mount for such a store (a probe that catches the non-atomic conditional delete, or a conditional multipart completion probe, which the issue suggests would catch Squid), or at least listing Ceph RGW as unsupported in `bucket-requirements.md` (0.5 d of documentation).
-
-Not known: whether a probe can catch a race that fires in under 1% of attempts; whether a Ceph fix is coming. Related: CAS-424 (stores without conditional writes), CAS-284.4 (probe for conditional bulk delete).
+**Details.**
+- CAS mounts on Ceph RGW `19.2.7`, `20.2.1` and later. See https://github.com/Altinity/ClickHouse/issues/2868.
+- The issue reports that conditional `DeleteObject` is not atomic in the RGW releases examined. In 23 of 3,200 races, both `DeleteObject(IfMatch=v1)` and `PutObject(v2, IfMatch=v1)` succeeded.
+- An unconditional `PutObject` racing a delete returned 200 without writing in 4 of 3,200 rounds.
+- Code review suggests that a GC exact delete can remove a newly republished body and leave a dangling reference. The loss was not reproduced through CAS.
+- The trigger is a pool on Ceph RGW with concurrent publication and GC deletion of the same body. `bucket-requirements.md` does not mention Ceph. It describes the mount capability check and its limits.
+- The issue initially quoted an `If-Match` problem on `PutObject`; a later comment corrected it. That problem was fixed in Ceph `19.2.7` and `20.2.1`.
+- Ceph tracker issue 80924 concerns prefix comparison, a separate detail that does not affect CAS.
+- Options include a probe for non-atomic conditional delete or a conditional multipart completion probe. The issue suggests the latter would catch Squid. Listing Ceph RGW as unsupported in `bucket-requirements.md` was estimated at 0.5 d.
+- It is unknown whether a probe can reliably catch a race occurring in under 1% of attempts, or whether Ceph will fix it. Related: CAS-424 and CAS-284.4.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

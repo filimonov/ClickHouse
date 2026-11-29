@@ -1,8 +1,6 @@
 ---
 id: CAS-231
-title: >-
-  Classify a RustFS 412 body without the `Unable to parse ExceptionName` log
-  line or a message-substring match
+title: "Classify S3 conflicts without matching message text"
 status: To Do
 assignee: []
 created_date: '2026-07-15'
@@ -41,18 +39,25 @@ ordinal: 294000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`S3::isPreconditionFailedError` (`src/IO/S3Common.h:94-99`) decides a 412 by HTTP status first, then `ExceptionName`, then a raw
-substring of the message. RustFS returns a non-AWS error body, so the SDK logs `Unable to parse ExceptionName: ...` on every
-expected `PreconditionFailed` and leaves the name empty. The status arm already classifies the 412 correctly; the substring
-arm can match unrelated text and the log line is noise on every dedup race in the RustFS CI lanes.
-The predicate is one of the Group G carve-outs, so fix its shape before it goes upstream.
+**Problem.** Expected object-store conflicts can produce misleading logs, and unrelated messages can be classified as conflicts.
 
-Provenance: BACKLOG/docs-and-cleanup.md#minor [RUSTFS-ERROR-XML]; narrowed: the HTTP-status arm already decides; verified 2026-09-26 against 6eb16e1cc56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** A RustFS `412` can log `Unable to parse ExceptionName`; a message containing `PreconditionFailed` can also match.
+
+**Goal.** Classify both error surfaces by structured status or exact name and remove the misleading diagnostic.
+
+**Details.**
+- `S3::isPreconditionFailedError` (`src/IO/S3Common.h:94-99`) decides a 412 by HTTP status first, then `ExceptionName`, then a raw substring of the message.
+- The original finding said RustFS leaves the name empty and the SDK logs `Unable to parse ExceptionName: ...` on every expected `PreconditionFailed`.
+- The 2026-11-22 deep study reports that the recorded RustFS capture retained the parsed name, while the SDK decorated an unmodeled code.
+- The universal empty-name claim was wrong.
+- The status arm already classifies the 412 correctly; the substring arm can match unrelated text and the log line is noise on every dedup race in the RustFS CI lanes.
+- The predicate is one of the Group G carve-outs, so fix its shape before it goes upstream.
+- Provenance: BACKLOG/docs-and-cleanup.md#minor [RUSTFS-ERROR-XML]; narrowed: the HTTP-status arm already decides; verified 2026-09-26 against 6eb16e1cc56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A RustFS-shaped 412 body is classified as `PreconditionFailed` by a shape-tolerant XML read, not by a message substring
+- [ ] #1 Classify a RustFS-shaped 412 as `PreconditionFailed` by status or exact parsed name, without a message substring. Cover shape-tolerant XML parsing.
 - [ ] #2 A gtest in `src/IO/S3/tests/gtest_aws_s3_client.cpp` covers an AWS body, a RustFS body and a non-412 body whose message contains `PreconditionFailed`
 - [ ] #3 A RustFS-lane 412 no longer logs `Unable to parse ExceptionName`
 <!-- AC:END -->

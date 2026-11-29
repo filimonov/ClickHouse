@@ -1,6 +1,6 @@
 ---
 id: CAS-170
-title: Close the relink-confirm liveness item (F11) on its own gate
+title: Run the remaining relink-confirm liveness soak
 status: To Do
 assignee: []
 created_date: '2026-09-02'
@@ -40,14 +40,21 @@ ordinal: 216000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two replicas starved each other on relink confirm on a slow control plane (data divergence, not data loss).
+**What.** The relink-confirm fix has passed targeted checks, but its long-running GCS gate is incomplete.
+
+**Why.** The 2026-09-04 15-minute soak passed correctness but exited 1 on the harness fixpoint bound.
+
+**Goal.** Run the phase-3 fault soak and the two-hour closing soak.
+
+**Details.**
+- Two replicas starved each other on relink confirm on a slow control plane (data divergence, not data loss).
 The fix (rule 3 of `CasRefLedger::confirmExactRef` refuses only for a queued or carved mutation of the exact ref, via `MutationScope`) is in: `a43e2ef89d3`, `f4c87d0a6d8`, `b400b8c467e` on cas-gc-rebuild; `5740d2a2953` + `bf77615fe0a` on antalya-26.6; released in `26.6.4.20001.altinityantalya`.
 Validated by `CaRelinkConfirmCore.tla` under all sabotage flags, the `CAS*` gtests (`gtest_cas_confirm_exact_ref.cpp`), `tests/integration/test_cas_gcs_relink_liveness`, and issue #2310 (closed 2026-09-25).
 What is not done is the item's own gate: a clean phase-3 GCS soak with all four chaos faults fired, then a two-hour closing soak.
 The 2026-09-04 15-minute GCS soak (binary `03ccdd795d9`, contains the fix) passed correctness but exited 1 on the harness fixpoint bound and recorded no confirm counters.
 Operational workaround today: alternate `SYSTEM STOP FETCHES` on one replica while the other drains, then swap.
 
-Provenance: BACKLOG/gcs.md#relink-confirm-lane-livelock. Design and plan deleted in 05b2a33ff32 (landed). Verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+- Provenance: BACKLOG/gcs.md#relink-confirm-lane-livelock. Design and plan deleted in 05b2a33ff32 (landed). Verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

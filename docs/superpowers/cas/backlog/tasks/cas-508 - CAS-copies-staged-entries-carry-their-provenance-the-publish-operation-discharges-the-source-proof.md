@@ -1,8 +1,6 @@
 ---
 id: CAS-508
-title: >-
-  CAS copies: staged entries carry their provenance; the publish operation
-  discharges the source proof
+title: "Make copied blobs carry and discharge their source proof"
 status: To Do
 assignee: []
 created_date: '2026-11-20 02:53'
@@ -34,6 +32,16 @@ ordinal: 613000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Copying a blob relies on callers to confirm its source and maintain parallel staging records. Mistakes can lose data.
+
+**Example.** A copy and source drop in one garbage collection round lost data in the CAS-504 test.
+
+**Goal.** Carry the source with each staged entry and require proof during publication.
+
+**Details.**
+- **Current review:** PR 2917 merged on 2026-11-23 as `9be3ad607ce`; the 2026-11-20 deferral until its merge has ended. The material below preserves the original proposal and its historical state.
+- Historical context and original proposal:
+
 Goal: make it impossible, by construction, to commit a part that names a blob it "borrowed" from another part without the source having been confirmed, and remove the hand-synchronized bookkeeping in the metadata transaction that produced three defects in a week. Two refactoring steps, both on the WRITE path of the content-addressed disk. Deferred from PR 2917 by the owner's decision of 2026-11-20: do after that PR merges, as its own PR(s).
 
 BACKGROUND (what a "borrow" is and why it needs a proof)

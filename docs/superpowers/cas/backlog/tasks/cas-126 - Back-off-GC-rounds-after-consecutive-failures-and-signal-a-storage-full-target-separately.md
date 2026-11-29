@@ -1,8 +1,6 @@
 ---
 id: CAS-126
-title: >-
-  Back off GC rounds after consecutive failures and signal a storage-full target
-  separately
+title: "Pace repeated GC failures and identify full storage"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,12 +37,20 @@ ordinal: 164000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-After a failed round the scheduler waits the plain `interval` and retries forever (`CA/Gc/CasGcScheduler.cpp:303`, catch
-after `:390`); the only backoff counts follower ticks (`:377-386`). No ProfileEvent separates a full or quota-limited target
-from generic instability. Spec stage C adds back-to-back rounds while catching up, which makes an unbounded retry of a failing
+**Problem.** A failing GC round is retried on the normal schedule, and capacity errors lack a distinct signal.
+
+**Example.** During the 2026-11-11 outage runs, the next scheduled round recovered without intervention.
+
+**Goal.** Pace consecutive failures and make a full or quota-limited target identifiable.
+
+**Details.**
+- After a failed round the scheduler waits the plain `interval` and retries forever (`CA/Gc/CasGcScheduler.cpp:303`, catch
+after `:390`); the only backoff counts follower ticks (`:377-386`).
+  No ProfileEvent separates a full or quota-limited target
+from generic instability. Proposed spec stage C adds back-to-back rounds while catching up, which makes an unbounded retry of a failing
 round more costly.
 
-Provenance: BACKLOG/operability-and-introspection.md#disk-error-audit-followups-2026-07-21 (DESIRABLE GC backoff); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+- Provenance: BACKLOG/operability-and-introspection.md#disk-error-audit-followups-2026-07-21 (DESIRABLE GC backoff); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-216
-title: >-
-  Make two soak diagnostics name their real cause: the B152/B185 flap warning
-  and a `None` pool-size probe
+title: "Make soak warnings identify the real cause"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,13 +36,15 @@ ordinal: 274000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-1. `wait_for_pool_consistent` warns that the pool "did not HOLD dangling==0 ... after a fault window" (`utils/ca-soak/soak/run.py:1049-1054`),
-   but on 2026-09-04 (phase 3, seed 20260904, binary `6ddaefbcc9e`) the flap happened in the routine `gc_checkpoint` before any fault.
-   A real finding could be dismissed as the known post-restart flap.
-2. `pool_size` returns `(None, None)` on empty stdout and on any exception, including a subprocess timeout, without logging (`soak/pool.py:70-76`),
-   although its docstring says it logs. One `pool_bytes=None` sample under host I/O contention could not be attributed.
+**What.** Soak diagnostics can misstate a failure and hide why a pool-size probe returned no value.
 
-Provenance: BACKLOG/testing-and-ci.md#soak-harness-bugs-2026-09-04 bullets 2-3; verified 2026-09-26 against 8b87aa15d21.
+**Why.** A routine checkpoint reported a fault window before any fault; another sample returned `pool_bytes=None`.
+
+**Goal.** Name the actual checkpoint and log distinct probe failures.
+
+**Details.**
+- 1. `wait_for_pool_consistent` warns that the pool "did not HOLD dangling==0 ... after a fault window" (`utils/ca-soak/soak/run.py:1049-1054`), but on 2026-09-04 (phase 3, seed 20260904, binary `6ddaefbcc9e`) the flap happened in the routine `gc_checkpoint` before any fault. A real finding could be dismissed as the known post-restart flap. 2. `pool_size` returns `(None, None)` on empty stdout and on any exception, including a subprocess timeout, without logging (`soak/pool.py:70-76`), although its docstring says it logs. One `pool_bytes=None` sample under host I/O contention could not be attributed.
+- Provenance: BACKLOG/testing-and-ci.md#soak-harness-bugs-2026-09-04 bullets 2-3; verified 2026-09-26 against 8b87aa15d21.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

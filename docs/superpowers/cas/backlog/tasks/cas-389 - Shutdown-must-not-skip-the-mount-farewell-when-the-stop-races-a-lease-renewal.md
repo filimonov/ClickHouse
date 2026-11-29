@@ -1,6 +1,6 @@
 ---
 id: CAS-389
-title: Shutdown must not skip the mount farewell when the stop races a lease renewal
+title: "Preserve the mount farewell when shutdown races renewal"
 status: To Do
 assignee: []
 created_date: '2026-10-14 17:03'
@@ -31,20 +31,29 @@ ordinal: 487000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Cause 1: the stop flag is read before admission. Fixed in PR B commit 1a9f1fe5bcd; present on the release line since 37c9bd4356b; cherry-pick candidate.
+**Problem.** A shutdown can skip the clean mount farewell if renewal is in flight.
 
-Cause 2: a stop after the renewal write was sent ends the renewer terminally and skips the farewell. Fail-safe, but the mount is left unfarewelled. Options:
-(a) stopBackgroundWorkers waits for an in-flight renewal (recommended);
-(b) postCommit refuses only on fence loss;
-(c) read the slot before the farewell;
-(d) document it. Interim (d) is in PR B's two tests, which tolerate the race.
+**Example.** Stopping just after a renewal write is sent can leave the mount unfarewelled.
+
+**Goal.** Complete a safe farewell when shutdown and renewal overlap.
+
+**Details.**
+- `stopBackgroundWorkers` already joins the workers. A stop can still invalidate the result of an already-sent renewal. The cause-1 behavior is present on the checked release lines, even though the original commit is not an ancestor. The original proposal cites a 20 ms delay and 9 of 30 runs; that frequency has not been independently verified.
+- Earlier task title: Shutdown must not skip the mount farewell when the stop races a lease renewal.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Cause 1: the stop flag is read before admission. Fixed in PR B commit 1a9f1fe5bcd; present on the release line since 37c9bd4356b; cherry-pick candidate.
+- Cause 2: a stop after the renewal write was sent ends the renewer terminally and skips the farewell. Fail-safe, but the mount is left unfarewelled. Options:
+  (a) stopBackgroundWorkers waits for an in-flight renewal (recommended);
+  (b) postCommit refuses only on fence loss;
+  (c) read the slot before the farewell;
+  (d) document it. Interim (d) is in PR B's two tests, which tolerate the race.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Option (a) is implemented with a failing-first test: a 20 ms delay inside the /mount write reproduces the skipped farewell in 9 of 30 runs
-- [ ] #2 The PR B test tolerances for this race are removed
-- [ ] #3 The cause-1 commit is cherry-picked to the release line
+- [ ] #1 Use a deterministic test to verify safe settlement of an in-flight renewal and a clean farewell.
+- [ ] #2 Remove PR B test tolerances for the race.
+- [ ] #3 Verify the cause-1 admission fix on each target release line.
 <!-- AC:END -->
 
 ## Definition of Done

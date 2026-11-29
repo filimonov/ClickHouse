@@ -1,8 +1,6 @@
 ---
 id: CAS-250
-title: >-
-  Stop a failed single-part upload or copy of a 0-byte object from falling back
-  to multipart and throwing `LOGICAL_ERROR` (upstream)
+title: "Preserve the real error for failed empty-object uploads"
 status: To Do
 assignee: []
 created_date: '2026-09-03'
@@ -40,16 +38,24 @@ ordinal: 315000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`src/IO/S3/copyS3File.cpp:526` and `:751` call `performMultipartUpload` / `performMultipartUploadCopy` after `EntityTooLarge`,
-`InvalidRequest`, `InvalidArgument`, `AccessDenied` or a GCS-rewrite hint without re-checking the size. A 0-byte object always
-takes the single-shot path, so its fallback reaches `calculatePartSize(0)` and throws "Chosen multipart upload for an empty file.
-This must not happen" (`:328`, `LOGICAL_ERROR`: an exception in release, an abort in debug and sanitizer builds). Same class in
-`src/IO/AzureBlobStorage/copyAzureBlobStorageFile.cpp:114`. Seen once in clickhouse-regression run 33560831028 on
-`ATTACH PARTITION FROM`. Generic code: identical on both branches, and upstream/master (`f614faa054d`) still falls back
-unconditionally. Decide the empty-object behavior (plain `PutObject` of an empty body, or an error naming the real cause) and
-fix it upstream, not under a CAS commit. No matching upstream issue was found.
+**Problem.** A failed upload or copy of an empty object can report an unrelated logical exception.
 
-Provenance: BACKLOG/issue-2310.md#open-items [s3-empty-file-multipart-retry]; verified 2026-09-26 against 6eb16e1cc56, 8d62c314ec1 and upstream/master f614faa054d.
+**Example.** An `ATTACH PARTITION FROM` run hit this path in regression run 33560831028.
+
+**Goal.** Return a useful error or safely handle the empty object without attempting multipart upload.
+
+**Details.**
+- The fallback paths remain in `src/IO/S3/copyS3File.cpp:470-492,710-812`; the Azure path also needs review.
+
+- Historical report: `src/IO/S3/copyS3File.cpp:526` and `:751` call `performMultipartUpload` / `performMultipartUploadCopy` after `EntityTooLarge`, `InvalidRequest`, `InvalidArgument`, `AccessDenied` or a GCS-rewrite hint without re-checking the size.
+  A 0-byte object always takes the single-shot path, so its fallback reaches `calculatePartSize(0)` and throws "Chosen multipart upload for an empty file.
+  This must not happen" (`:328`, `LOGICAL_ERROR`: an exception in release, an abort in debug and sanitizer builds).
+  Same class in `src/IO/AzureBlobStorage/copyAzureBlobStorageFile.cpp:114`.
+  Seen once in clickhouse-regression run 33560831028 on `ATTACH PARTITION FROM`.
+  Generic code: identical on both branches, and upstream/master (`f614faa054d`) still falls back unconditionally. Decide the empty-object behavior (plain `PutObject` of an empty body, or an error naming the real cause) and fix it upstream, not under a CAS commit.
+  No matching upstream issue was found.
+
+- Historical report: Provenance: BACKLOG/issue-2310.md#open-items [s3-empty-file-multipart-retry]; verified 2026-09-26 against 6eb16e1cc56, 8d62c314ec1 and upstream/master f614faa054d.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

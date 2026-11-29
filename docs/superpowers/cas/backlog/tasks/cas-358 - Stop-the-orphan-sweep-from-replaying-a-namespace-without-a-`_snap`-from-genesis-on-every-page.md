@@ -1,8 +1,6 @@
 ---
 id: CAS-358
-title: >-
-  Stop the orphan sweep from replaying a namespace without a `_snap` from
-  genesis on every page
+title: Reduce repeated orphan-sweep reads
 status: To Do
 assignee: []
 created_date: '2026-10-12 09:50'
@@ -42,12 +40,23 @@ ordinal: 452000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Decision (2026-10-14): two stages, no on-store state, no fold or writer change.** Spec: `docs/superpowers/specs/2026-10-14-cas-orphan-sweep-cadence-and-snapshot-view-design.md`. The owned-manifest-set design (`2026-10-13-cas-orphan-sweep-owned-manifest-set-design.md`, rev.8) is withdrawn: its backfill of pre-existing lives is a second reference-tracking machine for a janitor that reclaims ~1 000 bodies a month.
+**Problem.** Orphan cleanup repeatedly reads reference history, increasing object-store requests and cost.
+
+**Example.** The `otel.demo` run read about 0.98 million reference logs per day and deleted no bodies that week.
+
+**Goal.** Pace sweep circuits and reduce the reads needed to prove a manifest is unused.
+
+**Details.**
+- Current code implements cadence as `orphan_manifest_sweep_interval_sec`, default 3600, with a durable completion time. This differs from the original stage 1 below. `Gc/CasGc.cpp:1005` uses it.
+- The snapshot-only owner view remains open: `Gc/CasOrphanManifestSweep.cpp:263` still uses `activeManifestKeys`.
+- The original decision and evidence follow. Stage 1 criteria describe the old proposal and need an owner decision against the shipped behavior.
+
+**Original decision (2026-10-14): two stages, no on-store state, no fold or writer change.** Spec: `docs/superpowers/specs/2026-10-14-cas-orphan-sweep-cadence-and-snapshot-view-design.md`. The owned-manifest-set design (`2026-10-13-cas-orphan-sweep-owned-manifest-set-design.md`, rev.8) is withdrawn: its backfill of pre-existing lives is a second reference-tracking machine for a janitor that reclaims ~1 000 bodies a month.
 
 1. **Cadence (ship first).** The sweep runs as a circuit (pages from an empty cursor until the LIST wraps) at most once per `manifest_sweep_interval_sec` (default 86 400); between circuits a round does no LIST and no reads. Clock in leader memory (`mono_ms_fn`), reset on lease acquire, so a new leader starts one circuit at once. Per-page behaviour unchanged. ~20 lines in `Gc/CasGc.cpp` plus one setting.
-2. **Snapshot view (later).** The owner view of a catalog-named life is the checkpoint-named snapshot read through `readCheckpointSnapshotBase` (at most four GETs per namespace per page). Delete iff: floor-eligible (CAS-36), row not `Creating`, `P` exists and `K ∉ snap(P)`, build epoch `E < P.writer_epoch`, coverage clean and fold cursor `C ≥ P`. Otherwise retain under a counted class (`NoSnapshot`, `InSnapshot`, `SnapshotEpoch`, `CursorBelowSnapshot`). Keys with `E < _ckpt.life_epoch` (an older life of the same name) and rowless keys use the floor alone. `activeManifestKeys` and the committed-tail walk are deleted; `gc_round_sweep_recovery_op_budget` stays declared as an accepted no-op (unknown `cas_` settings refuse the disk). Candidate-body read-ahead stays. Stage 2 prerequisites: CAS-36 (floor before the catalog read), CAS-391 (grant epoch checked at append, on every writer), CAS-362/363; rollout rule in spec §4.6.
+2. **Snapshot view (later).** The owner view of a catalog-named life is the checkpoint-named snapshot read through `readCheckpointSnapshotBase` (at most four GETs per namespace per page). Delete iff: floor-eligible (CAS-36), row not `Creating`, `P` exists and `K ∉ snap(P)`, build epoch `E < P.writer_epoch`, coverage clean and fold cursor `C ≥ P`. Otherwise retain under a counted class (`NoSnapshot`, `InSnapshot`, `SnapshotEpoch`, `CursorBelowSnapshot`). The original decision used the floor alone for keys with `E < _ckpt.life_epoch` (an older life of the same name) and rowless keys. Rev.4 removed that shortcut for older-life keys: apply rules 2–5 and retain them under `NoSnapshot` when no snapshot exists. Rowless keys still use the floor alone. `activeManifestKeys` and the committed-tail walk are deleted; `gc_round_sweep_recovery_op_budget` stays declared as an accepted no-op (unknown `cas_` settings refuse the disk). Candidate-body read-ahead stays. Stage 2 prerequisites: CAS-36 (floor before the catalog read), CAS-391 (grant epoch checked at append, on every writer), CAS-362/363; rollout rule in spec §4.6.
 
-### Problem
+**Original measurements.**
 
 `activeManifestKeys` (`CasOrphanManifestSweep.cpp:192`) replays the table from `_snap` or genesis (`CasRefCkpt.cpp:176-180`) on every page that nominates a candidate in the namespace, then walks the committed tail a second time. A `_snap` exists only above 256 logs or 1 MiB (`CasPool.h:290-291`); every remount adds a seal-only epoch.
 
@@ -58,7 +67,7 @@ ordinal: 452000
 | sweep ref-log GETs per day | ~956 k | ~0.98 M (0.29 M taken, 0.69 M read-ahead wasted) |
 | bodies deleted by the sweep | — | 0 in the week, 1 077 since 2026-09-14 |
 
-### Rejected
+**Rejected options.**
 
 - Fold-maintained owned-manifest set (spec rev.8): backfill complexity, five codex rounds each found a new hole.
 - Blob in-degree as the owner set: sharded by blob hash; inline-only manifests have no edge rows.
@@ -66,7 +75,7 @@ ordinal: 452000
 - Circuit stamp in `gc/state`: format frozen since 26.6.4.
 - `LIST _snap/` as the source: a `_snap` whose `_ckpt` CAS did not land is not a base.
 
-### Related
+**Related work.**
 
 - CAS-36: floor before the catalog cut; unchanged, step one of the page.
 - CAS-359: `prev_epoch_seal` hint bound; still useful for writer recovery and the fold, the sweep no longer hints.
@@ -81,7 +90,7 @@ ordinal: 452000
 - [ ] #1 Stage 1: setting manifest_sweep_interval_sec (default 86400, 0 = circuits back to back); a round with an empty cursor before the deadline does no LIST and no reads and reports idle=1; a circuit in progress continues regardless of the clock; new leader starts a circuit at once; tests S1-S8 of spec §3.5 green; the cadence clock resets on a lease ownership change, never on a same-owner renewal
 - [ ] #2 Stage 1 measured on otel.demo: sweep GETs per day and 404s per day before and after, in a report under docs/superpowers/reports/
 - [ ] #3 Stage 2: the owner view is readCheckpointSnapshotBase only; activeManifestKeys, the committed-tail walk and the sweep's ref-log read-ahead hints are deleted; candidate-body read-ahead stays; gc_round_sweep_recovery_op_budget stays declared as an accepted no-op; no _log GET outside {P, predecessor seal} (T7)
-- [ ] #4 Stage 2: manifestDeletionPremise implements the five rules of spec §4.1 with retain classes NoSnapshot, InSnapshot, SnapshotEpoch, CursorBelowSnapshot; older-life keys (E < life_epoch) and rowless keys use the floor alone; T1-T17 of spec §4.7 green; sweepNamespace and the cursor page agree (T12)
+- [ ] #4 Stage 2: manifestDeletionPremise implements the five rules of spec §4.1 with retain classes NoSnapshot, InSnapshot, SnapshotEpoch, CursorBelowSnapshot; older-life keys (E < life_epoch) follow rules 2–5 and retain under NoSnapshot without a snapshot; rowless keys use the floor alone; T1-T17 of spec §4.7 green; sweepNamespace and the cursor page agree (T12)
 - [ ] #5 Stage 2: floor sampled before the catalog cut (CAS-36) unchanged
 - [x] #6 TLA: CaGcRootLocalPartManifestCore gets snapPos and the snapshot-based GSwView; sab_cursorbelowsnap reproduces the CAS-310 trace (committed removal in (C,P]) and sab_snapepoch deletes a build granted and promoted after P in P's epoch and ended before the floor sample; the fix configs stay green
 - [ ] #7 Docs: garbage-collection.md subsection on orphan manifests (circuit, five rules, retain classes, no-snapshot case, settings) and the manifests-and-refs.md flow note; the withdrawn spec carries a status line pointing at the new one

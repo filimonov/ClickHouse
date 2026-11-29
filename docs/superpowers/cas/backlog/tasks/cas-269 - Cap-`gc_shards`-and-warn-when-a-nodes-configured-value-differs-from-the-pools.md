@@ -1,8 +1,6 @@
 ---
 id: CAS-269
-title: >-
-  Cap `gc_shards` and warn when a node's configured value differs from the
-  pool's
+title: Limit GC shard counts and warn about ignored settings
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -41,13 +39,20 @@ ordinal: 334000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`gc_shards` is checked for `!= 0` at the setting (`CA/ContentAddressedSettings.cpp:62`, `:231-236`), at pool-meta creation
-(`CA/Pool/CasPoolMeta.cpp:112-113`) and at decode, never for an upper bound, while it sizes per-round vectors. A typo at pool
-creation or a planted `_pool_meta` makes every GC round die in allocation. Fails closed; no corruption.
-Pool authority is the design, but `Pool::open`/`openForDecommission` overwrite the configured value with no signal
-(`CA/Pool/CasPool.cpp:540`, `:959`), so an operator who edits `<gc_shards>` on an existing pool sees nothing.
+**Problem.** An excessive GC shard count can exhaust resources, and a changed local setting may be silently ignored.
 
-Provenance: BACKLOG/formats-and-storage.md [gc-shards-no-upper-bound] and #gc-shards-config-override-silent; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** An operator changes `<gc_shards>` on an existing pool; the pool value silently replaces it.
+
+**Goal.** Choose a supported limit and warn when a configured value differs from the pool value.
+
+**Details.**
+- Current review: Pool/CasPoolMeta.cpp:156 checks only zero; Pool/CasPool.cpp:633,679,1151 overwrites the local value.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `gc_shards` is checked for `!= 0` at the setting (`CA/ContentAddressedSettings.cpp:62`, `:231-236`), at pool-meta creation (`CA/Pool/CasPoolMeta.cpp:112-113`) and at decode, never for an upper bound, while it sizes per-round vectors.
+  - A typo at pool creation or a planted `_pool_meta` makes every GC round die in allocation.
+  - Fails closed; no corruption.
+  - Pool authority is the design, but `Pool::open`/`openForDecommission` overwrite the configured value with no signal (`CA/Pool/CasPool.cpp:540`, `:959`), so an operator who edits `<gc_shards>` on an existing pool sees nothing.
+  - Provenance: BACKLOG/formats-and-storage.md [gc-shards-no-upper-bound] and #gc-shards-config-override-silent; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -67,7 +72,7 @@ Provenance: BACKLOG/formats-and-storage.md [gc-shards-no-upper-bound] and #gc-sh
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (bab19a3de54, by 'gc-shards-config-override-silent')
+- First recorded: 2026-08-21 (bab19a3de54, by 'gc-shards-config-override-silent')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

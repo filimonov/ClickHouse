@@ -1,8 +1,6 @@
 ---
 id: CAS-569
-title: >-
-  Upstream: a failed `TemporaryTableHolder` leaves its table and its CAS
-  namespace behind with no retry
+title: Retry failed temporary table cleanup
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
@@ -29,15 +27,24 @@ ordinal: 674000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`~TemporaryTableHolder` (`src/Interpreters/DatabaseCatalog.cpp`) drops the temporary table and, on any exception, only logs it (`tryLogCurrentException`); nothing retries the drop. A `TemporaryTableHolder` constructor that fails after the table's storage was created has the same effect. On a CAS disk the table's namespace stays registered and its data stays on the store.
+**Problem.** A failed temporary table drop can leave its data in object storage.
 
-Consequence: a leaked temporary table directory and, on CAS, a leaked namespace; reproduced on purpose by the PR 2970 integration work with a failed terminal append.
+**Example.** A terminal append fails during cleanup; the table directory and CAS namespace remain.
 
-Exists before PR 2970, on any disk; CAS makes the leak durable.
+**Goal.** Retry failed drops and clean up after constructor failures.
 
-Fix direction: hand a failed temporary-table drop to the catalog's drop queue, which retries, or clean up in the constructor's failure path. Upstream first.
-
-Reported in `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/progress.md` (integration backlog candidates) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/integfix2-report.md` (concern 3).
+**Details.**
+- `~TemporaryTableHolder` (`src/Interpreters/DatabaseCatalog.cpp`) drops the temporary table and, on any exception, only logs it (`tryLogCurrentException`);
+  nothing retries the drop.
+  A `TemporaryTableHolder` constructor that fails after the table's storage was created has the same effect.
+  On a CAS disk the table's namespace stays registered and its data stays on the store.
+- Consequence: a leaked temporary table directory and, on CAS, a leaked namespace;
+  reproduced on purpose by the PR 2970 integration work with a failed terminal append.
+- Exists before PR 2970, on any disk;
+  CAS makes the leak durable.
+- Fix direction: hand a failed temporary-table drop to the catalog's drop queue, which retries, or clean up in the constructor's failure path.
+  Upstream first.
+- Reported in `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/progress.md` (integration backlog candidates) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/integfix2-report.md` (concern 3).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

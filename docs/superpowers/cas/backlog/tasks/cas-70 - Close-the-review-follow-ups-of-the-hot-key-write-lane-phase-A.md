@@ -1,6 +1,6 @@
 ---
 id: CAS-70
-title: 'Close the review follow-ups of the hot-key write lane, phase A'
+title: "Finish the phase A hot-key lane follow-ups"
 status: To Do
 assignee: []
 created_date: '2026-09-04'
@@ -38,11 +38,21 @@ ordinal: 84000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The hot-key lane (`R/Backend/CasHotKeys.{h,cpp}`, `4ec755474fb`) serializes a process's own writes to hot control objects; it fixed the `ref_catalog` starvation on the CA-s3 stateless lane (`CREATE TABLE` gave up after 78.9 s) and is on both branches since 2026-09-05.
-Its reviews deferred a sanitizer run, the acceptance measurement (the gate for phase B), one observability counter, a reentrancy guard, and a set of hygiene and test-strength items. None blocked the merge. The subtasks carry them.
-Two items of the lane's `task-1-review.md` are lost: the SDD workspace that held them no longer exists.
+**What.** The remaining review work for the hot-key write lane has not been resolved.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (alias #ref-catalog-cas-starvation). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Why.** The phase A measurement needed to decide phase B is still open.
+
+**Goal.** Complete or explicitly drop each follow-up with a reason.
+
+**Details.**
+- The hot-key lane (`R/Backend/CasHotKeys.{h,cpp}`, `4ec755474fb`) serializes a process's own writes to hot control objects; it fixed the `ref_catalog` starvation on the CA-s3 stateless lane (`CREATE TABLE` gave up after 78.9 s) and is on both branches since 2026-09-05.
+- Its reviews originally deferred a sanitizer run, the acceptance measurement (the gate for phase B), one observability counter, a reentrancy guard, and a set of hygiene and test-strength items.
+- None blocked the merge.
+- The subtasks carry them.
+- Two items of the lane's `task-1-review.md` were thought lost with the SDD workspace.
+- They were recovered and filed as CAS-81 and CAS-82.
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (alias #ref-catalog-cas-starvation).
+- Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

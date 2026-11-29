@@ -1,8 +1,6 @@
 ---
 id: CAS-29.1
-title: >-
-  Replace the global ref-prefix LIST with one exact probe per live namespace
-  life (spec B1)
+title: Reduce GC scans of old reference logs (spec B1)
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -46,7 +44,15 @@ ordinal: 36000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`listRefPrefix` is one LIST of `<prefix>/cas/ns/stream/`, O(all `_log` keys). On otel.demo that is 4.6M keys, ~1575 s and
+**Problem.** Garbage collection scans old reference logs on every round. As the pool grows, cleanup can take much longer.
+
+**Example.** On otel.demo, one scan read 4.6 million keys and took about 1575 seconds.
+
+**Goal.** Decide whether a round can defer without scanning every old reference log. Preserve safe intake and cleanup.
+
+**Details.**
+- The following is the original B1 proposal and historical evidence. Its one-GET probe and hot-life LIST are superseded; generation 3 cursors may be tombstones. Re-plan using checkpoint-grounded observations. The owner postponed removal of the global listing until after release on 2026-11-23.
+- `listRefPrefix` is one LIST of `<prefix>/cas/ns/stream/`, O(all `_log` keys). On otel.demo that is 4.6M keys, ~1575 s and
 ~1.2 GiB resident per round (audit F19); earlier it was 79% of GC wall time (2026-08), the audit re-measures 30-42%.
 The S3 async iterator also schedules one global-pool job per page, ~1,500 short-lived threads per round (audit F24).
 B1: take `Live`/`Removing` lives from the catalog cut, issue one exact GET of `refLogKey(life, last_folded + 1)` per life
@@ -55,16 +61,16 @@ on the round's io pool (404 = quiet), and LIST only a hot life's stream from `st
 Before reusing the LIST path, confirm `max_keys` propagation into `S3ObjectStorage::iterate` (audit F6: ~3 requests per
 1000-key page).
 
-Provenance: BACKLOG/gc.md#gc-defer-decision-list-cost and [gc-frontier-one-list]; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6: global LIST still in place on both.
+- Provenance: BACKLOG/gc.md#gc-defer-decision-list-cost and [gc-frontier-one-list]; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6: global LIST still in place on both.
 
-Update 2026-11-21: CAS-487 (generation 3 cursors can be tombstones) and the 2026-10-12 owner note change the scope: the intake needs a `_ckpt` read plus a probe per life, not exactly K GETs (AC #1); re-plan against current code before starting.
+- Update 2026-11-21: CAS-487 (generation 3 cursors can be tombstones) and the 2026-10-12 owner note change the scope: the intake needs a `_ckpt` read plus a probe per life, not exactly K GETs (AC #1); re-plan against current code before starting.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A pool with K live lives and M `_log` keys below every floor: `defer_decision` issues exactly K exact GETs and no LIST when nothing changed
-- [ ] #2 A hot life costs one LIST page starting at its floor; the DEFER verdict and `ref_tables` equal the global-LIST oracle's for the same state
-- [ ] #3 A `_log` key above the floor omitted by an injected LIST omission still folds; a key below the floor is never touched
+- [ ] #1 For K quiet lives, `defer_decision` avoids a global LIST and uses checkpoint-grounded probes with documented cold and warm request counts.
+- [ ] #2 The DEFER verdict and `ref_tables` match the global-LIST oracle for the same state.
+- [ ] #3 A `_log` key above the floor omitted by an injected LIST omission still folds; a key below the floor is never touched.
 - [ ] #4 On otel.demo `defer_decision` wall time no longer grows with `_log` keys below the floor of quiet lives
 <!-- AC:END -->
 

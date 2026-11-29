@@ -1,8 +1,6 @@
 ---
 id: CAS-207
-title: >-
-  Give CAS gtests a checked accessor so a disengaged optional fails the test
-  instead of aborting the binary
+title: Guard empty optionals in CAS tests
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -39,14 +37,25 @@ ordinal: 264000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A gtest that dereferences an empty `std::optional` aborts the process; every later test in the binary never runs and the gate reports a
-smaller total that still reads green. This hid suites three times in one night.
-Measured 2026-09-26: `EXPECT_TRUE(x.has_value())` appears 16 times against 489 `ASSERT_TRUE`; confirmed unguarded sites remain at
-`T/gtest_cas_orphan_nomination.cpp:184`, `:188` and, for iterators after `EXPECT_NE(it, end)`, `T/gtest_cas_gc_frontier_gate.cpp:1350`, `:1403`.
-In a `void` body `ASSERT_*` is enough; a non-`void` helper must `EXPECT` then bail (`sealedCursorOf`/`holdOf` in `gtest_cas_gc_hold_grammar.cpp`).
-A one-off sweep does not close the class; the next test reintroduces it.
+**What.** Guard optional values and iterators before dereferencing them in CAS tests.
 
-Provenance: BACKLOG/testing-and-ci.md#cas-tests-unchecked-optional-deref; counts re-measured 2026-09-26 against 8b87aa15d21.
+**Why.** An empty value can abort a test process and prevent later tests from running.
+
+**Goal.** Report a test failure and keep the remaining tests running.
+
+**Details.**
+- A gtest that dereferences an empty `std::optional` aborts the process;
+  every later test in the binary never runs and the gate reports a smaller total that still reads green.
+  This hid suites three times in one night.
+  Measured 2026-09-26: `EXPECT_TRUE(x.has_value())` appears 16 times against 489 `ASSERT_TRUE`;
+  confirmed unguarded sites remain at `T/gtest_cas_orphan_nomination.cpp:184`, `:188` and, for iterators after `EXPECT_NE(it, end)`, `T/gtest_cas_gc_frontier_gate.cpp:1350`, `:1403`.
+  In a `void` body `ASSERT_*` is enough;
+  a non-`void` helper must `EXPECT` then bail (`sealedCursorOf`/`holdOf` in `gtest_cas_gc_hold_grammar.cpp`).
+  A one-off sweep does not close the class;
+  the next test reintroduces it.
+
+- Provenance: BACKLOG/testing-and-ci.md#cas-tests-unchecked-optional-deref;
+  counts re-measured 2026-09-26 against 8b87aa15d21.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

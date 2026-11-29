@@ -1,8 +1,6 @@
 ---
 id: CAS-8
-title: >-
-  Stamp `cas_log` time, `thread_id` and `query_id` at emission, not on the
-  draining thread
+title: "Stamp CAS audit events with the emitting thread and time"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -42,6 +40,16 @@ ordinal: 14000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** CAS audit rows can show the wrong query, thread, and time.
+
+**Example.** Concurrent emitters can have an event delivered by another thread.
+
+**Goal.** Capture the time and caller identity before the event enters the queue.
+
+**Details.**
+
+Historical evidence and implementation context:
+
 `CasEvent` carries no time or caller identity (`CA/Primitives/CasEvent.h:63-77`). The sink fills `event_time` at delivery
 (`CA/ContentAddressedMetadataStorage.cpp:591`) and `thread_id`/`query_id` from the current thread (`:606-607`).
 `EventDispatcher::emit` (`CA/Pool/CasEventDispatcher.cpp:17-50`) hands a queued event to whichever thread is already draining,

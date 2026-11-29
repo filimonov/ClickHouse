@@ -1,6 +1,6 @@
 ---
 id: CAS-352
-title: Confirm a slot's absence with a LIST before a terminal stop
+title: "Confirm missing lease objects before marking a disk terminal"
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:49'
@@ -30,14 +30,25 @@ ordinal: 446000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR 6 of the lease series (absence only on a named `NoSuchKey`) was withdrawn by the owner on 2026-10-08 as too format-sensitive: an unnamed 404 or `NotFound` store would never mount, and upstream accepts both. Replacement for series PR 12: `ProvenAbsent` = the GET answered 404 (named or not) AND a LIST of the key's prefix does not contain the key; a failed or 404 LIST is `NotObserved` and does not stop the server. Applies to `slot_absent`, `pool_identity_lost` and the reacquire anchor/counter checks. Tests use the wire-level HTTP harness from the withdrawn branch `cas-lease-pr06-absence-per-verb` (proxy answering 404 to everything gives `NotObserved`; GET 404 plus LIST without the key stops).
+**Problem.** A misleading object-store 404 can make a CAS disk terminal.
+
+**Example.** A proxy returning 404 for both GET and LIST can be mistaken for a missing slot.
+
+**Goal.** Confirm absence with a successful listing before terminal lifecycle or admission decisions.
+
+**Details.**
+- The original proposal says to stop the server. Current behavior terminalizes the disk locally; a process-wide stop needs a separate decision. The old `slot_absent` and `pool_identity_lost` branch names are absent from the current implementation.
+- Earlier task title: Confirm a slot's absence with a LIST before a terminal stop.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- PR 6 of the lease series (absence only on a named `NoSuchKey`) was withdrawn by the owner on 2026-10-08 as too format-sensitive: an unnamed 404 or `NotFound` store would never mount, and upstream accepts both. Replacement for series PR 12: `ProvenAbsent` = the GET answered 404 (named or not) AND a LIST of the key's prefix does not contain the key; a failed or 404 LIST is `NotObserved` and does not stop the server. Applies to `slot_absent`, `pool_identity_lost` and the reacquire anchor/counter checks. Tests use the wire-level HTTP harness from the withdrawn branch `cas-lease-pr06-absence-per-verb` (proxy answering 404 to everything gives `NotObserved`; GET 404 plus LIST without the key stops).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A proxy 404 on GET and LIST never stops the server
-- [ ] #2 GET 404 with the key absent from the LIST stops the server
-- [ ] #3 No bucket requirement on the 404 body
+- [ ] #1 GET and LIST returning 404 do not terminalize the disk.
+- [ ] #2 A GET 404 plus a successful LIST without the key confirms absence.
+- [ ] #3 Do not require a particular 404 response body.
+- [ ] #4 Apply the decision to the listed lifecycle and admission sites.
 <!-- AC:END -->
 
 ## Definition of Done

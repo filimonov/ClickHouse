@@ -1,8 +1,6 @@
 ---
 id: CAS-278
-title: >-
-  Expire emulated token state by a local monotonic stamp instead of the
-  file-mtime etag
+title: 'Bound local token state without reusing old tokens'
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -35,18 +33,26 @@ ordinal: 345000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`etagComfortablyInThePast` (`CA/Backend/CasObjectStorageBackend.cpp:391`, used `:462`, `:999`) compares an etag derived from
-the file's mtime against the process's `system_clock`. On a shared mount or across an NTP step the entry never expires, leaking
+**Problem.** A local CAS pool can retain token state for deleted keys indefinitely.
+
+**Example.** Each deleted key can retain about 100 bytes.
+
+**Goal.** Reclaim state safely without allowing an old token to identify a new object.
+
+**Details.**
+- `etagComfortablyInThePast` (`CA/Backend/CasObjectStorageBackend.cpp:391`, used `:462`, `:999`) compares an etag derived from
+the file's mtime against the process's `system_clock`. A shared mount or an NTP step can prevent expiry, retaining
 about 100 bytes per deleted key; a later recreate mints a disambiguated `etag#N`, still unique and fail-closed. Emulated mode only.
-The recorded `queued_at_ns` is a local stamp that can drive expiry; a size cap is a backstop. `gtest_cas_backend.cpp:847-919`
+The recorded `queued_at_ns` is a local stamp. A size cap was proposed as a backstop. A monotonic stamp alone is unsafe: a recreated object must not reuse an old token. The 2026-11-22 review also found production 26.8 ETags fail the numeric parser even with healthy clocks. `gtest_cas_backend.cpp:847-919`
 has the injectable clock and etag doubles for a failing-first test.
 
-Provenance: BACKLOG/formats-and-storage.md#emu-token-state-clock-skew-leak (2031-triage CAS-067); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+- Provenance: BACKLOG/formats-and-storage.md#emu-token-state-clock-skew-leak (2031-triage CAS-067); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Expiry uses a locally generated monotonic stamp, and a skewed-clock gtest shows the entry expires
+- [ ] #1 Expiry uses a local monotonic stamp and preserves fresh incarnation tokens.
+- [ ] #2 A skewed-clock gtest verifies safe expiry and recreation.
 <!-- AC:END -->
 
 ## Definition of Done

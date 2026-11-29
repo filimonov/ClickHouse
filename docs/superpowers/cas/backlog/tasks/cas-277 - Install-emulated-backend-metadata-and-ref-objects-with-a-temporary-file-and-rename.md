@@ -1,8 +1,6 @@
 ---
 id: CAS-277
-title: >-
-  Install emulated-backend metadata and ref objects with a temporary file and
-  rename
+title: 'Install local metadata and references atomically'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -36,12 +34,19 @@ ordinal: 344000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Blob bodies on the emulated backend are installed atomically (`emuPublishBlobAtomically`, `CA/Backend/CasObjectStorageBackend.cpp:488`),
+**Problem.** A reader can observe a partially written local CAS object.
+
+**Example.** Concurrent fetches can write the same `detached/<part>` reference.
+
+**Goal.** Install complete metadata and references atomically.
+
+**Details.**
+- Blob bodies on the emulated backend are installed atomically (`emuPublishBlobAtomically`, `CA/Backend/CasObjectStorageBackend.cpp:488`),
 but ordinary metadata and ref writes go through `emuWrite` (`:478`, called `:867`) and `LocalObjectStorage::writeObject` on the
 final key with `O_TRUNC`. A concurrent reader of the same key can see a half-written object; the known case is two concurrent
 fetches writing one `detached/<part>` ref. Safe on S3 (atomic PUT). CI, unit tests and local pools only.
 
-Provenance: BACKLOG/formats-and-storage.md [B66a]; the POSIX backend would retire it. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+- Provenance: BACKLOG/formats-and-storage.md [B66a]; the POSIX backend would retire it. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

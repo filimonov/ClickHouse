@@ -1,8 +1,6 @@
 ---
 id: CAS-209
-title: >-
-  Push the `disk_name` filter down in `system.remote_data_paths` so a query on
-  one disk does not walk every disk
+title: "Limit `system.remote_data_paths` queries to the requested disk"
 status: To Do
 assignee: []
 created_date: '2026-07-25'
@@ -42,13 +40,24 @@ ordinal: 266000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`StorageSystemRemoteDataPaths.cpp:153` still has `TODO: applyFilters` on both branches, so every query walks every disk.
-This timed out `04286_cas_remote_data_paths` at 600 s; the test is tagged `no-cas-storage` as a mitigation.
-Generic code: needs a consult before editing, and belongs in an upstream PR.
+**Problem.** A query for one disk still walks all disks.
 
-Provenance: BACKLOG/testing-and-ci.md#remote-data-paths-no-pushdown; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Example.** The test `04286_cas_remote_data_paths` timed out after 600 s.
 
-Update 2026-11-21: Upstream master now implements applyFilters for system.remote_data_paths (disk_name pushdown, StorageSystemRemoteDataPaths.cpp:222-260); the PR number was not looked up. This branch still has the TODO at :154, so the work is a sync/backport of that upstream change, not a new upstream PR; the no-cas-storage tag on 04286_cas_remote_data_paths can be revisited after it lands.
+**Goal.** Backport disk filtering and avoid unrelated disk traversal.
+
+**Details.**
+- The fork still has the filter TODO at `src/Storages/System/StorageSystemRemoteDataPaths.cpp:154`.
+  The upstream change is a backport, not a new upstream implementation.
+
+- Historical report: `StorageSystemRemoteDataPaths.cpp:153` still has `TODO: applyFilters` on both branches, so every query walks every disk.
+  This timed out `04286_cas_remote_data_paths` at 600 s; the test is tagged `no-cas-storage` as a mitigation.
+  Generic code: needs a consult before editing, and belongs in an upstream PR.
+
+- Historical report: Provenance: BACKLOG/testing-and-ci.md#remote-data-paths-no-pushdown; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+
+- Historical report: Update 2026-11-21: Upstream master now implements applyFilters for system.remote_data_paths (disk_name pushdown, StorageSystemRemoteDataPaths.cpp:222-260); the PR number was not looked up.
+  This branch still has the TODO at :154, so the work is a sync/backport of that upstream change, not a new upstream PR; the no-cas-storage tag on 04286_cas_remote_data_paths can be revisited after it lands.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

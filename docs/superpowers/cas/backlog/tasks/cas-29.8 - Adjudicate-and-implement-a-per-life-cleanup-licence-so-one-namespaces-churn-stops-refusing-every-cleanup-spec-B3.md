@@ -1,8 +1,6 @@
 ---
 id: CAS-29.8
-title: >-
-  Adjudicate and implement a per-life cleanup licence so one namespace's churn
-  stops refusing every cleanup (spec B3)
+title: Verify per-namespace reference cleanup under catalog churn
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -46,7 +44,15 @@ ordinal: 114000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The whole-catalog etag equality in `authorityHolds` licenses irreversible deletes; its comment calls the strictness deliberate
+**What.** Verify the per-namespace licence for reference cleanup on the `ca-s3` lane. The licence is implemented.
+
+**Why.** Previously, changing an unrelated table could stop cleanup for every table.
+
+**Goal.** Confirm that unrelated catalog changes no longer stop cleanup. Preserve the lease and namespace safety checks.
+
+**Details.**
+- `Gc/CasGc.cpp:4902-4957` checks the namespace row, life and GC lease. The etag is only a counter. The description below is the historical proposal; its fresh-cut and no-direct-relaxation directions were superseded by the adjudication in the notes.
+- The whole-catalog etag equality in `authorityHolds` licenses irreversible deletes; its comment calls the strictness deliberate
 ("the SAME complete catalog observation and GC lease that adopted the fold"). After B2 the cleanup no longer uses the fold-time
 listing: its inputs are a catalog cut, the adopted `gc/state` and the life's own checkpoint.
 Hypothesis to adjudicate, not to assume: the cleanup takes its own fresh catalog cut at phase start; each chunk is licensed by
@@ -56,7 +62,7 @@ Rejected: relaxing the etag check directly. Constraints: the round stays one-pas
 no new object kinds (decision-4). Process: ca-arch with the code, then codex review capped at three rounds, then code.
 Proceed only if the measurement subtask shows etag-only refusals dominate.
 
-Provenance: BACKLOG/gc.md#covered-log-cleanup-aborts-on-catalog-etag (plan step 2 and 'not to do'); formerly {#ref-cleanup-whole-catalog-token-stillness}/2031-triage CAS-079. u01's pointer bullet merges here. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- Provenance: BACKLOG/gc.md#covered-log-cleanup-aborts-on-catalog-etag (plan step 2 and 'not to do'); formerly {#ref-cleanup-whole-catalog-token-stillness}/2031-triage CAS-079. u01's pointer bullet merges here. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

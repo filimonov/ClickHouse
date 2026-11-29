@@ -1,8 +1,6 @@
 ---
 id: CAS-574
-title: >-
-  Soak scenario S13 fails when a kill lands between a manifest `PUT` and its
-  precommit: the orphan manifest sweep is not due within the run
+title: "Allow S13 time to sweep orphan manifests after a kill"
 status: To Do
 assignee: []
 created_date: '2026-11-27 05:21'
@@ -26,13 +24,20 @@ ordinal: 679000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S13 (process loss during write and GC) fails its "no unbounded leftovers" verdict when a server is killed after it wrote a manifest body and before the precommit. The body has no ref-log record, so the successor's stale-precommit sweep cannot find it; it belongs to the orphan manifest sweep, which starts a new traversal `cas_orphan_manifest_sweep_interval_sec` (default 3600 s) after the last completed one. The scenario runs for about 7 minutes on a fresh pool: the first traversal completes at pool start, so the debris stays until the run ends.
+**What.** S13 can report a leak before the scheduled orphan sweep is due.
 
-Observed 2026-11-27 on the PR 2970 build (seed 20261127): 2 unreachable manifests of writer epoch 1, builds 128 and 129; `cas_gc_log` shows `orphan_manifest_sweep_completed=1` at 04:55:36 UTC and `run_orphan_manifest_sweep=0` in every later round. `RUN_HISTORY.md` has the same signature on 2026-07-13 (`{'_manifests': 2}`). The window is tens of milliseconds per insert, so most runs pass.
+**Why.** A 2026-11-27 run left two unreachable manifests at the end of a seven-minute run.
 
-Not a product leak: the body is reclaimed by the next traversal.
+**Goal.** Wait for a post-kill sweep or distinguish bounded debris from a real leak.
 
-Fix direction (harness): run S13 with a short `cas_orphan_manifest_sweep_interval_sec` through the tuned-config override and drive GC until a traversal completes after the last kill, or classify never-precommitted manifests of a superseded writer epoch as bounded debris when the sweep is not yet due. Keep the hard failure for every other class.
+**Details.**
+- S13 (process loss during write and GC) fails its "no unbounded leftovers" verdict when a server is killed after it wrote a manifest body and before the precommit. The body has no ref-log record, so the successor's stale-precommit sweep cannot find it; it belongs to the orphan manifest sweep, which starts a new traversal `cas_orphan_manifest_sweep_interval_sec` (default 3600 s) after the last completed one. The scenario runs for about 7 minutes on a fresh pool: the first traversal completes at pool start, so the debris stays until the run ends.
+
+- Observed 2026-11-27 on the PR 2970 build (seed 20261127): 2 unreachable manifests of writer epoch 1, builds 128 and 129; `cas_gc_log` shows `orphan_manifest_sweep_completed=1` at 04:55:36 UTC and `run_orphan_manifest_sweep=0` in every later round. `RUN_HISTORY.md` has the same signature on 2026-07-13 (`{'_manifests': 2}`). The window is tens of milliseconds per insert, so most runs pass.
+
+- Not a product leak: the body is reclaimed by the next traversal.
+
+- Fix direction (harness): run S13 with a short `cas_orphan_manifest_sweep_interval_sec` through the tuned-config override and drive GC until a traversal completes after the last kill, or classify never-precommitted manifests of a superseded writer epoch as bounded debris when the sweep is not yet due. Keep the hard failure for every other class.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

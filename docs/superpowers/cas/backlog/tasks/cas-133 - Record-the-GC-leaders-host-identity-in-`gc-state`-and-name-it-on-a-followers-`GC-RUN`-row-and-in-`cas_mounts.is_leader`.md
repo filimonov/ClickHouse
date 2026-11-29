@@ -1,8 +1,6 @@
 ---
 id: CAS-133
-title: >-
-  Record the GC leader's host identity in `gc/state` and name it on a follower's
-  `GC RUN` row and in `cas_mounts.is_leader`
+title: "Identify the GC leader on follower results"
 status: To Do
 assignee:
   - '@k-morozov'
@@ -51,6 +49,17 @@ ordinal: 172000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A follower cannot name the server holding the GC lease.
+
+**Example.** A manual GC run on a follower cannot report `leader_host`.
+
+**Goal.** Publish advisory leader identity without changing lease ownership rules.
+
+**Details.**
+- Correction: `gc/state` now supports newer header generations, including generation 4. The v1 statement below describes the earlier release baseline.
+
+Historical evidence and implementation context:
+
 A follower cannot name the GC leader: `GcLease` is `{owner, seq}` with `owner` a random per-process UInt128
 (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasGcStateFormat.h:15-19`), and
 `system.cas_mounts.is_leader` is filled only for the local mount, NULL on other servers' rows
@@ -69,7 +78,7 @@ Provenance: BACKLOG/gc.md#issue-2211-gc-run-follower-noop (fix bullets 2-4). Ver
 <!-- AC:BEGIN -->
 - [ ] #1 A follower's `GC RUN` row carries `leader_host` naming the lease holder
 - [ ] #2 `system.cas_mounts.is_leader` is non-NULL for every row whose server matches the `gc/state` identity
-- [ ] #3 A gtest decodes a v1 `gc/state` without the new fields and a new one with them; the lease decision ignores the advisory fields
+- [ ] #3 A gtest decodes supported older `gc/state` versions, including v1 where supported, and the new format. Lease decisions ignore advisory fields.
 - [ ] #4 The format change is recorded in the formats README with its upgrade order
 <!-- AC:END -->
 

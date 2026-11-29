@@ -1,6 +1,6 @@
 ---
 id: CAS-122
-title: Name the errno and operation in the soak driver's `TRANSPORT FAILURE` verdict
+title: Show the operation and errno in soak transport failures
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -32,12 +32,16 @@ ordinal: 160000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`utils/ca-soak/soak/run.py:1720-1729` and `:2026-2035` label every `OSError` "TRANSPORT FAILURE", naming a subsystem nothing
-diagnosed (the same triage misdirection #2219 complains about). Phase 1 makes one attempt (`transport_resilient=False`,
-`:251`, `:357`), and its checkpoints do not wait for HTTP health (`wait_for_healthy` is gated on `phase2`, `:1947-1948`), so
-any transient `OSError` becomes issue #2233's exact headline.
+**What.** Show the operation, replica and errno when the soak driver catches an `OSError`.
 
-Provenance: BACKLOG/operability-and-introspection.md#issue-2233-followups item (2); verified 2026-09-26 against dd0ed2f263a.
+**Why.** The current verdict calls every such error a transport failure without diagnosing its cause.
+
+**Goal.** Make failures actionable and decide whether phase-1 checkpoints should wait for HTTP health.
+
+**Details.**
+- `utils/ca-soak/soak/run.py:1720-1729` and `:2026-2035` label every `OSError` "TRANSPORT FAILURE", naming a subsystem nothing diagnosed (the same triage misdirection #2219 complains about).
+- Phase 1 makes one attempt (`transport_resilient=False`, `:251`, `:357`), and its checkpoints do not wait for HTTP health (`wait_for_healthy` is gated on `phase2`, `:1947-1948`), so any transient `OSError` becomes issue #2233's exact headline.
+- Provenance: BACKLOG/operability-and-introspection.md#issue-2233-followups item (2); verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

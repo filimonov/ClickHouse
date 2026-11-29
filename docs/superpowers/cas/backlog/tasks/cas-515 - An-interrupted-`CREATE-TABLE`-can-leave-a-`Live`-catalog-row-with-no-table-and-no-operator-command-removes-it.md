@@ -1,8 +1,6 @@
 ---
 id: CAS-515
-title: >-
-  An interrupted `CREATE TABLE` can leave a `Live` catalog row with no table,
-  and no operator command removes it
+title: "Find and remove orphaned Live catalog rows"
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:34'
@@ -24,15 +22,21 @@ ordinal: 620000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A `CREATE` that is aborted (a kill, a soft restart, a failing constructor) can leave a `Live` row in `cas/ref_catalog` for a namespace that has no table. Nothing shows such rows to the operator and no command removes the namespace.
+**Problem.** An interrupted table creation may leave a `Live` catalog row with no table.
 
-Trigger: any aborted `CREATE`; common under storage stalls (CAS-405 family). Evidence: 23 such rows in 12 h under faults; an older run's store held 5 `Live` rows with no table, and what removes them was not established (noted in CAS-511).
+**Example.** A fault run found 23 such rows in 12 h; an older run found 5.
 
-Related, not duplicates: CAS-511 covers stalled `Creating` rows of a restarted or fenced creator; CAS-512 covers a `Creating` row left on a live server. Neither covers `Live` rows with no table.
+**Goal.** Identify the paths and provide safe operator visibility and cleanup.
 
-What would close it: an operator-visible listing of such namespaces and a command that removes one safely, or a rule that makes them unreachable to leak. Estimate 2-5 d after the decision.
+**Details.**
+- The original claim that any aborted `CREATE` triggers this is unverified; exact paths remain unknown. CAS-511 and CAS-512 have since received their `Creating` cleanup.
+- Evidence and scope: A `CREATE` that is aborted (a kill, a soft restart, a failing constructor) can leave a `Live` row in `cas/ref_catalog` for a namespace that has no table.
 
-Not known: which exact paths leave a `Live` row, and how GC treats it (the leak is cheap but has no repair).
+Nothing shows such rows to the operator and no command removes the namespace.
+- Originally suspected trigger: aborted `CREATE`; storage stalls may make it more common (CAS-405 family). Evidence: 23 such rows in 12 h under faults; an older run's store held 5 `Live` rows with no table, and what removes them was not established (noted in CAS-511).
+- Related, not duplicates: CAS-511 covers stalled `Creating` rows of a restarted or fenced creator; CAS-512 covers a `Creating` row left on a live server. Neither covers `Live` rows with no table.
+- What would close it: an operator-visible listing of such namespaces and a command that removes one safely, or a rule that makes them unreachable to leak. Estimate 2-5 d after the decision.
+- Not known: which exact paths leave a `Live` row, and how GC treats it (the leak is cheap but has no repair).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

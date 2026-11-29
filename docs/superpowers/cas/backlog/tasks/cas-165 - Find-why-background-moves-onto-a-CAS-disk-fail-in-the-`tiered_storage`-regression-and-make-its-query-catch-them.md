@@ -1,8 +1,6 @@
 ---
 id: CAS-165
-title: >-
-  Find why background moves onto a CAS disk fail in the `tiered_storage`
-  regression and make its query catch them
+title: "Investigate CAS background moves and strengthen the regression check"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -37,21 +35,28 @@ ordinal: 211000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Two `tiered_storage_cas` x86 scenarios were red on PR #2300 and sibling PR 2286:
-- `background move/max move factor`: one `MovePart` row with empty `path_on_disk` among 16, a real move failure the test does
-  not gate on (its `system.part_log` query filters neither `error = 0` nor table uuid).
-- `simple replication and moves`: `No space left on device` on the moving `jbod` disk; aarch64 passed.
-Server exception text was unavailable (`_service_logs/` empty). Rerun
-`tiered_storage --only "/tiered storage/with cas/background move/*"` locally with server logs and read
-`part_log WHERE event_type = 'MovePart' AND error != 0`. The query hardening belongs in the regression-suite repository.
+**What.** A regression run recorded an empty move path without exposing its cause.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#tiered-storage-cas-move-silent-failure (from random/pr2300-ci-triage-20260902.md item 6, deleted); verified 2026-09-26: no local rerun recorded.
+**Why.** One `MovePart` row had an empty `path_on_disk`; server logs were unavailable.
+
+**Goal.** Identify the cause and make the regression check failed and completed moves.
+
+**Details.**
+- Current correction: the 2026-11-22 deep study says the local regression release already filters by UUID, and the archived space error was an insert failure. The empty move row still lacks an identified exception.
+- Two `tiered_storage_cas` x86 scenarios were red on PR #2300 and sibling PR 2286:
+- `background move/max move factor`: one `MovePart` row with empty `path_on_disk` among 16, a real move failure the test does   not gate on (its `system.part_log` query filters neither `error = 0` nor table uuid).
+- `simple replication and moves`: `No space left on device` on the moving `jbod` disk; the deep study attributes this to an insert failure. aarch64 passed.
+- Server exception text was unavailable (`_service_logs/` empty). Rerun
+- `tiered_storage --only "/tiered storage/with cas/background move/*"` locally with server logs and read
+- `part_log WHERE event_type = 'MovePart' AND error != 0`. The query hardening belongs in the regression-suite repository.
+
+- Provenance: BACKLOG/mounts-and-lifecycle.md#tiered-storage-cas-move-silent-failure (from random/pr2300-ci-triage-20260902.md item 6, deleted); verified 2026-09-26: no local rerun recorded.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The failing move's server-side error is identified and filed as a CAS bug or explained
-- [ ] #2 The regression query filters `error = 0` and the table uuid, proposed in the regression-suite repository
+- [ ] #2 The regression query checks `error = 0` and the table uuid in the regression-suite repository
 <!-- AC:END -->
 
 ## Definition of Done

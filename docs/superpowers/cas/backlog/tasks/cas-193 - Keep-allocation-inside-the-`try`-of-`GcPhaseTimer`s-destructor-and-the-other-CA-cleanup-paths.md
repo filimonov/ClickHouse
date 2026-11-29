@@ -1,8 +1,6 @@
 ---
 id: CAS-193
-title: >-
-  Keep allocation inside the `try` of `GcPhaseTimer`'s destructor and the other
-  CA cleanup paths
+title: Keep cleanup allocations inside exception handlers
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,11 +36,22 @@ ordinal: 250000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`~GcPhaseTimer` (`R/Gc/CasGcPhaseTimer.h:54-75`) builds a `GcPhaseRecord`, moves a `std::map` and emplaces per-counter `String`s outside its one `try`, which wraps only the sink call.
-The same class exists in `CasProbe.cpp`'s cleanup lambdas, `CasMountRuntime.cpp`, and a fail-closed branch of `CasRefLedger.cpp`.
-Wrap or pre-size; no behaviour change. The sibling with a real terminate path is `noexcept-ref-drop-erase-view-inside-try`.
+**Problem.** An allocation failure during GC instrumentation can terminate the server.
 
-Provenance: BACKLOG/ref-protocol.md#noexcept-allocation-hardening residual (2031-triage CAS-018). Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+**Example.** `GcPhaseTimer` allocates event names in its destructor before entering `try`.
+
+**Goal.** Make cleanup paths handle allocation failures without changing their intended behavior.
+
+**Details.**
+- Current review: Gc/CasGcPhaseTimer.h:54-75 builds the record before the sink try block.
+- Correction: The precise other cleanup paths still need individual verification.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `~GcPhaseTimer` (`R/Gc/CasGcPhaseTimer.h:54-75`) builds a `GcPhaseRecord`, moves a `std::map` and emplaces per-counter `String`s outside its one `try`, which wraps only the sink call.
+  - The same class exists in `CasProbe.cpp`'s cleanup lambdas, `CasMountRuntime.cpp`, and a fail-closed branch of `CasRefLedger.cpp`.
+  - Wrap or pre-size; no behaviour change.
+  - The sibling with a real terminate path is `noexcept-ref-drop-erase-view-inside-try`.
+  - Provenance: BACKLOG/ref-protocol.md#noexcept-allocation-hardening residual (2031-triage CAS-018).
+  - Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -61,7 +70,7 @@ Provenance: BACKLOG/ref-protocol.md#noexcept-allocation-hardening residual (2031
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (d8c5e8de79a, by 'noexcept-allocation-hardening')
+- First recorded: 2026-08-21 (d8c5e8de79a, by 'noexcept-allocation-hardening')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

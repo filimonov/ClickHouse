@@ -1,8 +1,6 @@
 ---
 id: CAS-530
-title: >-
-  Align the S3 session release with upstream: backport upstream 0eff589d24c
-  instead of our predicate
+title: "Use upstream S3 session release at the next sync"
 status: To Do
 assignee: []
 created_date: '2026-11-23 22:17'
@@ -19,7 +17,18 @@ ordinal: 635000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Commit 'Return the S3 session when a fixed-length body is fully read' (in PR 2941) adds ReadBufferFromGetObjectResult::isFixedLengthBodyComplete (a typeid_cast to HTTPFixedLengthStreamBuf), an accessor sourceBuf on ReadBufferFromIStream and a second release branch in ReadBufferFromS3::nextImpl. Upstream commit 0eff589d24c ('Read and write HTTP bodies through ReadBuffer/WriteBuffer') removed ReadBufferFromIStream.h and makes ReadBufferFromGetObjectResult report end of stream after the last byte (its own dynamic_cast to HTTPResponseReadBuffer, or bytes read >= metadata size); ReadBufferFromS3 already releases on isStreamEof. A smaller upstream-shaped form does not exist at our base: GetContentLength is set from the header whatever the framing and has no 'was set' accessor, so a byte count cannot tell a fixed-length body from a chunked one; upstream accepts early completion for chunked responses with Content-Length and a release on bounded reads, which our tests (ChunkedBodyKeepsTodaysBehaviour, BoundedReadIsNotAffected) forbid. At the next upstream sync: take upstream's files, drop ours, and re-run the 2,400-column merge measurement (9,604 sessions before, 125 after). Also: the ReadBufferFromFileView hunk is byte-identical to upstream #118483 but upstream changed the same lines twice since (8f6e025eb34, aff22217d22). Details: tmp/intents/umbrella-2941/consistency/J-s3.md.
+**What.** Replace the fork’s S3 session-release change with the upstream implementation at the next sync.
+
+**Why.** The two implementations differ in how they detect complete response bodies.
+
+**Goal.** Adopt upstream files and repeat the wide-table merge measurement.
+
+**Details.**
+- Commit 'Return the S3 session when a fixed-length body is fully read' (in PR 2941) adds ReadBufferFromGetObjectResult::isFixedLengthBodyComplete (a typeid_cast to HTTPFixedLengthStreamBuf), an accessor sourceBuf on ReadBufferFromIStream and a second release branch in ReadBufferFromS3::nextImpl.
+  Upstream commit 0eff589d24c ('Read and write HTTP bodies through ReadBuffer/WriteBuffer') removed ReadBufferFromIStream.h and makes ReadBufferFromGetObjectResult report end of stream after the last byte (its own dynamic_cast to HTTPResponseReadBuffer, or bytes read >= metadata size); ReadBufferFromS3 already releases on isStreamEof. A smaller upstream-shaped form does not exist at our base: GetContentLength is set from the header whatever the framing and has no 'was set' accessor, so a byte count cannot tell a fixed-length body from a chunked one; upstream accepts early completion for chunked responses with Content-Length and a release on bounded reads, which our tests (ChunkedBodyKeepsTodaysBehaviour, BoundedReadIsNotAffected) forbid.
+  At the next upstream sync: take upstream's files, drop ours, and re-run the 2,400-column merge measurement (9,604 sessions before, 125 after).
+  Also: the ReadBufferFromFileView hunk is byte-identical to upstream #118483 but upstream changed the same lines twice since (8f6e025eb34, aff22217d22).
+  Details: tmp/intents/umbrella-2941/consistency/J-s3.md.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

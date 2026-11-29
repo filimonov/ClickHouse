@@ -1,8 +1,6 @@
 ---
 id: CAS-146
-title: >-
-  Attribute the ~200k manifest PUTs per day on otel.demo that neither part
-  publishes nor repoints explain (audit F8)
+title: "Account for manifest writes on the current deployment"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,6 +36,16 @@ ordinal: 188000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** A canary produced more manifest writes than the audit could explain.
+
+**Why.** One replica showed 592,000 writes per day against 388,000 initially accounted for.
+
+**Goal.** Reconcile current writes by cause and investigate any remaining excess.
+
+**Details.**
+- The historical removal flow likely explains much of the excess: the 2026-09-30 sample recorded two publishes per removed part. It does not establish the original single-replica 5% reconciliation. Current ordinary removal skips that flow; see `CAS-83`. Join `manifest_put` to `build_publish` by manifest identity; do not count both events as separate bodies. Measure one stable UTC day per host and record build, restarts and logging settings.
+- Historical record, as originally reported; current corrections are above:
+
 `CASManifestPut` is 592k/day on one otel.demo replica, against 197k parts written plus 191k `delete_tmp` repoints = 388k.
 The other ~200k/day are unattributed: about one extra manifest PUT per part publish. Candidates: a staged body plus a
 promoted body per publish, or `tmp_` parts that never commit. F31 plans a publish with exactly one manifest PUT,
@@ -49,8 +57,8 @@ Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (F8, one of the n
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A `cas_log` query on the stand splits manifest PUTs per day by cause and the causes sum to `CASManifestPut` within 5%
-- [ ] #2 Each cause that is not one-per-publish or one-per-repoint gets a follow-up task or is recorded as expected
+- [ ] #1 Reconcile daily manifest `PUT`s by cause against `CASManifestPut` within 5% on the stand.
+- [ ] #2 File a follow-up or record an expected explanation for every other cause.
 <!-- AC:END -->
 
 ## Definition of Done

@@ -1,8 +1,6 @@
 ---
 id: CAS-183
-title: >-
-  Make `resolveRef` throw retry-later instead of reporting absent during the
-  removal-latch window
+title: "Report a retryable error while namespace removal is unresolved"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -38,11 +36,17 @@ ordinal: 240000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Inside the removal-latch window `acquireReadableRefTableRuntime` returns `nullptr` (`R/Pool/CasRefLedger.cpp:621-623`, when `removal_admission_closed`), and `resolveRef` renders that as "no such ref" (`:293-299`).
-`appendRefOps` throws the retry-later class for the same state. A reader sees "absent" for "temporarily not admitting".
-Distinguish the latch from a namespace the catalog does not name, which should keep returning absent.
+**Problem.** A read can report a missing file while namespace removal is unresolved.
 
-Provenance: BACKLOG/ref-protocol.md#lane-residuals-2031-cas-017 residual 1. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792 (latch check at :627 there).
+**Example.** A read racing a failed `DROP` can see the ref as absent.
+
+**Goal.** Return a retryable error for an unresolved removal; preserve absence for an unknown namespace.
+
+**Details.**
+- Inside the removal-latch window `acquireReadableRefTableRuntime` returns `nullptr` (`R/Pool/CasRefLedger.cpp:621-623`, when `removal_admission_closed`), and `resolveRef` renders that as "no such ref" (`:293-299`).
+- `appendRefOps` throws the retry-later class for the same state. A reader sees "absent" for "temporarily not admitting".
+- Distinguish the latch from a namespace the catalog does not name, which should keep returning absent.
+- Provenance: BACKLOG/ref-protocol.md#lane-residuals-2031-cas-017 residual 1. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792 (latch check at :627 there).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

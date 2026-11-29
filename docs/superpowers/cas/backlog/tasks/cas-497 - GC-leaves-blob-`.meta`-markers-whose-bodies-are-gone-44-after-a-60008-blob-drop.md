@@ -1,8 +1,6 @@
 ---
 id: CAS-497
-title: >-
-  GC leaves blob `.meta` markers whose bodies are gone (44 after a 60,008-blob
-  drop)
+title: "Investigate orphaned blob markers on legacy pools"
 status: To Do
 assignee: []
 created_date: '2026-11-17 23:48'
@@ -34,7 +32,21 @@ ordinal: 602000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Benchmark on the base 0aa837e942e (antalya-26.8 after PR 2831), local RustFS 1.0.6: one INSERT of 340 Wide parts / 60,008 blob bodies, then DROP TABLE SYNC and 80 driven GC rounds (SYSTEM CAS GC RUN). Every body was deleted after 3 rounds (1427 s), but 44 `.meta` objects stayed with no body and no later round removed them. Evidence: master/tmp/intents/bench/BEFORE.md, results/before/rep1/C/. The marker protocol is being replaced by GC-written deletion intents (spec docs/superpowers/specs/2026-11-17-cas-blob-deletion-intents-design.md), which removes the marker class and adopts orphan intents; this task decides whether released marker builds (26.6, 26.8 before the switch) need a fix or an fsck rule, and finds which path leaves the marker (candidates: a delete whose marker DELETE lost a race with a restamp; a batch delete partial failure).
+**Problem.** Legacy garbage collection (GC) can leave small marker objects after deleting their blobs.
+
+**Example.** A benchmark left 44 `.meta` objects after deleting 60,008 blob bodies.
+
+**Goal.** Identify the cause and decide how supported marker-era pools should clean up.
+
+**Details.**
+- The deletion-intents protocol has replaced markers in current code.
+
+The remaining decision concerns supported legacy marker builds.
+- Historical evidence and scope: Benchmark on the base 0aa837e942e (antalya-26.8 after PR 2831), local RustFS 1.0.6: one INSERT of 340 Wide parts / 60,008 blob bodies, then DROP TABLE SYNC and 80 driven GC rounds (SYSTEM CAS GC RUN).
+
+Every body was deleted after 3 rounds (1427 s), but 44 `.meta` objects stayed with no body and no later round removed them. Evidence: master/tmp/intents/bench/BEFORE.md, results/before/rep1/C/.
+
+The marker protocol was replaced by GC-written deletion intents (spec docs/superpowers/specs/2026-11-17-cas-blob-deletion-intents-design.md), which removes the marker class and adopts orphan intents; this task originally asked whether released marker builds (26.6, 26.8 before the switch) need a fix or an fsck rule; the 26.6 fix option was subsequently dropped, and finds which path leaves the marker (candidates: a delete whose marker DELETE lost a race with a restamp; a batch delete partial failure).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

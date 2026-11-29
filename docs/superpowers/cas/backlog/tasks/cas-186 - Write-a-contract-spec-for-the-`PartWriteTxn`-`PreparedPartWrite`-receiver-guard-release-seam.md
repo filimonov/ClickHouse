@@ -1,8 +1,6 @@
 ---
 id: CAS-186
-title: >-
-  Write a contract spec for the `PartWriteTxn` / `PreparedPartWrite` /
-  receiver-guard release seam
+title: "Refresh the part-write release contract"
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -37,6 +35,16 @@ ordinal: 243000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** The release contract for prepared part writes needs to match the current cleanup path.
+
+**Why.** Uncertain cleanup can transfer to the pool and settle after the transaction is destroyed.
+
+**Goal.** Document ownership, proof and operator signals for every current exit.
+
+**Details.**
+- Correction: the July spec existed at commit `11fb837e17c` and was consolidated in `f5c01e88d01`; the old marker was replaced. `publication_attempted` tracks blob staging-envelope reuse, not a general promotion proof. Describe precommit ownership, promotion evidence, receiver action, cleanup ownership and final diagnostics. Cover pre-stage refusal, staging ambiguity, receiver unwind, no-send, rejection, sent ambiguity, durable unacknowledged, confirmed post-commit exception, cancellation and cleanup handoff. See `CAS-123`, `CAS-379` and `CAS-391`.
+- Historical record, as originally reported; current corrections are above:
+
 Three layers each own their own abort and retry; `isTerminal` is overloaded; nine proven-no-send exits are erased into a generic `NETWORK_ERROR`.
 Settled-late releases log false ERROR/WARNING lines, and unproven releases have no exactly-once emission contract.
 User-directed extraction (2026-07-29). Partial progress: the single-`attempted`-bit proof channel exists (`publication_attempted`, `R/Pool/CasPartWriteTxn.h:24-40`). No spec exists in `docs/superpowers/specs`.
@@ -47,8 +55,8 @@ Provenance: BACKLOG/ref-protocol.md#ref-protocol-ledger [PART-WRITE-RELEASE-SEAM
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A spec in `docs/superpowers/specs` states the seam's ownership, emission and severity contract
-- [ ] #2 The spec lists every current exit of the seam with its proof class, so implementation can be checked against it
+- [ ] #1 Refresh the consolidated spec with ownership, emission and severity rules.
+- [ ] #2 List every current exit and its proof class.
 <!-- AC:END -->
 
 ## Definition of Done

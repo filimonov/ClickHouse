@@ -1,6 +1,6 @@
 ---
 id: CAS-321
-title: CAS as fast as plain S3 on the same workload (parity umbrella)
+title: "Match plain S3 performance on the same workload"
 status: To Do
 assignee: []
 created_date: '2026-09-28 16:46'
@@ -52,7 +52,19 @@ ordinal: 400000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Umbrella for the plan that makes a CAS disk cost no more than a plain S3 disk per operation, and less where CAS can dedup or inline. Yardstick: the same workload on the same store with the same cache, three numbers per operation (wall, S3 requests by kind, bytes), CAS vs plain S3. Baseline 2026-09-28 (tmp/cas223/rig, RustFS rc.3, CI env): create / 3 insert / select / drop cycle = 83 GET + 64 PUT on CAS vs 12 + 31 on plain S3; wall 3.1x (release) after the CAS-223 fixes A+B, 4x before. Root causes and measurements: docs/superpowers/reports/2026-09-28-cas-223-rca/RCA.md. Stages and gates (each stage = one or two reviewable pull requests to antalya-26.6, one mechanism each, numbers before/after in the description): 0 yardstick and CI observability; 1 break the GC feedback loop (drain through the hot-key lane, debris off the round, exact life probes): all rounds succeed under create/drop, catalog bounded, round time flat; 2 foreground cost independent of pool size (CAS-176.1 plus per-namespace catalog lookup): slope of ms/cycle over catalog entries = 0; 3 requests per cycle <= plain S3 (one transaction per part removal, no _ckpt per append, zero-GET publish): GET <= 12, PUT <= 31, wall <= 1.0x; 4 write latency (publish outside DataPartsLock, buffers): wide insert <= plain S3; 5 read path where CAS can win (one-GET part open, inline by size): SELECT/ATTACH GETs <= plain S3, duplicate-content card: fewer bytes and PUTs than S3; 6 consequence: sanitizer CAS shards fit the 6 h budget (CAS-223 closes). Existing tasks are linked as dependencies and labelled theme:parity; the subtasks of this umbrella are the new items only.
+**Problem.** CAS currently needs more object-store requests than plain S3 on the measured workload.
+
+**Example.** The 2026-09-28 cycle took 3.1 times as long and used 83 GETs and 64 PUTs.
+
+**Goal.** Measure comparable workloads and reduce CAS costs to the stated stage gates.
+
+**Details.**
+- Umbrella for the plan that makes a CAS disk cost no more than a plain S3 disk per operation, and less where CAS can dedup or inline.
+- Yardstick: the same workload on the same store with the same cache, three numbers per operation (wall, S3 requests by kind, bytes), CAS vs plain S3.
+- Baseline 2026-09-28 (tmp/cas223/rig, RustFS rc.3, CI env): create / 3 insert / select / drop cycle = 83 GET + 64 PUT on CAS vs 12 + 31 on plain S3; wall 3.1x (release) after the CAS-223 fixes A+B, 4x before.
+- Root causes and measurements: docs/superpowers/reports/2026-09-28-cas-223-rca/RCA.md.
+- Stages and gates (each stage = one or two reviewable pull requests to antalya-26.6, one mechanism each, numbers before/after in the description): 0 yardstick and CI observability; 1 break the GC feedback loop (drain through the hot-key lane, debris off the round, exact life probes): all rounds succeed under create/drop, catalog bounded, round time flat; 2 foreground cost independent of pool size (CAS-176.1 plus per-namespace catalog lookup): slope of ms/cycle over catalog entries = 0; 3 requests per cycle <= plain S3 (one transaction per part removal, no _ckpt per append, zero-GET publish): GET <= 12, PUT <= 31, wall <= 1.0x; 4 write latency (publish outside DataPartsLock, buffers): wide insert <= plain S3; 5 read path where CAS can win (one-GET part open, inline by size): SELECT/ATTACH GETs <= plain S3, duplicate-content card: fewer bytes and PUTs than S3; 6 consequence: sanitizer CAS shards fit the 6 h budget (CAS-223 closes).
+- Existing tasks are linked as dependencies and labelled theme:parity; the subtasks of this umbrella are the new items only.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

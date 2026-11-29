@@ -1,8 +1,6 @@
 ---
 id: CAS-251
-title: >-
-  Classify every zero-copy replication feature for CAS as parity, not needed, or
-  missing
+title: Map zero-copy replication features to CAS
 status: To Do
 assignee: []
 created_date: '2026-09-03'
@@ -36,17 +34,15 @@ ordinal: 316000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-CAS keeps `supportZeroCopyReplication()` false by design (`src/Disks/DiskObjectStorage/DiskObjectStorage.h:54-58`), so every
-MergeTree path behind it silently takes the non-zero-copy branch on a CA disk. Nobody has listed which of those paths CAS
-already covers by construction and which it lacks.
-Scope: every site behind `allow_remote_fs_zero_copy_replication`, `supportZeroCopyReplication`, the `*SharedData*` family,
-`tryToFetchIfShared`, `remote_fs_metadata` and the ten `*zero_copy*` MergeTree settings.
-Known parity: metadata-only fetch (relink), same-pool `ATTACH`/`REPLACE PARTITION` (`05025_cas_attach_partition_cross_disk`),
-queue-clone relink (`test_cas_replicated_relink`), the three `disable_*_for_zero_copy_replication` guards (`05024_cas_freeze`).
-Known missing, already filed: one replica merges while others relink (CAS-103), `MOVE` relink (`move-to-ca-relink-from-replica`).
-The prerequisite forced-relink-on-fetch design landed (`b794a1517dd`).
+**What.** List every zero-copy replication feature and classify its CAS support.
 
-Provenance: BACKLOG/replication.md#zero-copy-parity-audit; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Why.** The unlisted paths may hide gaps in CAS replication.
+
+**Goal.** Give each site a supported, unnecessary, or missing verdict with evidence.
+
+**Details.**
+- CAS keeps `supportZeroCopyReplication()` false by design (`src/Disks/DiskObjectStorage/DiskObjectStorage.h:54-58`), so every MergeTree path behind it silently takes the non-zero-copy branch on a CA disk. Nobody has listed which of those paths CAS already covers by construction and which it lacks. Scope: every site behind `allow_remote_fs_zero_copy_replication`, `supportZeroCopyReplication`, the `*SharedData*` family, `tryToFetchIfShared`, `remote_fs_metadata` and the ten `*zero_copy*` MergeTree settings. Known parity: metadata-only fetch (relink), same-pool `ATTACH`/`REPLACE PARTITION` (`05025_cas_attach_partition_cross_disk`), queue-clone relink (`test_cas_replicated_relink`), the three `disable_*_for_zero_copy_replication` guards (`05024_cas_freeze`). Known missing, already filed: one replica merges while others relink (CAS-103), `MOVE` relink (`move-to-ca-relink-from-replica`). The prerequisite forced-relink-on-fetch design landed (`b794a1517dd`).
+- Provenance: BACKLOG/replication.md#zero-copy-parity-audit; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

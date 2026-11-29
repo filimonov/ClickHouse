@@ -1,8 +1,6 @@
 ---
 id: CAS-37
-title: >-
-  Name and report manifests retained by a lost node's frozen build floor, then
-  decide how to reclaim them
+title: "Identify objects retained by a lost server’s frozen build floor"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -40,14 +38,20 @@ ordinal: 47000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Orphan-sweep eligibility comes only from the victim's own mount lease (`floorForNamespace`, `prefixEligibleUnder`,
-`CA/Gc/CasOrphanManifestSweep.cpp:42-68,539-552`). Losing a node freezes its floor instead of retiring it, so manifest
-bodies in flight at the loss, and their blobs, are retained until `SYSTEM CAS DROP POOL MEMBER` sets the retired
-sentinel. Bytes are part-sized, bounded by in-flight concurrency at loss. `cas-fsck` mislabels them
-`in-flight-pre-precommit` (`CA/Tools/CasFsck.cpp:1121`). Owed: a named retain class in fsck and GC reports, then an owner
-decision on reclamation (protocol-adjacent).
+**Problem.** A lost server can leave its unfinished build range protected. Unused manifests and blobs then remain in storage.
 
-Provenance: BACKLOG/gc.md#dead-member-frozen-build-floor (2031-triage CAS-077); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** The checker can label such manifests `in-flight-pre-precommit` even after the server is gone.
+
+**Goal.** Report the retained class clearly and decide how it should be reclaimed.
+
+**Details.**
+- Orphan-sweep eligibility comes only from the victim's own mount lease (`floorForNamespace`, `prefixEligibleUnder`, `CA/Gc/CasOrphanManifestSweep.cpp:42-68,539-552`).
+- Losing a node freezes its floor instead of retiring it, so manifest bodies in flight at the loss, and their blobs, are retained until `SYSTEM CAS DROP POOL MEMBER` sets the retired sentinel.
+- The old estimate said bytes are part-sized and bounded by in-flight concurrency at loss.
+- A long-running build can also pin later completed builds above the floor, so that bound is not established.
+- `cas-fsck` mislabels them `in-flight-pre-precommit` (`CA/Tools/CasFsck.cpp:1121`).
+- Owed: a named retain class in fsck and GC reports, then an owner decision on reclamation (protocol-adjacent).
+- Provenance: BACKLOG/gc.md#dead-member-frozen-build-floor (2031-triage CAS-077); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

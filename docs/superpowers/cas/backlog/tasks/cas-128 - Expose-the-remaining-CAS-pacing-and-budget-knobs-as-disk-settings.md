@@ -1,6 +1,6 @@
 ---
 id: CAS-128
-title: Expose the remaining CAS pacing and budget knobs as disk settings
+title: "Decide which CAS pacing settings operators need"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,14 +37,17 @@ ordinal: 166000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`ContentAddressedSettings` has 31 keys; these remain struct defaults reachable only from gtests: `recovery_retry_budget_ms`
-and its two backoffs (`CA/Backend/CasRequestBudget.h`), `snapshot_log_count_threshold`/`snapshot_log_bytes_threshold` and the
-publish/precommit-sweep backoffs (`CA/Pool/CasPool.h:290-309`, a per-workload PUT-versus-cold-GET dial),
-`gc_fold_threshold`/`gc_fold_max_defer_rounds` (`:160-163`), `rebuild_edge_budget` (`:170`). Excluded on purpose:
-`gc_stuck_removal_rounds` (test seam) and `gc_frontier_probe_budget` (a cap converts into a GC stop). The old
-`operation_deadline_ms`/`max_attempts` knobs no longer exist. Not a gate: soaks ran on these defaults.
+**Problem.** Some CAS background pacing values cannot be configured for a workload.
 
-Provenance: BACKLOG/operability-and-introspection.md#pool-pacing-knobs-no-config-surface (2031-triage CAS-105); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792. `ref_table_cache_bytes` is u05-perf-b's.
+**Example.** The snapshot count threshold is fixed at 256 and affects ref-log listing.
+
+**Goal.** Expose justified controls with safe bounds and documented defaults.
+
+**Details.**
+- The 2026-09-26 review counted 31 keys in `ContentAddressedSettings`; these remain struct defaults reachable only from gtests: the two backoffs formerly paired with `recovery_retry_budget_ms` (removed; recovery now uses 8 walks with per-request windows) (`CA/Backend/CasRequestBudget.h`), `snapshot_log_count_threshold`/`snapshot_log_bytes_threshold` and the publish/precommit-sweep backoffs (`CA/Pool/CasPool.h:290-309`, a per-workload PUT-versus-cold-GET dial), `gc_fold_threshold`/`gc_fold_max_defer_rounds` (`:160-163`), `rebuild_edge_budget` (`:170`). Excluded on purpose: `gc_stuck_removal_rounds` (test seam) and `gc_frontier_probe_budget` (a cap converts into a GC stop).
+- The old `operation_deadline_ms`/`max_attempts` knobs no longer exist.
+- Not a gate: soaks ran on these defaults.
+- Provenance: BACKLOG/operability-and-introspection.md#pool-pacing-knobs-no-config-surface (2031-triage CAS-105); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792. `ref_table_cache_bytes` is u05-perf-b's.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

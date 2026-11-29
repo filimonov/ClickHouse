@@ -1,6 +1,6 @@
 ---
 id: CAS-403
-title: Do not throw LOGICAL_ERROR from installRenewer when a stop races a remount
+title: "Avoid an exception when shutdown races a remount"
 status: To Do
 assignee: []
 created_date: '2026-10-16 00:29'
@@ -31,7 +31,17 @@ ordinal: 501000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found by the TLA run for PR #2517 (model CaRenewalDriver, config finding_install_after_stop, branch models/mount-lease-series-v2 @1e4f3222015). Pre-existing at altinity/antalya-26.6-20261008: the remount worker is in Pool::tryRemountOnce after the claim when stopBackgroundWorkers sets the driver to Stopping; the next installRenewer throws LOGICAL_ERROR (it requires Dormant/Parked). remountLoop catches it in release builds; debug and sanitizer builds abort. Not reproduced by a test yet.
+**Problem.** Shutdown can race a remount and trigger a logical error exception.
+
+**Example.** A remount installs its renewer after the driver has entered `Stopping`.
+
+**Goal.** End the remount safely when shutdown has already begun.
+
+**Details.**
+- The `LOGICAL_ERROR` is caught by the release remount loop. Debug and sanitizer builds can terminate. The timing and end-to-end production impact remain unverified.
+- Earlier task title: Do not throw LOGICAL_ERROR from installRenewer when a stop races a remount.
+- Historical task description and proposals follow. Dates, measurements and code claims refer to the time stated; current corrections are above.
+- Found by the TLA run for PR #2517 (model CaRenewalDriver, config finding_install_after_stop, branch models/mount-lease-series-v2 @1e4f3222015). Pre-existing at altinity/antalya-26.6-20261008: the remount worker is in Pool::tryRemountOnce after the claim when stopBackgroundWorkers sets the driver to Stopping; the next installRenewer throws LOGICAL_ERROR (it requires Dormant/Parked). remountLoop catches it in release builds; debug and sanitizer builds abort. Not reproduced by a test yet.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

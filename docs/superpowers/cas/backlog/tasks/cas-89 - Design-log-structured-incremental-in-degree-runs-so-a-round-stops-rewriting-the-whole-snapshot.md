@@ -1,8 +1,6 @@
 ---
 id: CAS-89
-title: >-
-  Design log-structured incremental in-degree runs so a round stops rewriting
-  the whole snapshot
+title: "Design incremental GC snapshot runs"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -41,13 +39,21 @@ ordinal: 124000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Every round rewrites and re-reads the in-degree run, O(universe): 11-12 MiB per round on otel.demo, 125 MiB with a backlog,
+**What.** Design incremental runs for the GC snapshot.
+
+**Why.** Each round rewrites the full run, increasing storage traffic as the pool grows.
+
+**Goal.** Specify a compatible layout and measure when it pays off.
+
+**Details.**
+- Every round rewrites and re-reads the in-degree run, O(universe): 11-12 MiB per round on otel.demo, 125 MiB with a backlog,
 1.0 to 2.6 GiB/day of snapshot writes (audit F29). It is the dominant remaining byte cost; streaming reads and
 reference-parent runs are done, log-structured incremental runs are not. Stage C's short rounds pay it many more times per day,
-and at 100M blobs it becomes the round's floor. Spec C4 defers a graduation-cursor variant.
+and at 100M blobs it becomes the round's floor.
+  Spec C4 defers a graduation-cursor variant.
 A new run layout is an on-S3 format change: it needs a new format version and a compatibility path (decision-4).
 
-Provenance: BACKLOG/gc.md#gc-snapshot-log-structured-runs. Roadmap §2 GC 'Log-structured snapshot runs (later)'.
+- Provenance: BACKLOG/gc.md#gc-snapshot-log-structured-runs. Roadmap §2 GC 'Log-structured snapshot runs (later)'.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-29.11
-title: >-
-  Remove the graduation, redelete and ref-cleanup round budgets, keeping the old
-  keys as deprecated no-ops for one release (spec C2)
+title: Verify GC outcome counters beyond the old 5,000-entry cap
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -44,7 +42,15 @@ ordinal: 117000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Once the deadline exists, `gc_round_graduation_budget`, `gc_round_redelete_budget` and `gc_round_ref_cleanup_budget`
+**What.** Verify GC outcome reporting for more than 5,000 pending entries. The original default change has shipped.
+
+**Why.** A capped audit log previously made reclaimed objects appear missing from the counters.
+
+**Goal.** Confirm that current counters remain accurate beyond the old limit. Reconcile the test with the current intent-based GC.
+
+**Details.**
+- The historical proposal follows. The budgets now default to 0. `gc_round_graduation_budget` is retired and may supply `gc_round_intent_create_budget`; it is not always a no-op. `entries_redeleted` has been replaced by `entries_bodies_deleted`, so the old equality needs reassessment.
+- Once the deadline exists, `gc_round_graduation_budget`, `gc_round_redelete_budget` and `gc_round_ref_cleanup_budget`
 (server defaults 5000, `CA/ContentAddressedSettings.cpp:65-69`) only reintroduce the feedback loop. The ref-cleanup cap is the
 cheapest family's cap: 5,000 write-once keys are 5 batch requests, while the LIST they leave costs ~4,600 requests per round.
 The `PoolConfig` struct defaults are 0 with comments saying "Default UNBOUNDED" (`CA/Pool/CasPool.h:97-120`), which contradicts
@@ -54,16 +60,16 @@ Kept: sweep namespace and recovery-op budgets, prefix-wholesale and hand-off bud
 deprecated no-ops with a Warning at load (AGENTS.md invariant 7), plus a docs migration note.
 Round-report counters tallied from in-memory decisions (2031-triage CAS-101) ship in the same change; that item is sourced by u03.
 
-Provenance: BACKLOG/gc.md#gc-round-budgets-not-backpressure class A; audit F14 and conclusion 3. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (defaults 5000 on both).
+- Provenance: BACKLOG/gc.md#gc-round-budgets-not-backpressure class A; audit F14 and conclusion 3. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792 (defaults 5000 on both).
 
-Update 2026-11-21: Reduced form delivered by 632f1b04a7d and 9ece501b97e. AC #1 (remove keys, warn) is superseded: keys stay and default to 0. Remaining scope: one test that `objects_deleted + objects_absent + objects_replaced == entries_redeleted` past 5000 (AC #2). The dependency on CAS-29.10 no longer holds for this scope.
+- Update 2026-11-21: Reduced form delivered by 632f1b04a7d and 9ece501b97e. AC #1 (remove keys, warn) is superseded: keys stay and default to 0. Remaining scope: one test that `objects_deleted + objects_absent + objects_replaced == entries_redeleted` past 5000 (AC #2). The dependency on CAS-29.10 no longer holds for this scope.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A config with any removed key loads with one Warning and the key has no effect
-- [ ] #2 `objects_deleted + objects_absent + objects_replaced == entries_redeleted` past the old 5000 cap
-- [ ] #3 `configuration.md` lists the removed keys with a migration note
+- [ ] #1 Document the current migration behavior of the retired `gc_round_graduation_budget` key.
+- [ ] #2 Check the current outcome counters against actual decisions beyond the old 5000 cap.
+- [ ] #3 `configuration.md` describes the current keys and their migration behavior.
 <!-- AC:END -->
 
 ## Definition of Done

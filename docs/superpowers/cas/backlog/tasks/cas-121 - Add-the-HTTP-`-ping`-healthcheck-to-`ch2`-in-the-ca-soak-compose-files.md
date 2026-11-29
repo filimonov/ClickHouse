@@ -1,6 +1,6 @@
 ---
 id: CAS-121
-title: Add the HTTP `/ping` healthcheck to `ch2` in the ca-soak compose files
+title: Add HTTP health checks to soak servers
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -34,17 +34,23 @@ ordinal: 159000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Only `ch1` has the `/ping` healthcheck (`utils/ca-soak/docker-compose.yml:91-96`, added to serialize capability probes);
-`docker-compose-asan.yml` and `-tsan.yml` have none. So "container healthy while HTTP dead" on `ch2` is vacuous, which is how
-issue #2233's report read. Trivial.
+**What.** Give every soak ClickHouse service an HTTP health check.
 
-Provenance: BACKLOG/operability-and-introspection.md#issue-2233-followups item (1); verified 2026-09-26 against dd0ed2f263a.
+**Why.** A service without a probe has no HTTP health status to diagnose a failure.
+
+**Goal.** Make health status reflect failed HTTP probes using a consistent policy.
+
+**Details.**
+- Only `ch1` has the `/ping` healthcheck (`utils/ca-soak/docker-compose.yml:91-96`, added to serialize capability probes); `docker-compose-asan.yml` and `-tsan.yml` are overlays that inherit the base check; their own definitions have none.
+- So "container healthy while HTTP dead" on `ch2` is vacuous, which is how issue #2233's report read.
+- The existing probe uses 45 retries.
+- Provenance: BACKLOG/operability-and-introspection.md#issue-2233-followups item (1); verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Every ca-soak compose file defines the same HTTP healthcheck on every ClickHouse service
-- [ ] #2 `docker compose ps` reports `ch2` unhealthy within one probe interval after its HTTP port stops answering
+- [ ] #2 `docker compose ps` reports `ch2` unhealthy after the configured consecutive probe failures
 <!-- AC:END -->
 
 ## Definition of Done

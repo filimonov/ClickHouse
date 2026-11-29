@@ -1,8 +1,6 @@
 ---
 id: CAS-160
-title: >-
-  Reject `next_writer_epoch = 0` when decoding the server epoch and drop the two
-  unread `MountFence` identity fields
+title: 'Remove unused `MountFence` identity fields'
 status: In Progress
 assignee: []
 created_date: '2026-08-21'
@@ -39,18 +37,17 @@ ordinal: 206000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Neither is a live defect; both fail loud or are inert.
-- `decodeServerEpoch` (`CA/Formats/CasServerRootFormats.cpp:111-136`) accepts `next_writer_epoch = 0` on the present path;
-  the absent path is clamped in `allocateWriterEpoch`. No writer produces zero; the first ref or manifest encode would throw
-  `CORRUPTED_DATA`. Reject at decode, matching `CasDecommission`'s precondition. A decode-time check on a value no writer
-  emits is not a format change (decision-4).
-- `MountFence::server_uuid`/`writer_epoch` (`CA/Pool/CasMountRuntime.h:127-135`) are assigned in `armMountFence`
-  (`CasMountRuntime.cpp:172-173`) and read nowhere; durable identity is enforced by `liveWriterEpoch`. Drop them or mark them
-  diagnostic.
+**What.** Reject zero server epochs on decode and remove unused `MountFence` identity fields.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#server-epoch-zero-and-dead-fence-identity; verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Why.** Rejecting invalid data closer to its source helps diagnostics. Removing unread fields makes the code easier to understand; neither change fixes a demonstrated live defect.
 
-Update 2026-11-21: Remaining scope: AC2 only (remove MountFence::server_uuid and writer_epoch, CasMountRuntime.h:138-139); AC1 present at Formats/CasServerRootFormats.cpp:148.
+**Goal.** Keep the decode guard and remove or justify unread fence fields.
+
+**Details.**
+- `decodeServerEpoch` (`CA/Formats/CasServerRootFormats.cpp:111-136`) used to accept `next_writer_epoch = 0` on the present path. It now rejects zero at `Formats/CasServerRootFormats.cpp:148`. The absent path is clamped in `allocateWriterEpoch`.
+- No writer produces zero. The first ref or manifest encode would throw `CORRUPTED_DATA`. Decode-time rejection matches `CasDecommission`'s precondition and is not a format change under decision-4.
+- `MountFence::server_uuid` and `writer_epoch` (`CA/Pool/CasMountRuntime.h:127-135`; now `:138-139`) are assigned in `armMountFence` (`CasMountRuntime.cpp:172-173`). The original review found no reads. Durable identity is enforced by `liveWriterEpoch`; remove the fields or mark them diagnostic after checking current uses.
+- Provenance: `BACKLOG/mounts-and-lifecycle.md#server-epoch-zero-and-dead-fence-identity`. Verified 2026-09-26 against `b1c34d03479` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`). Update 2026-11-21: AC1 is implemented; AC2 remains.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

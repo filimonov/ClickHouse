@@ -1,6 +1,6 @@
 ---
 id: CAS-401
-title: Pass object_storage_attempt_number from engine attempts to the HTTP client
+title: Pass blob publication attempt numbers to the HTTP client
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
@@ -30,14 +30,21 @@ ordinal: 499000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`object_storage_attempt_number` is not passed, so every engine attempt in `ensureBlobPresent` looks like attempt 1 to the HTTP client.
+**Problem.** Blob publication retries appear to the HTTP client as first attempts. This makes retry diagnostics misleading.
 
-Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/REPORT.md).
+**Example.** The second engine attempt in `ensureBlobPresent` reaches the HTTP client as attempt 1.
+
+**Goal.** Pass the engine publication attempt number to each destination-creating request.
+
+**Details.**
+- `object_storage_attempt_number` is not passed from `ensureBlobPresent`. `Pool/CasPartWriteTxn.cpp:522` constructs `BlobPublishRequest` without an ordinal; `Backend/CasObjectStorageBackend.cpp:904` builds publication settings without one.
+- Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (`tmp/pr2555/REPORT.md`).
+- Carry a one-based ordinal through `BlobPublishRequest` and `blobPublicationWriteSettings`, including S3 PUT, multipart completion, and native copy helpers. Keep setup, part retries, control-plane numbering and retry strategy independent. See `CAS-361`, `CAS-398`, and `CAS-399`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Engine attempt n reaches the HTTP client as attempt n
+- [ ] #1 Engine publication attempt `n` reaches the HTTP client as attempt `n` for destination-creating requests.
 <!-- AC:END -->
 
 ## Definition of Done

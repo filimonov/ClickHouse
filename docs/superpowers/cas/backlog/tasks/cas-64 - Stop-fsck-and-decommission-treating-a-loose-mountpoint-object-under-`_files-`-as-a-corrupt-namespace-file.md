@@ -1,9 +1,7 @@
 ---
 id: CAS-64
-title: >-
-  Stop fsck and decommission treating a loose mountpoint object under `_files/`
-  as a corrupt namespace file
-status: To Do
+title: "Avoid false namespace findings for loose mountpoint objects"
+status: Done
 assignee: []
 created_date: '2026-07-30'
 updated_date: '2026-11-22 01:00'
@@ -39,6 +37,16 @@ ordinal: 78000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The former layout could mistake a loose mountpoint object for a namespace file.
+
+**Example.** A loose `roots/<srid>/_files/x` object was expected to produce `lifeless_keys` and block decommission.
+
+**Goal.** Keep loose objects separate from namespace files.
+
+**Details.**
+- The previous claim below describes the old layout. The current namespace and loose-object trees are disjoint; decommission drains the loose tree separately.
+- Historical task detail and provenance follow:
+
 `Layout::mountpointObjectKey` (`CA/Formats/CasLayout.h:312-316`) checks only that the path is clean; the `_files` reservation is a comment
 (`:310-311`), not a check. A loose object at `roots/<srid>/_files/x` satisfies `parseNamespaceFileKey`'s necessary condition, so `ca-decommission`
 refuses fail-closed and `ca-fsck` posts a hard `lifeless_keys` finding against a key that is not damage. The direction is safe (refuse or report,
@@ -65,6 +73,7 @@ Provenance: BACKLOG/operability-and-introspection.md#loose-mountpoint-object-as-
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the namespace tree is `cas/ns/state/` while loose files are under `roots/` (Formats/CasLayout.h:191-192, 310-323, 363-369); decommission selects namespaces from the catalog and drains loose files separately (Tools/CasDecommission.cpp:346-356, 463-466).
 First recorded: 2026-07-30 (d0f195fbaa7, by 'loose-mountpoint-object-as-corrupt-namespace-file')
 <!-- SECTION:NOTES:END -->
 

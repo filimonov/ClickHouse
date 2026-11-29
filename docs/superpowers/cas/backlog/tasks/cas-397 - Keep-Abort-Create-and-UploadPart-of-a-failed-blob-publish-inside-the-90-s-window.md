@@ -1,8 +1,6 @@
 ---
 id: CAS-397
-title: >-
-  Keep Abort, Create and UploadPart of a failed blob publish inside the 90 s
-  window
+title: "Bound or document multipart work during store failures"
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
@@ -34,9 +32,17 @@ ordinal: 495000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-On the blob failure path `AbortMultipartUpload`, `CreateMultipartUpload` and `UploadPart` keep the SDK client with about 500 retries. Under an S3 brown-out one engine iteration of `ensureBlobPresent` can block for tens of minutes, outside the 90 s window. Bound it or document the residual.
+**Problem.** A failing object store can keep a blob publication busy for a long time.
 
-Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/REPORT.md).
+**Example.** Multipart creation, part upload, or cleanup may retry during a store outage.
+
+**Goal.** Measure or bound the remaining delay, or document it for operators.
+
+**Details.**
+- The old review found that `AbortMultipartUpload`, `CreateMultipartUpload` and `UploadPart` used an SDK client with about 500 retries. It predicted tens of minutes for one `ensureBlobPresent` iteration in an S3 brown-out.
+- The former 90 s shared window is gone. Requests now have individual windows, and the loop permits 8 publications.
+- Query cancellation and shutdown now cut blob uploads within seconds. Measure any remaining cleanup delay; the older note that a stop cannot interrupt an in-flight publication is stale.
+- Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (`tmp/pr2555/REPORT.md`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

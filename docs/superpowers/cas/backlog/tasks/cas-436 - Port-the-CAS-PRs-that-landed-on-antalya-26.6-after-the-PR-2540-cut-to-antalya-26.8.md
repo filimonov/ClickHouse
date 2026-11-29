@@ -1,8 +1,6 @@
 ---
 id: CAS-436
-title: >-
-  Port the CAS PRs that landed on antalya-26.6 after the PR 2540 cut to
-  antalya-26.8
+title: "Finish the remaining CAS port and verify release CI"
 status: In Progress
 assignee: []
 created_date: '2026-11-06 02:13'
@@ -31,9 +29,21 @@ ordinal: 539000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-PR 2540 ported antalya-26.6 CAS as of 2026-10-14 (after PR 2437 plus 2509-2511). Missing on antalya-26.8 since then: 2512, 2552, 2513, 2516, 2555, 2517, 2566 (via the antalya-26.6-20261008 branch, PR 2644) and 2567, 2594, 2574, 2573 (2026-11-04). Verified by patch-id and by added-line presence (tmp/lanes/port_score.sh in the master worktree: 0-24% of each PR's added source lines exist on 26.8; the ported control PR 2483 scores 100%). Local branch port/antalya-26.8/cas-from-26.6 (worktree antalya-26.8-pr-2159) carries one cherry-pick per PR with the conflict notes in the commit messages; analysis in tmp/lanes/REPORT.md. Not ported on purpose: the EXPORT PART no-cas-storage tags (26.8 removed them in 5a1ffb222a5, see CAS-434). Open 26.6 PRs 2577 and 2570 follow once merged.
+**What.** Complete the CAS port from `antalya-26.6` to `antalya-26.8` and verify the release checks.
 
-Update 2026-11-21: AC1 is met in code: PR 2805 merged into antalya-26.8 as db0431e95cd (ancestor of the checked branch) with the eleven PRs and PR 2577. Remaining scope: port PR 2570 once it merges into antalya-26.6; the ASan cas-s3 2/2 lane red is tracked separately as CAS-432.
+**Why.** Operators need the fixes on the receiving release. The port and its CI sign-off have separate remaining questions.
+
+**Goal.** Record the delivered fixes and confirm the remaining port and CI requirements.
+
+**Details.**
+- PR 2540 ported `antalya-26.6` CAS as of 2026-10-14, after PR 2437 and PRs 2509-2511.
+- The original port list was 2512, 2552, 2513, 2516, 2555, 2517, 2566, 2567, 2594, 2574 and 2573. PR 2566 came through `antalya-26.6-20261008` and PR 2644. The list was recorded on 2026-11-04.
+- At that time, `tmp/lanes/port_score.sh` in the master worktree found 0-24% of each PR's added source lines on 26.8. The ported control PR 2483 scored 100%. Patch IDs were also checked.
+- Local branch `port/antalya-26.8/cas-from-26.6` in worktree `antalya-26.8-pr-2159` carried one cherry-pick per PR. Conflict notes were in the commit messages; analysis was in `tmp/lanes/REPORT.md`.
+- The `EXPORT PART` `no-cas-storage` tags were deliberately not ported. 26.8 removed them in `5a1ffb222a5`; see CAS-434.
+- The original plan also covered open 26.6 PRs 2577 and 2570 after merge.
+- On 2026-11-21, the task recorded PR 2805 merged into `antalya-26.8` as `db0431e95cd`, carrying the eleven PRs and PR 2577. It said the remaining port was PR 2570 after its merge into 26.6. The ASan `cas-s3` 2/2 lane red is tracked as CAS-432.
+- The later deep review reports equivalent PR 2570 behavior on 26.8. Verify its source-to-target map and decide what CI sign-off is required.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

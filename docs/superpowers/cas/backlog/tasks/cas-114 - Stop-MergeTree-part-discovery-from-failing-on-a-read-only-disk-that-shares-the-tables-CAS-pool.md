@@ -1,8 +1,6 @@
 ---
 id: CAS-114
-title: >-
-  Stop MergeTree part discovery from failing on a read-only disk that shares the
-  table's CAS pool
+title: "Allow restart with a read-only view of the same CAS pool"
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -37,15 +35,17 @@ ordinal: 152000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-An operator who adds a `<readonly>` CAS disk on the same pool (for fsck or inspection) cannot restart: `loadDataParts`'s
-orphaned-parts scan finds every part again on that undefined disk and throws `UNKNOWN_DISK`
-(`src/Storages/MergeTree/MergeTreeData.cpp:2459-2490`). Eligibility ignores read-only and same-pool
-(`isDiskEligibleForOrphanedPartsSearch`, `:2405-2412`); default `search_orphaned_parts_disks = any`
-(`MergeTreeSettings.cpp:2248`). Workarounds today: per-table `search_orphaned_parts_disks='local'`
-(`utils/ca-soak/soak/run.py:114-135`) and a standalone `clickhouse-disks -C` fsck config. Fix options: skip read-only disks of
-the same pool in the scan, or a `hidden` disk flag. The shared `MergeTreeData.cpp` change needs an upstream-coupling review.
+**Problem.** A read-only inspection disk on the same CAS pool can prevent a server restart.
 
-Provenance: BACKLOG/operability-and-introspection.md#f1-prod-ca-ro-shadow-disk ([F1-prod], harness B143); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Example.** Part discovery finds the same parts on the extra disk and reports `UNKNOWN_DISK`.
+
+**Goal.** Allow a proven read-only alias without hiding genuinely orphaned parts.
+
+**Details.**
+- An operator who adds a `<readonly>` CAS disk on the same pool (for fsck or inspection) cannot restart: `loadDataParts`'s orphaned-parts scan finds every part again on that undefined disk and throws `UNKNOWN_DISK` (`src/Storages/MergeTree/MergeTreeData.cpp:2459-2490`). Eligibility ignores read-only and same-pool (`isDiskEligibleForOrphanedPartsSearch`, `:2405-2412`); default `search_orphaned_parts_disks = any` (`MergeTreeSettings.cpp:2248`). Workarounds today: per-table `search_orphaned_parts_disks='local'` (`utils/ca-soak/soak/run.py:114-135`) and a standalone `clickhouse-disks -C` fsck config.
+- Fix options: skip read-only disks of the same pool in the scan, or a `hidden` disk flag.
+- The shared `MergeTreeData.cpp` change needs an upstream-coupling review.
+- Provenance: BACKLOG/operability-and-introspection.md#f1-prod-ca-ro-shadow-disk ([F1-prod], harness B143); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

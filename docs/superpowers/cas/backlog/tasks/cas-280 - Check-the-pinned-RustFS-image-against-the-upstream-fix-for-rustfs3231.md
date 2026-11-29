@@ -1,6 +1,6 @@
 ---
 id: CAS-280
-title: Check the pinned RustFS image against the upstream fix for rustfs#3231
+title: "Qualify the pinned RustFS image for long soak runs"
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -36,14 +36,16 @@ ordinal: 347000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-RustFS returned false 404s under load and kept overwritten versions (rustfs#3231), which capped merge-heavy full-scale runs
-and the 4 h chaos soak. CAS is safe against it (clamp plus destruction suppression). Upstream reports it fixed, but the ca-soak
-configs still pin `rustfs/rustfs:1.0.0-rc.3` (ten pins under `utils/ca-soak`), never checked against the fix.
-The ~400x physical-footprint figure blamed on it holds only for many-tiny-object soaks; do not generalise it.
+**What.** The soak image has not been qualified against an upstream RustFS issue.
 
-Provenance: BACKLOG/formats-and-storage.md [F2 / rustfs#3231]; absorbs u06's dropped [physical-footprint amplification]. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+**Why.** Earlier RustFS runs returned false 404s and retained overwritten versions under load.
 
-Update 2026-11-21: The ten ca-soak pins are already on rustfs/rustfs:1.0.6. Remaining scope: compare 1.0.6 with the fix for rustfs#3231, record it in RUN_HISTORY.md, run one full-scale merge-heavy soak on 1.0.6, retire or wire the orphan reaper accordingly.
+**Goal.** Check the fix ancestry and run a merge-heavy soak before deciding what to do with the reaper.
+
+**Details.**
+- RustFS returned false 404s under load and kept overwritten versions (rustfs#3231), which capped merge-heavy full-scale runs and the 4 h chaos soak. The earlier review attributed protection to the clamp and destruction suppression; this is not a general guarantee of safety. Upstream reports it fixed, but the ca-soak configs previously pinned `rustfs/rustfs:1.0.0-rc.3` (ten pins under `utils/ca-soak`). The image has not been checked against the fix. There are now eleven pins, all `rustfs/rustfs:1.0.6`. The ~400x physical-footprint figure blamed on it holds only for many-tiny-object soaks; do not generalise it.
+- Provenance: BACKLOG/formats-and-storage.md [F2 / rustfs#3231]; absorbs u06's dropped [physical-footprint amplification]. Verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+- Update 2026-11-21: The ten ca-soak pins at that date were already on rustfs/rustfs:1.0.6. Remaining scope: compare 1.0.6 with the fix for rustfs#3231, record it in RUN_HISTORY.md, run one full-scale merge-heavy soak on 1.0.6, retire or wire the orphan reaper accordingly.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -67,7 +69,7 @@ First recorded: 2026-07-13 (45a6c8ee2b6, by 'F2 / rustfs#3231')
 
 Merged from u19b-soak (merge into CAS-280): While the pinned RustFS still retains overwritten versions, long chaos soaks need the orphan reaper. Launched as `docker exec … orphan_reaper.sh` it dies on the first chaos RustFS restart, after which the leak grows until the disk watchdog stops the run. The fix recorded on 2026-07-09 (a host-side loop calling `orphan_reaper.sh <dir> --once` every 120 s) was applied by hand once and never wired: `utils/ca-soak/scripts/run_24h.sh` does not launch the reaper at all. If a fixed RustFS image removes the leak, retire the reaper instead.
 
-2026-11-17: https://github.com/Altinity/ClickHouse/pull/2876 (merged into antalya-26.8, 2026-11-17, by k-morozov) moves CI from RustFS 1.0.0-rc.3 to the stable 1.0.6: the CAS-over-S3 stateless tests and the RustFS-backed integration tests. Verified there: archive checksum, server start in the CI environment, object writes and reads, conditional delete with a matching and a mismatching ETag; the full suites were not run locally. Not covered by that PR and still open here: the pins under utils/ca-soak (cas-gc-rebuild) still name rustfs/rustfs:1.0.0-rc.3; whether 1.0.6 carries the fix for rustfs#3231 (false 404 under load, retained overwritten versions) is not checked; no full-scale merge-heavy soak has run on 1.0.6. Next step: move the ca-soak pins to 1.0.6, run the soak, record the result in RUN_HISTORY.md.
+2026-11-17 (historical; the ca-soak pins later moved to 1.0.6): https://github.com/Altinity/ClickHouse/pull/2876 (merged into antalya-26.8, 2026-11-17, by k-morozov) moves CI from RustFS 1.0.0-rc.3 to the stable 1.0.6: the CAS-over-S3 stateless tests and the RustFS-backed integration tests. Verified there: archive checksum, server start in the CI environment, object writes and reads, conditional delete with a matching and a mismatching ETag; the full suites were not run locally. Not covered by that PR and still open here: the pins under utils/ca-soak (cas-gc-rebuild) still name rustfs/rustfs:1.0.0-rc.3; whether 1.0.6 carries the fix for rustfs#3231 (false 404 under load, retained overwritten versions) is not checked; no full-scale merge-heavy soak has run on 1.0.6. Next step: move the ca-soak pins to 1.0.6, run the soak, record the result in RUN_HISTORY.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

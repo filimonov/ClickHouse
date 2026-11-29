@@ -1,8 +1,6 @@
 ---
 id: CAS-463
-title: >-
-  GC makes no progress while tables are created and dropped: every round aborts
-  in the ref-catalog erase
+title: Keep garbage collection moving during heavy table churn
 status: To Do
 assignee: []
 created_date: '2026-11-11 19:20'
@@ -40,13 +38,21 @@ ordinal: 567000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Stand run `ddl16` (PR 2805 @41d4a78eeb9, two servers on one pool, RustFS direct, 16 threads per server looping CREATE TABLE MergeTree, INSERT, SELECT, DROP TABLE SYNC, plus 50 steady tables; 31 min; data master/tmp/cas297/runs/ddl16): 18567 create/drop cycles (about 5 per second per server), no client error. GC: the first round succeeded (9.9 s); the next 12 rounds were all `Aborted` after 76-80 s in phase `pre_fold_ref_drain` with `Code: 210 ... CAS ref catalog erase for namespace '...' gave up at the policy deadline after zero attempt(s)`. Nothing was reclaimed: fsck at the end shows 37623 unreachable objects, `janitor_pending` 9480 keys in 1580 dead lives.
+**Problem.** Heavy table creation and deletion can prevent GC from keeping up.
 
-Mechanism (same line as the one explained in the CAS-440 notes): `completedRemovingDelete` (`Pool/CasRefCatalog.cpp`) freezes one `Retry::standard` bound (90 s) for its whole erase/resolve loop over the dropped namespaces. Every CREATE and DROP is a compare-and-swap on the same `cas/ref_catalog` object, so the GC erase keeps losing the race; when the 90 s are spent the next erase is refused before it is sent ('zero attempt(s)') and the whole round aborts before the fold. The round then restarts from the beginning after the interval.
+**Example.** In `ddl16`, GC aborted 12 of 13 rounds and left 37623 unreachable objects.
 
-Why it matters: a workload that creates and drops tables steadily (temporary tables, per-job tables, CI) stops GC for as long as it lasts; garbage and catalog rows grow without bound and no setting changes it (interval and budgets are not involved; the 90 s window is a constant, CAS-405.6).
+**Goal.** Measure current behavior and keep reclamation moving under sustained churn.
 
-Options: route the erase through the hot-key lane (CAS-71.4); or make the erase a best-effort step that never aborts the round (erase what it can within a small budget, leave the rest for the next round, and fold anyway); or give the loop a fresh bound per namespace.
+**Details.**
+- The archived 90-second policy was replaced by per-request windows and up to 100 conflict decisions.
+- The `ddl16` stand run used PR 2805 @41d4a78eeb9 and two servers sharing one pool, with direct RustFS. Each server had 16 threads looping `CREATE TABLE MergeTree`, `INSERT`, `SELECT`, and `DROP TABLE SYNC`. It also had 50 steady tables. The run lasted 31 min; data: `master/tmp/cas297/runs/ddl16`.
+- It completed 18567 create/drop cycles, about 5 per second per server, with no client error. The first GC round succeeded in 9.9 s. The next 12 all ended `Aborted` after 76-80 s in `pre_fold_ref_drain`.
+- The historical error was `Code: 210 ... CAS ref catalog erase for namespace '...' gave up at the policy deadline after zero attempt(s)`. Nothing was reclaimed. At the end, fsck found 37623 unreachable objects and `janitor_pending` of 9480 keys in 1580 dead lives.
+- Historical mechanism, also explained in the CAS-440 notes: `completedRemovingDelete` in `Pool/CasRefCatalog.cpp` froze one `Retry::standard` bound of 90 s for its entire erase/resolve loop over dropped namespaces. Every `CREATE` and `DROP` made a compare-and-swap on `cas/ref_catalog`. GC kept losing that race. Once 90 s elapsed, the next erase was refused before sending, with `zero attempt(s)`. The whole round aborted before the fold and restarted after the interval.
+- That historical 90 s policy was a constant, CAS-405.6. It has since been replaced by per-request windows and a cap of 100 conflict decisions. Re-evaluate the old mechanism and options against current code.
+- The original assessment was that steady table churn, such as temporary tables, per-job tables, or CI, could stop GC for the duration. Garbage and catalog rows grew, and changing the interval or budgets did not help. The later 2026-11-22 stress run in the comments reproduced a long abort under much higher churn; ordinary-rate impact remains unmeasured.
+- Options considered: route erases through the hot-key lane (CAS-71.4); make erase a best-effort step with a small budget, leave remaining work for the next round, and fold anyway; or give the loop a fresh bound per namespace.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

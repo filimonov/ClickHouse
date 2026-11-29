@@ -1,6 +1,6 @@
 ---
 id: CAS-421
-title: 'Packed parts on CAS: observability, docs and the missing cross-replica tests'
+title: Show and document when CAS permits packed parts
 status: To Do
 assignee: []
 created_date: '2026-10-23 01:50'
@@ -31,7 +31,25 @@ ordinal: 524000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-From the packed-parts review (tmp/review3/REPORT.md items 8 and 10). Observability: the Packed->Full downgrade is silent (no log line, nothing in system.disks shows allowsPackedParts). Docs: cas_allow_packed_parts gates INSERT/merge/mutation output only; fetch, ATTACH PARTITION FROM, MOVE, restore and relink preserve Packed (docs list only some); a table's min_bytes_for_full_part_storage has no effect on a CAS disk without the key; the unprefixed legacy spelling allow_packed_parts is accepted by new binaries and ignored by old ones, so 'an older binary rejects the key' holds for the cas_ spelling only; the destination-disk rule is written three times. Tests missing: replicas disagreeing on the setting (fetch of a Packed part by a replica with it off; merge/mutation on disagreeing replicas, hash_of_all_files compared), restart with the key removed while Packed parts exist, the Packed part left on a forbidding disk read back / CHECK TABLE / FREEZE / BACKUP, a merge of mixed Packed+Full sources, projections and skip indexes in the destination matrix, 05301 proving MODIFY SETTING took effect, GC/FSCK after DROP in the integration test.
+**Problem.** A CAS disk can silently select a full part when packed parts are disabled.
+
+**Example.** An operator cannot see the effective `allowsPackedParts` capability or the downgrade in the requested signals.
+
+**Goal.** Expose the decision, clarify the setting, and cover cross-replica and lifecycle cases.
+
+**Details.**
+
+- The current configuration already documents the destination disk rule and readability of existing `Packed` parts. Check each listed test and documentation gap before implementation.
+
+Historical task details follow. Later evidence above corrects any stale claims.
+
+From the packed-parts review (tmp/review3/REPORT.md items 8 and 10).
+
+- Observability: the Packed->Full downgrade is silent (no log line, nothing in system.disks shows allowsPackedParts).
+
+- Docs: cas_allow_packed_parts gates INSERT/merge/mutation output only; fetch, ATTACH PARTITION FROM, MOVE, restore and relink preserve Packed (docs list only some); a table's min_bytes_for_full_part_storage has no effect on a CAS disk without the key; the unprefixed legacy spelling allow_packed_parts is accepted by new binaries and ignored by old ones, so 'an older binary rejects the key' holds for the cas_ spelling only; the destination-disk rule is written three times.
+
+- Tests missing: replicas disagreeing on the setting (fetch of a Packed part by a replica with it off; merge/mutation on disagreeing replicas, hash_of_all_files compared), restart with the key removed while Packed parts exist, the Packed part left on a forbidding disk read back / CHECK TABLE / FREEZE / BACKUP, a merge of mixed Packed+Full sources, projections and skip indexes in the destination matrix, 05301 proving MODIFY SETTING took effect, GC/FSCK after DROP in the integration test.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

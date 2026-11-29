@@ -1,8 +1,6 @@
 ---
 id: CAS-557
-title: >-
-  The GC drain reports "lost authority" for a failed authority read in a warm
-  catalog hint
+title: "Keep the original error when a GC drain loses its authority check"
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:34'
@@ -25,15 +23,24 @@ ordinal: 662000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-During a warm `Creating` cancellation in the pre-fold drain, `refreshAuthority` clears `authority_held` before it reads `gc/state`. If that read fails (for example under a killed manual round), the hint catch in `CasHotKeys` rereads the catalog, whose gate now sees `authority_held == false`, and the round reports `pre-fold drain lost authority` instead of the failed request's code and message. The converse also occurs: a mount reports `NoBudget` inside `decide`, renews the same generation before the hint catch samples admission again, and a pending scheduler stop replaces the recorded fence marker.
+**Problem.** A garbage collection round can report the wrong reason for stopping. This makes an operator investigate the wrong failure.
 
-Consequence: a wrong error in the GC round's outcome.
+**Example.** A failed `gc/state` read can become `pre-fold drain lost authority`.
 
-Exists before PR 2970 (the hint catch); PR 2970 adds the scheduler stop that can replace the marker.
+**Goal.** Preserve the original request failure or established fence marker.
 
-Fix direction: only verdicts derived from cached catalog bytes need a fresh catalog read; propagate an authority-read failure or an established fence marker directly.
+**Details.**
+- During a warm `Creating` cancellation in the pre-fold drain, `refreshAuthority` clears `authority_held` before it reads `gc/state`.
+  If that read fails (for example under a killed manual round), the hint catch in `CasHotKeys` rereads the catalog, whose gate now sees `authority_held == false`, and the round reports `pre-fold drain lost authority` instead of the failed request's code and message.
+  The converse also occurs: a mount reports `NoBudget` inside `decide`, renews the same generation before the hint catch samples admission again, and a pending scheduler stop replaces the recorded fence marker.
 
-Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r2-astra.md` (finding 4 and the open round-1 `NoBudget` item).
+- Consequence: a wrong error in the GC round's outcome.
+
+- Exists before PR 2970 (the hint catch); PR 2970 adds the scheduler stop that can replace the marker.
+
+- Fix direction: only verdicts derived from cached catalog bytes need a fresh catalog read; propagate an authority-read failure or an established fence marker directly.
+
+- Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r2-astra.md` (finding 4 and the open round-1 `NoBudget` item).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

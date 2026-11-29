@@ -1,8 +1,6 @@
 ---
 id: CAS-303
-title: >-
-  Reconcile every 'still open' and 'new this round' id of the rewritten issue
-  #2031 with the backlog
+title: "Refresh the issue 2031 audit-to-backlog mapping"
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:37'
@@ -34,9 +32,20 @@ ordinal: 382000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Issue #2031 (consolidated static-analysis audit) numbers its findings `CAS-NNN` (three digits, unrelated to Backlog.md task ids). Its body was rewritten on 2026-08-31 (alsugiliazova; 88 KB with 135 ids on 2026-08-24 became 22 KB with 87 ids) into sections: closed on #2159 (11 ids), still open Filimonov-accepted residuals (43 ids), new this round (3 ids, CAS-136 among them, absent from the repo ledger), adjudicated no action (34 ids), where to start (10 ids). The repo ledger `docs/superpowers/cas/2031-triage.md` predates the rewrite and holds the per-id verdicts under `## CAS-NNN` headings with `{#cas-nnn}` anchors. A first pass (2026-09-26) found 11 of the 43 still-open ids mentioned in no task text (CAS-005, 006, 009, 017, 020, 029, 046, 050, 055, 065, 092) plus CAS-004/090/112/114 by keyword; mention by id is not coverage, so each id must be matched through its ledger anchor and title to a Backlog.md task.
+**What.** Reconcile the findings in issue #2031 with backlog tasks and publish the mapping.
 
-Provenance: GitHub reconciliation 2026-09-26 (unit u17) and the #2031 edit history.
+**Why.** A finding mentioned by id is not necessarily covered by a task or supported closure evidence.
+
+**Goal.** Give every open or new finding one primary task or an evidenced closure.
+
+**Details.**
+- Issue #2031 is a consolidated static-analysis audit. Its `CAS-NNN` findings use three digits and are unrelated to Backlog.md task ids.
+- Its body was rewritten on 2026-08-31 by alsugiliazova. The 88 KB body with 135 ids on 2026-08-24 became 22 KB with 87 ids.
+- The sections listed 11 ids closed on #2159, 43 still-open Filimonov-accepted residuals, 3 new ids including CAS-136, 34 adjudicated with no action, and 10 where-to-start ids. CAS-136 was absent from the repo ledger.
+- `docs/superpowers/cas/2031-triage.md` predates the rewrite and records verdicts under `## CAS-NNN` headings with `{#cas-nnn}` anchors.
+- A first pass on 2026-09-26 found 11 of the 43 still-open ids absent from task text: CAS-005, 006, 009, 017, 020, 029, 046, 050, 055, 065 and 092. It also searched for CAS-004/090/112/114 by keyword.
+- The later September reconciliation maps the five named findings to tasks; refresh that mapping and verify publication. Match each finding through its ledger anchor and title.
+- Provenance: GitHub reconciliation 2026-09-26 (unit u17) and the #2031 edit history.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

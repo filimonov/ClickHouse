@@ -1,8 +1,6 @@
 ---
 id: CAS-236
-title: >-
-  Fix the Ring-2 comment and naming nits in shared S3, MergeTask and CAS disk
-  code
+title: "Tidy shared-code comments, names and a test tag"
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -42,21 +40,27 @@ ordinal: 301000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Five small nits, most in fork patches to shared files, so they ship with the Group G carve-outs if not fixed first:
-- `src/IO/S3Common.h:87-92` overstates what the 412 predicate is shared by; `:102` names the deleted `CasRequestControl.cpp`.
-- No `static_assert(DEFAULT_EXPECT_CONTINUE_MIN_BYTES == 0)` pins the "disabled by default" claim (`src/IO/S3Defines.h:43`).
-- `MergeTask::projection_uses_parent_transaction` is a `global_ctx` member (`MergeTask.h:225`) used only at `MergeTask.cpp:570-573`.
-- `cas_part_folder_cache_*` members (`CA/ContentAddressedMetadataStorage.cpp:307-309`) outlived the setting-key rename.
-- `05011_cas_gc_rebuild_access.sh` is tagged `no-parallel` only because of a fixed user name; suffix it with the database.
+**What.** Clean up the listed comments, names and test isolation.
 
-Provenance: BACKLOG/docs-and-cleanup.md#minor [Ring-2 comment/convention nits]; dropped sub-nits: `_ms` column (columns are `started_at`/`expires_at`), `GC REBUILD` spelling (no spelled-out sibling), `poc/` (untracked local dir); ProfileEvents fragment merged into CAS-2.2. Verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Why.** The cleanup reduces confusion for maintainers and removes an unnecessary test restriction.
 
-Update 2026-11-21: Nit 3 (`projection_uses_parent_transaction` in global_ctx) no longer applies: the member is not in MergeTask.h. Nits 2 and 4 are still present; nits 1 and 5 not re-checked.
+**Goal.** Fix the remaining items without changing product behavior.
+
+**Details.**
+- The `projection_uses_parent_transaction` member is absent from `MergeTask.h`.
+  The S3 reference to `CasRequestControl.cpp`, cache member names and `no-parallel` tag remain in the fork.
+
+- Historical report: Five small nits, most in fork patches to shared files, so they ship with the Group G carve-outs if not fixed first: - `src/IO/S3Common.h:87-92` overstates what the 412 predicate is shared by; `:102` names the deleted `CasRequestControl.cpp`. - No `static_assert(DEFAULT_EXPECT_CONTINUE_MIN_BYTES == 0)` pins the "disabled by default" claim (`src/IO/S3Defines.h:43`). - `MergeTask::projection_uses_parent_transaction` is a `global_ctx` member (`MergeTask.h:225`) used only at `MergeTask.cpp:570-573`. - `cas_part_folder_cache_*` members (`CA/ContentAddressedMetadataStorage.cpp:307-309`) outlived the setting-key rename. - `05011_cas_gc_rebuild_access.sh` is tagged `no-parallel` only because of a fixed user name; suffix it with the database.
+
+- Historical report: Provenance: BACKLOG/docs-and-cleanup.md#minor [Ring-2 comment/convention nits]; dropped sub-nits: `_ms` column (columns are `started_at`/`expires_at`), `GC REBUILD` spelling (no spelled-out sibling), `poc/` (untracked local dir); ProfileEvents fragment merged into CAS-2.2.
+  Verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+
+- Historical report: Update 2026-11-21: Nit 3 (`projection_uses_parent_transaction` in global_ctx) no longer applies: the member is not in MergeTask.h. Nits 2 and 4 are still present; nits 1 and 5 not re-checked.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The five nits are fixed and the S3/MergeTask edits touch only comments, a `static_assert` and a local variable
+- [ ] #1 The remaining nits are fixed; S3 edits touch only comments and a `static_assert`
 - [ ] #2 `05011_cas_gc_rebuild_access` runs without the `no-parallel` tag and passes in the parallel stateless run
 <!-- AC:END -->
 

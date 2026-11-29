@@ -1,8 +1,6 @@
 ---
 id: CAS-319
-title: >-
-  Upstream: MergeTreeDataPartChecksum::checkSize should not probe
-  existsDirectory for every checksum entry
+title: "Avoid redundant directory probes when loading part checksums"
 status: To Do
 assignee: []
 created_date: '2026-09-27 07:37'
@@ -32,11 +30,26 @@ ordinal: 398000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-checkSize (src/Storages/MergeTree/MergeTreeDataPartChecksum.cpp:66-80) starts with 'if (storage.existsDirectory(name)) return;' (comment: 'This is a projection, no need to check its size') and is called from checkConsistencyBase for every entry of checksums.txt of every part at load (IMergeTreeDataPart.cpp:2646-2666). The only directory-shaped checksum entries are projections, and they are always written with the .proj suffix (MergedBlockOutputStream.cpp:224-229, DataPartsExchange.cpp:537-550); checkConsistencyBase already relies on that suffix to mark a projection broken (:2654-2660). So the directory probe per file duplicates what the name says: one stat per part file on a local disk, one metadata lookup per file on object-storage disks, and on a CAS disk one S3 LIST of the table's _files/ prefix per file (the restart storm of https://github.com/Altinity/ClickHouse/issues/2439: 77k LISTs in 3 minutes for 1,672 parts).
+**Problem.** Part loading performs a directory probe for every checksum entry.
 
-Proposed change: decide by name first, 'if (name.ends_with(".proj")) return;' (or probe existsDirectory only for such names), before any disk access. Upstream master already takes the same shape for gin files (isGinFile early return) ahead of the probe. Complementary to CAS-95.1 (the CAS-side PartFile shape, which also covers checkDataPart, load diagnostics and recursive part copy); with both, a restart never reaches a directory probe. Proposed by codex round 9 of spec 2026-09-26-cas-directory-probes-no-list-design.md (review_r9.md, 'Simpler alternatives').
+**Example.** A part with many files causes many extra metadata lookups on restart.
 
-Shape: a self-contained upstream PR to ClickHouse/ClickHouse with the motivation 'avoid one directory probe per part file at load on every disk', carried in the fork until merged.
+**Goal.** Avoid the probe for ordinary filenames and preserve projection checks.
+
+**Details.**
+- The generic probe remains at `MergeTreeDataPartChecksum.cpp:69`.
+  Since CAS-95.1, resolved CAS parts answer from their folder view (`ContentAddressedMetadataStorage.cpp:1787-1796`), so the historical per-file S3 LIST claim below no longer describes that case.
+
+- Historical report: checkSize (src/Storages/MergeTree/MergeTreeDataPartChecksum.cpp:66-80) starts with 'if (storage.existsDirectory(name)) return;' (comment: 'This is a projection, no need to check its size') and is called from checkConsistencyBase for every entry of checksums.txt of every part at load (IMergeTreeDataPart.cpp:2646-2666).
+  The only directory-shaped checksum entries are projections, and they are always written with the .proj suffix (MergedBlockOutputStream.cpp:224-229, DataPartsExchange.cpp:537-550); checkConsistencyBase already relies on that suffix to mark a projection broken (:2654-2660).
+  So the directory probe per file duplicates what the name says: one stat per part file on a local disk, one metadata lookup per file on object-storage disks, and on a CAS disk one S3 LIST of the table's _files/ prefix per file (the restart storm of https://github.com/Altinity/ClickHouse/issues/2439: 77k LISTs in 3 minutes for 1,672 parts).
+
+- Historical report: Proposed change: decide by name first, 'if (name.ends_with(".proj")) return;' (or probe existsDirectory only for such names), before any disk access.
+  Upstream master already takes the same shape for gin files (isGinFile early return) ahead of the probe.
+  Complementary to CAS-95.1 (the CAS-side PartFile shape, which also covers checkDataPart, load diagnostics and recursive part copy); with both, a restart never reaches a directory probe.
+  Proposed by codex round 9 of spec 2026-09-26-cas-directory-probes-no-list-design.md (review_r9.md, 'Simpler alternatives').
+
+- Historical report: Shape: a self-contained upstream PR to ClickHouse/ClickHouse with the motivation 'avoid one directory probe per part file at load on every disk', carried in the fork until merged.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-111
-title: Reject `always_use_copy_instead_of_hardlinks` on a content-addressed table
+title: "Reject or support copy mode on CAS tables"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -36,6 +36,17 @@ ordinal: 149000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A CAS table accepts a copy setting that can make mutations fail repeatedly.
+
+**Example.** With `always_use_copy_instead_of_hardlinks = 1`, an unchanged Wide part clone can raise `NOT_IMPLEMENTED`.
+
+**Goal.** Reject the unsupported setting clearly, or make the copy path work.
+
+**Details.**
+- The original DDL case is `ALTER ... MODIFY SETTING always_use_copy_instead_of_hardlinks = 1`.
+- Correction: direct Wide file copies now stream; plain `ATTACH` and `REPLACE` do not pass the setting. The unchanged Wide clone still reaches `generateObjectKeyForPath` (`ContentAddressedTransaction.cpp:761-763`). Keep stored tables loadable so operators can clear the setting. Check every disk in the effective policy.
+- Historical record, as originally reported; current corrections are above:
+
 Nothing rejects `always_use_copy_instead_of_hardlinks` (`src/Storages/MergeTree/MergeTreeSettings.cpp:1922`) on a CAS table
 at `CREATE` or `ALTER ... MODIFY SETTING`. Once on, mutations (`MutateTask.cpp:2599`, `:2622`), the unchanged-part clone
 (`:3418`) and same-disk `ATTACH/REPLACE/MOVE PARTITION` (`StorageMergeTree.cpp:3231`) take the copy branch, which reaches
@@ -49,8 +60,8 @@ Provenance: BACKLOG/operability-and-introspection.md#always-copy-instead-of-hard
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `CREATE` and `ALTER ... MODIFY SETTING always_use_copy_instead_of_hardlinks = 1` on a CAS storage policy fail with a clear error, or the copy path works and a mutation succeeds
-- [ ] #2 A stateless test covers the chosen behaviour
+- [ ] #1 Reject `always_use_copy_instead_of_hardlinks = 1` clearly at `CREATE` and `ALTER`, or support a successful mutation.
+- [ ] #2 Cover the chosen behavior with a stateless test.
 <!-- AC:END -->
 
 ## Definition of Done

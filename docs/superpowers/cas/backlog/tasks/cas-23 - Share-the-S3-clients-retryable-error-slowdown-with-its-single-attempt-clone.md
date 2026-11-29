@@ -1,6 +1,6 @@
 ---
 id: CAS-23
-title: Share the S3 client's retryable-error slowdown with its single-attempt clone
+title: "Share S3 throttling feedback between the CAS clients"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -35,11 +35,19 @@ ordinal: 29000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Each `S3::Client` owns its `next_time_to_retry_after_retryable_error` (`src/IO/S3/Client.h:364`). The single-attempt clone that CAS conditional writes use (`S3ObjectStorage::getSingleAttemptClient`, `S3ObjectStorage.cpp:1212`) gets its own copy, so a store-wide 503 seen by one does not pace the other.
-Not a correctness issue: outcomes stay `Unresolved`, not `Committed`, and retries are bounded.
-The other residual of this source item (no jitter) is fixed: `Retry::backoff` is full jitter since `6726575e665`. Adjacent: audit F26 (GC LIST bursts correlate with throttling).
+**Problem.** A store under load can receive more retries than necessary. The two S3 clients keep separate slowdown state.
 
-Provenance: BACKLOG/performance.md#conditional-write-retry-pacing-and-jitter residual (2) (2031-triage CAS-119). Related: ref-protocol.md [timeout-retry RFC residuals]. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** One client sees a `503`, but the other can send another request without that delay.
+
+**Goal.** Share throttling feedback between the base client and its single-attempt clone. Keep retries bounded.
+
+**Details.**
+- Each `S3::Client` owns its `next_time_to_retry_after_retryable_error` (`src/IO/S3/Client.h:364`).
+- The single-attempt clone that CAS conditional writes use (`S3ObjectStorage::getSingleAttemptClient`, `S3ObjectStorage.cpp:1212`) gets its own copy, so a store-wide 503 seen by one does not pace the other.
+- Not a correctness issue: outcomes stay `Unresolved`, not `Committed`, and retries are bounded.
+- The other residual of this source item (no jitter) is fixed: `Retry::backoff` is full jitter since `6726575e665`.
+- Adjacent: audit F26 (GC LIST bursts correlate with throttling).
+- Provenance: BACKLOG/performance.md#conditional-write-retry-pacing-and-jitter residual (2) (2031-triage CAS-119). Related: ref-protocol.md [timeout-retry RFC residuals]. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

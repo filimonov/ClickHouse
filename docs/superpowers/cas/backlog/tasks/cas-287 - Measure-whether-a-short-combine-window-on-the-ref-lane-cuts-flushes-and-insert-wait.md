@@ -1,8 +1,6 @@
 ---
 id: CAS-287
-title: >-
-  Measure whether a short combine window on the ref lane cuts flushes and insert
-  wait
+title: "Measure whether a short ref-ledger batching window helps inserts"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -45,14 +43,20 @@ ordinal: 359000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The ref lane is the canary's insert bottleneck: lane ~100% busy, 748 ms of an 887 ms insert is queue wait, 3.1 mutations per flush
-in steady state and up to 34 in removal bursts, at most ~5 flushes per second (audit section 1, F25).
-The lane is a leader/follower group commit with no delay: the leader carves every pending item at once
-(`CA/Pool/CasRefLedger.cpp:2059` `appendRefOpsOnRuntime`, `:2753` `flushRefBatch`). Each flush costs one `_log` PUT and one `_ckpt` PUT.
-A delay-and-combine window of a few milliseconds may raise mutations per flush and cut PUTs, at the cost of latency when the lane is idle.
-Measure after CAS-176 (flush from four round trips to two) and CAS-83 (no repoint), which change the flush cost this depends on.
+**What.** Measure whether a short ref-ledger batching window helps inserts.
 
-Provenance: umbrella-roadmap.md section 2 bullet 'Ref-lane batching'; filed 2026-09-26 (user decision). Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Why.** The canary spent 748 ms of an 887 ms insert waiting in the queue.
+
+**Goal.** Measure whether a short batching window reduces wait and requests.
+
+**Details.**
+- The ref lane is the canary's insert bottleneck: lane ~100% busy, 748 ms of an 887 ms insert is queue wait, 3.1 mutations per flush in steady state and up to 34 in removal bursts, at most ~5 flushes per second (audit section 1, F25).
+- The lane is a leader/follower group commit with no delay: the leader carves every pending item at once (`CA/Pool/CasRefLedger.cpp:2059` `appendRefOpsOnRuntime`, `:2753` `flushRefBatch`).
+- Each flush costs one `_log` PUT and one `_ckpt` PUT.
+- A delay-and-combine window of a few milliseconds may raise mutations per flush and cut PUTs, at the cost of latency when the lane is idle.
+- Measure after CAS-176 (flush from four round trips to two) and CAS-83 (no repoint), which change the flush cost this depends on.
+- Provenance: umbrella-roadmap.md section 2 bullet 'Ref-lane batching'; filed 2026-09-26 (user decision).
+- Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-477
-title: >-
-  Check the mount-time wait under the 120 s lease: does it block listening
-  ports, and what does it log
+title: "Check startup readiness while a CAS lease expires"
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
@@ -31,9 +29,21 @@ ordinal: 582000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-After a hard kill a server waits out the old lease before it mounts a CAS disk (about 138 s with the 120 s default, 43 s before). The wait logs once at Information. Check on a stand whether the server listens during the wait, whether a supervisor start timeout can kill it, and whether progress logging is needed; update the upgrade notes. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (V-07).
+**What.** Measure startup after a hard kill with the default and an explicitly long mount lease.
 
-Update 2026-11-21: The default mount lease is now 40 s (feb86da1f4a, ContentAddressedSettings.cpp:80), so the post-kill wait is shorter than the 138 s quoted; redo the numbers for the default and for an explicit 120 s lease. The three questions (listening during the wait, supervisor start timeout, progress logging) stand.
+**Why.** The server can wait for the old lease before accepting connections.
+
+**Goal.** Document readiness, supervisor timeout behavior and any need for progress logging.
+
+**Details.**
+- After a hard kill a server waits out the old lease before it mounts a CAS disk (about 138 s with the 120 s default, 43 s before).
+  An earlier note said the wait logs once at Information; the CI run below logged it twice.
+  Check on a stand whether the server listens during the wait, whether a supervisor start timeout can kill it, and whether progress logging is needed; update the upgrade notes.
+  Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (V-07).
+
+- Update 2026-11-21: The default mount lease is now 40 s (feb86da1f4a, ContentAddressedSettings.cpp:80), so the post-kill wait is shorter than the 138 s quoted; redo the numbers for the default and for an explicit 120 s lease.
+  The archived 120 s run answers the native-port and duplicate-start questions below.
+  Verify current readiness, supervisor behavior and progress logging.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

@@ -33,13 +33,23 @@ ordinal: 556000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`cas_manifest_decode_cache_bytes` (128 MiB) is at its budget on otel.demo (26.6.8, 2026-11-11: `CASManifestDecodeCacheBytes` 134003276, 2204 entries, about 61 KB each), but no ProfileEvent counts its hits, misses or evictions, so nothing shows whether a larger cache would save requests. The only indirect signal: `CASPartFolderViewMisses` 663590 equals `CASPartFolderManifestGets` 663260, the first read of each new part. CAS-297 lists this default as doubtful (audit F25); the defaults review could neither confirm nor reject it. Report: docs/superpowers/reports/2026-11-11-cas-defaults-review.md (branch cas-297-defaults-review).
+**Problem.** Operators cannot tell whether a larger manifest decode cache would save object-store requests. The cache has no hit, miss, or eviction counters.
+
+**Example.** On `otel.demo`, the cache was at its 128 MiB budget, but its reuse was unknown.
+
+**Goal.** Measure cache reuse and use a day of data to assess the default.
+
+**Details.**
+- On 2026-11-11, `otel.demo` running 26.6.8 had `CASManifestDecodeCacheBytes` 134003276 and 2204 entries, about 61 KB each. The setting is `cas_manifest_decode_cache_bytes`.
+- The indirect signals were `CASPartFolderViewMisses` 663590 and `CASPartFolderManifestGets` 663260, representing the first read of each new part. View misses cannot measure decode reuse.
+- `CAS-297` lists the default as doubtful (audit F25); its defaults review could neither confirm nor reject it. Report: `docs/superpowers/reports/2026-11-11-cas-defaults-review.md` (branch `cas-297-defaults-review`).
+- Count enabled lookups at `readManifestShared`, including misses before I/O even if validation throws. Coordinate with `CAS-285` and `CAS-2`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 ProfileEvents for decode-cache hits, misses and evictions exist and are documented
-- [ ] #2 One day of otel.demo data decides whether 128 MiB stays
+- [ ] #1 Document ProfileEvents for decode-cache hits, misses and evictions.
+- [ ] #2 Use one day of `otel.demo` data to decide whether 128 MiB stays.
 <!-- AC:END -->
 
 ## Definition of Done

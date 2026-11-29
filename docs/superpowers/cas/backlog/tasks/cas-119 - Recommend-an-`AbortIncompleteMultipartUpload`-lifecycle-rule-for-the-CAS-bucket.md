@@ -1,8 +1,6 @@
 ---
 id: CAS-119
-title: >-
-  Recommend an `AbortIncompleteMultipartUpload` lifecycle rule for the CAS
-  bucket
+title: Finish guidance for incomplete multipart uploads and fsck bytes
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -36,18 +34,26 @@ ordinal: 157000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-CAS writes through `WriteBufferFromS3`, which aborts multipart uploads on cancel and in its destructor, so only a process
-kill or a failed `AbortMultipartUpload` leaves parts behind, billed until a bucket lifecycle rule expires them. Same as any
-ClickHouse S3 disk, but CAS docs promise pool byte accounting, and fsck `physical_bytes` counts only listed blob bodies
-(`CA/Tools/CasFsck.cpp:746`, `:760`, `:1075`). No mention of the rule in `docs/en/antalya/cas/` on either branch. Cost only.
+**Problem.** Unfinished multipart uploads can incur charges that fsck does not show. The guidance has no concrete lifecycle example.
 
-Provenance: BACKLOG/operability-and-introspection.md#mpu-and-probe-debris-unaccounted (multipart half; 2031-triage CAS-082); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792. Per-class byte accounting is CAS-11.
+**Example.** A killed upload can leave billed parts until a bucket rule aborts them.
+
+**Goal.** Help operators configure cleanup and understand the fsck byte total.
+
+**Details.**
+
+- CAS writes through `WriteBufferFromS3`, which aborts multipart uploads on cancel and in its destructor, so only a process
+kill or a failed `AbortMultipartUpload` leaves parts behind, billed until a bucket lifecycle rule expires them. Same as any
+ClickHouse S3 disk, but CAS docs promise pool byte accounting, and the old claim that fsck `physical_bytes` counts only listed blob bodies is stale: current intent-aware accounting also counts intents
+(`CA/Tools/CasFsck.cpp:746`, `:760`, `:1075`). The rule is now recommended in `docs/en/antalya/cas/bucket-requirements.md:54-57` and `configuration.md:114`, but a concrete example remains absent. The example should scope the rule to the physical pool prefix and choose a duration longer than legitimate uploads; one day is an example, not a universal limit. Cost only.
+
+- Provenance: BACKLOG/operability-and-introspection.md#mpu-and-probe-debris-unaccounted (multipart half; 2031-triage CAS-082); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792. Per-class byte accounting is CAS-11.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 `bucket-requirements.md` or the operations docs recommend an `AbortIncompleteMultipartUpload` lifecycle rule with an example
-- [ ] #2 The fsck docs say `physical_bytes` counts committed objects, not in-flight multipart parts
+- [ ] #2 The fsck docs say `physical_bytes` defines its current counted object classes and excludes in-flight multipart parts
 <!-- AC:END -->
 
 ## Definition of Done

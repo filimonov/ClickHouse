@@ -1,6 +1,6 @@
 ---
 id: CAS-22
-title: Weigh part-folder views by their decoded body so the 64 MiB cache budget works
+title: Count decoded part-folder views against the cache budget
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,17 +37,24 @@ ordinal: 28000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`PartFolderView::estimatedBytes` returns `256 + manifest_size` (`R/Parts/PartFolderAccess.cpp:132-136`), and both producers pass `.manifest_size = 0` (`R/Pool/CasRefLedger.cpp:353`, `:385`). Every view weighs 256 bytes.
-The 64 MiB byte budget degenerates to a 262,144-entry cap, above the real 10,000-entry cap. `CASPartFolderCacheBytes` reports the same fiction, and the oversized-entry bypass (`PartFolderAccess.cpp:197`) can never fire, so `CASPartFolderViewOversizedBypasses` is always zero.
-The unit test hand-feeds `manifest_size=1000` (`gtest_cas_part_folder_view.cpp:50`), which hid the bug. Memory accounting only, no correctness impact.
+**Problem.** The part-folder cache understates its memory use. Its 64 MiB budget does not limit decoded view bodies as intended.
 
-Provenance: BACKLOG/performance.md#part-folder-cache-weight-always-256 (2031-triage CAS-045). Same family as formats-and-storage.md#manifest-inline-budget-no-spill. Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** A view with a large inline manifest is charged only 256 bytes, just like an empty one.
+
+**Goal.** Charge each retained view for its decoded body and report a useful cache size.
+
+**Details.**
+- `PartFolderView::estimatedBytes` returns `256 + manifest_size` (`R/Parts/PartFolderAccess.cpp:132-136`, now `Parts/PartFolderAccess.cpp:139-143`). Both producers pass `.manifest_size = 0` (`R/Pool/CasRefLedger.cpp:353`, `:385`, now `Pool/CasRefLedger.cpp:448`, `:483`).
+- The 64 MiB budget becomes a 262,144-entry cap, above the actual 10,000-entry cap. `CASPartFolderCacheBytes` reports the same fiction. The oversized-entry bypass (`PartFolderAccess.cpp:197`, now `:199`) cannot fire, so `CASPartFolderViewOversizedBypasses` stays zero.
+- The unit test hand-feeds `manifest_size=1000` (`gtest_cas_part_folder_view.cpp:50`), hiding the bug. This concerns memory accounting, not correctness of data.
+- Estimate entry storage, path bytes and inline bytes, plus fixed view/key overhead. Charge the shared body to each retaining view so eviction from the decode cache does not remove its charge. See `CAS-285`, `CAS-176.4`, `CAS-113`, and `CAS-297`.
+- Provenance: `BACKLOG/performance.md#part-folder-cache-weight-always-256` (2031-triage `CAS-045`). Same family as `formats-and-storage.md#manifest-inline-budget-no-spill`. Verified 2026-09-26 against `aefe80eba98` and `0dbbd797792`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 View weight derives from the decoded body; the dead `manifest_size` field is removed
-- [ ] #2 A gtest asserts a manifest with a large inline body weighs more than an empty one, and an oversized view bypasses the cache and increments the counter
+- [ ] #1 Derive view weight from the decoded body and remove the dead `manifest_size` field.
+- [ ] #2 A gtest verifies a large inline body weighs more than an empty one. Verify an oversized view bypasses the cache and increments the counter.
 <!-- AC:END -->
 
 ## Definition of Done

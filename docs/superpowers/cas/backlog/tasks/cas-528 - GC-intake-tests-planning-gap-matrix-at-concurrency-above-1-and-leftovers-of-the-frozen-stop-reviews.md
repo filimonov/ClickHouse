@@ -1,8 +1,6 @@
 ---
 id: CAS-528
-title: >-
-  GC intake tests: planning-gap matrix at concurrency above 1, and leftovers of
-  the frozen-stop reviews
+title: "Finish deferred GC intake test and specification cleanup"
 status: To Do
 assignee: []
 created_date: '2026-11-23 20:18'
@@ -20,7 +18,23 @@ ordinal: 633000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Deferred minors of the frozen intake stop change (spec docs/superpowers/specs/2026-11-23-cas-gc-frozen-intake-stop-design.md): (1) CASInterleavePlanningGap runs only at gc_io_concurrency 1 (armBeforePlanning asserts it); rule 4's parallel first-key hints at higher concurrency rest on the arithmetic-intake tests; (2) the planning-gap suite does not cross the copy paths (Relink, Republish), Hops::Newborn and three drop kinds of CASInterleaveMatrix; (3) BetweenNamespacesInPassOne/Two use the real clock; (4) CASGCLog tests live in gtest_cas_gc_bounded_walk.cpp; (5) ABodyBeyondTheRetentionCapIsReadAgainByTheWalk expects exactly 1 GET for sequences 2..11, true only while planning reads no interior key; (6) spec text: section 1 says planRefStops takes the cursor and the open transition (it takes neither), rule 10 says a re-read is counted (the counter was removed), the plan names getRefLogBody (real path GcReadAhead::takeRead); (7) a malformed ref-log record now constructs two exceptions per round (planner and walk). Sources: the SDD ledger rulings and tmp/intents/frontier/final/REVIEW-opus.md section 7.
+**What.** Complete the deferred garbage collection (GC) intake test and specification work.
+
+**Why.** Some schedules and documentation details remain unchecked or stale.
+
+**Goal.** Cover the remaining cases and correct the specification.
+
+**Details.**
+- Item 1 below was delivered in PR 2941 as `fef9834806b`: the planning-gap cells run at widths 1 and 16.
+
+The other items remain.
+- Evidence and scope: Deferred minors of the frozen intake stop change (spec docs/superpowers/specs/2026-11-23-cas-gc-frozen-intake-stop-design.md): (1) Before PR 2941, `CASInterleavePlanningGap` ran only at `gc_io_concurrency` 1 (`armBeforePlanning` asserts it); rule 4's parallel first-key hints at higher concurrency rested on the arithmetic-intake tests
+- (2) the planning-gap suite does not cross the copy paths (Relink, Republish), Hops::Newborn and three drop kinds of CASInterleaveMatrix
+- (3) BetweenNamespacesInPassOne/Two use the real clock
+- (4) CASGCLog tests live in gtest_cas_gc_bounded_walk.cpp
+- (5) ABodyBeyondTheRetentionCapIsReadAgainByTheWalk expects exactly 1 GET for sequences 2..11, true only while planning reads no interior key
+- (6) spec text: section 1 says planRefStops takes the cursor and the open transition (it takes neither), rule 10 says a re-read is counted (the counter was removed), the plan names getRefLogBody (real path GcReadAhead::takeRead)
+- (7) a malformed ref-log record now constructs two exceptions per round (planner and walk). Sources: the SDD ledger rulings and tmp/intents/frontier/final/REVIEW-opus.md section 7.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

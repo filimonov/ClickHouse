@@ -1,6 +1,6 @@
 ---
 id: CAS-9
-title: 'Make fsck report which checks did not run, and fail `clean` on a partial scan'
+title: Show which fsck checks ran
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -40,9 +40,17 @@ ordinal: 15000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Verdict honesty only: no scan misclassifies anything. `FsckReport::clean` (`CA/Tools/CasFsck.h:252-258`) checks only
-`kFsckHardFindings` and never `partial` (field `:166`), and `cas-fsck --partial` exits 0 after a deadline-truncated scan
-(`programs/disks/CommandFsck.cpp`, no `partial` check before the exit throws). That is a false consistency proof for automation.
+**Problem.** An fsck result can omit checks without making its coverage clear.
+
+**Example.** A `--namespace` scan skips pool-wide classification but its summary can resemble a full scan.
+
+**Goal.** Show scan scope and per-family coverage to operators and automation.
+
+**Details.**
+- The old partial-verdict claim below is now false: `FsckReport::clean` rejects partial reports (`Tools/CasFsck.h:336-339`). Other coverage markers remain the task.
+- Historical context (corrected above where needed): Historically, verdict honesty was the concern, not scan misclassification. `FsckReport::clean` (`CA/Tools/CasFsck.h:252-258`) formerly checked only
+`kFsckHardFindings` and not `partial` (field `:166`), and `cas-fsck --partial` formerly exited 0 after a deadline-truncated scan
+(`programs/disks/CommandFsck.cpp`, no `partial` check before the exit throws). That was a false consistency proof for automation. Both now reject a partial result (`CasFsck.h:336-339`, `CommandFsck.cpp:284-288`).
 Three more families run conditionally with no marker: GC-snapshot runs and `corrupted_runs` are read only when an
 unreferenced blob exists (`CA/Tools/CasFsck.cpp:816`); `stale_edge` only under `detail` (`:906`), and SQL always passes
 `detail=false` (`src/Interpreters/InterpreterSystemQuery.cpp:2623`); a `--namespace` scan skips pool-wide classification
@@ -54,7 +62,7 @@ Provenance: BACKLOG/operability-and-introspection.md#fsck-clean-verdict-has-no-c
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `clean` returns false and `cas-fsck` exits nonzero when the scan is partial
+- [ ] #1 `clean` returns false and `cas-fsck` exits nonzero when the scan is partial; preserve this behavior
 - [ ] #2 `FsckReport` carries a per-family checked marker, rendered on the summary line and the SQL row next to the counters it qualifies
 - [ ] #3 A scoped run's summary line says it is scoped
 - [ ] #4 Tests cover a partial scan, a pool without unreferenced blobs, and a scoped scan

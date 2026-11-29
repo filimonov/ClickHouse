@@ -1,6 +1,6 @@
 ---
 id: CAS-453
-title: Name the mount slot's writer epoch when a creator fence is not proven dead
+title: Show both writer epochs when a creator fence cannot be proven dead
 status: To Do
 assignee: []
 created_date: '2026-11-11 16:16'
@@ -32,9 +32,14 @@ ordinal: 557000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`isCreatorFenceTerminal` (`CA/Pool/CasServerRoot.cpp`) answers false for a mount slot whose writer epoch is below the fence epoch. `reconcileStaleCreator` and `cancelStalledCreating` then refuse until the server root restarts, GC fences the slot, or decommission writes a farewell. The refusal text does not name the slot epoch, so an operator cannot tell a regressed slot from a live creator.
-Unreachable in normal operation: the slot epoch is monotone and the fence is minted after the claim lands. Reachable only after operator deletion of the slot and epoch objects.
-Provenance: CAS-364 review, tmp/noclock/drafts/prep/364/REVIEW.md (needs verification, sources 1, 12).
+**Problem.** A creator-fence refusal omits the mount slot epoch. An operator cannot distinguish a regressed slot from a live creator from the message.
+
+**Example.** The slot epoch is below the creator fence epoch. Reconcile refuses with a retry-later message but does not show the two values.
+
+**Goal.** Include both epochs in the refusal and test the message.
+
+**Details.**
+- `isCreatorFenceTerminal` (`CA/Pool/CasServerRoot.cpp`) answers false for a mount slot whose writer epoch is below the fence epoch. `reconcileStaleCreator` and `cancelStalledCreating` then refuse until the server root restarts, GC fences the slot, or decommission writes a farewell. The refusal text does not name the slot epoch, so an operator cannot tell a regressed slot from a live creator. Unreachable in normal operation: the slot epoch is monotone and the fence is minted after the claim lands. Reachable only after operator deletion of the slot and epoch objects. Provenance: CAS-364 review, tmp/noclock/drafts/prep/364/REVIEW.md (needs verification, sources 1, 12).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

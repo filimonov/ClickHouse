@@ -1,8 +1,6 @@
 ---
 id: CAS-70.4
-title: >-
-  Fail a same-thread reentrant `CasHotKeys::submit` immediately instead of
-  self-waiting
+title: "Reject a hot-key callback that submits to its own key"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,11 +33,19 @@ ordinal: 88000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A `decide` or other callback that calls `submit` on the key its own thread holds waits on itself until the deadline. The spec states the callback rule; `R/Backend/CasHotKeys.cpp` does not enforce it.
-A thread-local in-hold flag checked at `submit` entry makes the violation immediate.
-A `LOGICAL_ERROR` aborts debug and sanitizer builds, so its test must be a `*DeathTest` suite, never `EXPECT_THROW`.
+**Problem.** A programming error can make a hot-key callback wait for itself.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred item 2). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Example.** A nested `submit` waits for its queue window instead of failing immediately.
+
+**Goal.** Detect same-thread reentry and report the key immediately.
+
+**Details.**
+- A `decide` or other callback that calls `submit` on the key its own thread holds waits on itself until its queue-wait window ends.
+- The spec states the callback rule; `R/Backend/CasHotKeys.cpp` does not enforce it.
+- A thread-local in-hold flag checked at `submit` entry makes the violation immediate.
+- A `LOGICAL_ERROR` aborts debug and sanitizer builds, so its test must be a `*DeathTest` suite, never `EXPECT_THROW`.
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred item 2).
+- Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

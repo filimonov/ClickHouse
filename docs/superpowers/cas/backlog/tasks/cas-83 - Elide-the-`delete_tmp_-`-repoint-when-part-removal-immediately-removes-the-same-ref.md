@@ -1,8 +1,6 @@
 ---
 id: CAS-83
-title: >-
-  Elide the `delete_tmp_*` repoint when part removal immediately removes the
-  same ref
+title: Verify recovery and cost of single-drop part removal
 status: In Progress
 assignee: []
 created_date: '2026-07-15'
@@ -47,23 +45,33 @@ ordinal: 118000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Every part removal renames the part to `delete_tmp_*`, which republishes the committed ref (`CA/ContentAddressedTransaction.cpp:1459`,
-`republishRef` in `moveDirectory`), and the next step deletes that ref. Each repoint costs a manifest PUT, a ref-log append,
-a `_ckpt` write, then in GC two manifest GETs, one more manifest delete and one more log record.
-otel.demo: 190,853 repoints/day, ~8% of PUTs, ~6% of GETs, a quarter of ref-lane mutations, a third of GC intake (audit F2).
-The same-transaction supersede-clear (T8) already elides it for unlink+rmdir in one transaction; the cross-transaction removal flow does not.
-The ref lane, not store latency, is the bottleneck (748 ms of an 887 ms insert is queue wait, audit conclusion 1), and on the
-msan shard the per-part repoint grew from 0.83 s to 10.7 s median over four hours, so the elision removes queue load, not only requests.
-`concurrent_part_removal_threshold_for_remote_disk = 1` is an unapplied stopgap, not the fix. Schedule next to GC stage A (spec 10.6).
+**What.** The single-drop removal path needs current recovery and cost verification.
 
-Provenance: BACKLOG/gc.md [PART-REMOVAL-REPOINT] and #drop-path-head-of-line-and-repoint-ramp item 2 (ramp answered by audit conclusion 1: queue wait dominates). Roadmap §2 'Remove a part in one transaction' (now). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Why.** Ordinary CAS part removal now skips the `delete_tmp_*` rename and removes the ref directly.
+
+**Goal.** Verify restart recovery and measure the remaining garbage collection intake.
+
+**Details.**
+- Historical description, before the current one-drop path.
+  The old recovery criterion covered a crash between rename and removal: recovery must leave either the old part or no part.
+  The original measurement target was to halve GC intake records per removal:
+- Previously, part removal renamed the part to `delete_tmp_*`, which republishes the committed ref (`CA/ContentAddressedTransaction.cpp:1459`, `republishRef` in `moveDirectory`), and the next step deletes that ref.
+  Each repoint costs a manifest PUT, a ref-log append, a `_ckpt` write, then in GC two manifest GETs, one more manifest delete and one more log record. otel.demo: 190,853 repoints/day, ~8% of PUTs, ~6% of GETs, a quarter of ref-lane mutations, a third of GC intake (audit F2).
+  The same-transaction supersede-clear (T8) already elides it for unlink+rmdir in one transaction;
+  the old cross-transaction removal flow did not.
+  The ref lane, not store latency, is the bottleneck (748 ms of an 887 ms insert is queue wait, audit conclusion 1), and on the msan shard the per-part repoint grew from 0.83 s to 10.7 s median over four hours, so the elision removes queue load, not only requests.
+  `concurrent_part_removal_threshold_for_remote_disk = 1` was an unapplied stopgap, not the fix.
+  Schedule next to GC stage A (spec 10.6).
+- Provenance: BACKLOG/gc.md [PART-REMOVAL-REPOINT] and #drop-path-head-of-line-and-repoint-ramp item 2 (ramp answered by audit conclusion 1: queue wait dominates).
+  Roadmap §2 'Remove a part in one transaction' (now).
+  Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A part removal on a CAS disk emits no `delete_tmp_*` repoint: no manifest PUT, `_log` append or `_ckpt` write for the rename
-- [ ] #2 Crash between rename and removal leaves a state recovery resolves to either the old part or no part, pinned by a test
-- [ ] #3 On a soak or the stand, `CASRefRepoint` per day on `delete_tmp_*` refs drops to near zero and GC intake records per removal halve
+- [ ] #1 Ordinary CAS part removal skips the `delete_tmp_*` rename and its manifest PUT, `_log` append, and `_ckpt` write.
+- [ ] #2 Test restart recovery before and after the durable single-drop record: retain the old part or remove it.
+- [ ] #3 Measure `CASRefRepoint` for `delete_tmp_*` and GC intake per removal on a current soak or stand; compare with the old near-zero and halved-intake targets.
 <!-- AC:END -->
 
 ## Definition of Done

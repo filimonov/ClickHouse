@@ -1,6 +1,6 @@
 ---
 id: CAS-276
-title: Make local and shared POSIX filesystems a first-class CAS backend
+title: 'Support shared POSIX filesystems for CAS'
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -32,14 +32,21 @@ ordinal: 341000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Today `object_storage_type = local` routes to `ObjectStorageBackend::Mode::EmulatedSingleProcess`: correct for one process,
+**Problem.** Several processes cannot safely share a local filesystem CAS pool.
+
+**Example.** Two servers writing the same local or NFS path can race.
+
+**Goal.** Provide a qualified shared filesystem backend.
+
+**Details.**
+- Today `object_storage_type = local` routes to `ObjectStorageBackend::Mode::EmulatedSingleProcess`: correct for one process,
 racy for several writers on local or NFS storage (put-if-absent is not atomic across processes), and control objects are
 rewritten in place with `O_TRUNC`. Roadmap §1 lists "CAS on POSIX-compatible network disks".
-The coordinator-free design `docs/superpowers/specs/2026-09-08-cas-posix-shared-backend-design.md` (revision 10) implements the
+The coordinator-free design `docs/superpowers/specs/2026-09-08-cas-posix-shared-backend-design.md` (revision 10) proposes implementing the
 full backend contract from `link`/`rename`/`unlink` and replaces `EmulatedSingleProcess` with `Mode::Posix`. It has no
-implementation plan, and no operator doc states today's limits.
+implementation plan, The operator documentation now states that concurrent processes on one local path are unsupported (`docs/en/antalya/cas/operations/debugging.md:399-400`).
 
-Provenance: BACKLOG/formats-and-storage.md [B26 / B135]; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+- Provenance: BACKLOG/formats-and-storage.md [B26 / B135]; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

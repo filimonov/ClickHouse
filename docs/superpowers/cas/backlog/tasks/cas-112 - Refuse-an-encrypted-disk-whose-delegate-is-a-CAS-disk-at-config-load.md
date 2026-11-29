@@ -1,6 +1,6 @@
 ---
 id: CAS-112
-title: Refuse an encrypted disk whose delegate is a CAS disk at config load
+title: "Reject encrypted CAS disks when configuration loads"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,13 +35,16 @@ ordinal: 150000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Until encryption over CAS is designed (`cas-encryption-at-rest`), the combination is accepted and then misbehaves:
-`DiskEncrypted` does not forward `isContentAddressed` (only `ReadOnlyDiskWrapper.h:96` does; base `IDisk.h:477`), so every
-CA-aware branch takes the plain-object-storage path and lands on CAS's per-file autocommit rejections, and each rewrite
-gets a random IV (`src/Disks/DiskEncryptedTransaction.cpp:106-111`), so dedup disappears. `DiskEncrypted.cpp` validates only
-keys and paths. Loud failure, not corruption; fail-close at config load is cheaper than a runtime surprise.
+**Problem.** An encrypted disk over CAS is accepted but cannot write part files.
 
-Provenance: BACKLOG/operability-and-introspection.md#encrypted-wrapper-hides-content-addressed (the config-validation alternative; 2031-triage CAS-060); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
+**Example.** A table can be created, then its first insert gets `NOT_IMPLEMENTED`.
+
+**Goal.** Reject the unsupported combination at configuration load, or support it.
+
+**Details.**
+- Until encryption over CAS is designed (`cas-encryption-at-rest`), the combination is accepted and then misbehaves: `DiskEncrypted` previously did not forward `isContentAddressed` (the earlier evidence named `ReadOnlyDiskWrapper.h:96` and base `IDisk.h:477`). It now forwards it (`DiskEncrypted.h:333`).
+- The earlier analysis said CA-aware branches took the plain-object-storage path and reached CAS per-file autocommit rejections. Each rewrite gets a random IV (`src/Disks/DiskEncryptedTransaction.cpp:106-111`), so dedup disappears. `DiskEncrypted.cpp` validates only keys and paths. Loud failure, not corruption; fail-close at config load is cheaper than a runtime surprise.
+- Provenance: BACKLOG/operability-and-introspection.md#encrypted-wrapper-hides-content-addressed (the config-validation alternative; 2031-triage CAS-060); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -61,7 +64,7 @@ Provenance: BACKLOG/operability-and-introspection.md#encrypted-wrapper-hides-con
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Merged from mounts-and-lifecycle.md #encrypted-over-cas-missing-gate: today the failure is a loud NOT_IMPLEMENTED at the first INSERT, not silent corruption; DiskEncrypted.h:332 forwards only isPlain, which is an additional mechanism next to the IV-reuse one.
+Merged from mounts-and-lifecycle.md #encrypted-over-cas-missing-gate: The earlier review found a loud `NOT_IMPLEMENTED` at the first `INSERT`, not silent corruption. It also said `DiskEncrypted.h:332` forwarded only `isPlain`; `DiskEncrypted.h:333` now forwards `isContentAddressed`. The IV-reuse concern remains separate.
 
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 

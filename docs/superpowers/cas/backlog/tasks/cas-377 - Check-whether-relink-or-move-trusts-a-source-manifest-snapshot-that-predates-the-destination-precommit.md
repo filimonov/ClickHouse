@@ -1,8 +1,6 @@
 ---
 id: CAS-377
-title: >-
-  Check whether relink or move trusts a source manifest snapshot that predates
-  the destination precommit
+title: Check whether source blobs stay protected during relink or move
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
@@ -37,7 +35,16 @@ ordinal: 471000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Codex (inferred): the source resolve/manifest snapshot precedes the destination precommit; another actor drops the source and GC deletes its blobs; promotion trusts the retained decoded entries, which are memory, not durable ownership. Caller-level exclusion would need proving. docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w1-blob.md (finding 3).
+**What.** Check whether a source manifest snapshot remains protected until destination precommit.
+
+**Why.** If another actor drops the source first, garbage collection might delete blobs still named by that snapshot.
+
+**Goal.** Prove the ordering or file a task for a reachable gap.
+
+**Details.**
+- Codex inferred this interleaving: source resolve and the manifest snapshot precede the destination precommit. Another actor drops the source, and GC deletes its blobs.
+- Promotion trusts the retained decoded entries. These are in memory, not durable ownership. Caller-level exclusion would need proving.
+- Source: `docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w1-blob.md`, finding 3. CAS-484 describes a related stale-manifest race under unsafe remount.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

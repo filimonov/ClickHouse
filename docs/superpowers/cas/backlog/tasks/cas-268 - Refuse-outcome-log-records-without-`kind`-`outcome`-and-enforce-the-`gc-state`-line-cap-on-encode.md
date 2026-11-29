@@ -1,8 +1,6 @@
 ---
 id: CAS-268
-title: >-
-  Refuse outcome-log records without `kind`/`outcome` and enforce the `gc/state`
-  line cap on encode
+title: Reject incomplete GC outcomes and oversized state lines
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,14 +35,23 @@ ordinal: 333000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`decodeOutcomeLog` sets `kind` and `outcome` only when the keys are present (`CA/Formats/CasGcOutcomesFormat.cpp:105-111`),
-so a record without them decodes as `Spared`/`Blob`. The only consumer is the round report's tally, so the impact is a skewed
-counter. The fold seal already refuses incomplete records (`2bbcbb18683`).
-`encodeGcState` checks only `gc_shards >= 1` (`CA/Formats/CasGcStateFormat.cpp:37-48`), while `decodeGcState` enforces a 64 KiB
-`line_cap`; `encodeFoldSeal` calls `checkLineBytes`. The only variable field is a LIST key (~1 KiB), so it is unreachable today.
-Both behavior-only, no wire-format change.
+**Problem.** Damaged GC outcome records can produce misleading counts.
 
-Provenance: BACKLOG/formats-and-storage.md#outcome-log-oc-not-required and #gc-state-encode-no-line-cap; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** An outcome record without `kind` or `outcome` takes the default `Blob` or `Spared` value.
+
+**Goal.** Reject incomplete records and prevent the state writer from emitting a line its reader rejects.
+
+**Details.**
+- Current review: Formats/CasGcOutcomesFormat.cpp:110-126 has no required-field check; Formats/CasGcStateFormat.cpp:42-77 caps only the decoder.
+- Correction: The state writer now has two cursors, rather than the single variable LIST key described in the historical account.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `decodeOutcomeLog` sets `kind` and `outcome` only when the keys are present (`CA/Formats/CasGcOutcomesFormat.cpp:105-111`), so a record without them decodes as `Spared`/`Blob`.
+  - The only consumer is the round report's tally, so the impact is a skewed counter.
+  - The fold seal already refuses incomplete records (`2bbcbb18683`).
+  - `encodeGcState` checks only `gc_shards >= 1` (`CA/Formats/CasGcStateFormat.cpp:37-48`), while `decodeGcState` enforces a 64 KiB `line_cap`; `encodeFoldSeal` calls `checkLineBytes`.
+  - The only variable field is a LIST key (~1 KiB), so it is unreachable today.
+  - Both behavior-only, no wire-format change.
+  - Provenance: BACKLOG/formats-and-storage.md#outcome-log-oc-not-required and #gc-state-encode-no-line-cap; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -65,7 +72,7 @@ Provenance: BACKLOG/formats-and-storage.md#outcome-log-oc-not-required and #gc-s
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (bab19a3de54, by 'gc-state-encode-no-line-cap')
+- First recorded: 2026-08-21 (bab19a3de54, by 'gc-state-encode-no-line-cap')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,8 +1,6 @@
 ---
 id: CAS-218
-title: >-
-  Make S01's scratch high-water verdict able to fail and sample densely during
-  `OPTIMIZE FINAL`
+title: "Make S01 detect excessive scratch space during a merge"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,11 +36,15 @@ ordinal: 276000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S01's "scratch high-water" verdict is hard-coded `"pass"` whenever any sample exists (`utils/ca-soak/scenarios/cards/s01_s02_huge_blob.py:168-174`),
-and the sampler runs every 30 s by default (`scenarios/framework/sampler.py:33`), so the `OPTIMIZE FINAL` spike can fall between samples.
-A green that cannot go red is not evidence (AGENTS.md §2.11).
+**What.** S01 can report a passing scratch-space verdict without checking a limit.
 
-Provenance: BACKLOG/testing-and-ci.md [soak-harness-minors] (S01 sub-point); verified 2026-09-26 against 8b87aa15d21. Related: CAS-100.
+**Why.** Any nonempty sample produces a `pass`, even if scratch use is excessive.
+
+**Goal.** Measure the merge window and fail when the scratch peak exceeds a justified limit.
+
+**Details.**
+- S01's "scratch high-water" verdict is hard-coded `"pass"` whenever any sample exists (`utils/ca-soak/scenarios/cards/s01_s02_huge_blob.py:168-174`), and the sampler defaults to 30 s (`scenarios/framework/sampler.py:33`). S01 requests 2 s (`utils/ca-soak/scenarios/cards/s01_s02_huge_blob.py:100`), but other probes can delay it, so the `OPTIMIZE FINAL` spike can still fall between samples. A green that cannot go red is not evidence (AGENTS.md §2.11).
+- Provenance: BACKLOG/testing-and-ci.md [soak-harness-minors] (S01 sub-point); verified 2026-09-26 against 8b87aa15d21. Related: CAS-100.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

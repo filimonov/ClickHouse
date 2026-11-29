@@ -1,6 +1,6 @@
 ---
 id: CAS-101
-title: Attribute local scratch growth on an idle CAS node
+title: "Find what caused idle local disk growth"
 status: To Do
 assignee: []
 created_date: '2026-07-18'
@@ -34,6 +34,16 @@ ordinal: 139000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** An idle-node run recorded local disk growth, but the measurement did not identify its source.
+
+**Why.** The measured total rose from 1 to 21 MiB without user inserts.
+
+**Goal.** Identify the growing files and whether CAS scratch is involved.
+
+**Details.**
+- Correction: the July metric counted generic `tmp` and `store`, not CAS scratch. The current sum also mixes scratch and other local bytes. Measure effective scratch paths, `store`, and `tmp` separately before, during and after an idle window. Capture file names, inodes, apparent and allocated bytes, missing-path and permission outcomes, log-table placement and bounded log-part events. `CAS-125` owns cleanup and admission; `CAS-102` owns sizing docs; `CAS-264` covers remote staging.
+- Historical record, as originally reported; current corrections are above:
+
 The full-scale campaign saw local scratch grow 1 -> 21 MiB over an idle window with no user inserts.
 Scratch files are the local-staging spill of `CaContentWriteBuffer` and the inline-overflow spill (`R/ContentAddressedTransaction.cpp:956`, `:1008-1010`). Each is removed by its writer on success or failure, but nothing sweeps the directory at mount, so files of a crashed process stay forever. No other reader of `scratchPath()` exists on either branch.
 The idle growth may instead be in-flight spills of system-log inserts, which S23 showed run constantly on an "idle" node.
@@ -43,7 +53,7 @@ Provenance: BACKLOG/performance.md#scale-findings [idle-scratch-debris]. Verifie
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The idle growth is attributed: in-flight spills of named writes, or files that outlive their write
+- [ ] #1 Identify the growing files and their owners, including any spills that outlive their writes.
 <!-- AC:END -->
 
 ## Definition of Done

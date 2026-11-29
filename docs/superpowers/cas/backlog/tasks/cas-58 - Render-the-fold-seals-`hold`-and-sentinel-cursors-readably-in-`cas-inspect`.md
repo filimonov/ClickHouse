@@ -1,6 +1,6 @@
 ---
 id: CAS-58
-title: Render the fold seal's `hold` and sentinel cursors readably in `cas-inspect`
+title: "Show fold hold reasons and never-folded cursors"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -34,13 +34,16 @@ ordinal: 72000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`renderRefCoverage` (`CA/Tools/CasInspect.cpp:309-315`) omits `RefCoverage::hold`, which the format requires whenever the life is clamped.
-A fold-seal dump shows a clamped classification with no reason and no offending position: the one field that says why the fold refuses to advance.
-`gtest_cas_inspect.cpp` `RendersCoverageClassificationWireWords` builds a `hold` (`:307`) and never asserts it appears.
-`classification` now renders as a word (`:312`), but a never-folded cursor still renders as `{"writer_epoch":0,"ref_sequence":0}`
-(`renderRefTxnIdObj`, `:124-129`), so the reader must know the encoding.
+**Problem.** Fold-seal output omits why a fold is held.
 
-Provenance: BACKLOG/operability-and-introspection.md#cas-inspect-format-coverage-and-hold residuals (a) and (b); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** A clamped row has no hold reason or offending position.
+
+**Goal.** Show the hold details and identify never-folded cursors.
+
+**Details.**
+
+- `renderRefCoverage` (`CA/Tools/CasInspect.cpp:309-315`) omits `RefCoverage::hold`, which the format requires whenever the life is clamped. A fold-seal dump shows a clamped classification with no reason and no offending position: the one field that says why the fold refuses to advance. `gtest_cas_inspect.cpp` `RendersCoverageClassificationWireWords` builds a `hold` (`:307`) and never asserts it appears. `classification` now renders as a word (`:312`), but a never-folded cursor still renders as `{"writer_epoch":0,"ref_sequence":0}` (`renderRefTxnIdObj`, `:124-129`), so the reader must know the encoding.
+- Provenance: BACKLOG/operability-and-introspection.md#cas-inspect-format-coverage-and-hold residuals (a) and (b); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

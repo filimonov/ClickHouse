@@ -1,6 +1,6 @@
 ---
 id: CAS-71.4
-title: Route GC's completed-removal catalog erase through the hot-key lane
+title: "Send GC catalog removals through the shared write lane"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -38,12 +38,21 @@ ordinal: 95000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CasRefCatalog::deleteCompletedRemovingAtSnapshot` writes with `op.replace(layout.refCatalogKey(), ...)` (`R/Pool/CasRefCatalog.cpp:516`), racing the lane and costing it one stale cache entry per erase.
-Target: the body from "refresh authority" through the `replace` becomes one `submit` whose `decide` refreshes authority, checks `op.admitted()`, `throwIfAmbiguous` and the exact row. The resolution read after `Committed` stays authoritative.
-Prerequisites: the `gc/state` refresh reads through the erase's own operation so the clamp reaches it; the `decide` keeps the absent-catalog refusal; `CompletedRemovingDeleteResult` still needs the catalog cut for `FencedOut`/`EntryChanged`. The operation carries a `Liveness` closure, so it never combines.
+**Problem.** Concurrent table changes can prevent garbage collection from finishing.
+
+**Example.** In run `ddl16`, 12 of 13 GC rounds aborted during steady `CREATE` and `DROP`.
+
+**Goal.** Serialize the catalog removal with other local catalog writes.
+
+**Details.**
+- `CasRefCatalog::deleteCompletedRemovingAtSnapshot` writes with `op.replace(layout.refCatalogKey(), ...)` (`R/Pool/CasRefCatalog.cpp:516`), racing the lane and costing it one stale cache entry per erase.
+Target: the body from "refresh authority" through the `replace` becomes one `submit` whose `decide` refreshes authority, checks `op.admitted()`, `throwIfAmbiguous` and the exact row.
+  The resolution read after `Committed` stays authoritative.
+Earlier prerequisite, now obsolete with CAS-71.1: the `gc/state` refresh reads through the erase's own operation so the clamp reaches it. Each request now binds its own window and the loop has at most 100 decisions. Other requirements: the `decide` keeps the absent-catalog refusal; `CompletedRemovingDeleteResult` still needs the catalog cut for `FencedOut`/`EntryChanged`.
+  The operation carries a `Liveness` closure, so it never combines.
 The authority gap across the engine's internal reissue (a TTL on the GC lease) stays a separate item.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 4. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-b item 4. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792. CAS-321.3 covers this lane migration and batching; keep both open until their owner merges the scope.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -67,7 +76,7 @@ First recorded: 2026-09-26 (b1c34d03479, by 'hot-key-lane-phase-b item 4')
 
 2026-11-11 defaults review: the catalog erase outside the lane stops GC completely under steady CREATE/DROP (12 of 13 rounds aborted in run `ddl16`); see the new bug task filed today for the numbers.
 
-2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970: the prerequisite "the clamp reaches the `gc/state` refresh" is gone with CAS-71.1, closed as obsolete. Every request of the erase binds its own window; the loop in `CasRefCatalog::deleteCompletedRemovingAtSnapshot` ends after `kCasMaxDecisions` (100) erases. The rest of this task (lane conversion, `FencedOut`/`EntryChanged` carry the cut) is unchanged; see the CAS-321.3 note of today.
+2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970: the prerequisite "the clamp reaches the `gc/state` refresh" is gone with CAS-71.1, closed as obsolete. Every request of the erase binds its own window; the loop in `CasRefCatalog::deleteCompletedRemovingAtSnapshot` ends after `kCasMaxDecisions` (100) conflict decisions, not necessarily 100 erases. The rest of this task (lane conversion, `FencedOut`/`EntryChanged` carry the cut) is unchanged; see the CAS-321.3 note of today.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

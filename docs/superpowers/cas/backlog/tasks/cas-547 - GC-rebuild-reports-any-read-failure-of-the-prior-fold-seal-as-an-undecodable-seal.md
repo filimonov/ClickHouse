@@ -1,8 +1,6 @@
 ---
 id: CAS-547
-title: >-
-  GC rebuild reports any read failure of the prior fold seal as an undecodable
-  seal
+title: "Preserve store errors when GC rebuild reads a fold seal"
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
@@ -24,15 +22,20 @@ ordinal: 652000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The two catches around the prior fold-seal reads in `Gc::rebuildBaseline` turn every `Exception` into "the prior fold seal ... is UNDECODABLE ... recreate the pool". A transport failure or a retry-later give-up (210) gets the same text. PR 2970 added `rethrowIfStoppedOwnersFailure` there, so a stopped owner's failure now propagates; a live owner's transport failure still does not.
+**Problem.** GC rebuild can tell an operator to recreate a pool after a temporary store error.
 
-Consequence: a transient store failure tells the operator to recreate the pool.
+**Example.** A transport failure reading a fold seal is reported as `UNDECODABLE`.
 
-Exists before PR 2970.
+**Goal.** Report decode errors and transport errors separately.
 
-Fix direction: convert only decode failures; let transport failures and give-ups propagate with their own code.
+**Details.**
+- Evidence and scope: The two catches around the prior fold-seal reads in `Gc::rebuildBaseline` turn every `Exception` into "the prior fold seal ... is UNDECODABLE ... recreate the pool". A transport failure or a retry-later give-up (210) gets the same text. PR 2970 added `rethrowIfStoppedOwnersFailure` there, so a stopped owner's failure now propagates; a live owner's transport failure still does not.
+- Consequence: a transient store failure tells the operator to recreate the pool.
+- Exists before PR 2970.
+- Fix direction: convert only decode failures; let transport failures and give-ups propagate with their own code.
+- Specified in section `#sep-seal` of `tmp/intents/gaps/SPEC-STOP.md`.
 
-Specified in section `#sep-seal` of `tmp/intents/gaps/SPEC-STOP.md`. Related: CAS-506 (moving the rebuild to `clickhouse-disks`), CAS-32 (repair path for an undecodable body).
+Related: CAS-506 (moving the rebuild to `clickhouse-disks`), CAS-32 (repair path for an undecodable body).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

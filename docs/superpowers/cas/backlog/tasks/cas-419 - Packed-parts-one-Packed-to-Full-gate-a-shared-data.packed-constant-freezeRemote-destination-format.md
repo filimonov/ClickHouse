@@ -1,8 +1,6 @@
 ---
 id: CAS-419
-title: >-
-  Packed parts: one Packed-to-Full gate, a shared data.packed constant,
-  freezeRemote destination format
+title: "Make packed-part format decisions consistent"
 status: To Do
 assignee: []
 created_date: '2026-10-23 01:50'
@@ -32,7 +30,18 @@ ordinal: 522000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-From the packed-parts review (antalya-26.8 worktree tmp/review3/REPORT.md, items 5 and 9). The Packed->Full downgrade lives in MergeTreeData::normalizePartFormatForDisk (updatePath, writeTempPartImpl) and again inline in MergeTreeDataPartBuilder::withPartStorageType; the builder copy is the only guard for createEmptyPart and for a future_part built without updatePath, and when it fires alone future_part->part_format still says Packed. Cas::partFileMustStayBlob hardcodes data.packed / data.packed.tmp while DataPartStorageOnDiskPacked::DATA_FILE_NAME owns the name; primary.idx is matched by full path, the archive by basename. DataPartStorageOnDiskPacked::freezeRemote builds the clone's storage without consulting the destination disk's allowsPackedParts.
+**Problem.** Packed-part format checks are scattered, and a remote freeze does not check the destination format.
+
+**Example.** A destination that forbids packed parts can receive a packed clone.
+
+**Goal.** Centralize format decisions and pin the intended freeze behavior.
+
+**Details.**
+- Packed-parts review: antalya-26.8 worktree `tmp/review3/REPORT.md`, items 5 and 9.
+- The Packed-to-Full downgrade appears in `MergeTreeData::normalizePartFormatForDisk` (`updatePath`, `writeTempPartImpl`) and inline in `MergeTreeDataPartBuilder::withPartStorageType`.
+- The builder is the only guard for `createEmptyPart` and a `future_part` built without `updatePath`. When only that guard fires, `future_part->part_format` still says Packed.
+- `Cas::partFileMustStayBlob` hardcodes `data.packed` and `data.packed.tmp`. `DataPartStorageOnDiskPacked::DATA_FILE_NAME` owns the name. `primary.idx` is matched by full path; the archive is matched by basename.
+- `DataPartStorageOnDiskPacked::freezeRemote` builds the clone's storage without consulting the destination disk's `allowsPackedParts`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-51
-title: Install no CAS audit-event sink when `system.cas_log` is not configured
+title: "Skip the audit sink when CAS logging is disabled"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -39,6 +39,16 @@ ordinal: 61000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** Disabling the CAS audit log still leaves event creation and dispatch work.
+
+**Example.** Without a configured `cas_log`, the sink discards events only after dispatch.
+
+**Goal.** Avoid installing a sink when the log is disabled.
+
+**Details.**
+
+Historical evidence and implementation context:
+
 Removing the `<cas_log>` section is the documented way to disable the log, and `createSystemLog` then returns null
 (`src/Interpreters/SystemLog.cpp:136-139`). But `makeCasEventSink` (`CA/ContentAddressedMetadataStorage.cpp:570-574`) returns a sink
 whenever a context exists and checks for the log only inside the sink (`:587-589`). So `Pool::hasEventSink` (`CA/Pool/CasPool.h:865`)

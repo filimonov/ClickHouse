@@ -1,6 +1,6 @@
 ---
 id: CAS-2.2
-title: Rewrite the stale `CASGCClampSuppressedPasses` description
+title: Explain how to diagnose suppressed GC rounds
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,18 +35,26 @@ ordinal: 8000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The description at `src/Common/ProfileEvents.cpp:842` still says the counter fires on "EVERY folding round by construction"
+**Problem.** The current counter description does not tell operators where to find held namespaces. Earlier release descriptions also called suppression normal on every fold.
+
+**Example.** `CASGCClampSuppressedPasses` rises, but its description does not point to `tables_held` to help diagnose the hold.
+
+**Goal.** Explain the current suppression causes and where to investigate them. Match the wording to each release's behavior.
+
+**Details.**
+- Current `src/Common/ProfileEvents.cpp:888` no longer says every fold is suppressed. It names incomplete frontier, held namespace, unconfirmed parent and stop during intake. The old three-condition description below is historical.
+- The current description omits the fold seal hold set and `fold_ref_intake` / `tables_held`. The deep study reports that 26.6 and 26.8 release refs still need the earlier wording corrected.
+- Earlier finding: The description at `src/Common/ProfileEvents.cpp:842` still says the counter fires on "EVERY folding round by construction"
 because the destructive gate is "shut unconditionally". Since the universe-authoritative flip (`58fd482a800`) the gate is
 conditional: `suppress_destructive = anomalies || carried_holds || frontier_incomplete` (`CA/Gc/CasGc.cpp:3203-3204`).
 An operator reading `system.events` is told a nonzero value is normal when it now signals a real hold.
 The pointer to the fold seal's hold set and the `tables_held` column stays useful.
-
-Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous (the audit's fifth claim, 'NOT a defect' paragraph); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Provenance: BACKLOG/operability-and-introspection.md#gc-health-zero-is-ambiguous (the audit's fifth claim, 'NOT a defect' paragraph); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The description states the three conditions that increment the counter and that a nonzero rate means rounds are withholding deletes
+- [ ] #1 The description states the current branch-specific suppression conditions and that a counter increase means rounds withheld deletes
 - [ ] #2 The pointer to the fold seal hold set and `tables_held` is kept
 <!-- AC:END -->
 

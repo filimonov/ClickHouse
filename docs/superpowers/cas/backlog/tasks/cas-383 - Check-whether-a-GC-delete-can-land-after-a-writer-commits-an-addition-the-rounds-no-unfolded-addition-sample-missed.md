@@ -1,8 +1,6 @@
 ---
 id: CAS-383
-title: >-
-  Check whether a GC delete can land after a writer commits an addition the
-  round's 'no unfolded addition' sample missed
+title: Verify that GC cannot delete a newly referenced blob
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
@@ -39,6 +37,16 @@ ordinal: 477000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** A model assumes that a reference cannot appear between a check and deletion.
+
+**Why.** A writer could commit an addition after GC samples the ledger but before its delete arrives.
+
+**Goal.** Prove the real protection or expose the unsafe schedule and correct the model.
+
+**Details.**
+- The possible data loss is inferred and has not been demonstrated.
+- Original evidence and design context follow.
+
 `CaGcRoundDeferCore` forbids the schedule "sample no unfolded addition → writer commits an addition → DELETE lands" through an atomic guard the code does not have, so its green result does not validate the real protocol. Find the code protection (round floor, in-degree re-read, exact token) or the interleaving. docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-gclease.md (finding 1). Found by the codex model-atomicity audit (wave 2) on 2026-10-12; code steps verified by codex, harm as marked.
 <!-- SECTION:DESCRIPTION:END -->
 

@@ -1,8 +1,6 @@
 ---
 id: CAS-270
-title: >-
-  Parse GC key numbers with `std::from_chars` and bound the manifest read window
-  against overflow
+title: Reject invalid GC numbers and overflowing blob read windows
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -41,15 +39,21 @@ ordinal: 335000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three GC key parses use `std::stoull` inside `catch (...)` (`CA/Gc/CasGc.cpp:1487`, `:1619`, `:4291`). `std::stoull("-1")`
-returns `UINT64_MAX` without throwing, so a key `.../gc/gen/-1/...` parses as a generation; at the REBUILD site `max_gen + 1`
-(`:4300`) wraps to 0, a generation the code says must never collide with debris of the lost era.
-The same bug was fixed elsewhere with `std::from_chars` (`fc89b827d74`).
-Same class: `readBlobPayload` forms `location.offset + location.length` (`CA/ContentAddressedMetadataStorage.cpp:2116-2133`)
-from a manifest `size` parsed by `readU64Number` with unchecked `readIntText` (`CA/Formats/CasTextFormat.cpp:287-294`); a size
-near `UINT64_MAX` wraps the window to an immediate EOF (loud). Fix on the CAS side, not in the upstream buffer.
+**Problem.** Malformed GC keys and manifest sizes can pass unchecked numeric boundaries.
 
-Provenance: BACKLOG/formats-and-storage.md#numeric-parse-and-window-wrap (2031-triage CAS-037); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** A `-1` generation key parses as `UINT64_MAX`, and a successor calculation can wrap to `0`.
+
+**Goal.** Reject invalid numbers and overflow before selecting a generation or reading a blob.
+
+**Details.**
+- Current review: Gc/CasGc.cpp:1976,2107,5686 use std::stoull; ContentAddressedMetadataStorage.cpp:2199-2216 adds offsets unchecked.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - Three GC key parses use `std::stoull` inside `catch (...)` (`CA/Gc/CasGc.cpp:1487`, `:1619`, `:4291`).
+  - `std::stoull("-1")` returns `UINT64_MAX` without throwing, so a key `.../gc/gen/-1/...` parses as a generation; at the REBUILD site `max_gen + 1` (`:4300`) wraps to 0, a generation the code says must never collide with debris of the lost era.
+  - The same bug was fixed elsewhere with `std::from_chars` (`fc89b827d74`).
+  - Same class: `readBlobPayload` forms `location.offset + location.length` (`CA/ContentAddressedMetadataStorage.cpp:2116-2133`) from a manifest `size` parsed by `readU64Number` with unchecked `readIntText` (`CA/Formats/CasTextFormat.cpp:287-294`); a size near `UINT64_MAX` wraps the window to an immediate EOF (loud).
+  - Fix on the CAS side, not in the upstream buffer.
+  - Provenance: BACKLOG/formats-and-storage.md#numeric-parse-and-window-wrap (2031-triage CAS-037); verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -70,7 +74,7 @@ Provenance: BACKLOG/formats-and-storage.md#numeric-parse-and-window-wrap (2031-t
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (c2af49103dc, by 'numeric-parse-and-window-wrap')
+- First recorded: 2026-08-21 (c2af49103dc, by 'numeric-parse-and-window-wrap')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

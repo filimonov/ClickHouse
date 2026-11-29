@@ -1,8 +1,6 @@
 ---
 id: CAS-266
-title: >-
-  Refuse an oversized control object from its HEAD size before reading it, and
-  cap keys per record
+title: Bound control-object reads and record key counts
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,7 +35,15 @@ ordinal: 331000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Backend::get` already knows the object size from its HEAD, but reads the whole body into a `String`
+**Problem.** A malformed control object can consume excessive memory or CPU during recovery or garbage collection.
+
+**Example.** A record with millions of keys can make duplicate-key checks take quadratic time.
+
+**Goal.** Apply format-aware transport limits and bound keys without changing supported encodings.
+
+**Details.**
+- The earlier HEAD premise below is incomplete: native storage uses a bounded single GET, while the emulated read materializes the body (`Backend/CasObjectStorageBackend.cpp:377-385`). `Formats/CasTextFormat.cpp:223` scans prior keys. Preserve same-response identity and decoded-size limits. The earlier proposed test was `size > object_cap`; compressed stored and decoded sizes need separate limits.
+- Historical context (corrected above where needed): The earlier review said `Backend::get` knew the object size from HEAD. The emulated path reads the whole body into a `String`
 (`CA/Backend/CasObjectStorageBackend.cpp:359`, `readStringUntilEOF`) before `openObject` applies the format's `object_cap`.
 An oversized object planted at a control key surfaces as `MEMORY_LIMIT_EXCEEDED` on a GC, mount or recovery thread instead of
 `CORRUPTED_DATA`. Only a bucket-credential holder can plant one, so this is robustness, not security.
@@ -51,7 +57,7 @@ Provenance: BACKLOG/formats-and-storage.md#control-object-read-precap-materializ
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A control-object read refuses `size > object_cap` before reading the body, via an optional cap on `get` or a `getControlObject(FormatId, key)` wrapper
+- [ ] #1 A format-aware read refuses oversized stored objects without full materialization and preserves same-response identity; consider an optional cap on `get` or `getControlObject(FormatId, key)`
 - [ ] #2 A record with more keys than a per-format cap is refused as `CORRUPTED_DATA`
 - [ ] #3 gtests cover both refusals
 <!-- AC:END -->

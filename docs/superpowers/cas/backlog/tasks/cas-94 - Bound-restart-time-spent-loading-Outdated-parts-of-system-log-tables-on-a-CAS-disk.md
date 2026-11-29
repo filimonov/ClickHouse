@@ -1,8 +1,6 @@
 ---
 id: CAS-94
-title: >-
-  Bound restart time spent loading Outdated parts of system log tables on a CAS
-  disk
+title: "Reduce restart time spent loading CAS log table parts"
 status: To Do
 assignee: []
 created_date: '2026-07-29'
@@ -39,13 +37,17 @@ ordinal: 129000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-A 6/40 soak restart took 178.9 s against a 180 s gate, 138.1 s of it reloading CAS log tables' Outdated parts.
-On otel.demo `system.*` tables are 86% of all parts (audit F1). Log tables stay on CAS on the stand by decision-6 and on
-the CI lanes by lane config, so the cost is real for any deployment that uses CAS as the default disk.
-Directions: TTL or partitioning of `cas_log`, bounded churn, lazy load of Outdated parts, and a docs recommendation of a
-local storage policy for `system.*` logs (roadmap §3 docs for operators).
+**Problem.** Loading old system log parts can make a restart slow.
 
-Provenance: BACKLOG/gc.md#ca-log-tables-restart-cost; also cited by operability-and-introspection.md and performance.md#standalone-write-scratch-manifest-cost.
+**Example.** A 6/40 soak restart took 178.9 s, including 138.1 s for outdated CAS log parts.
+
+**Goal.** Measure the cost and reduce it or give operators a practical storage policy.
+
+**Details.**
+- A 6/40 soak restart took 178.9 s against a 180 s gate, 138.1 s of it reloading CAS log tables' Outdated parts.
+- On otel.demo `system.*` tables are 86% of all parts (audit F1). Log tables stay on CAS on the stand by decision-6 and on the CI lanes by lane config, so the cost is real for any deployment that uses CAS as the default disk.
+- Directions: TTL or partitioning of `cas_log`, bounded churn, lazy load of Outdated parts, and a docs recommendation of a local storage policy for `system.*` logs (roadmap §3 docs for operators).
+- Provenance: BACKLOG/gc.md#ca-log-tables-restart-cost; also cited by operability-and-introspection.md and performance.md#standalone-write-scratch-manifest-cost.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

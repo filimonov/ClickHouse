@@ -1,8 +1,6 @@
 ---
 id: CAS-215
-title: >-
-  Size the soak's unreachable-convergence wait by measured fsck time and a
-  backlog read taken after GC starts condemning
+title: Budget soak convergence using measured scan and GC times
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,13 +37,18 @@ ordinal: 273000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Real AWS, 8-minute no-chaos smoke `ca_live_20260904_aws_r1`: the checkpoint failed at its 300 s bound while the pool converged on its own
-38 minutes later (`unreachable=0 dangling=0`; 4305 condemned = graduated = redeleted). Two defects besides the round-rate bound of CAS-93:
-1. `poll_unreachable_to_stable` needs `stable=3` samples (`utils/ca-soak/soak/checker.py:279`) and each is a full fsck (~325 s at 4-5k objects), so it cannot fit 300 s at all;
-2. `initial` is read once before the first condemning round (`:581-588`), so the backlog-scaled bound collapses to its floor while the backlog is still rising.
-Also the run JSON says `fsck_status: "skipped"` when three fscks ran and only the final one was not reached.
+**Problem.** A soak can time out while garbage collection is still converging.
 
-Provenance: BACKLOG/testing-and-ci.md#soak-harness-bugs-2026-09-04 bullet 1; verified 2026-09-26 against 8b87aa15d21. Related: CAS-93 (CAS-93), CAS-63.
+**Example.** An AWS run hit its 300-second bound even though the pool converged 38 minutes later.
+
+**Goal.** Size the convergence wait from measured scan and drain times, and report scan outcomes accurately.
+
+**Details.**
+- Real AWS, 8-minute no-chaos smoke `ca_live_20260904_aws_r1`: the checkpoint failed at its 300 s bound while the pool converged on its own 38 minutes later (`unreachable=0 dangling=0`; 4305 condemned = graduated = redeleted).
+- Two defects besides the round-rate bound of CAS-93: 1. `poll_unreachable_to_stable` needs `stable=3` samples (`utils/ca-soak/soak/checker.py:279`) and each is a full fsck (~325 s at 4-5k objects), so it cannot fit 300 s at all; 2. `initial` is read once before the first condemning round (`:581-588`), so the backlog-scaled bound collapses to its floor while the backlog is still rising.
+- Also the run JSON says `fsck_status: "skipped"` when three fscks ran and only the final one was not reached.
+- Provenance: BACKLOG/testing-and-ci.md#soak-harness-bugs-2026-09-04 bullet 1; verified 2026-09-26 against 8b87aa15d21.
+- Related: CAS-93 (CAS-93), CAS-63.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,6 +1,6 @@
 ---
 id: CAS-492
-title: Share the durable-write window between a ref append and the lane tombstone
+title: Share the ref-log durable-write transitions
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
@@ -30,7 +30,14 @@ ordinal: 597000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`ensureEpochOpenForAppend` re-implements the arming, wedge, conflict adjudication and install steps of `commitRefChunk`. `resolveWedgeOnce` holds a third copy of the occupant verdicts. The copies agree today. Merge them into one durable-write window, with no behaviour change. Follow-up of CAS-487.
+**What.** The ref-log code repeats durable-write transitions in several places.
+
+**Why.** A lane tombstone and an append each implement arming and conflict handling.
+
+**Goal.** Share the transitions without changing behavior.
+
+**Details.**
+- `ensureEpochOpenForAppend` re-implements the arming, wedge, conflict adjudication and install steps of `commitRefChunk`. `resolveWedgeOnce` holds a third copy of the occupant verdicts. The copies agree today. Merge them into one durable-write window, with no behaviour change. Follow-up of CAS-487.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

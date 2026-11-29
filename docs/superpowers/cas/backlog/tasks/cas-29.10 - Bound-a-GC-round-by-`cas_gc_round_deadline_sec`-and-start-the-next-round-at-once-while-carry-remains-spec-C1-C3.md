@@ -1,8 +1,6 @@
 ---
 id: CAS-29.10
-title: >-
-  Bound a GC round by `cas_gc_round_deadline_sec` and start the next round at
-  once while carry remains (spec C1, C3)
+title: Limit GC work per round and resume backlog promptly
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -50,7 +48,15 @@ ordinal: 116000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-No GC round has a time deadline; count caps are the surrogate and are not backpressure. Excess graduation and redelete work
+**Problem.** Large GC backlogs can make rounds last many minutes. Long rounds delay reclamation and the next dead-member fence.
+
+**Example.** In issue #2429, rounds grew from 98 to 2,800 seconds as deleted objects accumulated.
+
+**Goal.** Bound interruptible work and promptly resume durable carry. Keep required safety work intact.
+
+**Details.**
+- The following is the original proposal. The three count-budget defaults are now 0, not 5000; graduation now uses intents. The ref intake already has a time slice: `kRefIntakeBudgetMs` is 30 minutes, previously 60 seconds. Re-plan cut points for current code. A deadline cannot guarantee an exact round duration while mandatory work and in-flight requests remain uncut.
+- No GC round has a time deadline; count caps are the surrogate and are not backpressure. Excess graduation and redelete work
 is carried in `still_retired`, which the next round reads in full, so round cost grows with the debt while useful work stays
 capped (class A). The server defaults are still 5000 (`CA/ContentAddressedSettings.cpp:65-69`); on otel.demo rounds grew from
 98 s to 2,800 s over eight days with deletes pinned at 5,000 per round (#2429). A round that outruns its lease is fenced.
@@ -61,14 +67,14 @@ C3: a round that ends with `deadline_hit` and non-empty carry calls `requestRoun
 Rejected: backing off rounds when store delete latency is high; the deadline bounds round length instead.
 Phase rows gain `deadline_hit` and `carried`; the round row gains `deadline_hit` and `carry_total` (spec C5).
 
-Provenance: BACKLOG/gc.md#gc-round-budgets-not-backpressure (classes A, C) and #gc-budgets-need-a-deadline; janitor-page-hardcoded ask 4. `pending_reclaim` from the seal (spec C5) is CAS-1.3. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792: no deadline symbol on either.
+- Provenance: BACKLOG/gc.md#gc-round-budgets-not-backpressure (classes A, C) and #gc-budgets-need-a-deadline; janitor-page-hardcoded ask 4. `pending_reclaim` from the seal (spec C5) is CAS-1.3. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792: no deadline symbol on either.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A fake-clock gtest: a round with large carry stops each cuttable family at the deadline, commits, and the next round resumes from durable carry; intake and seal are never skipped
 - [ ] #2 `deadline_hit` with carry schedules the next round without the interval; empty carry waits the interval
-- [ ] #3 With a 500k-blob backlog on the stand, round duration stays at the deadline and the backlog falls linearly
+- [ ] #3 With a 500k-blob backlog on the stand, measure deadline overshoot and confirm that the backlog falls linearly.
 - [ ] #4 After the drain, rounds take under a minute
 <!-- AC:END -->
 

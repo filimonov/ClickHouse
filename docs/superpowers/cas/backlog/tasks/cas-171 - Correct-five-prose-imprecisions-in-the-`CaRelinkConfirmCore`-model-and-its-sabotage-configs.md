@@ -1,8 +1,6 @@
 ---
 id: CAS-171
-title: >-
-  Correct five prose imprecisions in the `CaRelinkConfirmCore` model and its
-  sabotage configs
+title: Clarify the relink model and sabotage comments
 status: To Do
 assignee: []
 created_date: '2026-09-02'
@@ -38,14 +36,22 @@ ordinal: 221000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found 2026-09-02, all still present at HEAD (`docs/superpowers/models/`):
+**What.** Correct misleading explanations in the relink model and its sabotage configurations.
+
+**Why.** The comments can lead maintainers to misunderstand the modeled safety rules.
+
+**Goal.** Keep the model behavior and recorded TLC verdicts unchanged while fixing the prose.
+
+**Details.**
+
+- Found 2026-09-02, all still present at HEAD (`docs/superpowers/models/`):
 `CaRelinkConfirmCore_sab_touchblind.cfg` header says "With only two admitted shapes", but rule 3 cannot refuse under `SabotageTouchBlind` because the predicate is constant-false regardless of shape count.
 `SenderAdmitNoop`'s `~NoopDurable` guard has no comment naming the defect it prevents.
 `CaRelinkConfirmCore_sab_stalecache.cfg` header's "lane quiescence" no longer matches rule 3.
 The module header's "Each Sabotage* flag removes exactly ONE load-bearing rule" invites a false partition reading; the tenure comment's "same guard as NsNoise" is analogous, not identical; the `_sab_nopoison` narrative is loose about where graduation completes.
 None blocking; comments only, no spec change.
 
-Provenance: BACKLOG/gcs.md#relink-confirm-lane-livelock [relink-confirm-model-prose] (moved from BACKLOG.md). Verified 2026-09-26 against 8b87aa15d21.
+- Provenance: BACKLOG/gcs.md#relink-confirm-lane-livelock [relink-confirm-model-prose] (moved from BACKLOG.md). Verified 2026-09-26 against 8b87aa15d21.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

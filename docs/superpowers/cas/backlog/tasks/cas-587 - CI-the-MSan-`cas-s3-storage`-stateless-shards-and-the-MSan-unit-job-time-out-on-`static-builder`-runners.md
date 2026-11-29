@@ -1,8 +1,6 @@
 ---
 id: CAS-587
-title: >-
-  CI: the MSan `cas s3 storage` stateless shards and the MSan unit job time out
-  on `static-builder` runners
+title: "Fix MSan CI timeouts on static builder runners"
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
@@ -15,7 +13,19 @@ ordinal: 692000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Jobs that land on github-runner-static-builder-x86-* run 1.6 to 2 times slower than on github-hetzner-runner-* (median per-test ratio 1.93, uniform, no stall). The MSan cas s3 stateless shards then hit the 4 h job limit (PR 2974: shards 2/6 and 6/6 killed at test 2235/2377 and 2148/2316) and the MSan unit job hits its 90 min limit (PR 2970). On hetzner the same shards finish with 4500 to 8100 s to spare. Evidence: tmp/ci-2974/r3/RCA-msan-shards-timeout.md. Options: more shards for the MSan cas lanes, a higher limit, or keeping these jobs off the slow pool. Related: CAS-432 (ASan lane).
+**What.** Fix MSan CI jobs that time out on static builder runners.
+
+**Why.** Several stateless shards and a unit job exceeded their limits.
+
+**Goal.** Make those jobs finish reliably within their limits.
+
+**Details.**
+- Jobs that land on `github-runner-static-builder-x86-*` run 1.6 to 2 times slower than on `github-hetzner-runner-*` (median per-test ratio 1.93, uniform, no stall).
+- The MSan cas s3 stateless shards then hit the 4 h job limit (PR 2974: shards 2/6 and 6/6 killed at test 2235/2377 and 2148/2316) and the MSan unit job hits its 90 min limit (PR 2970).
+- On hetzner the same shards finish with 4500 to 8100 s to spare.
+- Evidence: tmp/ci-2974/r3/RCA-msan-shards-timeout.md.
+- Options: more shards for the MSan cas lanes, a higher limit, or keeping these jobs off the slow pool.
+- Related: CAS-432 (ASan lane).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

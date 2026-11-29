@@ -1,8 +1,6 @@
 ---
 id: CAS-265
-title: >-
-  Reject a CAS object header with compatibility version 0 in
-  `checkCompatibility`
+title: Reject CAS compatibility version zero
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -39,7 +37,15 @@ ordinal: 330000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`checkCompatibility` (`CA/Formats/CasFormat.cpp:72-78`) throws `UNKNOWN_FORMAT_VERSION` only above `G_BUILD`. Since the
+**Problem.** Malformed CAS objects can carry a nonexistent compatibility version.
+
+**Example.** `checkCompatibility` accepts version `0`.
+
+**Goal.** Reject versions below each format family’s first generation.
+
+**Details.**
+- `Formats/CasFormat.cpp:106-114` checks the upper ceiling only. The pool metadata has its own validation.
+- Historical context (corrected above where needed): `checkCompatibility` (`CA/Formats/CasFormat.cpp:72-78`) throws `UNKNOWN_FORMAT_VERSION` only above `G_BUILD`. Since the
 generation reset (decision-3) every class starts at the shared `{1, 1}` baseline (`CasFormat.cpp:28`, `changePoints`), so the
 only below-birth version today is 0. `decodePoolMeta` already refuses it (`CA/Formats/CasPoolMetaFormat.cpp:102-106`); the
 other decoders accept it.

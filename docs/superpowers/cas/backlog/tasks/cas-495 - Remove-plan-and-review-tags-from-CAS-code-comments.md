@@ -1,6 +1,6 @@
 ---
 id: CAS-495
-title: Remove plan and review tags from CAS code comments
+title: "Decide which CAS comment references to remove"
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
@@ -31,9 +31,16 @@ ordinal: 600000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The files touched by CAS-487 still carry 35 lines with plan or review tags and 117 lines with `INV-*` or `spec §` tags in product code. Remove the tags and keep the reason each one pointed at, so the comment states the constraint in plain words. Follow-up of CAS-487.
+**What.** Decide whether to remove invariant and specification references from CAS code comments.
 
-Update 2026-11-21: Plan and review tags are gone from the product files CAS-487 touched (97123265e03). AC #1 as written also demands removal of `INV-*` and `spec §` tags, which the delivered change kept; 33 files under ContentAddressed/ still carry them. Remaining scope depends on that choice: either sweep the other product files and the test files for plan/review tags only, or also strip INV-* and spec section references.
+**Why.** The earlier cleanup removed plan and review tags, but the acceptance criterion also covers references it deliberately kept.
+
+**Goal.** Agree on the remaining scope and preserve each comment's explanation.
+
+**Details.**
+- This follows CAS-487. The original inventory found 35 lines with plan or review tags and 117 lines with `INV-*` or `spec §` tags in product code.
+- Update 2026-11-21: plan and review tags were removed from product files touched by CAS-487 in 97123265e03. The delivered change kept `INV-*` and `spec §` references; 33 files under `ContentAddressed/` still carried them.
+- Either sweep other product and test files for plan and review tags only, or also remove the invariant and specification references. Keep each constraint's reason in plain words.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

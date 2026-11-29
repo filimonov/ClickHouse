@@ -1,6 +1,6 @@
 ---
 id: CAS-11
-title: Report bytes per object class in fsck and bytes reclaimed per GC round
+title: Report object-class bytes and bytes reclaimed by GC
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -36,12 +36,19 @@ ordinal: 17000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`FsckReport::physical_bytes` sums only blob bodies (`CA/Tools/CasFsck.cpp:746`, HEAD top-ups `:760`, `:1075`); `.meta`,
-manifests, ref logs, snapshots, `_ckpt`, run files, fold seals, GC state and staging keys are counted nowhere. The only
-other byte counter is `namespace_janitor_pending_bytes`. Every `cas_gc_log` counter is an object count
+**Problem.** Operators cannot attribute pool storage use or see bytes reclaimed per GC round.
+
+**Example.** The gap between bucket usage and fsck body bytes has no complete class breakdown.
+
+**Goal.** Report observed bytes by class and deleted blob bytes per round.
+
+**Details.**
+- The old claims that fsck walks every plane and that only blob bytes are counted are false. Current fsck also counts intent bytes and `namespace_janitor_pending_bytes`; it does not scan all GC and staging prefixes. `Tools/CasFsck.cpp:581,1151,1449`.
+- Historical context (corrected above where needed): The earlier `FsckReport::physical_bytes` summed only blob bodies (`CA/Tools/CasFsck.cpp:746`, HEAD top-ups `:760`, `:1075`); `.meta`,
+manifests, ref logs, snapshots, `_ckpt`, run files, fold seals, GC state and staging keys were not all counted. Current `physical_bytes` includes intent bytes, but not a separate class breakdown. Another
+byte counter is `namespace_janitor_pending_bytes`. Every `cas_gc_log` counter is an object count
 (`src/Interpreters/ContentAddressedGarbageCollectionLog.h:38-49`), so "how many bytes did this round reclaim" has no answer.
-A bucket-total versus `physical_bytes` gap cannot be attributed to any class. Fsck already walks every plane, so a per-prefix
-breakdown is cheap. Incomplete MPU parts and `_probe/` debris are the narrow case in `#mpu-and-probe-debris-unaccounted`.
+A bucket-total versus `physical_bytes` gap cannot be attributed to any class. Fsck does not walk every plane; a full per-prefix breakdown may need additional requests. Incomplete MPU parts and `_probe/` debris are the narrow case in `#mpu-and-probe-debris-unaccounted`.
 A per-table reclaim forecast is explicitly out of scope; it needs a sharing-model spec first.
 
 Provenance: BACKLOG/operability-and-introspection.md#byte-accounting-blobs-only-and-preview-size-units first half (2031-triage CAS-123); related #mpu-and-probe-debris-unaccounted (u09-oper-c); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
@@ -66,7 +73,7 @@ Provenance: BACKLOG/operability-and-introspection.md#byte-accounting-blobs-only-
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-Merged from CAS-73 (archived): the body/`.meta` split is the number the `.meta` fold decision (DRAFT-8) needs. Every fresh or adopted blob has a `.meta` sibling, so `.bin`/`.mrk*`/`primary.idx` cost two objects each; `FsckReport` already has the pairing advisories `meta_without_body`/`body_without_meta` and the body/meta partition in `CasFsck.cpp` (2031-triage CAS-117). Provenance of the merged item: BACKLOG/performance.md#per-blob-meta-sibling-object-count.
+Merged from CAS-73 (archived): the body/`.meta` split is the number the `.meta` fold decision (DRAFT-8) needs. The former marker protocol gave every fresh or adopted blob a `.meta` sibling, so `.bin`/`.mrk*`/`primary.idx` cost two objects each; `FsckReport` already has the pairing advisories `meta_without_body`/`body_without_meta` and the body/meta partition in `CasFsck.cpp` (2031-triage CAS-117). Provenance of the merged item: BACKLOG/performance.md#per-blob-meta-sibling-object-count.
 
 First recorded: 2026-08-21 (b96f3805036, by 'byte-accounting-blobs-only-and-preview-size-units')
 

@@ -1,8 +1,6 @@
 ---
 id: CAS-56.2
-title: >-
-  Let `cas-inspect` and diagnose-only fsck open a pool without decoding
-  `_pool_meta`
+title: "Inspect a pool when its metadata is damaged"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -40,13 +38,19 @@ ordinal: 68000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-All five CA tools (`cas-fsck`, `cas-inspect`, `cas-gc-dryrun`, `cas-gc-rebuild`, `cas-drop-member`) reach the pool through `ca->store()`,
-i.e. `Pool::open`, which ends at `PoolMeta::createOrValidate(..., allow_mint=!read_only)` (`CA/Pool/CasPool.cpp:537`). Read-only opens
-must never mint, so an absent `_pool_meta` fails closed (`CA/Pool/CasPoolMeta.cpp:143-146`) and an undecodable one throws.
-One damaged object locks out even `cas-inspect`, whose only use of the pool is `openRequests()` plus `layout()`
-(`programs/disks/CommandCaInspect.cpp:55-61`). Add a raw "backend plus layout" open with no pool-meta admission for inspection tools.
+**Problem.** A damaged pool metadata object blocks inspection and diagnosis.
 
-Provenance: BACKLOG/operability-and-introspection.md#pool-meta-bootstrap-blocks-dr-tools (a) (2031-triage CAS-061); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** If `_pool_meta` is missing or unreadable, `cas-inspect` cannot open the pool.
+
+**Goal.** Allow safe read-only access for diagnosis without admitting a pool.
+
+**Details.**
+
+- All five CA tools (`cas-fsck`, `cas-inspect`, `cas-gc-dryrun`, `cas-gc-rebuild`, `cas-drop-member`) reach the pool through `ca->store()`, i.e. `Pool::open`, which ends at `PoolMeta::createOrValidate(..., allow_mint=!read_only)` (`CA/Pool/CasPool.cpp:537`).
+  Read-only opens must never mint, so an absent `_pool_meta` fails closed (`CA/Pool/CasPoolMeta.cpp:143-146`) and an undecodable one throws.
+  One damaged object locks out even `cas-inspect`, which uses `openRequests()` and `layout()` and, for some keys, reads the catalog (`programs/disks/CommandCaInspect.cpp:55-61`).
+  Add a raw "backend plus layout" open with no pool-meta admission for inspection tools.
+- Provenance: BACKLOG/operability-and-introspection.md#pool-meta-bootstrap-blocks-dr-tools (a) (2031-triage CAS-061); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-46
-title: >-
-  Consume a manifest's removal edge only after its body delete succeeds, so
-  manifest cleanup can be bounded
+title: "Keep durable retry work for failed manifest cleanup"
 status: To Do
 assignee: []
 created_date: '2026-08-03'
@@ -38,14 +36,21 @@ ordinal: 56000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The post-CAS `manifest_deletes` phase is one-shot: the intake cursor that discovered each `-1` commits in the same round's
-CAS, before the deletes run, so a declined entry is never re-derived. The phase is therefore deliberately unbudgeted
-(`CA/Gc/CasGc.cpp:1094-1100`). A 24 h soak with a 5000 cap left 112,518 entries skipped, 110,218 unreachable (FAIL);
-uncapped, 223,714 drained in-round (PASS); the knob was removed by owner decision. The only other reclaimer, the orphan
-sweep, drains ~100 objects per round. Spec C1's deadline does not list this phase, so a round cannot stop inside it.
-Fix: durable retry, moving edge consumption after the delete so a deferred entry stays discoverable.
+**Problem.** Manifest cleanup runs after the GC round commits and has no durable retry queue. Limiting it can strand work.
 
-Provenance: BACKLOG/gc.md#gc-mf-cleanup-durable-retry (soak-t6b-report); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** A 24-hour soak with a 5000-entry cap left 110,218 unreachable manifests.
+
+**Goal.** Record cleanup debt durably so rounds can stop and retry safely.
+
+**Details.**
+- The post-CAS `manifest_deletes` phase is one-shot: the intake cursor that discovered each `-1` commits in the same round's CAS, before the deletes run, so a declined entry is never re-derived.
+- The phase is therefore deliberately unbudgeted (`CA/Gc/CasGc.cpp:1094-1100`).
+- A 24 h soak with a 5000 cap left 112,518 entries skipped, 110,218 unreachable (FAIL); uncapped, 223,714 drained in-round (PASS); the knob was removed by owner decision.
+- The historical orphan sweep drained ~100 objects per round; current pacing and eligibility differ.
+- Spec C1's deadline does not list this phase, so a round cannot stop inside it.
+- Correction: do not move edge consumption after deletion: replay needs the manifest body to derive the decrement.
+- Instead, record durable cleanup debt separately from the adopted ref cursor.
+- Provenance: BACKLOG/gc.md#gc-mf-cleanup-durable-retry (soak-t6b-report); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-21
-title: >-
-  Enforce the ref-table cache budget on growth, clamp its accounting, expose it
-  as a setting
+title: "Enforce the reference table cache budget as tables grow"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -39,12 +37,17 @@ ordinal: 27000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`enforceRefTableCacheBudget` runs only on cold recovery (`R/Pool/CasRefLedger.cpp:1675`), never on in-place growth, so a hot table set can stay above the 256 MiB default indefinitely.
-`total -= c.weight` (`:1807`) is unclamped and can underflow, evicting every idle table in one pass; `clampedCounterSub` exists (`:4403`) and is unused here.
-`ref_table_cache_bytes` lives only in `PoolConfig` (`R/Pool/CasPool.h:321`): no `ContentAddressedSettings` entry, no metric.
-No correctness impact: an evicted table re-recovers from snapshot + log (`gtest_cas_ref_writer.cpp` pins this).
+**Problem.** Reference metadata can exceed its memory budget as active tables grow.
 
-Provenance: BACKLOG/performance.md#ref-table-cache-budget-admission-only (2031-triage CAS-053). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** A hot table set can stay above the default 256 MiB without a cold recovery.
+
+**Goal.** Enforce and expose the budget, with safe accounting and a usage metric.
+
+**Details.**
+- `enforceRefTableCacheBudget` runs only on cold recovery (`R/Pool/CasRefLedger.cpp:1675`), never on in-place growth, so a hot table set can stay above the 256 MiB default indefinitely. `total -= c.weight` (`:1807`) is unclamped and can underflow, evicting every idle table in one pass; `clampedCounterSub` exists (`:4403`) and is unused here. `ref_table_cache_bytes` lives only in `PoolConfig` (`R/Pool/CasPool.h:321`): no `ContentAddressedSettings` entry, no metric.
+- No correctness impact: an evicted table re-recovers from snapshot + log (`gtest_cas_ref_writer.cpp` pins this).
+- Provenance: BACKLOG/performance.md#ref-table-cache-budget-admission-only (2031-triage CAS-053).
+- Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

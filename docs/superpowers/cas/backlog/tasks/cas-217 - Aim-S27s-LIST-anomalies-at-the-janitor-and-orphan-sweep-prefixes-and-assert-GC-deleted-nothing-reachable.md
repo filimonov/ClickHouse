@@ -1,8 +1,6 @@
 ---
 id: CAS-217
-title: >-
-  Aim S27's LIST anomalies at the janitor and orphan-sweep prefixes and assert
-  GC deleted nothing reachable
+title: "Test GC safety when maintenance listings are wrong"
 status: To Do
 assignee: []
 created_date: '2026-08-31'
@@ -44,12 +42,15 @@ ordinal: 275000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`d6986f799f4` re-aimed S27 from the retired `cas/refs/` to `cas/ns/stream/` (`utils/ca-soak/scenarios/cards/s23_s27_misc.py:584-589`, `:649`),
-the prefix of GC discovery. Still uncovered: `CasNamespaceJanitor` pages `namespaceRootPrefix()` and `CasOrphanManifestSweep` pages
-`casManifestsPrefix()`; pagination ambiguity there is the hazard S27 exists for. The card asserts only that LISTs were perturbed, not GC's outcome.
-Spec B1 removes the global `cas/ns/stream/` LIST, which would retire S27's target a second time. Per decision-2 a LIST lie may delay reclamation, never authorize a delete.
+**What.** The S27 soak does not exercise two garbage collector listing paths or check which objects survive.
 
-Provenance: BACKLOG/testing-and-ci.md#s27-list-anomaly-aimed-at-a-retired-path (fix direction not fully met by d6986f799f4); verified 2026-09-26 against 8b87aa15d21. Related: CAS-29.1. S27's full-scale run (subtask s27-full-scale-run of the scenario sweep) waits for this re-aim.
+**Why.** S27 perturbs `cas/ns/stream/`, while the janitor lists a different prefix.
+
+**Goal.** Exercise both maintenance prefixes and check that reachable objects survive.
+
+**Details.**
+- `d6986f799f4` re-aimed S27 from the retired `cas/refs/` to `cas/ns/stream/` (`utils/ca-soak/scenarios/cards/s23_s27_misc.py:584-589`, `:649`), the prefix of GC discovery. Still uncovered: `CasNamespaceJanitor` pages `namespaceRootPrefix()` and `CasOrphanManifestSweep` pages `casManifestsPrefix()`; pagination ambiguity there is the hazard S27 exists for. The card asserts only that LISTs were perturbed, not GC's outcome. Spec B1 removes the global `cas/ns/stream/` LIST, which would retire S27's target a second time. Per decision-2 a LIST lie may delay reclamation, never authorize a delete.
+- Provenance: BACKLOG/testing-and-ci.md#s27-list-anomaly-aimed-at-a-retired-path (fix direction not fully met by d6986f799f4); verified 2026-09-26 against 8b87aa15d21. Related: CAS-29.1. S27's full-scale run (subtask s27-full-scale-run of the scenario sweep) waits for this re-aim.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

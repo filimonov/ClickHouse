@@ -1,8 +1,6 @@
 ---
 id: CAS-194
-title: >-
-  Remove the retry-later window after `TRUNCATE` of a `Join`/`Set` table on a
-  CAS disk
+title: "Allow writes immediately after truncating a CAS Join or Set table"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -38,12 +36,18 @@ ordinal: 251000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`StorageSet::truncate` and `StorageJoin::truncate` call `removeRecursive` then `createDirectories` (`src/Storages/StorageSet.cpp:255-260`, `StorageJoin.cpp:162-167`); on CAS the second is an admission no-op.
-The next write throws retry-later ("is Removing: creation waits for its terminal fold", `R/Pool/CasRefLedger.cpp:1354`) until a GC round reclaims the row. Self-healing, bounded by GC round latency.
-Pinned by `gtest_cas_ref_writer.cpp:4823` `CASRefWriterNamespaceRemoval.FilesOnlyNamespaceTruncateThrowsRetryLaterUntilGcReclaimsThenRebirths`.
-Options: a fast rebirth path in `namespaceLife` when the predecessor is provably terminal, or a `truncate` that waits like `DROP TABLE ... SYNC`.
+**Problem.** A write after truncating a `Join` or `Set` table can fail until garbage collection finishes.
 
-Provenance: BACKLOG/ref-protocol.md#cas-join-set-truncate. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
+**Example.** An `INSERT` after `TRUNCATE` gets a retry-later error.
+
+**Goal.** Allow the next insert without waiting for a garbage-collection round.
+
+**Details.**
+- `StorageSet::truncate` and `StorageJoin::truncate` call `removeRecursive` then `createDirectories` (`src/Storages/StorageSet.cpp:255-260`, `StorageJoin.cpp:162-167`); on CAS the second is an admission no-op.
+- The next write throws retry-later ("is Removing: creation waits for its terminal fold", `R/Pool/CasRefLedger.cpp:1354`) until a GC round reclaims the row. Self-healing, bounded by GC round latency.
+- Pinned by `gtest_cas_ref_writer.cpp:4823` `CASRefWriterNamespaceRemoval.FilesOnlyNamespaceTruncateThrowsRetryLaterUntilGcReclaimsThenRebirths`.
+- Options: a fast rebirth path in `namespaceLife` when the predecessor is provably terminal, or a `truncate` that waits like `DROP TABLE ... SYNC`.
+- Provenance: BACKLOG/ref-protocol.md#cas-join-set-truncate. Verified 2026-09-26 against b1c34d03479 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

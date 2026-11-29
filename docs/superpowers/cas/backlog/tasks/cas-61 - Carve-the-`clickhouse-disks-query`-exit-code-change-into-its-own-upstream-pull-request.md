@@ -1,8 +1,6 @@
 ---
 id: CAS-61
-title: >-
-  Carve the `clickhouse-disks --query` exit-code change into its own upstream
-  pull request
+title: "Decide whether to upstream strict disk command exit codes"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -42,15 +40,21 @@ ordinal: 75000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`DisksApp::main` returns the failing command's code for non-interactive `--query` runs (`programs/disks/DisksApp.cpp:622-623`; guarded by
-`query.has_value()`, so the REPL still exits 0). It rides in the CAS branch because CAS gating needs it, but it changes a shared tool for every user.
-Facts the upstream PR must carry: within one `--query` batch the code is reset once and each failure overwrites it, so a later success does not
-clear an earlier failure; `remove` throws on an absent path while `list` does not, so `remove` is the verb most likely to newly fail a caller.
-It exposed a latent defect: `tests/integration/test_replicated_database/test.py::test_replicated_table_structure_alter` read `metadata_path`
-after `DETACH DATABASE`, got an empty string, and its `remove` silently failed, so the scenario was never exercised; the fix reads the path first
-and asserts it is non-empty. The 2026-08-03 sweep of every `--query` use in `tests/`, `ci/`, `utils/` found only that victim.
+**What.** The CAS branch and upstream differ in command failure exit status.
 
-Provenance: BACKLOG/operability-and-introspection.md#disks-exit-code-upstream; facts from docs/superpowers/cas/upstream.md G-item (deleted by 85c95839160); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6). Coordinator: parent under the #refactor-group-g task if it exists; drop that dependency otherwise.
+**Why.** Some non-interactive commands can report success after a failure.
+
+**Goal.** Decide the shared CLI contract and upstream it if approved.
+
+**Details.**
+
+- `DisksApp::main` returns 1 for a failing command that opts into `exits_nonzero_on_error` in non-interactive `--query` runs (`programs/disks/DisksApp.cpp:622-623`; guarded by `query.has_value()`, so the REPL still exits 0).
+  It rides in the CAS branch because CAS gating needs it, but it changes a shared tool for every user.
+  Facts the upstream PR must carry: within one `--query` batch the code is reset once and each opted-in failure sets it to 1, so a later success does not clear an earlier failure; `remove` throws on an absent path while `list` does not, though ordinary commands do not currently opt into nonzero error status.
+  It exposed a latent defect: `tests/integration/test_replicated_database/test.py::test_replicated_table_structure_alter` read `metadata_path` after `DETACH DATABASE`, got an empty string, and its `remove` silently failed, so the scenario was never exercised; the fix reads the path first and asserts it is non-empty.
+  The 2026-08-03 sweep of every `--query` use in `tests/`, `ci/`, `utils/` found only that victim.
+- Provenance: BACKLOG/operability-and-introspection.md#disks-exit-code-upstream; facts from docs/superpowers/cas/upstream.md G-item (deleted by 85c95839160); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+  Coordinator: parent under the #refactor-group-g task if it exists; drop that dependency otherwise.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

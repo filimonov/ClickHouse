@@ -1,8 +1,6 @@
 ---
 id: CAS-203
-title: >-
-  Make `runOneGcRoundForTest` refuse on a read-only or GC-disabled mount like
-  `runGarbageCollectionRoundNow`
+title: Apply production GC gates to the test seam
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -36,11 +34,19 @@ ordinal: 260000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`runGarbageCollectionRoundNow` opens with `checkNotReadOnly("GC round")` and a `gc_enabled` refusal (`CA/ContentAddressedMetadataStorage.cpp:614-619`).
-`runOneGcRoundForTest` (`:361-366`) starts at `checkOpAdmitted(CasOpClass::Admin)` with neither, on both branches.
-A gtest driving the seam on a `<readonly>` mount runs a destructive round the SQL verb would refuse, so a regression in those gates is invisible.
+**What.** Tests can run a GC round through a seam that skips production admission checks.
 
-Provenance: BACKLOG/testing-and-ci.md#gc-round-test-seam-drops-two-gates; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
+**Why.** `runOneGcRoundForTest` does not check read-only or `gc_enabled`; the SQL path checks both.
+
+**Goal.** Make tests exercise the same gates as the production command.
+
+**Details.**
+- Current review: ContentAddressedMetadataStorage.cpp:369-374 and :623-629 show the difference.
+- Historical account and provenance (the earlier line numbers and claims reflect the recorded review):
+  - `runGarbageCollectionRoundNow` opens with `checkNotReadOnly("GC round")` and a `gc_enabled` refusal (`CA/ContentAddressedMetadataStorage.cpp:614-619`).
+  - `runOneGcRoundForTest` (`:361-366`) starts at `checkOpAdmitted(CasOpClass::Admin)` with neither, on both branches.
+  - A gtest driving the seam on a `<readonly>` mount runs a destructive round the SQL verb would refuse, so a regression in those gates is invisible.
+  - Provenance: BACKLOG/testing-and-ci.md#gc-round-test-seam-drops-two-gates; verified 2026-09-26 against 8b87aa15d21 and 8d62c314ec1.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -60,7 +66,7 @@ Provenance: BACKLOG/testing-and-ci.md#gc-round-test-seam-drops-two-gates; verifi
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
-First recorded: 2026-08-21 (2583e3427aa, by 'gc-round-test-seam-drops-two-gates')
+- First recorded: 2026-08-21 (2583e3427aa, by 'gc-round-test-seam-drops-two-gates')
 <!-- SECTION:NOTES:END -->
 
 ## Comments

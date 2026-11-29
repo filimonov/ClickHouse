@@ -1,9 +1,6 @@
 ---
 id: CAS-575
-title: >-
-  Soak scenario S47 cannot pass at dev scale: its workload ends before cycle K4,
-  and with a longer workload a manual GC round outlasts the card's 600 s client
-  timeout
+title: "Keep S47 workload alive and allow enough time for GC"
 status: To Do
 assignee: []
 created_date: '2026-11-27 07:57'
@@ -27,12 +24,19 @@ ordinal: 680000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-S47 (pool-member decommission under load) has no passing run in `RUN_HISTORY.md`. Two runs on 2026-11-27 on the PR 2970 build show two limits of the card, not of the product:
+**What.** S47 can end its workload too early or time out while waiting for GC.
+
+**Why.** A 300-second run reached K4 after its workload ended; a longer run waited 752 seconds for GC.
+
+**Goal.** Keep the workload alive through every cycle and allow GC to complete.
+
+**Details.**
+- S47 (pool-member decommission under load) has no passing run in `RUN_HISTORY.md`. Two runs on 2026-11-27 on the PR 2970 build show two limits of the card, not of the product:
 
 - `--duration 300s`: the card starts its background workload for max(duration, 600 s); cycles A, K1, K2, K3 take about 28 min, so the workload has exited (rc=0) before K4 and the verdict "soak workload alive during every cycle" fails. 74 of 75 verdicts pass.
 - `--duration 45m`: the workload stays alive, the pool accumulates, and the first `SYSTEM CAS GC RUN` of K3's rejoin takes 752 s on ch1: about 5 min waiting for the running background round, then a 458 s round (`pending_deletes` 304 s for 24149 bodies and 13043 intents, about 120 requests per second through the S3 proxy; `manifest_deletes` 88 s for 5590 manifests). `gc.gc_round` has a 600 s client timeout, so the card ends with `TimeoutError`. 62 of 62 verdicts recorded so far pass.
 
-Fix direction (harness): size the workload from the cycle list (or stop it by a signal when the cycles end), and give the rejoin's GC rounds a timeout that fits a round under load, or drive them without waiting for the reply. The round's delete rate is the subject of the GC request-cut work, not of this task.
+- Fix direction (harness): size the workload from the cycle list (or stop it by a signal when the cycles end), and give the rejoin's GC rounds a timeout that fits a round under load, or drive them without waiting for the reply. The round's delete rate is the subject of the GC request-cut work, not of this task.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

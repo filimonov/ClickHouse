@@ -1,8 +1,6 @@
 ---
 id: CAS-476
-title: >-
-  Stand measurements for the unbounded GC round defaults: round length and lease
-  checks on a 1M backlog, RSS at the 128 MiB outcome-log bound
+title: Measure long GC rounds and outcome-log memory use
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
@@ -32,6 +30,16 @@ ordinal: 581000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** Measure GC behavior with unbounded round budgets and a large backlog.
+
+**Why.** Long rounds and outcome-log uploads may affect alerts and memory, but the magnitude is unknown.
+
+**Goal.** Record the measurements and decide whether alerts or docs need a threshold.
+
+**Details.**
+- Use a repeatable stand and record the store conditions.
+- Original evidence and design context follow.
+
 With all five round budgets at 0 one round processes each phase's whole eligible cohort. Measure on a stand: round duration over a 1M-entry backlog, which loops re-check the GC authority per iteration, what the heartbeat renews during a long round, peak RSS and PUT time of one outcome log filled to the 128 MiB bound. Decide whether the stale-GC alert threshold and the docs need a number. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (V-06, V-14).
 <!-- SECTION:DESCRIPTION:END -->
 

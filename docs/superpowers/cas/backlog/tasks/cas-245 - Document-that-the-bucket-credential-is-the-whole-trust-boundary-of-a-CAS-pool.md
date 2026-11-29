@@ -1,7 +1,7 @@
 ---
 id: CAS-245
 title: Document that the bucket credential is the whole trust boundary of a CAS pool
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
 updated_date: '2026-11-22 10:33'
@@ -38,13 +38,17 @@ ordinal: 310000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Nothing under `docs/en/antalya/cas/` states the trust model (grep for "trust boundary": 0 hits). The protocol authenticates no
-writer of a control object (`CA/Pool/CasServerRoot.cpp`): every holder of the pool credential is trusted exactly as much as
-every pool member and can retire a member, fence writes or claim a mount slot. Operators need three rules: never share the
-prefix with an untrusted role; give backup, log-shipping and analytics roles read-only credentials; treat the credential
-like cluster admin access.
+**What.** Document who can change a CAS pool and what they can do.
 
-Provenance: BACKLOG/docs-and-cleanup.md#pool-trust-boundary-undocumented (2031-triage CAS-027); verified 2026-09-26 against 6eb16e1cc56.
+**Why.** Operators must protect pool credentials to prevent unauthorized changes or deletion.
+
+**Goal.** Explain the trust boundary and safe credential grants.
+
+**Details.**
+- The earlier review found zero hits for "trust boundary" under `docs/en/antalya/cas/`. The section now exists in `bucket-requirements.md`.
+- The protocol does not authenticate control-object writers (`CA/Pool/CasServerRoot.cpp`). A credential holder can retire a member, fence writes or claim a mount slot.
+- Keep untrusted roles from writing the prefix. Give backup, log-shipping and analytics roles only the read access they need. Protect the credential like cluster administrator access.
+- Provenance: `BACKLOG/docs-and-cleanup.md#pool-trust-boundary-undocumented` (2031-triage CAS-027); verified 2026-09-26 against 6eb16e1cc56.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -64,6 +68,8 @@ Provenance: BACKLOG/docs-and-cleanup.md#pool-trust-boundary-undocumented (2031-t
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, `docs/en/antalya/cas/bucket-requirements.md:128` documents the boundary, rules and destructive actions.
+
 First recorded: 2026-08-21 (47c403ae0ab, by 'pool-trust-boundary-undocumented')
 <!-- SECTION:NOTES:END -->
 

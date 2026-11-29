@@ -1,8 +1,6 @@
 ---
 id: CAS-66
-title: >-
-  Apply the dynamic CAS disk settings on `SYSTEM RELOAD CONFIG` and warn about
-  ignored ones
+title: "Apply CAS settings when configuration is reloaded"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -45,16 +43,21 @@ ordinal: 80000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`ContentAddressedSettings::loadFromConfig` runs only when the disk is created (`MetadataStorageFactory.cpp:233`). On reload
-`DiskObjectStorage::applyNewSettings` forwards to `metadata_storage->applyNewSettings` (`src/Disks/DiskObjectStorage/DiskObjectStorage.cpp:984`),
-and `ContentAddressedMetadataStorage` does not override the empty base (`IMetadataStorage.h:365`). An operator who edits `gc_interval_sec`,
-cache budgets or any `gc_round_*` budget and reloads gets success, no log line and no change, while the S3 half of the same block does reload
-(`DiskObjectStorage.cpp:988`). A typo added by edit-and-reload is not diagnosed until restart either.
-Creation identities (`server_root_id`, `gc_shards`, `blob_hash`, `scratch_path`, `staging_backend`) must stay restart-only.
-Shape: override `applyNewSettings`, re-parse and validate the block, apply the dynamic subset (GC cadence and budgets, cache budgets, `gc_enabled`),
-and log a warning naming each changed creation-time key as ignored until restart. Matters for the pre-deployment defaults review (roadmap §7).
+**Problem.** A CAS disk silently keeps its old settings after a configuration reload. A typo can also go unreported until restart.
 
-Provenance: BACKLOG/operability-and-introspection.md#cas-settings-not-reloadable-silently, reload half (2031-triage CAS-107); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** An operator changes `gc_interval_sec` and runs `SYSTEM RELOAD CONFIG`; the old value remains active.
+
+**Goal.** Apply supported settings at reload and report settings that require a restart.
+
+**Details.**
+- `ContentAddressedSettings::loadFromConfig` runs only when the disk is created (`MetadataStorageFactory.cpp:233`).
+- On reload `DiskObjectStorage::applyNewSettings` forwards to `metadata_storage->applyNewSettings` (`src/Disks/DiskObjectStorage/DiskObjectStorage.cpp:984`), and `ContentAddressedMetadataStorage` does not override the empty base (`IMetadataStorage.h:365`).
+- An operator who edits `gc_interval_sec`, cache budgets or `gc_round_*` budgets and reloads gets success, no log line and no change, while the S3 half of the same block does reload (`DiskObjectStorage.cpp:988`). A typo added by edit-and-reload is not diagnosed until restart either.
+- Several `gc_round_*` budgets still exist. `gc_round_graduation_budget` is retired and can map to `gc_round_intent_create_budget`.
+- Creation identities (`server_root_id`, `gc_shards`, `blob_hash`, `scratch_path`, `staging_backend`) must stay restart-only.
+- Shape: override `applyNewSettings`, re-parse and validate the block, apply the dynamic subset (GC cadence and budgets, cache budgets, `gc_enabled`), and log a warning naming each changed creation-time key as ignored until restart.
+- Matters for the pre-deployment defaults review (roadmap §7).
+- Provenance: BACKLOG/operability-and-introspection.md#cas-settings-not-reloadable-silently, reload half (2031-triage CAS-107); verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

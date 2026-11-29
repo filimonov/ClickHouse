@@ -1,8 +1,6 @@
 ---
 id: CAS-117
-title: >-
-  Specify how a pool moves to a new on-S3 format version across mixed-version
-  servers
+title: Specify a safe format upgrade for a CAS pool
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -42,12 +40,20 @@ ordinal: 155000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-decision-4: every format change after `26.6.4.20001.altinityantalya` ships a new version with a compatibility path and a
+**Problem.** A future format upgrade may require stopping every server in a pool. No general rolling upgrade policy is specified.
+
+**Example.** The generation 4 migration runs offline; step `M6` prevents older readers from reopening the pool.
+
+**Goal.** Define a safe upgrade and downgrade order for future format changes. Decide whether rolling activation is required.
+
+**Details.**
+- Current migration is offline and one-way, with separate `M6` and `M8` boundaries (`docs/en/antalya/cas/operations/migration.md`). The roster and setting below are possible design choices, not established requirements.
+- decision-4: every format change after `26.6.4.20001.altinityantalya` ships a new version with a compatibility path and a
 documented upgrade order. Readers already fail closed on an unknown version (`UNKNOWN_FORMAT_VERSION`,
 `CA/Formats/CasFormat.h:70`, `CasPartManifestFormat.h:100`), so a server that writes a newer format before every pool member
 reads it breaks the others. Missing: a durable pool roster of member versions and a `max_content_addressable_pool_format`
 (or equivalent) setting that holds writers at the old version until all readers are upgraded. Neither exists on either
-branch; no rollout spec exists in `docs/superpowers/specs/`. Needed before the first post-freeze format change.
+branch; no rollout spec exists in `docs/superpowers/specs/`. Originally needed before the first post-freeze format change; generations 3 and 4 now have the offline migration described above.
 
 Provenance: BACKLOG/operability-and-introspection.md#b180-format-freeze (rollout half, [B180]) and #b13-migration-path (mixed-version rule); verified 2026-09-26 against dd0ed2f263a and 0dbbd797792. Related decision-4.
 <!-- SECTION:DESCRIPTION:END -->
@@ -56,7 +62,7 @@ Provenance: BACKLOG/operability-and-introspection.md#b180-format-freeze (rollout
 <!-- AC:BEGIN -->
 - [ ] #1 A spec defines the rule (read new before write new), where the roster lives, and how writers learn the allowed version
 - [ ] #2 The spec gives the documented upgrade and downgrade order for a two-version pool
-- [ ] #3 The spec is reviewed and accepted before any format v2 change is implemented
+- [ ] #3 Review and accept the spec before the next incompatible format change; the former target was format v2
 <!-- AC:END -->
 
 ## Definition of Done

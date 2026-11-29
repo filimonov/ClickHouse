@@ -1,8 +1,6 @@
 ---
 id: CAS-391
-title: >-
-  A precommit grant must name a manifest of its own writer epoch, refused at
-  append
+title: Refuse a precommit grant from an older writer epoch
 status: To Do
 assignee: []
 created_date: '2026-10-14 17:25'
@@ -36,19 +34,27 @@ ordinal: 489000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A remount can let a new writer grant a reference to an older writer's manifest. Garbage collection may then delete data still owned by a part.
+
+**Example.** A transaction starts in epoch 3. A remount advances to epoch 4 before its precommit append, which may grant the epoch-3 manifest.
+
+**Goal.** Reject a new grant unless its manifest belongs to the append's writer epoch. Audit existing history for violations.
+
+**Details.** The following is the original review and proposed fix; line numbers are historical.
+
 **A precommit grant must name a manifest of the transaction's own writer epoch; refuse it at append otherwise.** Found by the codex review of the CAS-358 spec (`tmp/cas358/codex_spec_review_6.md`, finding 2).
 
-### Defect
+**Defect mechanism.**
 
 `PartWriteTxn::precommitAdd` checks the live epoch in `requireAlive` (`Pool/CasPartWriteTxn.cpp:186`), then `appendRefOps` captures the ref-table runtime later (`Pool/CasRefLedger.cpp:2050`, `acquireMutableRefTableRuntime`). A self-remount between the two (`Pool/CasPool.cpp:1504`, epoch bump, recovery cancel, table quiesce) does not invalidate a call that has not captured a runtime yet. The append then mints an epoch-4 transaction whose `AddPrecommit` names an epoch-3 manifest. `applyOwnerTransition` (`Pool/CasRefProtocol.cpp:245`) checks owner uniqueness only.
 
 Consequences: the orphan sweep's rule (1) (`manifestDeletionPremise`, "grants do not cross epochs, so a sealed cursor in a higher epoch proves every grant of the build is folded") and the mount-lease floor (`prefixEligibleUnder`: an older epoch is retired) both assume the invariant. Under the schedule above the sweep deletes an owned body whose `+1` is above the fold cursor. In the TLA model grant identity is constrained by `OpIssue` (`CaGcRootLocalPartManifestCore.tla:237`); `AdmissionBound` (`:1081`) is a different contract (requests admitted under an epoch end before GC retires it, enforced by request deadlines, `Pool/CasMountRuntime.cpp:138-150`) and is not what this check establishes.
 
-### Fix
+**Proposed fix.**
 
 One comparison at append, in `appendRefOpsOnRuntime` or in the precommit closure: `new_binding.manifest_ref.epoch == runtime writer epoch` for `AddPrecommit`, else `throwCasWriteRetryLater` (the build restarts under the live epoch, as `requireAlive` already does). `Promote` and removals are exempt: they move or end an existing binding. Replay (`trusted` apply) is unchanged; a durable log that already violates this is detected by fsck, not refused at load.
 
-### Related
+**Related work.**
 
 - CAS-358 stage 2 depends on it (spec `docs/superpowers/specs/2026-10-14-cas-orphan-sweep-cadence-and-snapshot-view-design.md`, §4.2).
 - CAS-36, CAS-362, CAS-363: the other prerequisites of the floor and epoch proofs.

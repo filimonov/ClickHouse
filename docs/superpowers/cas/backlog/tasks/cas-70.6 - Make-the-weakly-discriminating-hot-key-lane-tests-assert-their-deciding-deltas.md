@@ -1,6 +1,6 @@
 ---
 id: CAS-70.6
-title: Make the weakly discriminating hot-key lane tests assert their deciding deltas
+title: "Strengthen the hot-key lane test assertions"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,7 +35,15 @@ ordinal: 90000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Each has a deterministic sibling, so none is a false-pass risk today; each alone cannot fail for the bug it names.
+**What.** Some tests cannot independently detect the behavior named in their titles.
+
+**Why.** A retry test now checks its `Reissue` delta; other assertions still need review.
+
+**Goal.** Make each remaining test distinguish the mechanism it covers.
+
+**Details.**
+- Current correction: `AConflictThatSettledAFault...` already asserts the `Reissue` delta at `gtest_cas_requests.cpp:2356`; retain it as historical context, not outstanding work.
+- Each has a deterministic sibling, so none is a false-pass risk today; each alone cannot fail for the bug it names.
 - `CleanConflictsBeforeAFault...`: probabilistic; assert the `ConflictPause`/`Reissue` deltas.
 - `AConflictThatSettledAFault...`: the sleep bound does not discriminate; assert the `Reissue` delta.
 - `ABaseReadThatFails...` (`gtest_cas_hot_keys.cpp:285`): pins only `sent_any` absolutely.
@@ -43,9 +51,9 @@ Each has a deterministic sibling, so none is a false-pass risk today; each alone
 - The GC-erase test says "exactly" in prose and asserts "at most" in code.
 - The "nothing of ours landed" assertion: give the external writer a distinct `removal_started_round`.
 
-Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred item 7). `ACachedStartPastTheDeadlineSendsNothing` was already closed by the final review. Verified 2026-09-26 against 59494ebf366.
+- Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred item 7). `ACachedStartPastTheDeadlineSendsNothing` was already closed by the final review. Verified 2026-09-26 against 59494ebf366.
 
-Update 2026-11-21: Bullet 2 (AConflictThatSettledAFault...) already asserts the Reissue delta (gtest_cas_requests.cpp:1936-1944); re-check the other bullets against current code before starting.
+- Update 2026-11-21: Bullet 2 (AConflictThatSettledAFault...) already asserts the Reissue delta (gtest_cas_requests.cpp:1936-1944); re-check the other bullets against current code before starting.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

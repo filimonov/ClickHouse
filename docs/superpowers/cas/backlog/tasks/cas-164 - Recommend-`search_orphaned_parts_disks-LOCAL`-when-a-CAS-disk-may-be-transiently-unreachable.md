@@ -1,8 +1,6 @@
 ---
 id: CAS-164
-title: >-
-  Recommend `search_orphaned_parts_disks = LOCAL` when a CAS disk may be
-  transiently unreachable
+title: Explain how to avoid unrelated remote disk probes at startup
 status: To Do
 assignee: []
 created_date: '2026-07-23'
@@ -35,11 +33,19 @@ ordinal: 210000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-With `search_orphaned_parts_disks = ANY`, a transiently unreachable CAS disk strands the load of an unrelated table. Accepted
-residual of the rev.8 lifecycle round (spec §4 blast radius); the cure is `ATTACH` or a restart. The guidance to keep `LOCAL`
+**Problem.** An unavailable CAS disk can prevent an unrelated table from loading.
+
+**Example.** With `search_orphaned_parts_disks = ANY`, an extra remote disk probe can fail during startup.
+
+**Goal.** Explain the `LOCAL` setting, its trade-off, and how to retry loading.
+
+**Details.**
+
+- With `search_orphaned_parts_disks = ANY`, a transiently unreachable CAS disk strands the load of an unrelated table. Accepted
+residual of the rev.8 lifecycle round (spec §4 blast radius); the cure is `ATTACH` or a restart. Policy disks still load normally. `LOCAL` skips extra remote disks even if they really contain orphaned data after a policy change. The guidance to keep `LOCAL`
 appears nowhere under `docs/en`.
 
-Provenance: BACKLOG/mounts-and-lifecycle.md#disk-lifecycle-rev8-closure (accepted residual); verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild).
+- Provenance: BACKLOG/mounts-and-lifecycle.md#disk-lifecycle-rev8-closure (accepted residual); verified 2026-09-26 against b1c34d03479 (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

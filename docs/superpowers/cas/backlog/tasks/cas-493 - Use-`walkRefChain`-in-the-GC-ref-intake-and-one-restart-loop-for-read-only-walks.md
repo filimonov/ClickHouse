@@ -1,8 +1,6 @@
 ---
 id: CAS-493
-title: >-
-  Use `walkRefChain` in the GC ref intake and one restart loop for read-only
-  walks
+title: "Share the GC reference chain walk"
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
@@ -32,7 +30,16 @@ ordinal: 598000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The GC ref intake has its own chain walk instead of `walkRefChain`. The read-only "base moved, re-read `_ckpt`, retry" loop exists in three places. Three `KeyReader` decorators repeat the same overrides. Remove the duplicates, with no behaviour change. Follow-up of CAS-487.
+**What.** Share the reference chain walk and retry logic.
+
+**Why.** Several implementations perform the same work and can drift apart.
+
+**Goal.** Remove the duplication without changing behavior.
+
+**Details.**
+- Historical evidence and scope: The GC ref intake has its own chain walk instead of `walkRefChain`.
+
+The read-only "base moved, re-read `_ckpt`, retry" loop exists in three places. Three `KeyReader` decorators repeat the same overrides. Remove the duplicates, with no behaviour change. Follow-up of CAS-487.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

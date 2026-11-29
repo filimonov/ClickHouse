@@ -1,6 +1,6 @@
 ---
 id: CAS-289
-title: Ship a Grafana dashboard and alert rules for CAS operators
+title: Provide CAS dashboards and alerts
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -39,14 +39,22 @@ ordinal: 361000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The first deployment blocks on monitoring and alerts (roadmap section 1). No dashboard exists in the repo; the only generic assets are
-`programs/server/dashboard.html` and `system.dashboards` (`src/Storages/System/StorageSystemDashboards.cpp`).
-Audit F25 lists the signals worth a panel from a week of canary data and the ones that mislead: lane wait and mutations per flush,
-GC stage flow (condemned, graduated, redeleted), LIST rate, the memory saw-tooth per GC round, mount renewals, conditional-write
-unresolved rate. It also names what not to use: `S3ReadRequestsErrors` counts the protocol's HEAD-before-PUT misses.
-Two parts: the board and the alert rules. CAS-4 maps the alert signals onto existing surfaces.
+**Problem.** Operators need a ready-made view of CAS health and actionable alerts.
 
-Provenance: umbrella-roadmap.md section 3 bullet 'Grafana dashboard'; filed 2026-09-26 (user decision). Related: CAS-4, CAS-2. Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
+**Example.** A lost lease needs an alert and a dashboard that explains the affected pool.
+
+**Goal.** Ship a dashboard and alert rules with operator documentation.
+
+**Details.**
+- The first deployment blocks on monitoring and alerts (roadmap section 1).
+  At filing, no dashboard existed in the repo; the only generic assets are `programs/server/dashboard.html` and `system.dashboards` (`src/Storages/System/StorageSystemDashboards.cpp`).
+  Audit F25 lists the signals worth a panel from a week of canary data and the ones that mislead: lane wait and mutations per flush, GC stage flow (condemned, graduated, redeleted), LIST rate, the memory saw-tooth per GC round, mount renewals, conditional-write unresolved rate.
+  It also names what not to use: `S3ReadRequestsErrors` counts the protocol's HEAD-before-PUT misses.
+  The current workspace has assets under `utils/cas-grafana`; their delivery in `cas-pr1` needs verification.
+  Two parts: the board and the alert rules. CAS-4 maps the alert signals onto existing surfaces.
+- Provenance: umbrella-roadmap.md section 3 bullet 'Grafana dashboard'; filed 2026-09-26 (user decision).
+  Related: CAS-4, CAS-2.
+  Verified 2026-09-26 against c16a2589f56 (cas-gc-rebuild) and 8d62c314ec1 (altinity/antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

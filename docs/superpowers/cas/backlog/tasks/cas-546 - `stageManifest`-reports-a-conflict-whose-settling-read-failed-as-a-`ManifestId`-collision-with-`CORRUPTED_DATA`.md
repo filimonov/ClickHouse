@@ -1,8 +1,6 @@
 ---
 id: CAS-546
-title: >-
-  `stageManifest` reports a conflict whose settling read failed as a
-  `ManifestId` collision with `CORRUPTED_DATA`
+title: "Report an unreadable manifest conflict as a network error"
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
@@ -24,15 +22,17 @@ ordinal: 651000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-In `PartWriteTxn::stageManifest` a clean `412` whose settling read fails comes back as `Conflict` with nothing observed; the conflict arm treats every object that is not this manifest's body as a `ManifestId` collision and throws `CORRUPTED_DATA`.
+**Problem.** A failed read after a manifest conflict can be reported as data corruption.
 
-Consequence: a transient read failure is reported as data corruption and the insert fails with a non-retryable code.
+**Example.** A `412` followed by a failed settling read can produce `CORRUPTED_DATA`.
 
-Exists before PR 2970; the PR does not touch it.
+**Goal.** Report a retryable network error unless a different object was actually observed.
 
-Fix direction: a `Conflict` with no observed object is a retry-later `NETWORK_ERROR` (210); only an observed different object is a collision.
-
-Specified in section `#sep-stage` of `tmp/intents/gaps/SPEC-STOP.md`. CAS-238 fixes comments on the same arm.
+**Details.**
+- `PartWriteTxn::stageManifest` handles a clean `412` whose settling read fails as `Conflict` with no observation. Its conflict arm treats anything other than this manifest's body as a `ManifestId` collision and throws `CORRUPTED_DATA`.
+- A transient read failure therefore gets a non-retryable corruption code. This predates PR 2970; the PR did not change it.
+- Return retry-later `NETWORK_ERROR` (210) when `Conflict` has no observed object. Keep the collision error for an observed different object.
+- See `#sep-stage` in `tmp/intents/gaps/SPEC-STOP.md`. CAS-238 fixes comments on the same arm.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

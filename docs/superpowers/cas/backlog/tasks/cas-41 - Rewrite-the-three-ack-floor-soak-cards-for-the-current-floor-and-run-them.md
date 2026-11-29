@@ -1,6 +1,6 @@
 ---
 id: CAS-41
-title: Rewrite the three ack-floor soak cards for the current floor and run them
+title: Update and run the three GC floor soak scenarios
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -36,13 +36,15 @@ ordinal: 51000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three proposed cards (SIGSTOP a writer holds the floor then releases it; hard-KILL mid-burst, fence-out, fsck clean;
-O(delta)+O(servers) request-count guard) are still only proposals in `utils/ca-soak/scenarios/BACKLOG.md:674-705`, listed
-there as release-gate items. They reference removed symbols (`observed_gc_round`, `CasGcFloorHeldByStaleAck`); the floor is
-now `min_active_build_sequence` plus `gc_fenced` in the mount lease (`CA/Formats/CasServerRootFormats.h:20-57`).
-Unit- and TLA-covered, never soak-validated on either branch (`RUN_HISTORY.md` has no entry).
+**What.** Update and run three proposed garbage collection floor scenarios.
 
-Provenance: BACKLOG/gc.md [ack-floor soak validation]; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Why.** The old cards name removed fields, and the paused-writer premise changed.
+
+**Goal.** Validate fencing, recovery, and the request budget against the current floor.
+
+**Details.**
+- Historical proposal: the SIGSTOP floor-hold premise no longer applies; see the updated scenario in Implementation Notes. Three proposed cards (SIGSTOP a writer holds the floor then releases it; hard-KILL mid-burst, fence-out, fsck clean; O(delta)+O(servers) request-count guard) are still only proposals in `utils/ca-soak/scenarios/BACKLOG.md:674-705`, listed there as release-gate items. They reference removed symbols (`observed_gc_round`, `CasGcFloorHeldByStaleAck`); the floor is now `min_active_build_sequence` plus `gc_fenced` in the mount lease (`CA/Formats/CasServerRootFormats.h:20-57`). Unit- and TLA-covered, never soak-validated on either branch (`RUN_HISTORY.md` has no entry).
+- Provenance: BACKLOG/gc.md [ack-floor soak validation]; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

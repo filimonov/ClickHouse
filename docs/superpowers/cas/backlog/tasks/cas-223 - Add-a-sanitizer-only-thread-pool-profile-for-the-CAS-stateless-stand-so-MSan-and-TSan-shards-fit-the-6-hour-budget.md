@@ -1,8 +1,6 @@
 ---
 id: CAS-223
-title: >-
-  Add a sanitizer-only thread-pool profile for the CAS stateless stand so MSan
-  and TSan shards fit the 6-hour budget
+title: "Make sanitizer CAS CI shards finish within their budget"
 status: To Do
 assignee:
   - '@filimonov'
@@ -43,23 +41,28 @@ ordinal: 281000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-MSan CAS runs 0.5k tests/h against 2.0k/h on the plain S3 lane (TSan <0.9k/h vs 2.0k/h), so those shards never fit the job budget (#2298, OPEN).
-The thread census points at pools: ~2400 threads at 30 inline disks (BgSchPool 508, IOWriter 165, CAS per-disk GC pools 523).
-`tests/config/install.sh` has an `is_sanitizer_build` branch (`:181-183`) and a `--cas-s3-storage` flag (`:33`) but no profile for both.
-Proposed keys: `threadpool_writer_pool_size` 500 to 64-100, `background_schedule_pool_size` 512 to 128-256 (not below 128: renewal and cleanup run there),
-`cas_gc_read_concurrency`/`cas_gc_meta_pool_size` 16 to 4 on the default CAS disk. Inline disks do not inherit disk settings; `SYSTEM CAS FORGET` stays their lever.
-`max_thread_pool_free_size` is not a lever (tried, no change). Idle-thread retirement in the shared `ThreadPool` was rejected: wide blast radius; per-disk pools go away with round-scoped GC pools instead.
-The same profile is candidate (c) for the ASan RSS ceiling (threads times fake stacks).
+**What.** Make MSan and TSan CAS stateless shards finish within the CI job budget.
 
-Provenance: BACKLOG/testing-and-ci.md#sanitizer-cas-thread-pool-profile, plus candidate (c) of #asan-memory-tracker-snap; verified 2026-09-26 against 8b87aa15d21. Related: CAS-29.2, CAS-85.
+**Why.** All five shards hit the time limit in CI run 44084349150.
 
-Update 2026-11-21: The title, description and AC1 (a sanitizer-only thread-pool profile) were rejected on 2026-09-28; ignore them. Open scope is what the 2026-11-13 RCA names: make the MSan and TSan cas s3 stateless shards finish inside the job budget. Cheapest experiments listed there: 3 TSan shards, 6 MSan shards, a memory and swap sampler in the job log, and a test-run limit of about 12000 s so a timed-out job still uploads server logs and CAS dumps. As of CI run 44084349150 (2026-11-17) all five MSan/TSan cas s3 shards still hit the time limit.
+**Goal.** Complete the shards or measure the remaining gap and decide on resharding.
+
+**Details.**
+- The earlier measurements showed MSan CAS at 0.5k tests/h versus 2.0k/h on plain S3. TSan ran at <0.9k/h versus 2.0k/h. See #2298, recorded as OPEN.
+- A census found ~2400 threads at 30 inline disks: `BgSchPool` 508, `IOWriter` 165 and CAS per-disk GC pools 523.
+- The original task proposed a sanitizer-only pool profile. Its AC1 required linking `config.d` only for sanitizer builds with CAS-s3 and a one-line reason for each key. Its AC2 required a `system.stack_trace` census per thread group before and after to show the reduction. The profile and AC1 were rejected on 2026-09-28. They are historical context, not the current goal.
+- The proposal noted `tests/config/install.sh` had `is_sanitizer_build` at `:181-183` and `--cas-s3-storage` at `:33`, but no combined profile. Current locations are `:228` and `:33`.
+- Proposed values were `threadpool_writer_pool_size` 500 to 64-100; `background_schedule_pool_size` 512 to 128-256, not below 128 because renewal and cleanup use it; and `cas_gc_read_concurrency`/`cas_gc_meta_pool_size` 16 to 4 on the default CAS disk.
+- Inline disks do not inherit disk settings; `SYSTEM CAS FORGET` was their lever. `max_thread_pool_free_size` was tried without change. Shared `ThreadPool` idle-thread retirement was rejected for its wide impact. Round-scoped GC pools remove per-disk pools instead. The profile was also candidate (c) for the ASan RSS ceiling from threads and fake stacks.
+- Provenance: `BACKLOG/testing-and-ci.md#sanitizer-cas-thread-pool-profile` and candidate (c) of `#asan-memory-tracker-snap`, verified 2026-09-26 against `8b87aa15d21`. Related: CAS-29.2 and CAS-85.
+- The 2026-11-13 RCA suggests trying 3 TSan shards, 6 MSan shards, a memory and swap sampler in the job log, and a test-run limit of about 12000 s. The last would let timed-out jobs upload server logs and CAS dumps.
+- The 2026-11-21 update reports all five MSan/TSan `cas s3` shards hit the time limit in CI run 44084349150 on 2026-11-17.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A `config.d` profile is linked only when the build is a sanitizer build and CAS-s3 storage is enabled, each key with a one-line reason
-- [ ] #2 A `system.stack_trace` census per thread group before and after shows the reduction
+- [ ] #1 Decide and record which changes will bring the sanitizer CAS shards within the budget; the original `config.d` profile was rejected on 2026-09-28.
+- [ ] #2 Measure the effect of the chosen changes; use a `system.stack_trace` census per thread group if relevant.
 - [ ] #3 MSan and TSan CAS shards finish inside the job budget, or the remaining gap is measured and resharding is decided
 <!-- AC:END -->
 

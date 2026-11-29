@@ -1,8 +1,6 @@
 ---
 id: CAS-42
-title: >-
-  Close the build allocate-to-register window that lets a dropped namespace come
-  back without an owner
+title: Check for an ownerless namespace after a concurrent drop
 status: To Do
 assignee: []
 created_date: '2026-07-18'
@@ -37,13 +35,21 @@ ordinal: 52000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Pool::beginPartWrite` allocates the build sequence before registering the build for `dropNamespace`'s cancellation
-(`CA/Pool/CasPool.cpp:1729,1736`). A drop landing in that window misses the build, which can later revive a `Live` but
-ownerless empty ref table that GC never sweeps. Non-self-healing, narrow. Not re-checked since namespaces became
-incarnation-keyed lives (`Pool::namespaceLife` mints a new life when the catalog names none).
-Fix candidates: a GC backstop, or a namespace-life check in the birth-time gate.
+**Problem.** A write may register too late to be cancelled by a concurrent namespace drop.
 
-Provenance: BACKLOG/gc.md [codex-11]; verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
+**Example.** A drop between build allocation and registration may leave an ownerless live namespace.
+
+**Goal.** Test the race with current namespace lives and prevent a leak if it is reachable.
+
+**Details.**
+- `Pool::beginPartWrite` allocates the build sequence before registering the build for `dropNamespace`'s cancellation (`CA/Pool/CasPool.cpp:1729,1736`).
+  A drop landing in that window misses the build.
+  The earlier review suspected that it could revive a `Live` but ownerless empty ref table that GC never sweeps.
+  This would be narrow and non-self-healing, but current reachability is unverified.
+  Not re-checked since namespaces became incarnation-keyed lives (`Pool::namespaceLife` mints a new life when the catalog names none).
+  Fix candidates: a GC backstop, or a namespace-life check in the birth-time gate.
+- Provenance: BACKLOG/gc.md [codex-11];
+  verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and altinity/antalya-26.6.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

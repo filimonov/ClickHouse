@@ -1,8 +1,6 @@
 ---
 id: CAS-590
-title: >-
-  Fork test `test_export_partition_file_already_exists_policy[rmt]` reads the
-  export status before waiting
+title: Wait for export status in `test_export_partition_file_already_exists_policy[rmt]`
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
@@ -15,7 +13,16 @@ ordinal: 695000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-tests/integration/test_export_partition_to_object_storage/test_lifecycle.py:41 asserts COMPLETED right after ALTER ... EXPORT PARTITION; for a replicated source the status is still PENDING at that moment. Fails 4 of 4 on release builds on the development machine, identically on a binary of the base without any of the upload-stop changes; passes under ASan and in CI (tmp/final-review-merge-stop/bisect in cas-pr1; GATES-2-report.md). Not CAS. Fix: wait for the status before asserting.
+**What.** Fix the fork test `test_export_partition_file_already_exists_policy[rmt]` to wait for export completion before checking the status.
+
+**Why.** The replicated export status can still be `PENDING` when the test expects `COMPLETED`. This is a test issue, not a CAS issue.
+
+**Goal.** Check the status only after the export completes.
+
+**Details.**
+- `tests/integration/test_export_partition_to_object_storage/test_lifecycle.py:41` asserts `COMPLETED` immediately after `ALTER ... EXPORT PARTITION`. Its wait comes later.
+- On the development machine, the test failed in 4 of 4 release runs. It failed identically on a base binary without the upload-stop changes.
+- The test passed under ASan and in CI. See `tmp/final-review-merge-stop/bisect` in `cas-pr1` and `GATES-2-report.md`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
@@ -25,3 +32,9 @@ tests/integration/test_export_partition_to_object_storage/test_lifecycle.py:41 a
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Wait for `COMPLETED` before asserting the export status.
+- [ ] #2 The test passes for both replicated and non-replicated sources.
+<!-- AC:END -->

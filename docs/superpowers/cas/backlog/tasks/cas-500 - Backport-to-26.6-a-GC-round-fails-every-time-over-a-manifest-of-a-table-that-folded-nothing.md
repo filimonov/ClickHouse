@@ -1,8 +1,6 @@
 ---
 id: CAS-500
-title: >-
-  Backport to 26.6: a GC round fails every time over a manifest of a table that
-  folded nothing
+title: "Backport the empty reference cursor GC fix to 26.6"
 status: To Do
 assignee: []
 created_date: '2026-11-18 21:27'
@@ -36,7 +34,23 @@ ordinal: 605000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`manifestDeletionPremise` (`CA/Gc/CasOrphanManifestSweep.cpp`, line 549 on `antalya-26.6`) builds its retain message with `renderRefTxnId(cov.last_folded_ref_id)`. The cursor is legally {0,0} for a live table whose ref log is empty (a table killed between `stageManifest` and its first `precommitAdd`); `renderRefTxnId` throws LOGICAL_ERROR on a zero id; the throw aborts the GC round; the sweep reads the last committed fold seal, so every following round fails the same way. Writes, DROP TABLE and GC REBUILD do not clear it; it ends only when a round's sweep does not reach that manifest (work budget). On a pool with few such tables GC stops pool-wide; debug and sanitizer builds abort. Found by the overlap soak (`tmp/intents/soak/run-20261118-213413`); RCA `tmp/intents/reports/rca-reftxn-zero.md`. Fixed on `work/antalya-26.8/cas-blob-intents` by `fa56fc5e67c` (print `none` for a zero cursor, three tests). The same expression is on `antalya-26.6`: backport the one-line fix and its tests.
+**Problem.** On 26.6, one empty reference cursor can repeatedly stop garbage collection (GC).
+
+**Example.** An interrupted table creation can leave a cursor of `{0,0}`, causing a `LOGICAL_ERROR` exception.
+
+**Goal.** Backport the zero-cursor fix and its tests to 26.6.
+
+**Details.**
+- The current checkout prints `none` for a zero cursor. Verify the 26.6 release before closing this backport.
+- Historical evidence and scope: `manifestDeletionPremise` (`CA/Gc/CasOrphanManifestSweep.cpp`, line 549 on `antalya-26.6`) builds its retain message with `renderRefTxnId(cov.last_folded_ref_id)`.
+
+The cursor is legally {0,0} for a live table whose ref log is empty (a table killed between `stageManifest` and its first `precommitAdd`); `renderRefTxnId` throws LOGICAL_ERROR on a zero id; the throw aborts the GC round; the sweep reads the last committed fold seal, so every following round fails the same way. Writes, DROP TABLE and GC REBUILD do not clear it; it ends only when a round's sweep does not reach that manifest (work budget). On a pool with few such tables GC stops pool-wide; debug and sanitizer builds abort.
+
+Found by the overlap soak (`tmp/intents/soak/run-20261118-213413`); RCA `tmp/intents/reports/rca-reftxn-zero.md`.
+
+Fixed on `work/antalya-26.8/cas-blob-intents` by `fa56fc5e67c` (print `none` for a zero cursor, three tests).
+
+The same expression remains on `altinity/antalya-26.6` at line 549: backport the one-line fix and its tests.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

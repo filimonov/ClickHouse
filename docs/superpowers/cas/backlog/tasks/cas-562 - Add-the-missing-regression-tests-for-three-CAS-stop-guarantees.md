@@ -1,6 +1,6 @@
 ---
 id: CAS-562
-title: Add the missing regression tests for three CAS stop guarantees
+title: Test three CAS stop guarantees
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:35'
@@ -24,14 +24,21 @@ ordinal: 667000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three guarantees of PR 2970 have no direct test:
-- The first unresolved `NETWORK_ERROR` (210) survives a later refused recovery stamp under a kill (`CasRefLedger::ensureRefTableRecovered`, `unresolved_error`).
-- A real multi-item ref-log flush hands each waiting caller its own copy of a shared failure, so annotating one caller's exception leaves the others unchanged (`rethrowOwnCopy`, ref-queue side). The existing manifest-follower test covers a different fan-out.
-- Recovery stopped during its backoff after the first 200 ms slice starts no second slice. The hook that replaces the whole sleep cannot show this; use the sleep seam.
+**What.** Three CAS stop guarantees lack direct regression tests.
 
-Consequence: a regression in any of them passes the gate.
+**Why.** A future regression could pass the test gate.
 
-Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r5-astra.md` (B13) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md` (skipped).
+**Goal.** Add focused tests for each guarantee.
+
+**Details.**
+
+- Three guarantees of PR 2970 have no direct test:
+- The first unresolved `NETWORK_ERROR` (210) survives a later refused recovery stamp under a kill (`CasRefLedger::ensureRefTableRecovered`, `unresolved_error`). - A real multi-item ref-log flush hands each waiting caller its own copy of a shared failure, so annotating one caller's exception leaves the others unchanged (`rethrowOwnCopy`, ref-queue side).
+  The existing manifest-follower test covers a different fan-out.
+- Recovery stopped during its backoff after the first 200 ms slice starts no second slice.
+  The hook that replaces the whole sleep cannot show this; use the sleep seam.
+- Consequence: a regression in any of them passes the gate.
+- Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r5-astra.md` (B13) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md` (skipped).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

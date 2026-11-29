@@ -1,8 +1,6 @@
 ---
 id: CAS-70.2
-title: >-
-  Count the `ref_catalog` loop's own conflict pauses in a `ProfileEvents`
-  counter
+title: "Count reference catalog conflict pauses"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -40,6 +38,17 @@ ordinal: 86000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**What.** Count pauses in the reference catalog update loop.
+
+**Why.** The existing request counter does not measure this loop.
+
+**Goal.** Measure clean conflicts and settled faults separately.
+
+**Details.**
+- Correction: The catalog loop now uses `sleepFor` and `pauseAfterUnresolvedWrite`, not the old direct `op.pause` call. It reads before retrying and caps decisions at 100.
+
+Historical evidence and implementation context:
+
 `casUpdateImpl` pauses on a lost race with `op.pause(...)` directly (`R/Pool/CasRefCatalog.cpp:190-191`); `CasOperation::pause` (`R/Backend/CasRequests.h:255`) counts nothing.
 `CASRequestConflictPause` is incremented only by `recordConflictPause` inside the engine's `readModifyWrite` (`CasRequests.cpp:65-68`), so the pacing of the hottest key in the pool is invisible.
 The acceptance measurement needs this counter.

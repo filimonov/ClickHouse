@@ -1,6 +1,6 @@
 ---
 id: CAS-396
-title: Measure CompleteMultipartUpload over 30 s for large blobs on RustFS and MinIO
+title: "Measure slow multipart completion on RustFS and MinIO"
 status: To Do
 assignee: []
 created_date: '2026-10-15 11:41'
@@ -32,9 +32,18 @@ ordinal: 494000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Blob `CompleteMultipartUpload` now runs on the single-attempt creation client. Before, a slow Complete was rescued by retry plus NoSuchUpload then HEAD; now it can cost up to 8 full re-uploads and end in a retryable error. Tail latency is also unmeasured: a creating request waits the full disk `request_timeout_ms` (30 s), so about 3 stalled attempts exhaust the 90 s window before the cap of 8 (`ensureBlobPresent` in `CasPartWriteTxn.cpp`).
+**What.** Measure slow completion of large multipart uploads on RustFS and MinIO.
 
-Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (tmp/pr2555/REPORT.md).
+**Why.** A slow store may delay an insert or make it fail.
+
+**Goal.** Record the outcome and tail latency for completion taking more than 30 s.
+
+**Details.**
+- `CompleteMultipartUpload` uses the single-attempt creation client. Previously, retry followed by `NoSuchUpload` and `HEAD` could recover a slow completion.
+- The old review predicted up to 8 full reuploads and a retryable error. A landed body can now be adopted on the next pass, so full reuploads are not guaranteed.
+- The old review assumed disk `request_timeout_ms` of 30 s. It predicted about 3 stalled attempts would exhaust a 90 s window before the cap of 8. That shared window is gone; each request has its own window.
+- `ensureBlobPresent` in `CasPartWriteTxn.cpp` limits publications to 8. Measure current tail latency and outcome.
+- Source: review of https://github.com/Altinity/ClickHouse/pull/2555 (`tmp/pr2555/REPORT.md`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

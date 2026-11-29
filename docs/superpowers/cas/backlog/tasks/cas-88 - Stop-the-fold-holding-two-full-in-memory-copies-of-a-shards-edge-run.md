@@ -1,6 +1,6 @@
 ---
 id: CAS-88
-title: Stop the fold holding two full in-memory copies of a shard's edge run
+title: "Reduce peak memory while writing a GC shard run"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,13 +37,21 @@ ordinal: 123000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`foldDeltasIntoGeneration` (`CA/Gc/CasBlobInDegree.cpp:358`) writes the whole shard run into a `WriteBufferFromOwnString`
+**Problem.** GC holds two full copies of a shard run in memory.
+
+**Example.** A measured run reached 125 MiB, so the two copies alone could use about 250 MiB.
+
+**Goal.** Keep one run plus a bounded buffer while preserving its bytes and checksum.
+
+**Details.**
+- `foldDeltasIntoGeneration` (`CA/Gc/CasBlobInDegree.cpp:358`) writes the whole shard run into a `WriteBufferFromOwnString`
 (`:398`) and then copies it (`run_bytes = out.str()`, `:688`) for the checksum and `putDeterministicArtifact`. At the default
 `gc_shards = 1` that is the whole pool twice; on otel.demo the run grew to 125 MiB per round with the backlog (audit F29).
-Same O(pool)-per-round class as the snapshot rewrite. The old caveat "the enumeration cannot be skipped because the defer
+Same O(pool)-per-round class as the snapshot rewrite.
+  The old caveat "the enumeration cannot be skipped because the defer
 signal comes from it" predates spec B1 and must be re-examined once B1 lands.
 
-Provenance: BACKLOG/gc.md#fold-edge-run-memory (2031-triage CAS-035). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- Provenance: BACKLOG/gc.md#fold-edge-run-memory (2031-triage CAS-035). Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

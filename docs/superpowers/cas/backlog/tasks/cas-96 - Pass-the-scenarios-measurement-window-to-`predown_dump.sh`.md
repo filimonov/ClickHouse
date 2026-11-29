@@ -1,6 +1,6 @@
 ---
 id: CAS-96
-title: Pass the scenario's measurement window to `predown_dump.sh`
+title: Pass the measurement window to the soak dump
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,11 +35,15 @@ ordinal: 134000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`predown_dump.sh` accepts `--from/--to` and applies them as a `${WINDOW}` clause to every trace, `part_log` and `cas_log` query (`utils/ca-soak/scripts/predown_dump.sh:38-55`).
-`cluster_boot.predown_dump` (`utils/ca-soak/scenarios/framework/cluster_boot.py:255`) passes only the label (`:271`), so every dump aggregates the whole server lifetime.
-S23's `Real` aggregate was full of setup-phase CAS write frames that could not be attributed to the idle minutes.
+**What.** Pass each scenario’s measurement window to its diagnostic dump.
 
-Provenance: BACKLOG/performance.md#s23-idle-rss-growth item 3. Verified 2026-09-26 against dd0ed2f263a.
+**Why.** A whole-lifetime aggregate can include work outside the interval being measured.
+
+**Goal.** Record and apply the window, including for S23.
+
+**Details.**
+- `predown_dump.sh` accepts `--from/--to` and applies them as a `${WINDOW}` clause to every trace, `part_log` and `cas_log` query (`utils/ca-soak/scripts/predown_dump.sh:38-55`). `cluster_boot.predown_dump` (`utils/ca-soak/scenarios/framework/cluster_boot.py:255`) passes only the label (`:271`), so every dump aggregates the whole server lifetime. S23's `Real` aggregate was full of setup-phase CAS write frames that could not be attributed to the idle minutes.
+- Provenance: BACKLOG/performance.md#s23-idle-rss-growth item 3. Verified 2026-09-26 against dd0ed2f263a.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

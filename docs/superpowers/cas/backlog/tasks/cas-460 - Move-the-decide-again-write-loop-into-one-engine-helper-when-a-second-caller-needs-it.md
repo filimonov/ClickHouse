@@ -1,8 +1,6 @@
 ---
 id: CAS-460
-title: >-
-  Move the decide-again write loop into one engine helper when a second caller
-  needs it
+title: "Share the decide-again loop when another caller needs it"
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
@@ -32,7 +30,17 @@ ordinal: 564000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`Retry::resend_unresolved = false` (CAS-368) is honoured by every write verb in `writeLoop`, but only `casUpdateImpl` implements the matching decide-again loop. The caller mutates `attempts_already_sent` on a copy of the policy. `pauseBeforeRedecide` (`CA/Backend/CasRequests.cpp`) rebuilds a partial `WriteState`, counts a re-decide as a reissue, and ignores `attempt_spacing_ms`. A second caller would copy the loop, the counter arithmetic and the pause gate. `casAdmitEntry` still resends a fixed row and is the likely second caller. One caller exists today, so the helper is not built yet.
+**What.** Extract the decide-again write loop if another engine caller needs it.
+
+**Why.** Duplicating retry bookkeeping would make the code harder to maintain.
+
+**Goal.** Keep retry policy and counters consistent across future callers.
+
+**Details.**
+- `Retry::resend_unresolved = false` (CAS-368) is honored by every write verb in `writeLoop`. `casUpdateImpl` owns the decide-again loop and mutates `attempts_already_sent` on a policy copy.
+- The old text said `pauseBeforeRedecide` in `CA/Backend/CasRequests.cpp` rebuilt a partial `WriteState`, counted a re-decide as a reissue, and ignored `attempt_spacing_ms`. That helper no longer exists; reassess the current counters and pause before extracting a helper.
+- The old text also identified `casAdmitEntry` as a likely second caller that resends a fixed row. It now calls `casUpdateImpl` and shares its read-before-retry loop.
+- A separate engine caller might otherwise duplicate the loop, counter arithmetic and pause gate. No engine helper has been built for that future case.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

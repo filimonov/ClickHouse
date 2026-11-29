@@ -1,8 +1,6 @@
 ---
 id: CAS-113
-title: >-
-  Record a durable publish in `publishStaging` before any post-commit work that
-  can throw
+title: "Record a committed part before cache cleanup can fail"
 status: To Do
 assignee: []
 created_date: '2026-07-26'
@@ -39,6 +37,16 @@ ordinal: 151000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A part may be committed even though its insert reports failure.
+
+**Example.** A `MEMORY_LIMIT_EXCEEDED` during cache invalidation can leave rollback unaware of a committed part.
+
+**Goal.** Record the exact committed outcome before any later operation can throw.
+
+**Details.**
+- `promoteBuild` sets an optional flag before `eraseView` (`Parts/PartFolderAccess.cpp:352-383`), but `publishStaging` supplies no flag and stores the outcome only on return (`ContentAddressedTransaction.cpp:650-651`). A boolean alone does not preserve `created`. Prepare the exact outcome before append and publish it without allocation. Strict drop and effective repoint also need safe post-commit invalidation or replay evidence.
+- Historical record, as originally reported; current corrections are above:
+
 `CachedPartFolderAccess::promoteBuild` records the commit in an allocation-free region and exposes `commit_recorded`
 (`CA/Parts/PartFolderAccess.cpp:297-330`, from `8e6fe6ef0af`), but then runs `eraseView`, which can allocate
 (`:277-284`, `recordDecision` `:692`). `ContentAddressedTransaction::publishStaging` calls `promoteBuild` without
@@ -51,8 +59,8 @@ Provenance: BACKLOG/operability-and-introspection.md#partb-review-findings (2026
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A post-commit allocation failure injected via `setPostCommitProbeForTest` leaves `publishStaging`'s `out_slot` set to the committed outcome
-- [ ] #2 The other post-commit `eraseView` callers (`dropRef`, `repointRef`) either cannot throw after the commit or are documented as replay-safe
+- [ ] #1 Inject a post-commit allocation failure with `setPostCommitProbeForTest`. Verify `publishStaging` records the exact outcome.
+- [ ] #2 Show that post-commit `eraseView` in `dropRef` and `repointRef` cannot throw, or prove replay is safe.
 <!-- AC:END -->
 
 ## Definition of Done

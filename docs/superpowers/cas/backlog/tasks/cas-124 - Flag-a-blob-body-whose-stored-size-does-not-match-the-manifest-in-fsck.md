@@ -1,6 +1,6 @@
 ---
 id: CAS-124
-title: Flag a blob body whose stored size does not match the manifest in fsck
+title: "Report referenced blobs with the wrong stored size"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -35,6 +35,16 @@ ordinal: 162000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The checker can call a truncated blob reachable without reporting its wrong length.
+
+**Example.** A referenced body shorter than its manifest claim can pass the existence check.
+
+**Goal.** Report a confirmed size mismatch with the expected and actual sizes.
+
+**Details.**
+- The original no-request claim below is too broad. Scoped scans use `HEAD`; global LIST mismatches need a confirming `HEAD` and a surviving current witness. A healthy-looking LIST size can hide a wrong body.
+- Historical task detail and provenance follow:
+
 fsck takes each blob's size from the LIST (`CA/Tools/CasFsck.cpp:729-746`) and HEADs only listing misses (`:750-761`), but
 never compares the size with the expected envelope plus logical size, so a truncated body passes as `Reachable`. The size is
 already in hand, so the check costs no requests. The write path already refuses such a body at adoption

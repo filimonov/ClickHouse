@@ -1,9 +1,6 @@
 ---
 id: CAS-517
-title: >-
-  `cas-fsck` reports five finding classes (`stale_edge`, `unaccounted`,
-  `chain_broken`, `corrupted_runs`, `lifeless_keys`) with no documented operator
-  action
+title: "Document actions for five CAS fsck findings"
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:34'
@@ -23,13 +20,17 @@ ordinal: 622000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The docs have an action table for the intent finding classes only. For `stale_edge`, `unaccounted`, `chain_broken`, `corrupted_runs` and `lifeless_keys` the only advice is `cas-gc-rebuild`, which does not start on pools where GC has run (CAS-506).
+**Problem.** Operators lack a complete action table for five `cas-fsck` findings.
 
-Trigger: any `cas-fsck` run that reports one of these classes; `stale_edge` was seen twice on 26.6.4 (issue #2659).
+**Example.** A scan reports `stale_edge`; the operator cannot find a specific repair procedure.
 
-What would close it: a table in the operations docs with, per class, what it means, whether data is at risk, and what to do. Some rows depend on repair tools that do not exist yet (CAS-506, CAS-32, CAS-56); those rows must say so.
+**Goal.** Explain each finding, its data risk and the available action, including when no repair exists.
 
-Not known: the right action for each class on 26.8 where repair is not available.
+**Details.**
+- The classes are `stale_edge`, `unaccounted`, `chain_broken`, `corrupted_runs` and `lifeless_keys`. The docs now describe some meanings and hard findings, but the action table covers intent classes only.
+- `cas-gc-rebuild` cannot start when a retained GC lease is held, including after GC has run on a migrated pool (CAS-506). It is not a general remedy.
+- `stale_edge` appeared twice on 26.6.4 in issue #2659. Repair tools tracked by CAS-506, CAS-32 and CAS-56 are missing. State this in affected rows.
+- The right action for each class on 26.8 without repair is not known and needs an owner decision.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

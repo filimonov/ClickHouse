@@ -1,8 +1,6 @@
 ---
 id: CAS-561
-title: >-
-  Make three CAS stop tests fail cleanly instead of hanging or exiting the test
-  binary
+title: Make CAS stop tests fail cleanly
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:35'
@@ -27,16 +25,21 @@ ordinal: 666000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Three unit tests added with PR 2970 can hang or end the gtest process when the behaviour they check regresses, or fail on a correct implementation:
+**What.** Tests for stopping CAS can hang or report a false failure.
+
+**Why.** A blocked test can hide later test results.
+
+**Goal.** Make failures bounded and release all test workers.
+
+**Details.**
+
+- Three unit tests added with PR 2970 can hang or end the gtest process when the behaviour they check regresses, or fail on a correct implementation:
 - `src/Disks/tests/gtest_cas_ref_lane_exception_safety.cpp`, the wake-on-erase test: if the remover exits before closing admission, the setup spin never ends; a fatal assertion with the follower still joinable terminates the binary; on the timeout branch the detached remover keeps hooks that borrow stack variables and can call them after the test returns.
 - `src/Disks/tests/gtest_cas_owner_stop.cpp`, the no-owner wait test: `EXPECT_LE(evaluations, 2)` rejects a spurious wakeup that a correct condition variable may produce.
 - The shared-flush watchdog tests: an unbounded `get` after a failed expectation and a joinable thread unwound by a fatal assertion.
-
-Consequence: a regression shows up as a hung or killed test binary, which hides every later test, or as a false failure.
-
-Fix direction: bound the setup waits as well as completion; release and join every worker on failure, or run the liveness case in a timed subprocess; check wait readiness without counting wakeups.
-
-Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r6-astra.md` (backlog, two test minors), `AB-FINAL-REVIEW-r6-sol.md` (backlog, test) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md` (skipped unit half of the harness item).
+- Consequence: a regression shows up as a hung or killed test binary, which hides every later test, or as a false failure.
+- Fix direction: bound the setup waits as well as completion; release and join every worker on failure, or run the liveness case in a timed subprocess; check wait readiness without counting wakeups.
+- Reported in `tmp/intents/gaps/AB-FINAL-REVIEW-r6-astra.md` (backlog, two test minors), `AB-FINAL-REVIEW-r6-sol.md` (backlog, test) and `/home/mfilimonov/workspace/ClickHouse/cas-pr1/.superpowers/sdd/PLAN-STOP-WL/r5rest-report.md` (skipped unit half of the harness item).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

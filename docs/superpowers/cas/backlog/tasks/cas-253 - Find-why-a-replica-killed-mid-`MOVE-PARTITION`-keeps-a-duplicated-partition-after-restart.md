@@ -1,8 +1,6 @@
 ---
 id: CAS-253
-title: >-
-  Find why a replica killed mid-`MOVE PARTITION` keeps a duplicated partition
-  after restart
+title: Investigate duplicate rows after a replica dies during partition move
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -38,15 +36,15 @@ ordinal: 318000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The S37 chaos leg once hard-killed a replica during `ALTER TABLE ... MOVE PARTITION ID 'all' TO VOLUME 'cas'` and after the
-restart the partition was duplicated: `count() = 200`, `uniqExact(id) = 100`. A later merge consolidates the parts but keeps
-both copies of every row, so it does not heal. Single-part `MOVE PART` (S36) stays green; only multi-part `MOVE PARTITION`
-duplicates. The same duplication was seen before MOVE-to-CA worked, through another failure mode, so it is likely a generic
-crash-atomicity or replication-replay bug.
-S37's kill is best-effort timing (`utils/ca-soak/scenarios/cards/s36_s37_disk_move.py:743-771`), and later S37 rows pass
-(`RUN_HISTORY.md:648`, `:699`): the defect is intermittent, not fixed.
+**Problem.** A replica once restarted with duplicate rows after a partition move was interrupted. Later merges retained the duplicates.
 
-Provenance: BACKLOG/replication.md#killed-mid-move-partition; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
+**Example.** After S37 killed the replica, `count() = 200` and `uniqExact(id) = 100`.
+
+**Goal.** Reproduce the issue and establish whether CAS or general replication causes it.
+
+**Details.**
+- The S37 chaos leg once hard-killed a replica during `ALTER TABLE ... MOVE PARTITION ID 'all' TO VOLUME 'cas'` and after the restart the partition was duplicated: `count() = 200`, `uniqExact(id) = 100`. A later merge consolidates the parts but keeps both copies of every row, so it does not heal. Single-part `MOVE PART` (S36) stays green; only multi-part `MOVE PARTITION` duplicates. The same duplication was seen before MOVE-to-CA worked, through another failure mode, so it is likely a generic crash-atomicity or replication-replay bug. S37's kill is best-effort timing (`utils/ca-soak/scenarios/cards/s36_s37_disk_move.py:743-771`), and later S37 rows pass (`RUN_HISTORY.md:648`, `:699`): the defect is intermittent, not fixed.
+- Provenance: BACKLOG/replication.md#killed-mid-move-partition; verified 2026-09-26 against 8b87aa15d21 (cas-gc-rebuild).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

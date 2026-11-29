@@ -1,6 +1,6 @@
 ---
 id: CAS-78
-title: Stop copying the whole `RefTableState` per queued item in `flushRefBatch`
+title: "Measure and reduce reference batch validation cost"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -32,11 +32,22 @@ ordinal: 103000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CasRefLedger::flushRefBatch` copies the full committed ref table per item (`RefTableState item_scratch = working;`, `R/Pool/CasRefLedger.cpp:3130`) and again per multi-op item (`RefTableState shape_check = working;`, `:3170`), O(refs) per item. Both branches.
-It was the #1 CPU stack in the 2026-07-16 TXN-Final soak. The otel stand (audit F18/F19) is I/O-bound and shows no CAS CPU hotspot, so this is a scalability smell for insert- and mutation-heavy tables with many refs.
-Options: validate against an overlay or undo log, copy-on-write state, or incremental diff.
+**Problem.** Reference batch validation may use too much CPU for tables with many pending changes.
 
-Provenance: BACKLOG/performance.md#writepath-cost-txn-final [ref-table-copy-commit-path]. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+**Example.** The 2026-07-16 TXN-Final soak identified this path as its top CPU stack.
+
+**Goal.** Measure committed rows, precommits and batch width separately, then reduce any demonstrated scaling cost.
+
+**Details.**
+- `CasRefLedger::flushRefBatch` copies `RefTableState` per item (`RefTableState item_scratch = working;`, `R/Pool/CasRefLedger.cpp:3130`) and again per multi-op item (`RefTableState shape_check = working;`, `:3170`), The committed base now uses `RefCowMap`, so it is shared rather than fully copied.
+- Precommit copies and debug scans may still scale with state size.
+- The original claim was O(refs) per item on both branches.
+- It was the #1 CPU stack in the 2026-07-16 TXN-Final soak.
+- The otel stand (audit F18/F19) is I/O-bound and shows no CAS CPU hotspot, so this is a scalability smell for insert- and mutation-heavy tables with many refs.
+- Options: validate against an overlay or undo log, copy-on-write state, or incremental diff.
+- Provenance: BACKLOG/performance.md#writepath-cost-txn-final [ref-table-copy-commit-path].
+- Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- Measure 10k and 100k committed rows separately from the precommit sweep in CAS-192. Compare one and several queued items, growth and no-op cases. Measure validation allocations separately from install and I/O. Compare Release and ASan; CAS-195 covers the debug scan.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

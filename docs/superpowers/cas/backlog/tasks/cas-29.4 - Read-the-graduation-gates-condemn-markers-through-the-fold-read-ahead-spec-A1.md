@@ -1,9 +1,7 @@
 ---
 id: CAS-29.4
-title: >-
-  Read the graduation gate's condemn markers through the fold read-ahead (spec
-  A1)
-status: To Do
+title: Read GC graduation markers concurrently
+status: Done
 assignee: []
 created_date: '2026-09-03'
 updated_date: '2026-11-22 00:57'
@@ -43,7 +41,15 @@ ordinal: 110000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`confirm_condemned_marker` (`CA/Gc/CasGc.cpp:1927`, inside `Gc::fold`) issues one synchronous `loadMeta` per carried
+**Problem.** Older GC code read each graduation marker in sequence. This slowed cleanup after a leader change.
+
+**Example.** A fixed-latency measurement improved `fold_reduce` only about 1.2 times.
+
+**Goal.** Overlap the marker reads while preserving the graduation decision. The described marker gate no longer exists.
+
+**Details.**
+- This is the historical proposal; current GC uses intent creates instead.
+- `confirm_condemned_marker` (`CA/Gc/CasGc.cpp:1927`, inside `Gc::fold`) issues one synchronous `loadMeta` per carried
 condemned entry without an in-process confirmation. It is the last serial read of `fold_reduce`: with the zero-in-degree
 HEADs read ahead, `fold_reduce` improves only ~1.2x against a fixed per-request latency (2026-09-04 read-ahead measurement).
 Candidates are the condemned rows of the adopted run, streamed by the merge in hash order, so the hint site is a lookahead
@@ -51,7 +57,7 @@ on the run cursor: keep the next `window()` meta keys hinted and let the gate `t
 `condemnMarkerConfirmedInProcess` stays a shortcut, never required (a new leader or a multi-node executor has no memo).
 Missing, unreadable or non-`Condemned` meta is handled exactly as today (`CASGCCondemnMarkerUnconfirmedCarry`, marker retry, no graduation).
 
-Provenance: BACKLOG/gc.md#gc-reduce-confirm-marker-read-ahead. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
+- Provenance: BACKLOG/gc.md#gc-reduce-confirm-marker-read-ahead. Verified 2026-09-26 against 59494ebf366 and 0dbbd797792.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -72,6 +78,8 @@ Provenance: BACKLOG/gc.md#gc-reduce-confirm-marker-read-ahead. Verified 2026-09-
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the marker-confirmation gate was removed; `Gc/CasGc.cpp:2749-2754` supplies windowed intent creates, and `Gc/CasBlobInDegree.cpp:580` writes the old bit as false.
+
 First recorded: 2026-09-03 (db5bb3485c8, by 'gc-reduce-confirm-marker-read-ahead')
 <!-- SECTION:NOTES:END -->
 

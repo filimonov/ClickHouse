@@ -1,6 +1,6 @@
 ---
 id: CAS-235
-title: 'Extract the remount thread and the namespace listing from `Cas::Pool`'
+title: 'Move namespace listing out of `CasPool`'
 status: To Do
 assignee: []
 created_date: '2026-07-13'
@@ -37,20 +37,23 @@ ordinal: 300000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CA/Pool/CasPool.cpp` + `.h` = 3461 lines. The caches and the ref-log lane already moved to `CasManifestReader` and
-`CasRefLedger`; the remount thread is still inline. Unclaimed small candidates: `listNamespaces` / `listMirroredChildren`
-(`CasPool.h:618,624`, ~112 lines) and `reportImpossibleInterference` (`CasPool.h:933`; its former partner
-`peekForeignRefLogHeader` no longer exists). Low value alone: the composition root is sound, the file stays dominated by
-the mount protocol.
+**What.** Move the remaining namespace-listing helpers out of `CasPool` without changing behavior.
 
-Provenance: BACKLOG/docs-and-cleanup.md#refactoring [refactor: Store de-god-classing] (formerly [source-layout-casstore-followups]); verified 2026-09-26 against 6eb16e1cc56 and 8d62c314ec1.
+**Why.** The pool implementation remains large. Smaller modules can make future maintenance easier.
 
-Update 2026-11-21: Remaining scope: the remount thread now lives in Pool/CasMountRuntime (remountLoop, CasMountRuntime.cpp:724); only listNamespaces / listMirroredChildren (CasPool.h:675) and reportImpossibleInterference still sit in CasPool. The 2026-10-09 note that the remount thread was deleted does not match this branch.
+**Goal.** Isolate the remaining suitable helpers and keep the `CAS*` tests green.
+
+**Details.**
+- `CA/Pool/CasPool.cpp` + `.h` were 3461 lines at the original review. Caches and the ref-log lane had already moved to `CasManifestReader` and `CasRefLedger`.
+- The remount thread used to be inline. It now lives in `Pool/CasMountRuntime` as `remountLoop` (`CasMountRuntime.cpp:724`; now `:867`), so that part is done in this tree.
+- Remaining candidates are `listNamespaces` / `listMirroredChildren` (`CasPool.h:618,624`, ~112 lines; now `:683,689`) and `reportImpossibleInterference` (`CasPool.h:933`; now `:1011`). Its former partner `peekForeignRefLogHeader` no longer exists.
+- This alone has low value: the composition root is sound and the mount protocol still dominates the file.
+- Provenance: `BACKLOG/docs-and-cleanup.md#refactoring` [refactor: Store de-god-classing], formerly [source-layout-casstore-followups]. Verified 2026-09-26 against `6eb16e1cc56` and `8d62c314ec1`. Update 2026-11-21: the 2026-10-09 note that the remount thread was deleted does not match this branch.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The remount thread and the namespace listing live outside `CasPool.cpp`, with no behavior change
+- [ ] #1 The namespace listing lives outside `CasPool.cpp`, with no behavior change; the remount thread stays in `CasMountRuntime`
 - [ ] #2 The `CAS*` gtest gate is green on the committed tree after the move
 <!-- AC:END -->
 

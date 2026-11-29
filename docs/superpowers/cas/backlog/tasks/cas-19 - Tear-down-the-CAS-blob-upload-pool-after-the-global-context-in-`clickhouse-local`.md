@@ -1,8 +1,6 @@
 ---
 id: CAS-19
-title: >-
-  Tear down the CAS blob-upload pool after the global context in
-  `clickhouse-local`
+title: Shut down the local upload pool after the context
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -37,11 +35,24 @@ ordinal: 25000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`LocalServer::cleanup` resets the blob-upload pool (`programs/local/LocalServer.cpp:918`) before `global_context->shutdown` (`:922`), the reverse of `clickhouse-server` (`Server.cpp:1513`, final `SCOPE_EXIT_SAFE`) and `clickhouse-disks` (`DisksApp.cpp:673`). Present on both branches.
-`blobUploadPool` returns a raw `ThreadPool &` (`R/Pool/CasBlobUploadPool.cpp:52`), so a merge still fanning out while the context shuts down uses a destroyed pool; a new fan-out gets a `LOGICAL_ERROR`.
-Fix: reorder in `LocalServer::cleanup`; longer term a `shared_ptr` or use counter instead of call-order discipline. Not the backpressure item 2031-triage CAS-047.
+**Problem.** `clickhouse-local` destroys the upload pool before shutting down the context.
 
-Provenance: BACKLOG/performance.md#blob-upload-pool-teardown-order (umbrella review M6). Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+**Example.** A merge still uploading as local exits can access the destroyed pool or get `LOGICAL_ERROR`.
+
+**Goal.** Shut down the context before destroying the pool.
+
+**Details.**
+- `LocalServer::cleanup` resets the blob-upload pool (`programs/local/LocalServer.cpp:918`) before `global_context->shutdown` (`:922`), the reverse of `clickhouse-server` (`Server.cpp:1513`, final `SCOPE_EXIT_SAFE`) and `clickhouse-disks` (`DisksApp.cpp:673`).
+  Present on both branches.
+  `blobUploadPool` returns a raw `ThreadPool &` (`R/Pool/CasBlobUploadPool.cpp:52`), so a merge still fanning out while the context shuts down uses a destroyed pool;
+  a new fan-out gets a `LOGICAL_ERROR`.
+  Fix: reorder in `LocalServer::cleanup`;
+  longer term a `shared_ptr` or use counter instead of call-order discipline.
+  Not the backpressure item 2031-triage CAS-047.
+- Provenance: BACKLOG/performance.md#blob-upload-pool-teardown-order (umbrella review M6).
+  Verified 2026-09-26 against aefe80eba98 and 0dbbd797792.
+- The source line numbers above are historical;
+  see the current code cited in the review report.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

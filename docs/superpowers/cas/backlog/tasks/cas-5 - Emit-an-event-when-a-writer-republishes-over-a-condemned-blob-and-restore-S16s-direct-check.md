@@ -1,8 +1,6 @@
 ---
 id: CAS-5
-title: >-
-  Emit an event when a writer republishes over a condemned blob, and restore
-  S16's direct check
+title: Verify fresh blob publication after a deletion intent
 status: To Do
 assignee: []
 created_date: '2026-08-30'
@@ -43,7 +41,17 @@ ordinal: 11000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`CasEventType::BlobReuseResurrect` is declared (`CA/Primitives/CasEvent.h:19`, `CasEvent.cpp:21`) but has had no emitter
+**What.** Give S16 a deterministic case that sees a deletion intent and confirms a fresh blob publication.
+
+**Why.** The existing reuse event records intent before the upload. It alone does not prove that publication succeeded.
+
+**Goal.** Check an acknowledged `blob_put` with `publication_reason=intent_present` for the selected blob. Decide whether the audit also needs the fresh provider etag.
+
+**Details.**
+- `CA/Pool/CasPartWriteTxn.cpp:441-446` emits `BlobReuseResurrect` with the observed old etag. The acknowledged publication event records `publication_reason` at `:559-565`.
+- The S16 source in this workspace sums adopt and resurrect events at `utils/ca-soak/scenarios/cards/s15_s18_shards_lifecycle.py:382-389`. This file is absent from the checked `cas-pr1` tree, so its deployed version was not verified.
+- The following is historical context; the original claim that the enum has no emitter no longer holds:
+- `CasEventType::BlobReuseResurrect` is declared (`CA/Primitives/CasEvent.h:19`, `CasEvent.cpp:21`) but has had no emitter
 since blob publication became unconditional after a mandatory HEAD (`907c3b5ce7d`). The `Condemned` publication branch
 (`CA/Pool/CasPartWriteTxn.cpp:462`) raises no event or counter at all.
 The invariant "revival is a fresh re-upload, never a GET of the condemned object" has unit coverage
@@ -52,16 +60,14 @@ assert a new etag), but the S16 soak card (`utils/ca-soak/scenarios/cards/s15_s1
 only direct end-to-end check and now relies on a negative proxy that would miss a revival returning correct bytes.
 Giving the existing enum member an emitter on the `Condemned` branch fixes the dead vocabulary and the coverage gap together.
 Adding an event is not a protocol step: the HEAD-before-PUT sequence is unchanged (decision-1).
-
-Provenance: BACKLOG/operability-and-introspection.md#blob-reuse-resurrect-no-emitter (S16 soak triage 2026-08-30); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
-
-Update 2026-11-21: The dead-vocabulary half is done: `BlobReuseResurrect` is emitted at `CA/Pool/CasPartWriteTxn.cpp:418` on the intent-present branch (the `Condemned` branch at :462 no longer exists in that form). Remaining scope: decide whether the row should carry the fresh etag, and give S16 a deterministic condemned-reuse phase that asserts `blob_reuse_resurrect` > 0 (today it asserts adopt + resurrect combined).
+- Provenance: BACKLOG/operability-and-introspection.md#blob-reuse-resurrect-no-emitter (S16 soak triage 2026-08-30); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+- Update 2026-11-21: The dead-vocabulary half is done: `BlobReuseResurrect` is emitted at `CA/Pool/CasPartWriteTxn.cpp:418` on the intent-present branch (the `Condemned` branch at :462 no longer exists in that form). Remaining scope: decide whether the row should carry the fresh etag, and give S16 a deterministic condemned-reuse phase that asserts `blob_reuse_resurrect` > 0 (today it asserts adopt + resurrect combined).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A writer that publishes over a condemned blob writes one `cas_log` row with a distinct event type and the new etag
-- [ ] #2 S16 asserts that event count is nonzero in its condemned-reuse phase
+- [ ] #1 A test links the observed deletion intent to an acknowledged fresh `cas_log` `blob_put`; decide whether to include the new etag
+- [ ] #2 S16 deterministically observes intent and asserts acknowledged fresh publication in its condemned-reuse phase
 - [ ] #3 No `CasEventType` member remains without an emitter or an explicit removal
 <!-- AC:END -->
 

@@ -1,8 +1,6 @@
 ---
 id: CAS-349
-title: >-
-  CAS unit-test fixtures leave cas_unit_* pools under /tmp and exhaust tmpfs
-  inodes
+title: Report failures to remove CAS test directories
 status: To Do
 assignee: []
 created_date: '2026-10-08 15:53'
@@ -33,7 +31,17 @@ ordinal: 443000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`makeLocalObjectStorageRoot` (`src/Disks/tests/cas_test_helpers.h`) and the three sibling helpers in `gtest_cas_backend_generation.cpp` and `gtest_cas_upstream_slice.cpp` create `temp_directory_path()/cas_unit_<pid>_<n>` and return a bare `LocalObjectStorage`; nothing removes the directory afterwards (`remove_all` runs only before creation). Every `CAS*` gate leaves ~150 directories; on 2026-10-08 the accumulated debris (12 957 top-level entries) exhausted the 1 M inodes of the tmpfs `/tmp` and every tool on the host failed with ENOSPC. Fix: the helpers return the storage together with a guard that `remove_all`s the root in its destructor (a removal error is logged, never thrown — teardown must not fail a green test). Workaround until then: run the gates with `TMPDIR=<build>/tmp`.
+**What.** Complete cleanup of temporary directories created by CAS unit tests.
+
+**Why.** A 2026-10-08 test run exhausted host tmpfs inodes with leftover directories.
+
+**Goal.** Keep automatic cleanup and report removal failures without failing tests.
+
+**Details.**
+
+- The named helpers now use `ownedByDirectory`. Its `ScopedTestDirectory` destructor removes the root but silently ignores removal errors.
+
+The earlier `makeLocalObjectStorageRoot` (`src/Disks/tests/cas_test_helpers.h`) and the three sibling helpers in `gtest_cas_backend_generation.cpp` and `gtest_cas_upstream_slice.cpp` created `temp_directory_path()/cas_unit_<pid>_<n>` and returned a bare `LocalObjectStorage`. At that time nothing removed the directory afterwards (`remove_all` ran only before creation). Every `CAS*` gate leaves ~150 directories; on 2026-10-08 the accumulated debris (12 957 top-level entries) exhausted the 1 M inodes of the tmpfs `/tmp` and every tool on the host failed with ENOSPC. The implemented fix returns storage with a guard that `remove_all`s the root in its destructor (a removal error should be logged, never thrown — teardown must not fail a green test). Workaround until then: run the gates with `TMPDIR=<build>/tmp`.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

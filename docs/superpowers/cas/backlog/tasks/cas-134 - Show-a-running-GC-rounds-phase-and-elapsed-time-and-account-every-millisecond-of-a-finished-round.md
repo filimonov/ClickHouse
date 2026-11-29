@@ -1,8 +1,6 @@
 ---
 id: CAS-134
-title: >-
-  Show a running GC round's phase and elapsed time, and account every
-  millisecond of a finished round
+title: "Show progress and account for time in GC rounds"
 status: To Do
 assignee: []
 created_date: '2026-07-02'
@@ -47,6 +45,16 @@ ordinal: 176000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** An operator cannot see the phase of a GC round while it runs.
+
+**Example.** In otel.demo, round 1383 was lost after 2 h 38 min without a progress record.
+
+**Goal.** Expose live progress and account for the full duration of each round.
+
+**Details.**
+
+Historical evidence and implementation context:
+
 A wedged or slow round is visible only after the fact: `cas_gc_log` writes phase rows and the `Finish` row when they
 end, and `system.cas_mounts` has `last_success_age_seconds` but no round-in-progress, current-phase or phase-start
 column. On otel.demo rounds took up to 5 h, and round 1383 was lost after 2 h 38 min of intake and reduce with nothing

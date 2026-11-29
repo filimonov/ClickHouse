@@ -1,9 +1,7 @@
 ---
 id: CAS-10
-title: >-
-  Render the fsck `meta_without_body`/`body_without_meta` counters or delete
-  them
-status: To Do
+title: Remove or report the old marker pairing counters
+status: Done
 assignee: []
 created_date: '2026-08-21'
 updated_date: '2026-11-22 10:07'
@@ -42,11 +40,19 @@ ordinal: 16000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`runFsck` counts `meta_without_body` and `body_without_meta` (`CA/Tools/CasFsck.cpp:1047,1050`), but no surface prints them:
+**Problem.** The former fsck counters for missing blob and marker pairs no longer apply.
+
+**Example.** The current report counts `legacy_marker` instead.
+
+**Goal.** Keep the report aligned with the current marker protocol.
+
+**Details.**
+- The pairing counters and the obsolete comment were removed. `Tools/CasFsck.h:184-187` says pairing no longer exists; `Tools/CasFsck.cpp:1881,2094` counts and renders legacy markers.
+- Historical context (corrected above where needed): Previously, `runFsck` counted `meta_without_body` and `body_without_meta` (`CA/Tools/CasFsck.cpp:1047,1050`), but no surface printed them:
 not `formatFsckSummary` (`:1150`), not the SQL columns (`contentAddressedFsckColumns`/`appendContentAddressedFsckRow`,
 `src/Interpreters/InterpreterSystemQuery.cpp:2455`, `:2506`), not `programs/disks/CommandFsck.cpp`, and `detail` emits no
-per-object row. The field comment (`CA/Tools/CasFsck.h:114`) says "Counted and reported", which is false.
-Both are advisory and correctly excluded from `clean` (pinned by `src/Disks/tests/gtest_cas_fsck.cpp`). A counter nobody can
+per-object row. The field comment (`CA/Tools/CasFsck.h:114`) says "Counted and reported", which was false and has been removed.
+Both were advisory and correctly excluded from `clean` (pinned by `src/Disks/tests/gtest_cas_fsck.cpp`). A counter nobody can
 read is not an audit signal.
 
 Provenance: BACKLOG/operability-and-introspection.md#fsck-meta-body-counters-unrendered (2031-triage CAS-062); verified 2026-09-26 against aefe80eba98 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
@@ -69,6 +75,8 @@ Provenance: BACKLOG/operability-and-introspection.md#fsck-meta-body-counters-unr
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30 review: closed, the pairing counters and their obsolete comment were removed; `Tools/CasFsck.h:184-187` documents and counts legacy markers instead, and `Tools/CasFsck.cpp:1881,2094` renders them.
+
 First recorded: 2026-08-21 (4268978c8f7, by 'fsck-meta-body-counters-unrendered')
 
 2026-10-12 noclock audit (docs/superpowers/cas/2026-10-12-late-request-audit/objects/SUMMARY.md#orphan-meta): `meta_without_body` is reachable without a bug — a failed advisory marker delete after a body delete is swallowed (`GcMetaWriter::submit`) and the entry is dropped; nothing sweeps it. The fsck comment claiming the lifecycle never leaves an orphan marker is wrong; report it as a warning. Closed for good by the deferred-marker-delete task.

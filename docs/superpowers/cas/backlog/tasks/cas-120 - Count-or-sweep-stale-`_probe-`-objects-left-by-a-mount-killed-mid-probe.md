@@ -1,6 +1,6 @@
 ---
 id: CAS-120
-title: Count or sweep stale `_probe/` objects left by a mount killed mid-probe
+title: "Account for probe objects left by interrupted mounts"
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -36,6 +36,15 @@ ordinal: 158000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** An interrupted mount can leave small probe objects in the pool.
+
+**Example.** A hard kill during the capability probe can leave objects under `<pool>/_probe/<u128hex>/`.
+
+**Goal.** Count or safely remove stale probe objects.
+
+**Details.**
+- Historical task detail and provenance follow:
+
 `runCapabilityProbe` deletes its two keys on every exit path, so debris appears only after a hard kill mid-probe: two tiny
 objects under `<pool>/_probe/<u128hex>/`, bounded by crashed mounts. Nothing reclaims or reports them: the bootstrap
 residual scan skips `_probe/` on purpose (`CA/Backend/CasSentinelProbe.cpp:17-37`; `CA/Pool/CasPool.cpp:408-409`), and fsck

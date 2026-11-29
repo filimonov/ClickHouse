@@ -1,8 +1,6 @@
 ---
 id: CAS-474
-title: >-
-  Ref ledger tidy-up: one helper for the terminal-removal predicate, shared
-  constants for the lease and window defaults
+title: Reuse ref-ledger predicates and share matching defaults
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
@@ -32,7 +30,15 @@ ordinal: 579000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-The predicate 'lifecycle is not Live and remove_txn_id is set' is written seven times in CasRefLedger.cpp. The defaults of the mount lease and the request window are independent literals in the settings table, PoolConfig and tests; the gtest fixtures run on a 30 s lease while the shipped default is 120 s. Default-pinning tests mirror the implementation. Pure refactor, no behaviour. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (U-19, U-21, U-25).
+**What.** Reuse the terminal-removal predicate and share defaults that have the same meaning. Preserve behavior.
+
+**Why.** Duplicate expressions and literals make internal maintenance harder.
+
+**Goal.** Reduce duplication without changing effective configuration or wire bytes.
+
+**Details.**
+- `isTerminal` already implements the predicate. The disk lease default is now 40 s, not 120 s. The direct pool default is 30 s; the request window default is 120 s.
+- The predicate `lifecycle is not Live and remove_txn_id is set` has seven raw uses in `CasRefLedger.cpp`, despite the existing helper. The defaults of the mount lease and the request window are independent literals in the settings table, PoolConfig and tests; the gtest fixtures run on a 30 s lease while the former shipped default was 120 s. Default-pinning tests mirror the implementation. Pure refactor, no behaviour. Source: whole-branch review of wave 1 of PR https://github.com/Altinity/ClickHouse/pull/2831, tmp/prbundle/wave1/final/umbrella-aggregate.md (U-19, U-21, U-25).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done

@@ -1,6 +1,6 @@
 ---
 id: CAS-56
-title: 'Give operators a diagnose, repair and runbook path for a damaged CAS object'
+title: "Give operators a way to diagnose and repair damaged CAS objects"
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -41,6 +41,16 @@ ordinal: 66000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** A damaged control object can leave a CAS namespace unable to recover or reclaim space.
+
+**Example.** In the Stage-B soak, a damaged `_ckpt` left the ref lane in `CASRefNeedsRecovery` for about 20 minutes.
+
+**Goal.** Give operators documented steps to diagnose damage and restore service.
+
+**Details.**
+- Live checkpoints need a verified same-life backup or another durable authority; deletion alone is not a recovery method. The claim below that no protocol change is needed for repair is not established.
+- Historical task detail and provenance follow:
+
 Stage-B soak injection (T8 criterion 4): one namespace `_ckpt` overwritten with garbage under a live writer. GC detected it and held the
 namespace, as designed, but nothing repaired the object. The ref lane went to `CASRefNeedsRecovery` and stayed there for the remaining
 ~20 minutes, even after the original bytes were restored. Byte damage is outside the fault model, so this is not a correctness defect:

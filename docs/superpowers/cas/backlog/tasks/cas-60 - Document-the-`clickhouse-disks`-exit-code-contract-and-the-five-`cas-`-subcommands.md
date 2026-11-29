@@ -1,8 +1,6 @@
 ---
 id: CAS-60
-title: >-
-  Document the `clickhouse-disks` exit-code contract and the five `cas-*`
-  subcommands
+title: Document CAS disk commands and their exit status
 status: To Do
 assignee: []
 created_date: '2026-09-26'
@@ -36,16 +34,23 @@ ordinal: 74000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`docs/en/operations/utilities/clickhouse-disks.md` documents neither the non-interactive exit-code contract nor `cas-fsck`, `cas-inspect`,
-`cas-gc-dryrun`, `cas-gc-rebuild` and `cas-drop-member`. They are described only in `docs/en/antalya/cas/operations/debugging.md:242`.
+**Problem.** The main `clickhouse-disks` reference omits CAS commands and the batch exit-status contract.
 
-Provenance: BACKLOG/operability-and-introspection.md#disks-exit-code-truncation item 2; verified 2026-09-26 against 59494ebf366 (cas-gc-rebuild) and 0dbbd797792 (altinity/antalya-26.6).
+**Example.** An operator cannot find `cas-fsck` or learn whether a later successful command clears a failure there.
+
+**Goal.** Document the shipped commands and their status behavior in the current utility reference.
+
+**Details.**
+- The former path `docs/en/operations/utilities/clickhouse-disks.md` does not exist on this branch. Use `docs/concepts/features/tools-and-utilities/clickhouse-disks.mdx`.
+- `docs/en/antalya/cas/operations/debugging.md:242` was the former reference for `cas-fsck`, `cas-inspect`, `cas-gc-dryrun`, `cas-gc-rebuild` and `cas-drop-member`. The build now also registers `cas-migrate-pool`.
+- Describe the CAS failure latch, batch continuation, ordinary and unknown-command diagnostics, and status scope after startup. The migration-only batch check precedes the latch.
+- Provenance: `BACKLOG/operability-and-introspection.md#disks-exit-code-truncation` item 2; verified 2026-09-26 against `59494ebf366` (`cas-gc-rebuild`) and `0dbbd797792` (`altinity/antalya-26.6`).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `clickhouse-disks.md` states the exit-code contract, including that a later success in one batch does not clear an earlier failure
-- [ ] #2 `clickhouse-disks.md` lists the five `cas-*` subcommands with a link to the CAS debugging page
+- [ ] #1 The utility reference states the batch exit-status contract, including that later success does not clear an earlier CAS failure
+- [ ] #2 The reference lists all six `cas-*` commands and links to their CAS guidance
 <!-- AC:END -->
 
 ## Definition of Done

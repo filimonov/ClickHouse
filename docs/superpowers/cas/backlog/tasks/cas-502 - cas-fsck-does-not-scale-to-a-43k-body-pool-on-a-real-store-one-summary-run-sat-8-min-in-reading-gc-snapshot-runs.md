@@ -1,8 +1,6 @@
 ---
 id: CAS-502
-title: >-
-  cas-fsck does not scale to a 43k-body pool on a real store; one summary run
-  sat 8+ min in 'reading gc snapshot runs'
+title: "Speed up fsck on pools with many objects"
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
@@ -38,6 +36,15 @@ ordinal: 607000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
+**Problem.** The checker can take many minutes or hours on a real object store.
+
+**Example.** On GCS, a summary scan remained in `reading gc snapshot runs` for over 8 minutes.
+
+**Goal.** Find the slow phases and make large-pool scans practical.
+
+**Details.**
+- Historical task detail and provenance follow:
+
 Real GCS, pool `ca_live_20260902_r1` (43,227 bodies, 43k manifests). (1) `cas-fsck --detail` checks stale edges over one connection, about 0.29 s per manifest: about 3.5 h for this pool (killed after 27 min). (2) `--verify-intents` verifies one intent at a time (about 200 ms each on GCS: 8.8k requests took 14.7 min on a smaller pool). (3) After 33 GC rounds a SUMMARY `cas-fsck --timeout 1800` sat more than 8 minutes on the line `reading gc snapshot runs — 36691 objects, 65536 pages` at 0.9 % CPU and was killed after 12 min 43 s; the same command before the GC rounds finished in 2 min 23 s (845 condemned rows; that phase line never printed). 65,536 pages for 36,691 objects looks like a cap or a power-of-two default; unknown whether it was waiting on the network or idle. To do: reproduce on a pool with tens of thousands of condemned rows (a local store with injected latency is enough), find where it waits, make the three passes concurrent on the tool's I/O pool. Evidence: `tmp/intents/cloud/round2/gcs/ca_live_20260902_r1/A6_fsck_after_gc.log`, `A4_fsck.log`. The pool itself was deleted after the run.
 <!-- SECTION:DESCRIPTION:END -->
 

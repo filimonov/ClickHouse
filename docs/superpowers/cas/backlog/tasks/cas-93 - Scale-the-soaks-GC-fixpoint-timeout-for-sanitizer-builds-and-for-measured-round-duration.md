@@ -1,8 +1,6 @@
 ---
 id: CAS-93
-title: >-
-  Scale the soak's GC fixpoint timeout for sanitizer builds and for measured
-  round duration
+title: Scale the GC soak timeout for slow rounds
 status: To Do
 assignee: []
 created_date: '2026-08-04'
@@ -35,11 +33,15 @@ ordinal: 128000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-`fixpoint_timeout_s` (`utils/ca-soak/soak/checker.py:119`) assumes one reclaim round per `gc_interval_s` and a fixed
-reclaim rate, with a 300 s floor. Under TSan a converging GC can exceed it, and on real AWS 427 s and 328 s rounds broke
-the 300 s bound (`history=[3517, 2779]`) while GC was making progress. No sanitizer multiplier exists.
+**What.** Scale the GC soak fixpoint timeout for slow rounds and sanitizer builds.
 
-Provenance: BACKLOG/gc.md [gc-checkpoint-timeout-tsan] and the AWS data point in #gc-pending-deletes-fan-out. Verified 2026-09-26 against 59494ebf366 (harness not on antalya-26.6).
+**Why.** A fixed bound can expire while garbage collection is still making progress.
+
+**Goal.** Use observed round duration and a sanitizer multiplier in the test bound.
+
+**Details.**
+- `fixpoint_timeout_s` (`utils/ca-soak/soak/checker.py:119`) assumes one reclaim round per `gc_interval_s` and a fixed reclaim rate, with a 300 s floor. Under TSan a converging GC can exceed it, and on real AWS 427 s and 328 s rounds broke the 300 s bound (`history=[3517, 2779]`) while GC was making progress. No sanitizer multiplier exists.
+- Provenance: BACKLOG/gc.md [gc-checkpoint-timeout-tsan] and the AWS data point in #gc-pending-deletes-fan-out. Verified 2026-09-26 against 59494ebf366 (harness not on antalya-26.6).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

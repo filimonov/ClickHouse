@@ -1,8 +1,6 @@
 ---
 id: CAS-356
-title: >-
-  Retarget the soak cards and the Grafana drilldown to the lease-series counters
-  when the series ships in the monitored branch
+title: "Update soak and Grafana to use current lease counters"
 status: To Do
 assignee: []
 created_date: '2026-10-09 07:51'
@@ -32,19 +30,27 @@ ordinal: 450000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Retarget saved as an 11-file diff: `.superpowers/sdd/2026-10-09-cas-lease-pr16-remove-observability-stack/pr16-master-retarget.diff` (cards s06_s08, s15, s19, s23, s34, s36, s39, s41; `utils/ca-soak/scenarios/README.md`; `utils/cas-grafana/casgrafana/drilldown.py`; `utils/cas-grafana/dashboards/cas-drilldown.json`).
+**What.** Some soak verdicts and dashboards use old counter names. This can make their signals misleading.
 
-Name changes:
+**Why.** The card reads `CASRootCompareSwap`, while the product exposes `CASRootOverwrite`.
+
+**Goal.** Retarget the consumers when the monitored image has the new counters.
+
+**Details.**
+- Current correction: `CASRootOverwrite` and `CASGCOverwrite` exist in `cas-pr1` `ProfileEvents.cpp:926,937`. The nightly image remains unverified.
+- Retarget saved as an 11-file diff: `.superpowers/sdd/2026-10-09-cas-lease-pr16-remove-observability-stack/pr16-master-retarget.diff` (cards s06_s08, s15, s19, s23, s34, s36, s39, s41; `utils/ca-soak/scenarios/README.md`; `utils/cas-grafana/casgrafana/drilldown.py`; `utils/cas-grafana/dashboards/cas-drilldown.json`).
+
+- Name changes:
 - `CASRootCompareSwap` → `CASRootOverwrite` (`CASRootCompareSwapConflict` stays). Also in s41 and `scenarios/README.md`.
 - `CASGCCompareSwap` → `CASGCOverwrite` (`scenarios/README.md`).
 - `CASRemount*` → `CASMountReacquireAttempts`/`Succeeded`/`Failed` (s39, drilldown).
 - `CASMountRenewalDeadlineExceeded` removed (s39, drilldown); drilldown "Fence lost post-write" reads `CASRequestFenceLostPostWrite`.
 
-s06's gate on `CASRootCompareSwap` never checked anything: the counter had no producer, so the s08 "CAS contention bounded" verdict was always inconclusive. After the retarget it compares `CASRootCompareSwapConflict` with `CASRootOverwrite` and can fail.
+- s06's gate on `CASRootCompareSwap` never checked anything: the counter had no producer, so the s08 "CAS contention bounded" verdict was always inconclusive. After the retarget it compares `CASRootCompareSwapConflict` with `CASRootOverwrite` and can fail.
 
-Blocker: `utils/cas-grafana/tests/test_drilldown.py::GcRows.test_build_passes_checks_with_repo_names` validates dashboard names against this repo's own `src/Common/ProfileEvents.cpp` (cas-gc-rebuild), which never receives the series. Make the check read the monitored branch's source through an env override such as `CAS_PROFILE_EVENTS_CPP` (default: the repo file), so the retarget and the test can be green together.
+- Blocker: `utils/cas-grafana/tests/test_drilldown.py::GcRows.test_build_passes_checks_with_repo_names` validates dashboard names against this repo's own `src/Common/ProfileEvents.cpp` (cas-gc-rebuild), which never receives the series. Make the check read the monitored branch's source through an env override such as `CAS_PROFILE_EVENTS_CPP` (default: the repo file), so the retarget and the test can be green together.
 
-Update 2026-11-21: The lease-series counters (CASRootOverwrite, CASGCOverwrite) now exist in ProfileEvents.cpp on work/antalya-26.8/cas-blob-intents; the trigger for this retarget may be met once that branch is the monitored one.
+- Update 2026-11-21: The lease-series counters (CASRootOverwrite, CASGCOverwrite) now exist in ProfileEvents.cpp on work/antalya-26.8/cas-blob-intents; the trigger for this retarget may be met once that branch is the monitored one.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

@@ -1,8 +1,6 @@
 ---
 id: CAS-498
-title: >-
-  `cas-gc-rebuild` cannot complete on a local-object-storage pool: it requires a
-  read-only disk, and a read-only local store refuses its writes
+title: "Make GC rebuild usable on local object storage"
 status: To Do
 assignee: []
 created_date: '2026-11-18 11:02'
@@ -36,7 +34,16 @@ ordinal: 603000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Found while testing `cas-migrate-pool` (branch work/antalya-26.8/cas-blob-intents, report master/.superpowers/sdd/2026-11-17-cas-blob-deletion-intents/task-13-fix1-report.md, item 6). `clickhouse-disks cas-gc-rebuild` refuses a writable disk config ('open the CA disk read-only'); with `<readonly>true</readonly>` on a local object storage its first write fails at once: 'CAS gc lease: the store refused the write: ... readonly (READONLY)'. S3 `readonly` is advisory, so S3 pools are unaffected; the same shape was fixed for `cas-migrate-pool` by dropping the read-only requirement (its protection is the deferred pool open). `cas-gc-rebuild` mounts nothing either? to be checked: it takes the GC lease, so the decision differs. Also: on a freshly migrated pool `cas-gc-rebuild` refuses with 'another GC leader holds the lease' until a server's background loop has taken the lease (owner 0 after migration; `acquireOrRenewLease` with allow_steal=false). `cas-drop-member` keeps the same read-only requirement: check it too.
+**Problem.** GC rebuild requires a read-only disk but must write to the object store.
+
+**Example.** A local store rejects its first write with `readonly (READONLY)`.
+
+**Goal.** Choose a safe offline opening mode and make the supported recovery procedure clear.
+
+**Details.**
+
+- Found while testing `cas-migrate-pool` (branch work/antalya-26.8/cas-blob-intents, report master/.superpowers/sdd/2026-11-17-cas-blob-deletion-intents/task-13-fix1-report.md, item 6). `clickhouse-disks cas-gc-rebuild` refuses a writable disk config ('open the CA disk read-only'); with `<readonly>true</readonly>` on a local object storage its first write fails at once: 'CAS gc lease: the store refused the write: ... readonly (READONLY)'. S3 `readonly` is advisory, so S3 pools are unaffected; the same shape was fixed for `cas-migrate-pool` by dropping the read-only requirement (its protection is the deferred pool open). `cas-gc-rebuild` mounts nothing either? to be checked: it takes the GC lease, so the decision differs.
+  Also: on a freshly migrated pool `cas-gc-rebuild` refuses with 'another GC leader holds the lease' until a server's background loop has taken the lease (owner 0 after migration; `acquireOrRenewLease` with allow_steal=false). `cas-drop-member` keeps the same read-only requirement: check it too.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

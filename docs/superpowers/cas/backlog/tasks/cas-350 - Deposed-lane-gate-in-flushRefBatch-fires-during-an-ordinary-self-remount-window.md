@@ -1,8 +1,6 @@
 ---
 id: CAS-350
-title: >-
-  Deposed-lane gate in flushRefBatch fires during an ordinary self-remount
-  window
+title: "Test the remount handover before the ref append gate"
 status: To Do
 assignee: []
 created_date: '2026-10-08 16:33'
@@ -33,7 +31,16 @@ ordinal: 444000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-During `tryRemountOnce`, step 1 (`setLiveWriterEpoch(E')`) lands before step 3 marks the runtime superseded, and step 2 can block on recovery quiescence in between. A leader's `flushRefBatch` that passed `may_mutate()` and the `superseded_by_remount` check before the fence tripped then reads `live_epoch_fn()` = E', computes next id {E', 1}, `chainLinkFor` returns nullopt, and the deposed-lane gate answers a permanent `INVALID_STATE` ("resumes only under a later epoch") with a false cause text and a `CASRefAppendSealRejected` increment — on a routine remount, where the caller should get the retry-later supersession error. No data loss, nothing is sent. Found by the PR 10 v2 re-review (B-X1); pre-existing on antalya-26.6 @5b7c9f503df. Fix sketch: read `live_epoch_fn()` into a local first, then re-check `may_mutate()` and `superseded_by_remount`, then evaluate the gate — the remount runs with the fence latched lost from before step 1 until `armMountFence` and sets the superseded flag before re-arming, so an epoch read returning E' is always followed by a refused `may_mutate()` or a set flag. Test: a quiesce-hook seam running a flush between steps 1 and 3; expect the retry-later class. Check whether the window survives the reacquire path (closeOldEpoch → claimNewEpoch) that replaces remount in the lease series; if it does, fix there too.
+**What.** Add a regression test for an append already admitted when a remount starts.
+
+**Why.** The current ordering reads the new epoch before checking the remount flags.
+
+**Goal.** Prove the handover returns retry-later and does not increment the seal-rejection counter.
+
+**Details.**
+- Current code uses epoch-before-flags ordering. The scenario below describes the former race.
+- The 26.6 port was excluded by the 2026-11-22 freeze decision. The exact regression remains.
+- In the historical race, during `tryRemountOnce`, step 1 (`setLiveWriterEpoch(E')`) lands before step 3 marks the runtime superseded, and step 2 can block on recovery quiescence in between. A leader's `flushRefBatch` that passed `may_mutate()` and the `superseded_by_remount` check before the fence tripped then reads `live_epoch_fn()` = E', computes next id {E', 1}, `chainLinkFor` returns nullopt, and the deposed-lane gate answers a permanent `INVALID_STATE` ("resumes only under a later epoch") with a false cause text and a `CASRefAppendSealRejected` increment — on a routine remount, where the caller should get the retry-later supersession error. No data loss, nothing is sent. Found by the PR 10 v2 re-review (B-X1); pre-existing on antalya-26.6 @5b7c9f503df. Fix sketch: read `live_epoch_fn()` into a local first, then re-check `may_mutate()` and `superseded_by_remount`, then evaluate the gate — the remount runs with the fence latched lost from before step 1 until `armMountFence` and sets the superseded flag before re-arming, so an epoch read returning E' is always followed by a refused `may_mutate()` or a set flag. Test: a quiesce-hook seam running a flush between steps 1 and 3; expect the retry-later class. Check whether the window survives the reacquire path (closeOldEpoch → claimNewEpoch) that replaces remount in the lease series; if it does, fix there too.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
