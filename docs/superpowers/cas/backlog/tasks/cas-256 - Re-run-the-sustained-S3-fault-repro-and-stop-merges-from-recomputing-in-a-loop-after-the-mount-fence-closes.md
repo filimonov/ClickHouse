@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-11-29 21:58'
 labels:
   - 'area:replication'
   - 'confidence:plausible'
@@ -77,6 +77,8 @@ Reviewer note (PR 8 review): the claim that the loop also runs on the base is un
 2026-10-08: the PR 8 replay (503 on mount PUTs for 35 s) showed merges restarting about once a second during the pause (admission closed, pool live). The comparison against base is still owed.
 
 Reproduced 2026-10-18 (tmp/cas405/REPORT.md): the node cut off from the store for 120 s re-ran merges 127-397 times with NETWORK_ERROR (210); 264-397 with GC every 10 s, 22 with a 180 s lease. Part of the CAS-405 goal (disk that tolerates a temporary loss of connectivity).
+
+2026-11-29: re-run the repro on the build of https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29) before working on this: shutdown and stops now cancel a running merge, a postponed replicated queue entry keeps num_tries unchanged while a stop holds, and the OOM canary cancels only current merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

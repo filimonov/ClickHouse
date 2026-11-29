@@ -3,10 +3,10 @@ id: CAS-572
 title: >-
   CAS blob uploads ignore `max_remote_write_network_bandwidth` and its
   server-wide limit
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 03:30'
-updated_date: '2026-11-27 03:31'
+updated_date: '2026-11-29 21:58'
 labels:
   - 'area:write-path'
   - 'origin:soak'
@@ -55,3 +55,9 @@ Interaction to check: a throttled body upload longer than the S3 request timeout
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Done in https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29): blob bodies and S3 staging objects carry the writer's remote_throttler. Measured: 10.6 MB INSERT at 1 MB/s takes 9.7 s; three concurrent INSERTs at a 5 MB/s server limit took 97.3 s for 481 MB (formula 95.2 s) (tmp/soak-2970/guard/REPORT.md, new-scenarios/REPORT.md).
+<!-- SECTION:NOTES:END -->

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-23 01:06'
-updated_date: '2026-11-27 00:29'
+updated_date: '2026-11-29 21:58'
 labels:
   - cas
   - needs-repro
@@ -32,6 +32,8 @@ Found while tracing CAS-523 (tmp/intents/stab/c523/SPEC.md), not observed live y
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 covers the engine retry loops that the 2026-11-23 measurement did not reach: after a failed attempt a killed query's retry is not sent, and the pause before a retry notices the stop within 200 ms (`sleepUnlessQueryStops`, `kOwnerStopSlice`). It does not change what was measured: an attempt in flight is never interrupted (`docs/en/antalya/cas/operations/troubleshooting.md#stopping-cas-work`), so the 26.6 s after a kill during a stall stays; that bound belongs to CAS-343. A dead client is not addressed.
+
+2026-11-29: the in-body part is cut by the upload guard (https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29)). The stalled attempt in flight stays with CAS-343.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -6,7 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-11-11 19:20'
-updated_date: '2026-11-27 00:29'
+updated_date: '2026-11-29 21:58'
 labels:
   - 'area:gc'
   - 'area:ref-ledger'
@@ -100,6 +100,8 @@ Evidence: `tmp/prbundle/measure/runs/{R1b_before_churn,R2b_after_churn}/{gc_all_
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. `e3d8bf5e1c5` pauses a conflicted erase before its resolution read and `fa02e75843e` reports erases of a pre-fold drain that throws. Open: `ddl16` rerun and the non-aborting fold (CAS-463.1).
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 removes the mechanism in the description: no loop freezes a policy (`CasOperation::freeze` is gone). The erase loop in `CasRefCatalog::deleteCompletedRemovingAtSnapshot` now runs at most `kCasMaxDecisions` (100) erases, each erase and resolution read with its own window and a growing `Retry::backoff` pause between erases, so the option "a fresh bound per namespace" is in. The "after zero attempt(s)" refusal of a spent shared window cannot recur. Unverified: AC1 (rounds succeed under `ddl16`) needs a rerun; a drain that loses 100 races still aborts the round (AC2, CAS-463.1).
+
+2026-11-29: re-measure on the ddl16 stand before starting: the erase loop is capped at 100 decisions and reads again after its pause (PR 2970), so the frozen 90 s loop of the original observation is gone. Still true: every lost conditional write of a regression job is on data/cas/ref_catalog (59949 of 60565 at PR 2970 head; tmp/ci-2970/metrics/REPORT.md).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -3,10 +3,10 @@ id: CAS-570
 title: >-
   Let a cancelled merge or mutation stop its CAS retries: backport upstream
   #113939
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 00:36'
-updated_date: '2026-11-27 06:02'
+updated_date: '2026-11-29 21:58'
 labels:
   - 'area:upstream'
   - 'area:write-path'
@@ -53,4 +53,6 @@ Deferred in the stop design, table `#deferred` of `tmp/intents/gaps/SPEC-STOP.md
 2026-11-27 measurement on the PR 2970 build (tmp/soak-2970/phase1/REPORT.md, Q4; out/S4_stopmerges/): SYSTEM STOP MERGES issued while a merge was uploading its 740 MB result to a CAS disk through a 2 MB/s link did not stop it; the part committed 345 s later. The commit stage (blob uploads) has no cancel point for a merge. Same gap as this task: the merge's cancellation does not reach CAS work.
 
 2026-11-27 size estimate (tmp/intents/gaps/STUDY-UPLOAD-STOP.md): the backport is upstream 9e118a6716f (setter of the predicates, about 37 product lines without the vector-index part) plus PR 113939 (about 80 lines), all in shared code; the fork's ThreadGroup::setCancelPredicate (export tasks) has to be reconciled with upstream's setQueryCancellationPredicates. By itself it does not stop a merge that is already uploading: the body copy checks nothing. That needs the in-body check described in the study (option A1).
+
+Done in https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29): upstream 9e118a6716f, 8802b185fc2, 356ae390b44 (PR 113939) ported with the blocker commits 66ab027fa0e, c3d80332e98, 85c0301d2b5, 16d34d5a333 and the shutdown commits 691db87c896, d59f7af75b3, 589d92cfa62. Design: docs/superpowers/specs/2026-11-28-cas-merge-upload-stop-design.md.
 <!-- SECTION:NOTES:END -->

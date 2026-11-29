@@ -4,7 +4,7 @@ title: Let `KILL QUERY` and `max_execution_time` interrupt CA waits on a query t
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-27 06:02'
+updated_date: '2026-11-29 21:58'
 labels:
   - 'area:read-path'
   - 'area:ref-ledger'
@@ -67,6 +67,8 @@ First recorded: 2026-08-21 (7fd5127203d, by 'no-query-cancellation-checks')
 2026-11-27 measurement on the PR 2970 build (tmp/soak-2970/phase1/REPORT.md, Q3; out/S3_kill/, out/S3_met/): a stop does not interrupt an in-flight blob body. KILL QUERY at 119 s into a 740 MB INSERT through a 2 MB/s link ended the query 265 s later; max_execution_time=120 ended it at 385 s. Almost the whole part was uploaded and then abandoned; the client got the stop error and cleanup was clean (precommit removed, multipart upload aborted). Stop latency equals the remaining time of the requests in flight (up to 64 streams started before the stop). This is the stated behavior of PR 2970 (a stop is consulted after a failed attempt and before a blob's publication, never inside a request). Open: whether a body upload should be cut by the query's stop, which needs the S3 client's cancellation and a decision on the unknown outcome of the cut PUT.
 
 2026-11-27 study of the upload stop (tmp/intents/gaps/STUDY-UPLOAD-STOP.md): the whole part is uploaded at commit, where the only query check is before a blob's publication. Proposed CAS-only fix (A1): check the query's stop and IsServerShuttingDown between chunks of the blob body copy (copyBlobPayloadVerified) and cancel the write buffer. Server stop today: an uploading INSERT makes the server exit forcefully after shutdown_wait_unfinished (no CAS unmount); an uploading merge or move blocks Context shutdown for the rest of its upload.
+
+2026-11-29: the body-upload part is done (https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29)): KILL QUERY ends an INSERT 0.4 to 1.0 s after the stop. What remains is the waits outside a body (single flight, ref-lane follower).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

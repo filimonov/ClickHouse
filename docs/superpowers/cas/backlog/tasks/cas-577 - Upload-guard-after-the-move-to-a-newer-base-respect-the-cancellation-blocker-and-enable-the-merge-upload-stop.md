@@ -3,9 +3,10 @@ id: CAS-577
 title: >-
   Upload guard after the move to a newer base: respect the cancellation blocker
   and enable the merge upload stop
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 18:31'
+updated_date: '2026-11-29 21:58'
 labels:
   - 'area:write-path'
   - 'area:upstream'
@@ -52,3 +53,9 @@ Dependency of the task that moves CAS to a newer upstream base.
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Done in https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29): uploadStopCheck returns an empty stop under QueryCancellationBlocker (isActive), the two compile-time tripwires are removed, and a merge's and a mutation's upload is cut (integration tests in test_cas_request_window; body cut about 0.1 s after SYSTEM STOP MERGES).
+<!-- SECTION:NOTES:END -->
