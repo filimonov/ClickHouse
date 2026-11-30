@@ -4,7 +4,7 @@ title: Count hits and misses of the CAS manifest decode cache
 status: To Do
 assignee: []
 created_date: '2026-11-11 12:59'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-30 21:39'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -50,7 +50,6 @@ ordinal: 556000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 Document ProfileEvents for decode-cache hits, misses and evictions.
-- [ ] #2 Use one day of `otel.demo` data to decide whether 128 MiB stays.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -60,6 +59,12 @@ ordinal: 556000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: criterion 2 (one day of otel.demo data and the decision on the 128 MiB default) moved to CAS-595. This task is now the counters only.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

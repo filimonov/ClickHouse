@@ -1,10 +1,10 @@
 ---
 id: CAS-51
-title: "Skip the audit sink when CAS logging is disabled"
+title: Skip the audit sink when CAS logging is disabled
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:39'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -80,6 +81,8 @@ Provenance: BACKLOG/operability-and-introspection.md#cas-event-sink-installed-wh
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (2583e3427aa, by 'cas-event-sink-installed-when-log-disabled')
+
+2026-12-01, stabilization batch 1: dropped at the spec review. Deciding the sink from the config at disk open can mute a working audit log: a config reload replaces the live config while the system logs are constructed once, so a disk opened after a reload that removed <cas_log> would skip the sink although the log still accepts events (Server.cpp:2815, Context.cpp:7133-7143, SystemLog.cpp:355-361). It also throws in processes without an application config (gtests through DiskFactory). Needs one startup decision shared with system-log initialization: a design, not a small fix. Evidence: tmp/stab/batch-01/SPEC-REVIEW-r1-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
