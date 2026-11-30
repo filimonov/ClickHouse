@@ -1,10 +1,10 @@
 ---
 id: CAS-70.2
-title: "Count reference catalog conflict pauses"
-status: To Do
+title: Count reference catalog conflict pauses
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 23:56'
 labels:
   - 'user-impact:none'
   - 'area:observability'
@@ -77,6 +77,8 @@ Provenance: BACKLOG/performance.md#hot-key-lane-phase-a-followups (deferred item
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `CasRefCatalog` is 2026-07-30 (94bd8deaadd); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit df5843018039 ("Count the reference catalog loop's conflict and fault pauses"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

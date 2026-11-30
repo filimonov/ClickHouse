@@ -1,10 +1,10 @@
 ---
 id: CAS-58
-title: "Show fold hold reasons and never-folded cursors"
-status: To Do
+title: Show fold hold reasons and never-folded cursors
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 23:56'
 labels:
   - 'user-impact:low'
   - 'area:tooling'
@@ -67,6 +67,8 @@ ordinal: 72000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `classification` is 2026-06-10 (5624e67d61e); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit f111a868a866 ("Render fold-seal hold and never-folded cursors in cas-inspect"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

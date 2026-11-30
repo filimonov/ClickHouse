@@ -1,10 +1,10 @@
 ---
 id: CAS-248
 title: Count CAS retry-later failures
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-27 00:30'
+updated_date: '2026-11-30 23:56'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -76,6 +76,8 @@ ordinal: 313000
 First recorded: 2026-08-21 (3c7cd13190e, by 'retry-later-no-profile-event')
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 adds retry-later throw sites that the counter must cover: `throwDidNotConverge` (the count caps on decisions, catalog submissions and recovery walks) and `throwUnresolved` (a sent write whose outcome stays unknown). A label per stop reason (window, count cap, lease, unresolved, owner stop) is now cheap, since each exit is a distinct site.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit a09adb19ae81 ("Count CAS retry-later errors in the CASRetryLater event"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

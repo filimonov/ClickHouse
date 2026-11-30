@@ -1,11 +1,11 @@
 ---
 id: CAS-132
-title: "Show the GC outcome in manual run results"
-status: To Do
+title: Show the GC outcome in manual run results
+status: Done
 assignee:
   - '@k-morozov'
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-30 23:56'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -88,6 +88,8 @@ First recorded: 2026-08-21 (50fa0d52a9f, by 'issue-2211-gc-run-follower-noop')
 Issue #2211 is assigned to k-morozov (2026-09-26).
 
 2026-10-16: raised. Soak CAS-213 (S47) hit it: SYSTEM CAS GC RUN sent to a non-leader silently did nothing and the harness waited in vain; operators are told to run it in the rejoin / decommission rerun guidance (PR #2574 docs now say: run it on the leader, is_leader = 1).
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit e991ac44cb39 ("Return outcome in the SYSTEM CAS GC RUN result row"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

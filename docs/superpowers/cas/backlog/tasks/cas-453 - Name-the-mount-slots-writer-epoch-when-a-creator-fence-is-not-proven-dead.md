@@ -1,10 +1,10 @@
 ---
 id: CAS-453
 title: Show both writer epochs when a creator fence cannot be proven dead
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-11 16:16'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-30 23:56'
 labels:
   - 'user-impact:low'
   - 'area:ref-ledger'
@@ -55,6 +55,12 @@ ordinal: 557000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 3999074b07b0 ("Name the slot epoch when a creator fence is not proven dead"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 
