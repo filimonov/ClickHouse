@@ -81,6 +81,9 @@ def main():
     ap.add_argument("--scale", default="dev")
     ap.add_argument("--duration", default="15m")
     ap.add_argument("--param", action="append", default=[])
+    ap.add_argument("--link", action="store_true",
+                    help="shaped uplink: a rate-controlled proxy between ch1 and the object store; the card "
+                         "gets its control address in SCN_LINK_CTL (needed by S58)")
     ap.add_argument("--keep", action="store_true")
     a = ap.parse_args()
     if not a.binary:
@@ -105,7 +108,9 @@ def main():
     os.environ["CA_SOAK_CH_CONTAINERS"] = ",".join(f"{PROJECT}-ch{i}-1" for i in range(1, nodes + 1))
     os.environ["COMPOSE_PROJECT_NAME"] = PROJECT
 
-    gen_stand.generate(WORK, PROJECT, a.port_base)
+    if a.link:
+        os.environ["SCN_LINK_CTL"] = f"127.0.0.1:{a.port_base + 75}"
+    gen_stand.generate(WORK, PROJECT, a.port_base, a.link)
     compose("down", "-v", "--remove-orphans", check=False)
     clear_logs(nodes)
     tag = f"{a.scenario}_{a.staging}_{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}"

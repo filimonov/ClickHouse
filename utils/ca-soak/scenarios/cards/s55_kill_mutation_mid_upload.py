@@ -3,14 +3,17 @@
 `ALTER TABLE ... UPDATE b = reverse(b) WHERE 1` rewrites the one large column of a part. The upload of the
 rewritten column is paced by the server-wide write limit. 20 s into that upload the mutation is killed.
 
-What a build does with the kill is a measurement, not a verdict: the upload may run to its end and even
-commit, or the mutation may be cancelled within seconds. The data must match either way:
+Thresholds: the mutation task ends within 10 s of `KILL MUTATION` (param `kill_to_end_max_s`) and the mutated
+part does not commit. Measured on the upload-stop build (tree d07d70e77e5, acceptance run of 2026-11-29):
+2.0 to 4.7 s, original data kept, `MergeTree` and `ReplicatedMergeTree`, local and S3 staging. A build without
+upload cancellation lets the upload finish and commit (63.9 s here) and fails both checks.
+The data must match the part log on every build:
 
 Hard verdicts on every build: the mutation's row is gone from `system.mutations` or is done; the table
 equals the oracle that `system.part_log` selects (the mutated data if a `MutatePart` row without error exists,
 the original data otherwise); one active part and no detached part; `CHECK TABLE`; the common end checkpoint.
-Recorded, no threshold: seconds from the kill to the end of the mutation task (its row leaving
-`system.merges`), whether the mutation committed.
+Recorded: seconds from the kill to the end of the mutation task (its row leaving `system.merges`), whether
+the mutation committed.
 """
 
 import os
@@ -80,7 +83,8 @@ class S55KillMutationMidUpload(Scenario):
     priority = "P1"
 
     param_table = {
-        "dev": {"rows_k": 440, "limit_bps": 5000000, "into_upload_s": 20, "finish_timeout_s": 600, "seed": 5500},
+        "dev": {"rows_k": 440, "limit_bps": 5000000, "into_upload_s": 20, "finish_timeout_s": 600, "kill_to_end_max_s": 10,
+                "seed": 5500},
     }
 
     def run(self, ctx, result):
@@ -156,12 +160,18 @@ class S55KillMutationMidUpload(Scenario):
             "kill_to_task_end_s": None if ended_s is None else round(ended_s, 1),
             "mutation_committed": committed, "mutate_rows_with_error": failed_rows}
         result.add(Verdict.reported(
-            "seconds from KILL MUTATION to the end of the mutation task", "recorded, no threshold",
+            "seconds from KILL MUTATION to the end of the mutation task", "see the threshold checks below",
             "n/a (task still running at the timeout)" if ended_s is None else f"{ended_s:.1f} s",
             f"KILL returned in {kill_returned_s * 1000:.0f} ms; {sent_at_kill} bytes sent at the kill; "
             f"mutation committed: {committed}; MutatePart rows with an error: {failed_rows}"))
         result.add(Verdict.check("the mutation task ended", "row left system.merges within the timeout",
                                  "yes" if ended_s is not None else "no", ended_s is not None))
+        limit_s = float(p["kill_to_end_max_s"])
+        result.add(Verdict.check(f"the mutation task ends within {limit_s:g} s of KILL MUTATION", f"<= {limit_s:g} s",
+                                 "n/a" if ended_s is None else f"{ended_s:.1f} s",
+                                 ended_s is not None and ended_s <= limit_s))
+        result.add(Verdict.check("the killed mutation did not commit its part", "no MutatePart row without error",
+                                 "committed" if committed else "not committed", not committed))
 
         rows_left = node.query(f"SELECT mutation_id, is_done FROM system.mutations WHERE database = currentDatabase() "
                                f"AND table = '{_TABLE}' AND mutation_id = '{mutation_id}'").strip()

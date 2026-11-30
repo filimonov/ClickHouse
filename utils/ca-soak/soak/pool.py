@@ -23,6 +23,7 @@ fail-open throttle: `compute_throttle(None, ...)` kept the CURRENT (zero) sleep,
 growth that filled the host disk to 100% in ~1.7h (B204).
 """
 
+from soak import names as _names
 import os
 import subprocess
 
@@ -34,7 +35,7 @@ _POOL_DIR = "/data/test/soak_pool"
 
 def rustfs_container() -> str:
     """Overridable through `CA_SOAK_RUSTFS_CONTAINER`, like every other container the harness names."""
-    return os.environ.get("CA_SOAK_RUSTFS_CONTAINER", "ca-soak-rustfs1-1")
+    return os.environ.get("CA_SOAK_RUSTFS_CONTAINER", _names.rustfs())
 
 
 def pool_dir() -> str:

@@ -21,6 +21,7 @@ synchronized — proving startup scales with table metadata, not total blob coun
 false positives.
 """
 
+from soak import names as _names
 import threading
 import time
 
@@ -319,7 +320,7 @@ class S13(Scenario):
                 else:
                     # Kill the server that most recently completed a GC leader round.
                     leader_cont = _drive_gc_leader()
-                    if leader_cont == "ca-soak-ch2-1":
+                    if leader_cont == _names.ch(2):
                         target = FaultTarget.CH2
                     else:
                         target = FaultTarget.CH1

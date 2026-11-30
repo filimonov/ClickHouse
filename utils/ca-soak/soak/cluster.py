@@ -7,6 +7,7 @@ harness must run WITHOUT `pip install`, so we deliberately do NOT import `clickh
 ch2 :8124 by default; configurable via constructor or env) plus a `docker_exec` helper.
 """
 
+from soak import names as _names
 import os
 import socket
 import subprocess
@@ -228,8 +229,8 @@ def _node_cfg(i: int, field: str, default):
 
 
 _DEFAULTS = {
-    "node1_host": "localhost", "node1_port": 8123, "node1_container": "ca-soak-ch1-1",
-    "node2_host": "localhost", "node2_port": 8124, "node2_container": "ca-soak-ch2-1",
+    "node1_host": "localhost", "node1_port": 8123, "node1_container": _names.ch(1),
+    "node2_host": "localhost", "node2_port": 8124, "node2_container": _names.ch(2),
     # Background GC tick period, in seconds. MUST mirror gc_interval_sec in
     # configs/storage_conf.xml (currently 2) — the servers' CasGcScheduler makes one reclaim round
     # per tick (only the lease holder progresses), so this is the sole pacing knob the GC-fixpoint
@@ -515,7 +516,7 @@ class Cluster:
         self._nodes = [
             Node(_node_cfg(i, "host", kw.get(f"node{i}_host", "localhost")),
                  _node_cfg(i, "port", kw.get(f"node{i}_port", 8122 + i)),
-                 _node_cfg(i, "container", kw.get(f"node{i}_container", f"ca-soak-ch{i}-1")),
+                 _node_cfg(i, "container", kw.get(f"node{i}_container", _names.ch(i))),
                  database=database)
             for i in range(1, node_count + 1)
         ]

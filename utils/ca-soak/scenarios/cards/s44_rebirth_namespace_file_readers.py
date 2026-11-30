@@ -36,6 +36,7 @@ Verdicts (mirrors the churn (a) + rebirth (b) PASS criteria from the plan's `{#t
   4. fsck --detail clean at the end.
 """
 
+from soak import names as _names
 import threading
 import time
 
@@ -152,7 +153,7 @@ class S44(Scenario):
         fsck = None
         try:
             from soak import fsck as fsck_mod
-            fsck = fsck_mod.run_fsck("ca-soak-ch1-1", disk="ca_ro", detail=False)
+            fsck = fsck_mod.run_fsck(_names.ch(1), disk="ca_ro", detail=False)
         except Exception as e:
             ctx.log(f"S44: final fsck raised: {e}")
         if fsck is not None:

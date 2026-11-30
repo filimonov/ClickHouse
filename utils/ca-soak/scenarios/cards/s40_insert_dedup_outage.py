@@ -12,6 +12,7 @@ Fault mechanics are copied from the proven build/dl_probe.py: raw docker pause/u
 window so some are guaranteed mid-commit when the fault bites.
 """
 
+from soak import names as _names
 import subprocess
 import threading
 import time
@@ -91,21 +92,21 @@ class S40(Scenario):
             try:
                 time.sleep(8)
                 ctx.log("S40: PAUSE rustfs")
-                _dock("pause", "ca-soak-rustfs1-1")
+                _dock("pause", _names.rustfs())
                 time.sleep(float(p["kill_after_s"]) - 8)
                 ctx.log("S40: KILL ch2")
-                _dock("kill", "ca-soak-ch2-1")
+                _dock("kill", _names.ch(2))
                 time.sleep(float(p["ch2_down_s"]))
                 ctx.log("S40: START ch2")
-                _dock("start", "ca-soak-ch2-1")
+                _dock("start", _names.ch(2))
                 time.sleep(float(p["pause_s"]) - float(p["kill_after_s"]) - float(p["ch2_down_s"]))
                 ctx.log("S40: UNPAUSE rustfs")
-                _dock("unpause", "ca-soak-rustfs1-1")
+                _dock("unpause", _names.rustfs())
             except Exception as e:   # propagate to a gating verdict — a failed fault = no test
                 fault_errors.append(str(e))
                 # Best-effort un-fault so the cluster is not left paused/down for the next scenario.
-                subprocess.run(["docker", "unpause", "ca-soak-rustfs1-1"], capture_output=True)
-                subprocess.run(["docker", "start", "ca-soak-ch2-1"], capture_output=True)
+                subprocess.run(["docker", "unpause", _names.rustfs()], capture_output=True)
+                subprocess.run(["docker", "start", _names.ch(2)], capture_output=True)
 
         ft = threading.Thread(target=faults, daemon=True)
         ft.start()

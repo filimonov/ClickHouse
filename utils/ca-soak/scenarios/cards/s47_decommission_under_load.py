@@ -20,6 +20,7 @@ What this does not cover: the residuals of the lifecycle design (a late tombston
 drain write landing after a rejoin). Every victim here is dead before its decommission starts.
 """
 
+from soak import names as _names
 import json
 import re
 import subprocess
@@ -37,9 +38,9 @@ from ..framework.base import Scenario, register
 from ..framework.report import Verdict
 
 _DISK = "ca"
-_VICTIM = "ca-soak-ch3-1"
+_VICTIM = _names.ch(3)
 _VICTIM_SRID = "ca_soak_ch3"
-_EXECUTOR = "ca-soak-ch4-1"
+_EXECUTOR = _names.ch(4)
 _PROXY = "http://localhost:8474"
 _POOL_URL = "http://rustfs1:11121/test/soak_pool/"
 _LOGS = cluster_boot.CA_SOAK_DIR / "logs"
@@ -175,7 +176,7 @@ def _wait_ping(node, bound_s=180.0) -> bool:
 def _fsck() -> dict:
     """Pool-wide `cas-fsck` with the applet's own deadline off: under the soak load one scan outlasts its
     600 s default. The subprocess timeout still bounds it."""
-    cmd = ["docker", "exec", "ca-soak-ch1-1", *fsck_mod._CLICKHOUSE_DISKS, "--disk", "ca_ro",
+    cmd = ["docker", "exec", _names.ch(1), *fsck_mod._CLICKHOUSE_DISKS, "--disk", "ca_ro",
            "--query", "cas-fsck --timeout 0"]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=_FSCK_TIMEOUT_S)
@@ -188,9 +189,13 @@ def _fsck() -> dict:
 
 
 def _gc_round_on_survivors(nodes):
-    """`SYSTEM CAS GC RUN` returns at once on a member that does not hold the GC lease, so ask every survivor."""
+    """`SYSTEM CAS GC RUN` returns at once on a member that does not hold the GC lease, so ask every survivor.
+
+    The round that holds the lease runs until the pool backlog of the concurrent soak workload is reclaimed:
+    752 s were measured on 2026-11-27 and a round was still running after 600 s on 2026-11-30, so the client
+    waits up to an hour instead of the 600 s default."""
     for node in nodes:
-        gc_mod.gc_round(node, disk=_DISK)
+        gc_mod.gc_round(node, disk=_DISK, timeout=3600.0)
 
 
 def _checksum(node, table) -> str:

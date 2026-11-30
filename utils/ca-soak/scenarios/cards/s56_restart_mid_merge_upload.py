@@ -6,8 +6,11 @@ uploaded under the server-wide write limit of the second server. 20 s into the u
 stopped with `docker stop` (`SIGTERM`), the limit is lifted while it is down, it is started again, and the
 merge or mutation must complete. No client connection is open during the stop.
 
-Measured without a threshold: seconds from `SIGTERM` to the exit, whether the exit was forced (exit code 137
-or "Will shutdown forcefully" in the log), seconds from `docker start` to the first answer. Hard verdicts, per
+Thresholds: the exit comes within 15 s of `SIGTERM` (param `stop_to_exit_max_s`), with exit code 0 and without
+"Will shutdown forcefully" in the log. Measured on the upload-stop build (tree d07d70e77e5, acceptance run of
+2026-11-29): 4.2 to 6.7 s for merges and mutations, `MergeTree` and `ReplicatedMergeTree`, local and S3
+staging, exit code 0; a build without upload cancellation waits for the upload (62.6 s and 65.7 s here).
+Recorded: seconds from `docker start` to the first answer (1.0 to 2.0 s in that run). Hard verdicts, per
 case, on every build: no active-part loss (the table equals its oracle on both replicas once the work is
 done, with one active part), no detached part, `CHECK TABLE`, and the common end checkpoint.
 """
@@ -99,7 +102,8 @@ class S56RestartMidMergeUpload(Scenario):
 
     param_table = {
         "dev": {"parts": 4, "part_mb": 100, "mutation_rows_k": 440, "limit_bps": 5000000, "into_upload_s": 20,
-                "stop_grace_s": 300, "finish_timeout_s": 900, "seed": 5600},
+                "stop_grace_s": 300, "stop_to_exit_max_s": 15, "finish_timeout_s": 900,
+                "seed": 5600},
     }
 
     def _case(self, ctx, result, kind):
@@ -183,10 +187,16 @@ class S56RestartMidMergeUpload(Scenario):
             "stop_to_exit_s": round(exit_s, 1), "exit_code": exit_code, "forced": forced,
             "start_to_answer_s": None if answered is None else round(answered, 1)}
         result.add(Verdict.reported(
-            f"{label}: SIGTERM to exit, forced exit, start to first answer", "recorded, no threshold",
+            f"{label}: SIGTERM to exit, forced exit, start to first answer", "see the threshold checks below",
             f"{exit_s:.1f} s, exit code {exit_code}, forced: {forced}, "
             f"{'no answer in 240 s' if answered is None else f'{answered:.1f} s'}",
             f"{sent} bytes of the output sent at the stop; 'Will shutdown forcefully' in the log: {forced_log}"))
+        limit_s = float(p["stop_to_exit_max_s"])
+        result.add(Verdict.check(f"{label}: SIGTERM to exit within {limit_s:g} s", f"<= {limit_s:g} s",
+                                 f"{exit_s:.1f} s", exit_s <= limit_s))
+        result.add(Verdict.check(f"{label}: orderly exit", "exit code 0 and no 'Will shutdown forcefully' in the log",
+                                 f"exit code {exit_code}, forced line: {forced_log}",
+                                 exit_code == "0" and not forced_log))
         result.add(Verdict.check(f"{label}: the server answers after the start", "an answer within 240 s",
                                  "none" if answered is None else f"{answered:.1f} s", answered is not None))
         if answered is None:

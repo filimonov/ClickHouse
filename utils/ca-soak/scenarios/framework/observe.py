@@ -21,6 +21,7 @@ this distinction was missing when `gc_log_rows` selected a dropped column and ev
 suite passed vacuously; BACKLOG.md `{#gc-observation-vacuous-2026-07-25}`).
 """
 
+from soak import names as _names
 import json
 import os
 import re
@@ -36,7 +37,7 @@ from soak.cluster import QueryError, is_transport_error
 # compose stack (a distinct docker-compose project) without disturbing the default `ca-soak` project
 # — e.g. S41's `ca-s41` stack. Defaults are the standard `ca-soak` project, so nothing changes for
 # the normal path. `CA_SOAK_CH_CONTAINERS` is a comma-separated list.
-RUSTFS_CONTAINER = os.environ.get("CA_SOAK_RUSTFS_CONTAINER", "ca-soak-rustfs1-1")
+RUSTFS_CONTAINER = os.environ.get("CA_SOAK_RUSTFS_CONTAINER", _names.rustfs())
 POOL_DIR = os.environ.get("CA_SOAK_POOL_DIR", "/data/test/soak_pool")
 
 
@@ -46,7 +47,7 @@ def rustfs_container() -> str:
     exports `CA_SOAK_RUSTFS_CONTAINER` for s41 — could never be honoured through it. Same defect as
     `lifecycle.fsck_container`; found by sweeping for module-level `os.environ.get` rather than by
     reading the file that failed."""
-    return os.environ.get("CA_SOAK_RUSTFS_CONTAINER", "ca-soak-rustfs1-1")
+    return os.environ.get("CA_SOAK_RUSTFS_CONTAINER", _names.rustfs())
 
 
 def pool_dir() -> str:
@@ -54,7 +55,7 @@ def pool_dir() -> str:
     return os.environ.get("CA_SOAK_POOL_DIR", "/data/test/soak_pool")
 
 CH_CONTAINERS = tuple(
-    c for c in os.environ.get("CA_SOAK_CH_CONTAINERS", "ca-soak-ch1-1,ca-soak-ch2-1").split(",") if c)
+    c for c in os.environ.get("CA_SOAK_CH_CONTAINERS", f"{_names.ch(1)},{_names.ch(2)}").split(",") if c)
 
 GC_LOG = "system.cas_gc_log"
 CA_LOG = "system.cas_log"

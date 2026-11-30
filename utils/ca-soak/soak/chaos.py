@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from enum import Enum
 from soak.rng import splitmix64
 
+from soak import names as _names
+
 class FaultTarget(str, Enum):
     CH1 = "ch1"
     CH2 = "ch2"
@@ -32,8 +34,8 @@ class Fault:
 # convention the scenario framework and `soak.cluster` use, so a fault aimed at another compose project
 # (the live-GCS stand is `ca-live-gcs`) reaches a running container instead of silently no-op'ing on
 # an exited one. Resolved at call time; `BOTH` is expanded by `_containers` and has no single container.
-_DEFAULT_CONTAINER = {FaultTarget.CH1: "ca-soak-ch1-1", FaultTarget.CH2: "ca-soak-ch2-1",
-                      FaultTarget.RUSTFS: "ca-soak-rustfs1-1"}
+_DEFAULT_CONTAINER = {FaultTarget.CH1: _names.ch(1), FaultTarget.CH2: _names.ch(2),
+                      FaultTarget.RUSTFS: _names.rustfs()}
 _CONTAINER_ENV = {FaultTarget.CH1: "CA_SOAK_NODE1_CONTAINER", FaultTarget.CH2: "CA_SOAK_NODE2_CONTAINER",
                   FaultTarget.RUSTFS: "CA_SOAK_RUSTFS_CONTAINER"}
 

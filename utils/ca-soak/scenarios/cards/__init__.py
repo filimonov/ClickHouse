@@ -30,3 +30,5 @@ from . import s52_server_write_limit  # noqa: F401
 from . import s54_stop_merges_mid_upload  # noqa: F401
 from . import s55_kill_mutation_mid_upload  # noqa: F401
 from . import s56_restart_mid_merge_upload  # noqa: F401
+from . import s57_stop_moves_mid_upload  # noqa: F401
+from . import s58_stop_fetches_mid_upload  # noqa: F401

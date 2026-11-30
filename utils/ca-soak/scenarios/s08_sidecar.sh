@@ -11,7 +11,7 @@ mkdir -p "$(dirname "$OUT")"
 echo "sidecar started $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$OUT"
 while true; do
   ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-  for c in ca-soak-ch1-1 ca-soak-ch2-1; do
+  for c in ${CA_SOAK_PROJECT:-ca-soak}-ch1-1 ${CA_SOAK_PROJECT:-ca-soak}-ch2-1; do
     echo "=== $ts $c ===" >> "$OUT"
     docker exec "$c" clickhouse-client -q \
       "SELECT count() AS parts, sum(rows) AS rows FROM system.parts WHERE table='s08_manyparts' AND active FORMAT TSVWithNames" \

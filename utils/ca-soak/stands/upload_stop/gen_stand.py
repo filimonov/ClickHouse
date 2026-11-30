@@ -10,6 +10,7 @@ import re
 import sys
 from pathlib import Path
 
+HERE = Path(__file__).resolve().parent
 CA = Path(__file__).resolve().parents[2]
 CFG = CA / "configs"
 DEFAULT_PORT_BASE = 27700
@@ -23,6 +24,34 @@ EXTRA = """<clickhouse>
             <shard><replica><host>ch3</host><port>9000</port></replica></shard>
         </scn>
     </remote_servers>
+    <storage_configuration>
+        <disks>
+            <local1>
+                <type>local</type>
+                <path>/var/lib/clickhouse/local_disks/local1/</path>
+            </local1>
+        </disks>
+        <policies>
+            <!-- S57: a hot local volume and the CAS volume. The expired-TTL move is not done at INSERT time
+                 (`perform_ttl_move_on_insert` is a setting of the target volume), so the part lands on
+                 `local1` and the background mover carries it over. -->
+            <pol_move>
+                <volumes>
+                    <hot><disk>local1</disk></hot>
+                    <cold>
+                        <disk>ca</disk>
+                        <perform_ttl_move_on_insert>0</perform_ttl_move_on_insert>
+                    </cold>
+                </volumes>
+                <move_factor>0</move_factor>
+            </pol_move>
+            <!-- S58: the sending replica of a fetch lives on a plain local disk, so the CAS replica
+                 receives the part by bytes. -->
+            <pol_local>
+                <volumes><main><disk>local1</disk></main></volumes>
+            </pol_local>
+        </policies>
+    </storage_configuration>
     <blob_storage_log>
         <database>system</database>
         <table>blob_storage_log</table>
@@ -38,7 +67,7 @@ EXTRA = """<clickhouse>
 """
 
 
-def generate(work, project, port_base):
+def generate(work, project, port_base, link=False):
     port = {n: port_base + 10 * n + 1 for n in (1, 2, 3)}
     conf = work / "conf"
     conf.mkdir(parents=True, exist_ok=True)
@@ -51,6 +80,8 @@ def generate(work, project, port_base):
                 out, k = re.subn(r"(</expect_continue_min_bytes>)",
                                  r"\1\n                <cas_staging_backend>s3</cas_staging_backend>", out)
                 assert k == 1, (base, k)
+            if link and n == 1:
+                out = out.replace("rustfs1:11121", "s3throttle:11121")
             (conf / f"storage_conf_ch{n}_{staging}.xml").write_text(out)
     for n in (1, 2, 3):
         (work / "logs" / f"ch{n}").mkdir(parents=True, exist_ok=True)
@@ -70,6 +101,15 @@ def generate(work, project, port_base):
              "    volumes:", "      - ${CA_SOAK_CLICKHOUSE_BINARY}:/usr/bin/clickhouse:ro",
              f"      - {CFG}/keeper.xml:/etc/clickhouse-keeper/keeper.xml:ro",
              "    expose: ['9181']"]
+    if link:
+        # A shaped uplink between ch1 and the object store: one shared token bucket on the upload direction.
+        # Rate 0 passes bytes through. Control: GET http://127.0.0.1:<port_base+75>/rate?bps=N and /stats.
+        lines += ["  s3throttle:", "    image: python:3.12-slim",
+                  "    command: [\"python3\", \"-u\", \"/app/throttle_proxy.py\"]",
+                  "    environment: {UPSTREAM: 'rustfs1:11121', LISTEN_PORT: '11121', CTL_PORT: '8475', RATE_BPS: '0'}",
+                  f"    volumes: ['{HERE}/throttle_proxy.py:/app/throttle_proxy.py:ro']",
+                  "    depends_on: [rustfs1]", "    expose: ['11121']",
+                  f"    ports: ['127.0.0.1:{port_base + 75}:8475']"]
     for n in (1, 2, 3):
         macros = CFG / f"macros_node{n}.xml"
         prev = "keeper1" if n == 1 else f"ch{n-1}"
@@ -80,6 +120,8 @@ def generate(work, project, port_base):
             "      keeper1: {condition: service_started}",
             "      createbucket: {condition: service_completed_successfully}",
         ]
+        if link and n == 1:
+            lines.append("      s3throttle: {condition: service_started}")
         if n > 1:
             lines.append(f"      {prev}: {{condition: service_healthy}}")
         lines += [
@@ -111,8 +153,9 @@ def main():
     ap.add_argument("--project", default="cas-upload-stop")
     ap.add_argument("--port-base", type=int, default=DEFAULT_PORT_BASE,
                     help="server N listens on HTTP port base+10N+1")
+    ap.add_argument("--link", action="store_true", help="put a rate-controlled proxy between ch1 and the object store")
     a = ap.parse_args()
-    generate(a.workdir.resolve(), a.project, a.port_base)
+    generate(a.workdir.resolve(), a.project, a.port_base, a.link)
 
 
 if __name__ == "__main__":

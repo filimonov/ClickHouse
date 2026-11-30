@@ -16,6 +16,7 @@ at all, the timing verdict proves nothing and says so rather than passing. The d
 that a round IS cut, and cut at its next request, is the `CASGCTeardownStop` unit suite.
 """
 
+from soak import names as _names
 import subprocess
 import time
 
@@ -26,7 +27,7 @@ from . import _common
 
 _TABLE_PREFIX = "s46_restart"
 _DISK = "ca"
-_CONTAINERS = ("ca-soak-ch1-1", "ca-soak-ch2-1")
+_CONTAINERS = (_names.ch(1), _names.ch(2))
 # One control-plane attempt plus slack: what a teardown may add over the paused baseline.
 _ATTEMPT_TIMEOUT_S = 5.0
 _STOP_SLACK_S = 10.0

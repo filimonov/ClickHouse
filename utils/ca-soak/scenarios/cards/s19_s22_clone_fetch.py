@@ -22,6 +22,7 @@ reader concurrency up. Every card records the actual scale used and adds a Verdi
 a green dev run is never mistaken for a green spec-scale run.
 """
 
+from soak import names as _names
 import subprocess
 import threading
 import time
@@ -261,7 +262,7 @@ class S20(Scenario):
         "full": {"payload_bytes": 8 * MIB, "rows_per_part": 32, "parts": 6, "fetch_wait_s": 300},
     }
 
-    FOLLOWER = "ca-soak-ch2-1"
+    FOLLOWER = _names.ch(2)
 
     def run(self, ctx, result):
         cl = ctx.cluster

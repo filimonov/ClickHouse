@@ -40,6 +40,7 @@ have every watched counter, because a counter that reads as a quiet zero for fou
 no counter at all.
 """
 
+from soak import names as _names
 import argparse
 import json
 import os
@@ -102,7 +103,7 @@ DB = "ca_soak"
 # live-GCS stand is `ca-live-gcs`) can be checkpointed without editing this file; a module-level constant
 # would silently exec into a container that is not running and report `persistent-dangling`.
 def fsck_container() -> str:
-    return os.environ.get("CA_SOAK_FSCK_CONTAINER", "ca-soak-ch1-1")
+    return os.environ.get("CA_SOAK_FSCK_CONTAINER", _names.ch(1))
 
 
 MAX_CLIFFS = 2

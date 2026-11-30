@@ -6,6 +6,7 @@ The end checkpoint implements the README §"Common run contract" quiesced fixpoi
 fsck + dry-run for the structural assertions.
 """
 
+from soak import names as _names
 import os
 import time
 
@@ -15,7 +16,7 @@ from . import gc as gc_mod
 
 # Env-overridable so a scenario can fsck an ISOLATED compose stack (distinct docker-compose project,
 # e.g. S41's `ca-s41`) rather than the default `ca-soak` project. Default is the standard project.
-DEFAULT_FSCK_CONTAINER = os.environ.get("CA_SOAK_FSCK_CONTAINER", "ca-soak-ch1-1")
+DEFAULT_FSCK_CONTAINER = os.environ.get("CA_SOAK_FSCK_CONTAINER", _names.ch(1))
 
 
 def fsck_container() -> str:
@@ -28,7 +29,7 @@ def fsck_container() -> str:
     still went to `ca-soak-ch1-1`, which does not exist in the `ca-s41` project. S41 then produced 43
     green verdicts and failed on `no dangling after S41 inserts`, whose fsck summary came back
     "unavailable (timeout or parse failure)" (2026-09-01)."""
-    return os.environ.get("CA_SOAK_FSCK_CONTAINER", "ca-soak-ch1-1")
+    return os.environ.get("CA_SOAK_FSCK_CONTAINER", _names.ch(1))
 DEFAULT_FSCK_DISK = "ca_ro"
 
 

@@ -3655,3 +3655,108 @@ SETTINGS storage_policy='ca', min_bytes_for_wide_part=0, min_rows_for_...(171 mo
 - **Run:** 20261127T064830_S47_seed20261127
 - **Observed:** scenario raised: timed out
 
+## S13-20261130T030033-1: forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC
+
+- **Logged (UTC):** 2026-11-30T03:07:59
+- **Severity:** suspected-bug
+- **Run:** 20261130T030033_S13_seed20261127
+- **Observed:** forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S13-20261130T030033-2: S13 residual unreachable=1 after forced GC; classified by prefix={}
+
+- **Logged (UTC):** 2026-11-30T03:07:59
+- **Severity:** suspected-bug
+- **Run:** 20261130T030033_S13_seed20261127
+- **Observed:** S13 residual unreachable=1 after forced GC; classified by prefix={}
+
+## S40-20261130T033443-1: quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table
+
+- **Logged (UTC):** 2026-11-30T03:41:51
+- **Severity:** suspected-bug
+- **Run:** 20261130T033443_S40_seed20261127
+- **Observed:** quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s40_dedup_outage does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) | sql=SYSTEM SYNC REPLICA s40_dedup_outage
+
+## S40-20261130T033443-2: forced GC left 3 orphan object(s): {'unreachable:_manifests': 3}. If explicit GC
+
+- **Logged (UTC):** 2026-11-30T03:41:51
+- **Severity:** suspected-bug
+- **Run:** 20261130T033443_S40_seed20261127
+- **Observed:** forced GC left 3 orphan object(s): {'unreachable:_manifests': 3}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S46-20261130T035832-1: quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table
+
+- **Logged (UTC):** 2026-11-30T04:01:08
+- **Severity:** finding
+- **Run:** 20261130T035832_S46_seed20261127
+- **Observed:** quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s46_restart_1 does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) | sql=SYSTEM SYNC REPLICA s46_restart_1
+
+## S01-20261130T041657-1: S01 peak RSS grew 600 MiB during a 512 MiB blob upload — investigate the staged 
+
+- **Logged (UTC):** 2026-11-30T04:17:36
+- **Severity:** suspected-bug
+- **Run:** 20261130T041657_S01_seed20261127
+- **Observed:** S01 peak RSS grew 600 MiB during a 512 MiB blob upload — investigate the staged BlobSource to Backend::publishBlob path for a full-body copy (README known first investigation target)
+
+## S29-20261130T041918-1: S29 RSS grew 291 MiB while finalizing a part whose non-direct-blob files are ~15
+
+- **Logged (UTC):** 2026-11-30T04:19:53
+- **Severity:** suspected-bug
+- **Run:** 20261130T041918_S29_seed20261127
+- **Observed:** S29 RSS grew 291 MiB while finalizing a part whose non-direct-blob files are ~15 MiB — a large file outside {.bin, marks, primary.idx} buffered in memory via CaInlineWriteBuffer (checklist #3)
+
+## S47-20261130T041954-1: scenario raised: timed out
+
+- **Logged (UTC):** 2026-11-30T05:17:34
+- **Severity:** suspected-bug
+- **Run:** 20261130T041954_S47_seed20261127
+- **Observed:** scenario raised: timed out
+
+## S29-20261130T053456-1: S29 RSS grew 280 MiB while finalizing a part whose non-direct-blob files are ~15
+
+- **Logged (UTC):** 2026-11-30T05:35:29
+- **Severity:** suspected-bug
+- **Run:** 20261130T053456_S29_seed20261127
+- **Observed:** S29 RSS grew 280 MiB while finalizing a part whose non-direct-blob files are ~15 MiB — a large file outside {.bin, marks, primary.idx} buffered in memory via CaInlineWriteBuffer (checklist #3)
+
+## S13-20261130T054241-1: forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC
+
+- **Logged (UTC):** 2026-11-30T05:49:41
+- **Severity:** suspected-bug
+- **Run:** 20261130T054241_S13_seed20261127
+- **Observed:** forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S13-20261130T054241-2: S13 residual unreachable=1 after forced GC; classified by prefix={}
+
+- **Logged (UTC):** 2026-11-30T05:49:41
+- **Severity:** suspected-bug
+- **Run:** 20261130T054241_S13_seed20261127
+- **Observed:** S13 residual unreachable=1 after forced GC; classified by prefix={}
+
+## S13-20261130T055408-1: forced GC left 5 orphan object(s): {'unreachable:_manifests': 5}. If explicit GC
+
+- **Logged (UTC):** 2026-11-30T06:01:17
+- **Severity:** suspected-bug
+- **Run:** 20261130T055408_S13_seed20261127
+- **Observed:** forced GC left 5 orphan object(s): {'unreachable:_manifests': 5}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S13-20261130T055408-2: S13 residual unreachable=5 after forced GC; classified by prefix={}
+
+- **Logged (UTC):** 2026-11-30T06:01:17
+- **Severity:** suspected-bug
+- **Run:** 20261130T055408_S13_seed20261127
+- **Observed:** S13 residual unreachable=5 after forced GC; classified by prefix={}
+
+## S13-20261130T060119-1: forced GC left 3 orphan object(s): {'unreachable:_manifests': 3}. If explicit GC
+
+- **Logged (UTC):** 2026-11-30T06:08:25
+- **Severity:** suspected-bug
+- **Run:** 20261130T060119_S13_seed20261127
+- **Observed:** forced GC left 3 orphan object(s): {'unreachable:_manifests': 3}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK.
+
+## S13-20261130T060119-2: S13 residual unreachable=3 after forced GC; classified by prefix={}
+
+- **Logged (UTC):** 2026-11-30T06:08:25
+- **Severity:** suspected-bug
+- **Run:** 20261130T060119_S13_seed20261127
+- **Observed:** S13 residual unreachable=3 after forced GC; classified by prefix={}
+

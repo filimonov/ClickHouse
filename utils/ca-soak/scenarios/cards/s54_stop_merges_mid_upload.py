@@ -6,8 +6,10 @@ later `SYSTEM START MERGES`, and the merge is let finish. Run for `MergeTree` (t
 `OPTIMIZE TABLE`, which keeps a client connection) and for `ReplicatedMergeTree` (the merge comes from the
 queue; the second replica has merges stopped, so the first one merges).
 
-What a build does with the stop is a measurement, not a verdict: the upload may run to its end (a build that
-cannot cut a merge) or the merge may be cancelled within seconds (a build with merge cancellation).
+Threshold: the merge task ends within 10 s of `SYSTEM STOP MERGES` (param `stop_to_end_max_s`). Measured on
+the upload-stop build (tree d07d70e77e5, acceptance run of 2026-11-29): 2.1 to 2.9 s for `MergeTree` and
+`ReplicatedMergeTree`, local and S3 staging. A build without upload cancellation runs the upload to its end
+(107.5 s here) and fails this check.
 
 Hard verdicts, per engine, on every build: the table equals the oracle (count and checksum of the generating
 queries) once the merge finished, and has one active part; `CHECK TABLE`; the same merge starts at most twice
@@ -110,6 +112,7 @@ class S54StopMergesMidUpload(Scenario):
 
     param_table = {
         "dev": {"parts": 6, "part_mb": 100, "limit_bps": 5000000, "into_upload_s": 20, "stop_s": 60,
+                "stop_to_end_max_s": 10,
                 "finish_timeout_s": 900, "seed": 5400},
     }
 
@@ -235,11 +238,15 @@ class S54StopMergesMidUpload(Scenario):
             "merge_rows_total": merge_rows_total, "merge_rows_with_error_total": errors_total,
             "merge_asked_again": asked_again}
         result.add(Verdict.reported(
-            f"{label}: seconds from STOP MERGES to the end of the merge", "recorded, no threshold",
+            f"{label}: seconds from STOP MERGES to the end of the merge", "see the threshold check below",
             "n/a (merge never left system.merges)" if merge_gone_s is None else f"{merge_gone_s:.1f} s",
             f"STOP returned in {stop_returned_s * 1000:.0f} ms; {sent_at_stop} of {body_bytes} bytes sent at the "
             f"stop; merge starts in the stop window {attempts_in_stop} (MergeParts error rows there: {cut_errors}); "
             f"{merge_rows_total} MergeParts rows in all, {errors_total} with an error; merge asked again: {asked_again} time(s)"))
+        limit_s = float(p["stop_to_end_max_s"])
+        result.add(Verdict.check(f"{label}: the merge task ends within {limit_s:g} s of STOP MERGES",
+                                 f"<= {limit_s:g} s", "n/a" if merge_gone_s is None else f"{merge_gone_s:.1f} s",
+                                 merge_gone_s is not None and merge_gone_s <= limit_s))
         result.add(Verdict.check(f"{label}: the merge started at most twice inside the stop window",
                                  "<= 2 MergePartsStart rows", str(attempts_in_stop), attempts_in_stop <= 2,
                                  f"starts after the stop: {starts_after_stop}"))

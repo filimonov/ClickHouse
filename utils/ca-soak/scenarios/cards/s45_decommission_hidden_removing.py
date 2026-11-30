@@ -61,6 +61,7 @@ unconditionally. Final `fsck` showed `dangling=0` (some `unreachable` residue, w
 pre-GC state the warnings describe, not corruption).
 """
 
+from soak import names as _names
 import re
 import subprocess
 import time
@@ -73,9 +74,9 @@ from ..framework.base import Scenario, register
 from ..framework.report import Verdict
 from . import _common
 
-_VICTIM_CONTAINER = "ca-soak-ch2-1"
+_VICTIM_CONTAINER = _names.ch(2)
 _VICTIM_SRID = "ca_soak_ch2"
-_SURVIVOR_CONTAINER = "ca-soak-ch1-1"
+_SURVIVOR_CONTAINER = _names.ch(1)
 _TABLE_PREFIX = "s45_victim"
 
 

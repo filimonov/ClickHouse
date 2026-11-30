@@ -775,3 +775,66 @@ Every attempted scenario run is appended here (newest at the bottom). `run_dir` 
 | 2026-11-27T07:53:57 | S01 | 20261127 | ci | 900s | pass | 9f3926354ad6 | 20261127T075249_S01_seed20261127 |  |
 | 2026-11-27T07:54:28 | S29 | 20261127 | ci | 900s | pass | 9f3926354ad6 | 20261127T075357_S29_seed20261127 |  |
 | 2026-11-27T07:56:15 | S04 | 20261127 | ci | 900s | pass | 9f3926354ad6 | 20261127T075428_S04_seed20261127 |  |
+| 2026-11-30T02:38:43 | S02 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T023821_S02_seed20261127 |  |
+| 2026-11-30T02:39:41 | S03 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T023843_S03_seed20261127 |  |
+| 2026-11-30T02:42:12 | S05 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T023941_S05_seed20261127 |  |
+| 2026-11-30T02:43:12 | S06 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T024212_S06_seed20261127 |  |
+| 2026-11-30T02:56:00 | S08 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T024312_S08_seed20261127 |  |
+| 2026-11-30T02:56:40 | S09 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T025600_S09_seed20261127 |  |
+| 2026-11-30T02:57:11 | S10 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T025640_S10_seed20261127 |  |
+| 2026-11-30T02:59:06 | S11 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T025711_S11_seed20261127 |  |
+| 2026-11-30T03:00:33 | S12 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T025906_S12_seed20261127 |  |
+| 2026-11-30T03:07:59 | S13 | 20261127 | dev | 300s | fail | bd0dfbf142b3 | 20261130T030033_S13_seed20261127 | forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK. |
+| 2026-11-30T03:11:30 | S14 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T030759_S14_seed20261127 |  |
+| 2026-11-30T03:15:14 | S15 | 20261127 | dev | 300s | fail | bd0dfbf142b3 | 20261130T031130_S15_seed20261127 |  |
+| 2026-11-30T03:16:21 | S16 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031514_S16_seed20261127 |  |
+| 2026-11-30T03:16:52 | S17 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031621_S17_seed20261127 |  |
+| 2026-11-30T03:17:35 | S18 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031652_S18_seed20261127 |  |
+| 2026-11-30T03:18:05 | S19 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031735_S19_seed20261127 |  |
+| 2026-11-30T03:18:36 | S20 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031805_S20_seed20261127 |  |
+| 2026-11-30T03:19:04 | S21 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031836_S21_seed20261127 |  |
+| 2026-11-30T03:19:41 | S22 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031904_S22_seed20261127 |  |
+| 2026-11-30T03:22:42 | S23 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T031941_S23_seed20261127 |  |
+| 2026-11-30T03:23:32 | S25 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032242_S25_seed20261127 |  |
+| 2026-11-30T03:24:07 | S26 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032332_S26_seed20261127 |  |
+| 2026-11-30T03:24:43 | S27 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032407_S27_seed20261127 |  |
+| 2026-11-30T03:25:23 | S28 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032443_S28_seed20261127 |  |
+| 2026-11-30T03:26:23 | S30 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032523_S30_seed20261127 |  |
+| 2026-11-30T03:26:58 | S31 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032623_S31_seed20261127 |  |
+| 2026-11-30T03:27:26 | S32 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032658_S32_seed20261127 |  |
+| 2026-11-30T03:28:01 | S33 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032726_S33_seed20261127 |  |
+| 2026-11-30T03:29:13 | S34 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032801_S34_seed20261127 |  |
+| 2026-11-30T03:30:10 | S35 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T032913_S35_seed20261127 |  |
+| 2026-11-30T03:31:36 | S36 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T033010_S36_seed20261127 |  |
+| 2026-11-30T03:33:14 | S37 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T033136_S37_seed20261127 |  |
+| 2026-11-30T03:34:43 | S38 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T033314_S38_seed20261127 |  |
+| 2026-11-30T03:41:51 | S40 | 20261127 | dev | 300s | fail | bd0dfbf142b3 | 20261130T033443_S40_seed20261127 | quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s40_dedup_outage does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) / sql=SYSTEM SYNC REPLICA s40_dedup_outage |
+| 2026-11-30T03:51:29 | S41 | 20261127 | dev | 300s | fail | bd0dfbf142b3 | 20261130T034151_S41_seed20261127 |  |
+| 2026-11-30T03:54:17 | S42 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T035129_S42_seed20261127 |  |
+| 2026-11-30T03:56:27 | S43 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T035417_S43_seed20261127 |  |
+| 2026-11-30T03:57:06 | S44 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T035627_S44_seed20261127 |  |
+| 2026-11-30T03:58:32 | S45 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T035706_S45_seed20261127 |  |
+| 2026-11-30T04:01:08 | S46 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T035832_S46_seed20261127 | quiescence failed: Node(localhost:8124) HTTP 404: Code: 60. DB::Exception: Table default.s46_restart_1 does not exist. (UNKNOWN_TABLE) (version 26.8.39.20001.altinityantalya) / sql=SYSTEM SYNC REPLICA s46_restart_1 |
+| 2026-11-30T04:01:58 | S48 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T040108_S48_seed20261127 |  |
+| 2026-11-30T04:16:55 | S39 | 20261127 | dev | 900s | fail | bd0dfbf142b3 | 20261130T040159_S39_seed20261127 |  |
+| 2026-11-30T04:17:36 | S01 | 20261127 | ci | 900s | fail | bd0dfbf142b3 | 20261130T041657_S01_seed20261127 | S01 peak RSS grew 600 MiB during a 512 MiB blob upload — investigate the staged BlobSource to Backend::publishBlob path for a full-body copy (README known first investigation target) |
+| 2026-11-30T04:19:18 | S04 | 20261127 | ci | 900s | pass | bd0dfbf142b3 | 20261130T041736_S04_seed20261127 |  |
+| 2026-11-30T04:19:53 | S29 | 20261127 | ci | 900s | fail | bd0dfbf142b3 | 20261130T041918_S29_seed20261127 | S29 RSS grew 291 MiB while finalizing a part whose non-direct-blob files are ~15 MiB — a large file outside {.bin, marks, primary.idx} buffered in memory via CaInlineWriteBuffer (checklist #3) |
+| 2026-11-30T05:17:34 | S47 | 20261127 | dev | 2700s | fail | bd0dfbf142b3 | 20261130T041954_S47_seed20261127 | timed out |
+| 2026-11-30T05:33:07 | S39 | 20261127 | dev | 900s | pass | bd0dfbf142b3 | 20261130T051810_S39_seed20261127 |  |
+| 2026-11-30T05:33:50 | S01 | 20261127 | ci | 900s | pass | bd0dfbf142b3 | 20261130T053309_S01_seed20261127 |  |
+| 2026-11-30T05:34:26 | S29 | 20261127 | ci | 900s | pass | bd0dfbf142b3 | 20261130T053351_S29_seed20261127 |  |
+| 2026-11-30T05:34:55 | S01 | 20261127 | ci | 900s | pass | bd0dfbf142b3 | 20261130T053427_S01_seed20261127 |  |
+| 2026-11-30T05:35:29 | S29 | 20261127 | ci | 900s | fail | bd0dfbf142b3 | 20261130T053456_S29_seed20261127 | S29 RSS grew 280 MiB while finalizing a part whose non-direct-blob files are ~15 MiB — a large file outside {.bin, marks, primary.idx} buffered in memory via CaInlineWriteBuffer (checklist #3) |
+| 2026-11-30T05:38:30 | S15 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T053530_S15_seed20261127 |  |
+| 2026-11-30T05:42:23 | S41 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T053831_S41_seed20261127 |  |
+| 2026-11-30T05:49:41 | S13 | 20261127 | dev | 300s | fail | bd0dfbf142b3 | 20261130T054241_S13_seed20261127 | forced GC left 1 orphan object(s): {'unreachable:_manifests': 1}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK. |
+| 2026-11-30T05:54:06 | S13 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T054943_S13_seed20261127 |  |
+| 2026-11-30T06:01:17 | S13 | 20261127 | dev | 300s | fail | bd0dfbf142b3 | 20261130T055408_S13_seed20261127 | forced GC left 5 orphan object(s): {'unreachable:_manifests': 5}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK. |
+| 2026-11-30T06:08:25 | S13 | 20261127 | dev | 300s | fail | bd0dfbf142b3 | 20261130T060119_S13_seed20261127 | forced GC left 3 orphan object(s): {'unreachable:_manifests': 3}. If explicit GC was driven concurrently with background GC (or on both replicas), this is likely the known GC-CONCURRENT-LEADER-LEAK. |
+| 2026-11-30T06:12:13 | S15 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T060842_S15_seed20261127 |  |
+| 2026-11-30T06:15:39 | S15 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T061214_S15_seed20261127 |  |
+| 2026-11-30T06:19:06 | S15 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T061540_S15_seed20261127 |  |
+| 2026-11-30T06:22:29 | S15 | 20261127 | dev | 300s | pass | bd0dfbf142b3 | 20261130T061907_S15_seed20261127 |  |
+| 2026-11-30T07:23:07 | S47 | 20261127 | dev | 2700s | fail | bd0dfbf142b3 | 20261130T062240_S47_seed20261127 |  |
+| 2026-11-30T09:46:20 | S47 | 20261127 | dev | 5400s | fail | 683fbc2ce544 | 20261130T072400_S47_seed20261127 |  |

@@ -17,6 +17,7 @@ import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+from soak import names as _names
 from soak.cluster import Cluster
 
 _THIS = Path(__file__).resolve()
@@ -222,7 +223,7 @@ def archive_server_logs(tag, node_count=2, log_fn=print):
     try:
         ps = subprocess.run(["docker", "ps", "--format", "{{.Names}}"], capture_output=True, text=True, timeout=30)
         running = [int(m.group(1)) for m in
-                   (re.match(r"^ca-soak-ch(\d+)-1$", n) for n in ps.stdout.split()) if m]
+                   (re.match(r"^" + re.escape(_names.PROJECT) + r"-ch(\d+)-1$", n) for n in ps.stdout.split()) if m]
         node_count = max([node_count] + running)
     except Exception:
         pass
@@ -232,7 +233,7 @@ def archive_server_logs(tag, node_count=2, log_fn=print):
         if not (src.exists() and any(src.iterdir())):
             continue
         dst = logs / f"_archive_{tag}_{d}.tgz"
-        container = f"ca-soak-ch{i}-1"
+        container = _names.ch(i)
         try:
             with open(dst, "wb") as fh:
                 r = subprocess.run(["docker", "exec", container, "tar", "czf", "-", "-C",
