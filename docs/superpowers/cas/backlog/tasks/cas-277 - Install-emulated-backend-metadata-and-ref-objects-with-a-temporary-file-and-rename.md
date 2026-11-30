@@ -1,7 +1,7 @@
 ---
 id: CAS-277
 title: 'Install local metadata and references atomically'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-22 01:01'
@@ -67,6 +67,8 @@ fetches writing one `detached/<part>` ref. Safe on S3 (atomic PUT). CI, unit tes
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30: closed as a duplicate of CAS-499; all details moved there.
+
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `LocalObjectStorage` is 2026-06-11 (99466809c92); the finding itself has no record before this migration, so the creation date stays 2026-09-26.

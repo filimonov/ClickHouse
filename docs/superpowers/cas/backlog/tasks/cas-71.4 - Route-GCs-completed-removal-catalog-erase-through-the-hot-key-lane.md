@@ -1,7 +1,7 @@
 ---
 id: CAS-71.4
 title: "Send GC catalog removals through the shared write lane"
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
 updated_date: '2026-11-27 00:29'
@@ -73,6 +73,8 @@ The authority gap across the engine's internal reissue (a TTL on the GC lease) s
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30: closed as a duplicate of CAS-321.3; all details moved there.
+
 First recorded: 2026-09-26 (b1c34d03479, by 'hot-key-lane-phase-b item 4')
 
 2026-11-11 defaults review: the catalog erase outside the lane stops GC completely under steady CREATE/DROP (12 of 13 rounds aborted in run `ddl16`); see the new bug task filed today for the numbers.

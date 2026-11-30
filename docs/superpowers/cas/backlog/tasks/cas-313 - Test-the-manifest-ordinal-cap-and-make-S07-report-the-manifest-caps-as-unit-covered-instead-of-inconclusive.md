@@ -1,7 +1,7 @@
 ---
 id: CAS-313
 title: Cover the manifest ordinal limit and update S07
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26 14:44'
 updated_date: '2026-11-22 01:01'
@@ -70,6 +70,12 @@ Provenance: utils/ca-soak/scenarios/BACKLOG.md#S07 manifest-cap fail-close (comm
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-30: closed as a duplicate of CAS-509; all details moved there.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

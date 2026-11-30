@@ -48,7 +48,23 @@ ordinal: 604000
 - The behavior predates the `blob-intents` branch and was unchanged since `0aa837e942e`. An S3 store cannot show this local-file behavior.
 - One option is a temporary file and rename, as in `emuPublishBlobAtomically`. But `listUnder` lists the directory before taking the lock, formerly at `:1105`. It must hide temporary names from listings of refs, `blob-intents/` and `gc/gen/`.
 - The emulated backend's token table never shrinks. The comment in `CasBackend.h` calls the backend tests-and-development only, while the docs describe a single-node setup.
+
+- From CAS-277 (merged 2026-11-30):
+  - Blob bodies on the emulated backend are installed atomically (`emuPublishBlobAtomically`, `CA/Backend/CasObjectStorageBackend.cpp:488`). Ordinary metadata and ref writes go through `emuWrite` (`:478`, called at `:867`) and `LocalObjectStorage::writeObject` on the final key with `O_TRUNC`. Lines `:478`, `:488` and `:867` are from 2026-09-26; on 2026-11-21 they were `:495` (the `emuWrite` body spans `:495-503`), `:505` and `:881`.
+  - A known case: two concurrent fetches write one `detached/<part>` ref, and a reader of that key can see a half-written object.
+  - Safe on S3 (atomic PUT). The problem shows in CI, unit tests and local pools only.
+  - Provenance: `BACKLOG/formats-and-storage.md` [B66a]; the POSIX backend would retire it. Verified 2026-09-26 against `8b87aa15d21` (`cas-gc-rebuild`) and `8d62c314ec1` (`altinity/antalya-26.6`).
+  - The same truncation path as this task: a parked raw reader catches it; a same-adapter full read waits for the writer.
+  - Fix shape: stage ordinary writes in an exclusively created sibling, keep the current read-only and path checks, and finalize before rename. Keep the precondition, rename and token mint under the existing lock. Remove failed scratch files and surface the original error.
+  - CAS-276 (Mode::Posix) and its planning task CAS-276.1 may eventually retire the adapter. CAS-278 covers expiry, CAS-279 mountpoint reads, CAS-276.2 the deployment contract.
+  - Estimate when the two were merged: 1.5-2.5 d shared, size S to M, risk low to medium. Full notes: `docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md`, section CAS-277. Grooming 2026-11-21 found `LocalObjectStorage` first mentioned in docs on 2026-06-11 (`99466809c92`).
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Mutable emulated writes go through a sibling temporary file plus rename, keeping the existing lock and token semantics
+- [ ] #2 A gtest with a concurrent reader never observes a partial object
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
@@ -57,6 +73,16 @@ ordinal: 604000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Merged from CAS-277 (2026-11-30):
+
+First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
+
+Identifier trace: the earliest docs mention of `LocalObjectStorage` is 2026-06-11 (99466809c92); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

@@ -1,7 +1,7 @@
 ---
 id: CAS-486
 title: "Bound CAS transport attempts through their final request"
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-13 22:02'
 updated_date: '2026-11-22 10:33'
@@ -59,6 +59,8 @@ ordinal: 591000
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30: closed as a duplicate of CAS-343; all details moved there.
+
 2026-11-13: DUPLICATE in substance of CAS-343 (per-attempt wall-clock deadline; redirects, client-internal repeats, trickling responses, throttler, credential fetch: High, open since 2026-10-02) and CAS-188 (region redirect re-sign). The controller filed this without searching the backlog first. The only new item here is the multipart case: `conditionalWriteSettings` forces a single PUT only on generation-token stores (`CA/Backend/CasObjectStorageBackend.cpp:810-814`), so on an ETag store a conditional write above `max_single_part_upload_size` (default 32 MiB; CAS mutable objects are kilobytes, so this needs a misconfigured limit or a huge catalog) runs as create, parts, conditional complete without a fence check in between. Fix for that item alone: force single-part for every conditional CAS write (one line). Close this task when the multipart item is moved under CAS-343.
 <!-- SECTION:NOTES:END -->
 

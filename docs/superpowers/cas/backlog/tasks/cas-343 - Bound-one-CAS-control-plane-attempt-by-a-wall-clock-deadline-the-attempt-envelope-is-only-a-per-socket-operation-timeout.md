@@ -1,6 +1,6 @@
 ---
 id: CAS-343
-title: 'Bound CAS control-plane attempts by a wall-clock deadline'
+title: 'Bound CAS control-plane attempts, including conditional multipart completion, by a wall-clock deadline'
 status: To Do
 assignee: []
 created_date: '2026-10-02 05:58'
@@ -42,7 +42,7 @@ ordinal: 436000
 
 **Example.** A response that sends one byte every 4 s can keep a request alive without a whole-attempt deadline. This is a code-reading scenario, not a reproduced data-loss incident.
 
-**Goal.** Bound each control-plane attempt across all of its transport phases. Establish separately what the bound guarantees about client return, the last send, and late application by the store.
+**Goal.** Bound each control-plane attempt across all of its transport phases, including the create, parts and conditional completion of a multipart upload on an ETag store. Establish separately what the bound guarantees about client return, the last send, and late application by the store.
 
 **Details.**
 - Lease arithmetic reserves two envelopes plus the margin before admitting a write. An envelope is `cas_attempt_timeout_ms + 2 × connect cap`, 7 s by default. The intent is to leave no request in flight when authority ends.
@@ -54,6 +54,21 @@ ordinal: 436000
 - Request retry policy now uses per-request `request_window_ms`, rather than a frozen 90 s policy deadline. A window limits starting further attempts; it does not by itself bound an in-flight attempt. Catalog updates have a 100-decision or submission cap and read before retry.
 - Blob upload cancellation is now checked during uploads for query and background stops. This does not establish a deadline for every in-flight control-plane request. The 2026-11-27 note describes the older observed behavior and must be read in that scope.
 - Pre-existing finding from `docs/superpowers/specs/2026-10-02-cas-mount-lease-settings-ux-notes.md`, open question 2. Study: `tmp/issue-2431/ux/q2-request-deadline.md` has the phase table with files, functions, and lines.
+
+- From CAS-486 (merged 2026-11-30):
+  - The mount fence admits a request when its attempt envelope (`attempt_timeout_ms` + two connect caps, 7 s by default) plus the safety margin fits before the lease deadline. The lease handover argument assumes an admitted request ends inside that envelope. The transport does not enforce it.
+  - Found by the codex review of the self-fence spec (`master/tmp/prbundle/wave2/review/sf-r1-codex.out`, findings 1 and 2), code at `802077e5c1a`.
+  - Finding 1: `CA/Backend/CasObjectStorageBackend.cpp:814` forces single-part uploads only for generation-token stores (`:810-814`; on 2026-11-21 about `:815-822`, `:817`). On ETag stores a mutable object above the multipart threshold (the ref catalog) is written by `WriteBufferFromS3` as create, parts and a conditional complete (`src/IO/WriteBufferFromS3.cpp:409`, `:203`, `:708`). None of these asks the fence again.
+  - Finding 2: `src/IO/S3/PocoHTTPClient.cpp:557-744` follows redirects in a loop, and `src/IO/S3/Client.cpp:749` repeats a request for credentials, signing region and endpoint changes outside the SDK retry strategy. So `SingleAttemptRetryStrategy` does not make one call one request. Send and receive timeouts are per socket operation, not per transfer.
+  - Effect today: a write admitted shortly before the lease deadline can send its final conditional request after the successor's reclaim. The observation threshold gives about 11 s of slack past the deadline.
+  - Named damage: the R4 case of `master/tmp/prbundle/wave2/lease-inventory.md` (catalog Live -> Removing).
+  - Not established: whether a real store produces redirects or a catalog above the multipart threshold in practice, and the size of the catalog object against `s3_min_upload_part_size`.
+  - Multipart threshold: `conditionalWriteSettings` forces a single PUT only on generation-token stores, so a conditional write above `max_single_part_upload_size` (default 32 MiB) runs as create, parts, conditional complete with no fence check in between. CAS mutable objects are kilobytes, so this needs a misconfigured limit or a huge catalog.
+  - Directions: an absolute deadline per backend call passed to the transport; forced single-part for every conditional CAS write (one line; fix for the multipart item alone); or a fence check before the multipart completion.
+  - Deep study 2026-11-22 of CAS-486 (size M, 1-2 d + 2-4 h within this task, risk high, certainty high): pass one absolute control-attempt deadline from pre-dispatch admission through `TransportAccess` and the S3 buffer and client to each physical request, including create, parts, completion and redirects. Recheck authority before the irreversible completion. Keep exact-key settlement and bounded cleanup. Prefer keeping supported ETag multipart with a deadline. The GCS force flag changes ETag capacity.
+  - Owner questions from CAS-486: (1) keep deadline-aware ETag multipart, or qualify a separate single-PUT cap with explicit failure above it? (2) Require both a client return deadline and a last-send bound in the first patch, or deliver the last-send bound first?
+  - Related: CAS-188 (region redirect re-sign) overlaps the region control. CAS-405.2 and CAS-405.6 concern logical request windows. CAS-341 concerns terminal stop propagation. Other tasks of GA item Н2: CAS-385, CAS-370, CAS-454, CAS-456, CAS-371. Full notes: `docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md`, section CAS-486.
+  - CAS-486 had priority high, labels `impact:data-loss`, `needs:decision`, and GA gate G1 (unproven); the GA review needs an experiment: a proxy delays a sent request beyond the lease, a successor takes over, the request is released, then `cas-fsck` must show no `dangling`; plus an owner decision on whether store-side protection is needed.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
@@ -63,6 +78,9 @@ ordinal: 436000
 - [ ] #3 Redirects, the region re-sign, the doRequest loop and a credential fetch inside one attempt are bounded by the same deadline, or refused for the single-attempt client
 - [ ] #4 A client-side throttler cannot delay a control-plane attempt past its deadline
 - [ ] #5 No change for the ordinary S3 client when no deadline is set
+- [ ] #6 A conditional multipart completion on an ETag store is bounded by the attempt deadline, or the write is forced single-part, with a named regression test
+- [ ] #7 The fence or authority is rechecked before the irreversible multipart completion; exact-key settlement and bounded cleanup are kept
+- [ ] #8 The size of the catalog object against `s3_min_upload_part_size` and whether a real store produces redirects are established or recorded as unknown
 <!-- AC:END -->
 
 ## Definition of Done
@@ -85,6 +103,10 @@ ordinal: 436000
 2026-11-13: re-found independently by the codex review of the self-fence spec (master/tmp/prbundle/wave2/review/sf-r1-codex.out, findings 1-2); see CAS-486 for one case not listed here: a conditional write that goes multipart on an ETag store (`CasObjectStorageBackend.cpp:810-814` forces single-part only for generation-token stores). The self-fence design (docs/superpowers/specs/2026-11-13-cas-mount-self-fence-short-wait-design.md) no longer depends on the envelope: its marker is certified by an observed zero of in-flight mount-plane mutations.
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 makes this task also the owner of stop latency during a stall. A query's stop and a background owner's stop are checked only between attempts; an attempt in flight is never interrupted, and there is no bound on how long a call takes to return after a stop (`docs/en/antalya/cas/operations/troubleshooting.md#stopping-cas-work`). The 26.6 s from `KILL QUERY` to the end of a stalled query (CAS-524 measurement) is the length of one such attempt.
+
+Merged from CAS-486 (2026-11-30):
+
+2026-11-13: CAS-486 was a DUPLICATE in substance of CAS-343 (per-attempt wall-clock deadline; redirects, client-internal repeats, trickling responses, throttler, credential fetch: High, open since 2026-10-02) and CAS-188 (region redirect re-sign). The controller filed it without searching the backlog first. The only new item there is the multipart case described under Details. The fix for that item alone is to force single-part for every conditional CAS write (one line). CAS-486 was to close once the multipart item moved under CAS-343.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

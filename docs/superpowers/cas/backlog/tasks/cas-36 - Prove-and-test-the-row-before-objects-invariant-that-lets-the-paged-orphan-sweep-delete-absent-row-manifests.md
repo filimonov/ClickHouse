@@ -1,6 +1,6 @@
 ---
 id: CAS-36
-title: "Finish protecting rowless manifests and decide fenced-lease cleanup"
+title: "Orphan manifest sweep: prove the catalog recheck, retire fenced leases, finish the tests"
 status: To Do
 assignee: []
 created_date: '2026-08-21'
@@ -39,13 +39,20 @@ ordinal: 46000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Problem.** Garbage collection once could delete a manifest while a writer published it. The core safeguard is now present, but related lease rules remain open.
+**Problem.** The data-loss race is closed: the sweep no longer deletes a just-published manifest in a namespace with no catalog row. Four items remain: no proof for the recheck order, a `gc_fenced` lease not counted as retired, a stale series document, and missing tests.
 
-**Example.** The sweep checks the build floor and rechecks changed catalog rows before deleting candidates.
+**Example.** A dead node's `gc_fenced` lease keeps its debris until a remount or a decommission, so a node offline for a day keeps all of it. Reclaiming it later costs space, not data.
 
-**Goal.** Resolve the remaining ordering, fenced-lease and documentation requirements with tests.
+**Goal.** Show that the second catalog read gives the protection of a floor read before the first one (or move the floor read). Count `gc_fenced` as retired. Amend the series document. Add the missing tests.
 
 **Details.**
+- State on 2026-11-30 (checked against the head of PR 2974, `d07d70e77e51`, `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasOrphanManifestSweep.cpp`):
+  - DONE, the race fix. The floor applies to every listed manifest key with no catalog condition: `isBuildUnderFloor` (`:90-104`) is called at `:806`, and `buildPrefixEligibleUnderFloor` (`:550-562`) returns false without a lease. Then `excludeCandidatesWithChangedCatalogEntries` (`:196-217`, called at `:965`) reads the catalog a second time and retains a candidate whose catalog entry appeared, disappeared or changed.
+  - NOT DONE (a), AC #1: the floor is sampled after the first catalog read (`:745`), not before. The second read has to give the same protection. Left: model it (`CaGcRootLocalPartManifestCore`), or add the test with the hook of AC #1, or move the floor read. Tests that exercise the recheck exist: `CursorPageRetainsRowlessBodyWhenNamespaceAppearsAfterCatalogCut` (`gtest_cas_orphan_manifest_sweep.cpp:524`, hook on the first mount-lease read) and `CursorPageRetainsBodyWhenNamespaceIsRebornAfterCatalogCut` (`:546`). The reversed-order mutant is not in any test.
+  - NOT DONE (b), AC #6, owner decision of 2026-10-12: the predicate has only the farewell sentinel (`:559-560`); `gc_fenced` appears nowhere in the sweep. This sets how soon a dead node's debris is reclaimed, not data safety.
+  - NOT DONE (c), AC #7: `docs/superpowers/specs/2026-10-07-cas-mount-lease-series-design.md:432` still says the fenced body keeps protecting `(E, seq >= m)`, and still uses the old names `floorForNamespace` and `prefixEligibleUnder`.
+  - Tests by criterion (grep of `src/Disks/tests`): AC #2 exists (`CursorPageRetainsRowlessBodyOfActiveBuild`, `gtest_cas_orphan_manifest_sweep.cpp:495`). AC #3 is partial: the sweep-level test covers only `min_active_build_sequence` (`CursorPageDeletesRowlessBodyBelowFloor`, `:510`); farewell and lower-epoch are checked only on the predicate (`BuildPrefixEligibleUnderFloorIsTheFourComparisons`, `gtest_cas_orphan_sweep_requests.cpp:344-352`), not as a deleted body. AC #4 is partial: the flipped test exists as `CursorPageRetainsRowlessBodyWithoutMountLease` (`:450`) but has no comment that states why; the old name `CursorPageDeletesObservedBodyWhenCatalogOmitsNamespace` is gone. AC #5 verified (see below). AC #6 has no test; the related `CASGCFold.DeadPrecommitWithMissingBodyIsSkippedNotClampedForever` (`gtest_cas_gc_fold.cpp:483`) covers only the non-fenced skip.
+  - AC #5 verified: `sweepNamespace` (`:576`) and the page path (`:806`) call the same `buildPrefixEligibleUnderFloor`, and the sweep file no longer contains the "row precedes the body" claim.
 - Historically, `planManifestCursorPage` (`CA/Gc/CasOrphanManifestSweep.cpp`) skipped `prefixEligibleUnder` for a listed key whose namespace has no row in the post-LIST catalog cut: the floor lookup sat inside `if (catalog_entry)`, and the key went straight to `candidates`.
 - The comment's premise ("creation publishes its row before any life-owned object") is false: `stageManifest` writes the body, and the `Creating` row appears only in `precommitAdd` via `namespaceLife` -> `createNamespace`.
 - At that time, the GC leader could delete a live build's freshly staged body in a namespace without a row (first write, or rebirth after row deletion).
@@ -72,11 +79,11 @@ ordinal: 46000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `planManifestCursorPage` samples the floor for every listed namespace in a prepass BEFORE `CasRefCatalog::read` (not only before `catalogEntryOf`), keeps those samples for the page, and `prefixEligibleUnder` runs for every listed key with no `catalog_entry` condition; the §4 snippet of docs/superpowers/specs/2026-10-12-cas-orphan-sweep-floor-for-rowless-manifests-design.md is superseded by CAS-358 spec §4.4. gtest: a hook right after the catalog read returns a rowless cut lets the writer create the row, precommit, promote, end the build and publish a higher floor; the body is retained, and the reversed-order mutant (catalog read before the floor) deletes it and fails the test
-- [ ] #2 gtest: a body in a namespace with no catalog row, under a live lease whose `min_active_build_sequence` is not above the key's build sequence, is retained (`deleted == 0`)
+- [ ] #1 Either `planManifestCursorPage` samples the floor for every listed namespace in a prepass BEFORE `CasRefCatalog::read` (not only before `catalogEntryOf`), keeps those samples for the page, and `prefixEligibleUnder` runs for every listed key with no `catalog_entry` condition (done for the key condition: `:806`); or the second catalog read (`excludeCandidatesWithChangedCatalogEntries`) is shown to give the same protection, by a model run or a gtest; the §4 snippet of docs/superpowers/specs/2026-10-12-cas-orphan-sweep-floor-for-rowless-manifests-design.md is superseded by CAS-358 spec §4.4. gtest: a hook right after the catalog read returns a rowless cut lets the writer create the row, precommit, promote, end the build and publish a higher floor; the body is retained, and the reversed-order mutant (catalog read before the floor) deletes it and fails the test
+- [x] #2 gtest: a body in a namespace with no catalog row, under a live lease whose `min_active_build_sequence` is not above the key's build sequence, is retained (`deleted == 0`)
 - [ ] #3 gtest: the same body under a lease with the farewell marker, or with a lower writer epoch, is deleted
 - [ ] #4 `CursorPageDeletesObservedBodyWhenCatalogOmitsNamespace` is flipped: no lease at all retains the body, and the test comment states why (decommission drains under its claim)
-- [ ] #5 The two sweep paths apply the same floor rule and the §6 comment no longer claims the row precedes the body
+- [x] #5 The two sweep paths apply the same floor rule and the §6 comment no longer claims the row precedes the body
 - [ ] #6 `buildPrefixEligibleUnderFloor` (formerly `prefixEligibleUnder`) treats `gc_fenced` like the farewell marker: every build sequence of a fenced lease's epoch is eligible (gtest: rowless body under a `gc_fenced` lease with `min_active_build_sequence` at or below the key's sequence is deleted; gtest: a `+1` precommit edge with an absent body under a `gc_fenced` lease is skipped as `dead_precommit_skipped`, not clamped)
 - [ ] #7 The sentence in docs/superpowers/specs/2026-10-07-cas-mount-lease-series-design.md ("Получение заново после фенса GC") that says the fenced body keeps protecting `(E, seq >= m)` is amended to the new rule, with the argument from the CAS-36 spec §6
 <!-- AC:END -->

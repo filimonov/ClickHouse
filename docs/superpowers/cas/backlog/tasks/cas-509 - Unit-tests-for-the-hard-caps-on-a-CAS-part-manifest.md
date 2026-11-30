@@ -70,7 +70,22 @@ To do, in `gtest_cas_part_write.cpp` under `CASPartWriteTxn`:
 - (5) strengthen the encoded-bytes 'over' test;
 
 - (6) retain the format-level 'exactly at the cap accepted' record-line tests. Every refusal asserts: `LIMIT_EXCEEDED`; nothing durable (the WHOLE manifest prefix listed and empty, no precommit, no ref); the same writer then stages, precommits and promotes a small manifest where the limit is recoverable. For ordinal exhaustion, use a fresh build. Measure each boundary case; keep the suite fast (cheapest honest construction for the million-entry cases). When done, replace the retirement reason of card S07 in `utils/ca-soak/scenarios/cards/s06_s08_manifest_parts.py` and the line in `utils/ca-soak/scenarios/README.md` by the real test names. Full analysis as written on 2026-11-20: `tmp/intents/scen/S07-retire.md` (scratch; the table above is the content that matters).
+
+- From CAS-313 (merged 2026-11-30):
+  - S07 now skips with a retirement reason; its historical runs were inconclusive. The ordinal check is at `CA/Pool/CasPartWriteTxn.cpp:678`. On 2026-09-26 it was at `:619-621`; on 2026-11-21 at `:644-646` (`:644`).
+  - Historically, S07's direct manifest-cap trip was unreachable through SQL: the cap is orders of magnitude above dev reach, and the full-scale 20,000-column probe did not finish in 20 minutes. Every historical S07 row in `RUN_HISTORY.md` was `inconclusive` (last 2026-09-01).
+  - The 256 MiB encoded-bytes cap is covered at unit level since `81b40ae0df2` (`CASPartWriteTxn.ManifestCapEncodedBytesOverThrowsBeforeBodyWrite`, `src/Disks/tests/gtest_cas_part_write.cpp:2324`).
+  - The ordinal cap (`kMaxManifestOrdinal`) had no direct boundary test. It needs about 1e6 real `stageManifest` calls and has no injection point. No gtest references it for `stageManifest`; only `gtest_cas_gc_shard_plan.cpp:235` uses it as a modulus.
+  - Fix shape: add `CASPartWriteTxn.StageManifestOrdinalCap` to `gtest_cas_part_write.cpp` next to the per-build ordinal test. Seed one fixture's private counter at the cap through a narrow friend test accessor. This is the ordinal option of case (4) above. Estimate 3-5 h inside this task (size S, complexity low).
+  - Provenance: `utils/ca-soak/scenarios/BACKLOG.md#S07` manifest-cap fail-close (commit `81b40ae0df2`) remaining sub-gap, and the S01/S07 ci/full-scale attempt of 2026-07-11. Verified 2026-09-26 against `66087be0ffb` (`cas-gc-rebuild`) and `8d62c314ec1` (`altinity/antalya-26.6`). Soak card: `utils/ca-soak/scenarios/cards/s06_s08_manifest_parts.py`.
+  - Related: S07's full-scale connection cost is CAS-104 (separate Wide-part soak evidence, independent). The pre-encode cap check is CAS-258 (earlier preflight of the encoded-byte limit). Full notes: `docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md`, section CAS-313.
 <!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A gtest drives `stageManifest` past `kMaxManifestOrdinal` through a test seam and asserts it throws before any body write
+- [ ] #2 The retired S07 reason names the gtests that cover both caps
+<!-- AC:END -->
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
@@ -79,6 +94,14 @@ To do, in `gtest_cas_part_write.cpp` under `CASPartWriteTxn`:
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Merged from CAS-313 (2026-11-30):
+
+No dated notes in CAS-313. It was filed 2026-09-26 as an S07 follow-up and marked a duplicate of this task in the 2026-11-22 deep study (size S, estimate 3-5 h, certainty high). Open owner question from this task's deep study: may the fixture seed the private counter through a friend test accessor, or must it stage all 999,999 bodies in a dedicated slow lane? CAS-313 proposed the accessor.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

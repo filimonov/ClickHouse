@@ -1,7 +1,7 @@
 ---
 id: CAS-29.5
 title: Keep GC HEAD read-ahead from stalling on unused hints
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-04'
 updated_date: '2026-11-22 00:59'
@@ -80,6 +80,8 @@ the key being taken (counted as `CASGCReadAheadWasted`), then top up.
 ## Implementation Notes
 
 <!-- SECTION:NOTES:BEGIN -->
+2026-11-30: closed as a duplicate of CAS-535; all details moved there.
+
 First recorded: 2026-09-04 (afbff0a95d3, by 'gc-condemn-head-read-ahead-pinned-window')
 
 2026-09-30: implemented on the branch (e691f7d7c13, 091f93a5422, 3ecbc8d541b), measured, removed (aa51587b5c1). Rejected by measurement; priority lowered. Branch `cas/gc-request-cuts` (worktree `gc-request-cuts`, base antalya-26.6 @e2dd0f5d343, HEAD 1edf28f2a9a on 2026-09-30; not pushed, no PR).
