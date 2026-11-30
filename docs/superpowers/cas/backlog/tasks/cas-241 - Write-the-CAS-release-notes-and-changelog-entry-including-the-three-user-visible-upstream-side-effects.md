@@ -4,7 +4,7 @@ title: Publish CAS release and upgrade notes
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-0
 dependencies: []
 references:
@@ -74,6 +75,8 @@ release notes, not a hand edit. Behavior changes an upgrading user can hit and m
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (0f266066bef, by 'CHANGELOG-unknown-config-key-rejection')
+
+2026-12-01, stabilization: not taken as a small fix. Needs the owner's decision on which release record is authoritative. Evidence: tmp/stab/batch-01/DOSSIER-D.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

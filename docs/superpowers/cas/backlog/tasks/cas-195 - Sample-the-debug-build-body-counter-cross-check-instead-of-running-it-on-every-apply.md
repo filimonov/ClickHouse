@@ -1,10 +1,10 @@
 ---
 id: CAS-195
-title: "Reduce debug-build ref counter checks during replay"
+title: Reduce debug-build ref counter checks during replay
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - R/Pool/CasRefProtocol.cpp
@@ -63,6 +64,8 @@ ordinal: 252000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (6e464e597ed, by 'debug-body-counter-assert-on-replay')
+
+2026-12-01, stabilization: not taken as a small fix. Needs a cost measurement and a design for the test-only switch. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

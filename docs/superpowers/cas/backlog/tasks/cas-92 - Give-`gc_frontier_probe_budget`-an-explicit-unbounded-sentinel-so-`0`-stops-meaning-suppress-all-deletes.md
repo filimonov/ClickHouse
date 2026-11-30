@@ -1,10 +1,10 @@
 ---
 id: CAS-92
-title: "Clarify the internal GC frontier probe budget"
-status: To Do
+title: Clarify the internal GC frontier probe budget
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-30 21:46'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -78,6 +78,8 @@ Spec C2 leaves this budget out of scope. Revisit after B1, which replaces the fr
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `std::numeric_limits<uint64_t>::max()` is 2026-08-04 (6cbeec21537); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01: closed, already done. The unbounded default is documented at CA/Pool/CasPool.h:150-158 and docs/en/antalya/cas/architecture/garbage-collection.md:1120-1122 (internal PoolConfig field with no disk setting); the exhaustion test exists (src/Disks/tests/gtest_cas_gc_frontier_gate.cpp:515); the field is not exposed as a setting, so the warning criterion does not apply. Checked at 8369d42aab3f (tmp/stab/batch-01/DOSSIER-E.md).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

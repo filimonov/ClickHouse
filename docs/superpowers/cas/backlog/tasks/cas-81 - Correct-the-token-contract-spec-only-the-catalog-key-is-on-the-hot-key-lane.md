@@ -4,7 +4,7 @@ title: Correct which shared key uses the hot-key lane
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - 'area:docs'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1h'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md
@@ -66,6 +67,8 @@ ordinal: 106000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `allocateWriterEpoch` is 2026-07-01 (51160686f4f); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01, stabilization: not taken as a small fix. Same file as CAS-240, under docs/superpowers: do it on cas-gc-rebuild. Evidence: tmp/stab/batch-01/DOSSIER-D.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

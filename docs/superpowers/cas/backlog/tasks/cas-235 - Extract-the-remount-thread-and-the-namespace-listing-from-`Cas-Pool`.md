@@ -1,10 +1,10 @@
 ---
 id: CAS-235
-title: 'Move namespace listing out of `CasPool`'
+title: Move namespace listing out of `CasPool`
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - 'area:mounts'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-4
 dependencies: []
 references:
@@ -72,6 +73,8 @@ ordinal: 300000
 First recorded: 2026-07-13 (45a6c8ee2b6, by 'refactor: Store de-god-classing')
 
 PR 15 (fix/antalya-26.6/cas-remove-remount-machine, c64cf779b15) deleted the remount thread instead of moving it: `tryRemountOnce` and `remountLoop` are gone. Only the namespace listing half remains.
+
+2026-12-01, stabilization: not taken as a small fix. Moves about 110 lines between files: not a small fix. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

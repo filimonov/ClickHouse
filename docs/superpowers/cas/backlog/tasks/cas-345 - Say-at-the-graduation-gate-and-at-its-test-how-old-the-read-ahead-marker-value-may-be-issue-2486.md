@@ -4,7 +4,7 @@ title: Explain marker read-ahead on legacy GC branches
 status: To Do
 assignee: []
 created_date: '2026-10-07 20:29'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - cas
@@ -25,6 +25,7 @@ labels:
   - 'difficulty:low'
   - 'estimate:1h'
   - '26.6:out-by-freeze'
+  - 'stab-20261201:skipped'
 dependencies:
   - CAS-30
 priority: low
@@ -64,6 +65,12 @@ The comment at `confirm_condemned_marker` and the test `GraduationReadAheadDecid
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01, stabilization: not taken as a small fix. The gate and its test do not exist on this branch. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

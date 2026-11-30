@@ -4,7 +4,7 @@ title: Resolve the unused envelope size argument
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - 'area:formats'
@@ -21,6 +21,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - >-
@@ -68,6 +69,8 @@ Provenance: BACKLOG/formats-and-storage.md#blob-envelope-never-read-back (2031-t
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (b03f1c765f8, by 'blob-envelope-never-read-back')
+
+2026-12-01, stabilization: not taken as a small fix. 29 test callers, a size check would be vacuous, and fsck sampling needs the owner's answer. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

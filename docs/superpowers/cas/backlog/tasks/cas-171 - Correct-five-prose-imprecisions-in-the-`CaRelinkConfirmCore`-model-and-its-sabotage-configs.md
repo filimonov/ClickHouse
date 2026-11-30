@@ -4,7 +4,7 @@ title: Clarify the relink model and sabotage comments
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - 'area:docs'
@@ -21,6 +21,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - docs/superpowers/models/CaRelinkConfirmCore.tla
@@ -73,6 +74,8 @@ None blocking; comments only, no spec change.
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-02 (12e81e7871c, by 'relink-confirm-model-prose')
+
+2026-12-01, stabilization: not taken as a small fix. The files are under docs/superpowers, not on the code branch. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

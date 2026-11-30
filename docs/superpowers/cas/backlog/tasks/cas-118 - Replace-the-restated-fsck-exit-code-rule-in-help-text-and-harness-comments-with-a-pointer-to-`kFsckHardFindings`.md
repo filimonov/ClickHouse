@@ -1,10 +1,10 @@
 ---
 id: CAS-118
-title: "Keep fsck exit-code help consistent with the code"
+title: Keep fsck exit-code help consistent with the code
 status: To Do
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:low'
   - 'area:fsck'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -72,6 +73,8 @@ Provenance: BACKLOG/operability-and-introspection.md#fsck-rule-restated-in-unfen
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-30 (f836fd80c40, by 'fsck-rule-restated-in-unfenceable-prose')
+
+2026-12-01, stabilization: not taken as a small fix. The help text is correct today; the other half is in the soak harness (other tree). Evidence: tmp/stab/batch-01/DOSSIER-D.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

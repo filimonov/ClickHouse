@@ -4,7 +4,7 @@ title: Update the token contract to match current request behavior
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-27 00:30'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - 'area:docs'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - docs/superpowers/specs/2026-09-02-cas-backend-token-contract-design.md
@@ -75,6 +76,8 @@ CAS-81 corrects another sentence of the same spec; do both in one revision.
 First recorded: 2026-09-04 (f51cf398a1f, by 'spec-drift-ref-lane-once')
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 changes the first drift: `CasOperation::freeze` and `Retry::asSingleAttempt` are removed, and `PartWriteTxn::ensureBlobPresent` publishes with `Retry::once()` per publication, capped at 8 publications. The spec's `:711` row (`op.publish(…, Retry::once())`) may now match the code; check it against the 8-publication cap before revising. The other two drifts are unchanged.
+
+2026-12-01, stabilization: not taken as a small fix. The document lives under docs/superpowers, which the code branch does not track: do it on cas-gc-rebuild together with CAS-81. Evidence: tmp/stab/batch-01/DOSSIER-D.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

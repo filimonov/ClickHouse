@@ -1,10 +1,10 @@
 ---
 id: CAS-314
-title: "Correct the S31 garbage collection preview description"
+title: Correct the S31 garbage collection preview description
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:44'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-30 21:45'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1h'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - utils/ca-soak/scenarios/cards/s28_s33_corner.py
@@ -61,6 +62,12 @@ ordinal: 393000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01, stabilization: not taken as a small fix. Soak harness, other tree. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 
