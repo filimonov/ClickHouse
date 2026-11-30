@@ -1,10 +1,10 @@
 ---
 id: CAS-131
-title: "Keep the in-memory CAS backend in test builds"
+title: Keep the in-memory CAS backend in test builds
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:none'
   - 'area:tooling'
@@ -52,7 +52,7 @@ ordinal: 170000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The backend builds only into the unit-test target, and the `CAS*` gtest gate passes
-- [ ] #2 No symbol of `InMemoryBackend` is present in the `clickhouse` binary
+- [ ] #2 `libdbms.a` has no `CasInMemoryBackend` member, and the `clickhouse` binary defines no `InMemoryBackend` symbol
 <!-- AC:END -->
 
 ## Definition of Done

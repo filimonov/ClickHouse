@@ -4,7 +4,7 @@ title: Keep cleanup allocations inside exception handlers
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -57,7 +57,7 @@ ordinal: 250000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No allocation in these destructors and cleanup lambdas runs outside a `try`
+- [ ] #1 `~GcPhaseTimer` builds its record and calls the sink inside one `try`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -72,6 +72,8 @@ ordinal: 250000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-08-21 (d8c5e8de79a, by 'noexcept-allocation-hardening')
+
+2026-12-01: the guard audit of five sibling cleanup sites moved to CAS-599; this task now covers `~GcPhaseTimer`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

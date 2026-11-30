@@ -4,7 +4,7 @@ title: Test three CAS request error classifications
 status: To Do
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 23:10'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -48,7 +48,7 @@ ordinal: 263000
 - Left by the deletion of `gtest_cas_request_control.cpp`.
   Each shares its path with a tested sibling, so none is a live risk, but none is pinned:
   1. no write-path twin of `CASRequests.AnUnmodeledStoreErrorOnAReadIsReissuedNotSurfaced` (`T/gtest_cas_requests.cpp:2018`) shows an unmodeled or `SlowDown` `S3Exception` falling to ambiguity, not `Refused`; 2. `EntityTooLarge` is not tested by name (`isEntityTooLargeError` in the refusal chain at `CA/Backend/CasRequests.cpp:240`;
-  siblings `MalformedXML`/`AccessDenied` are); 3. `makeCasWriteRetryLaterExceptionPtr` (`CA/Backend/CasRequests.h:89`) has no test against `throwCasWriteRetryLater` (`:83`).
+  siblings `MalformedXML`/`AccessDenied` are); 3. `makeCasWriteRetryLaterExceptionPtr` (`CA/Backend/CasRequests.h:89`) has its event count pinned in `gtest_cas_part_write.cpp`; its code and message are not pinned against `throwCasWriteRetryLater` (`:83`).
 
 - Provenance: BACKLOG/testing-and-ci.md#request-control-classification-gaps;
   verified 2026-09-26 against 8b87aa15d21.
@@ -75,6 +75,8 @@ ordinal: 263000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-04 (229f9e617e8, by 'request-control-classification-gaps')
+
+2026-12-01: reworded description item 3 (event count is already pinned in `gtest_cas_part_write.cpp`); criteria unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

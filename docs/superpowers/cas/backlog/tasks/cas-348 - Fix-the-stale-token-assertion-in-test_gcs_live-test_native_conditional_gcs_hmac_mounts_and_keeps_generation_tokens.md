@@ -1,10 +1,10 @@
 ---
 id: CAS-348
-title: "Fix the live GCS generation-token assertion"
+title: Fix the live GCS generation-token assertion
 status: To Do
 assignee: []
 created_date: '2026-10-08 06:17'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:none'
   - 'area:gcs'
@@ -49,7 +49,7 @@ ordinal: 442000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The test passes against real GCS with ci/local.env credentials
+- [ ] #1 The offline test pins the `generation:<n>` grammar and rejects `etag:` and malformed tokens.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -59,6 +59,12 @@ ordinal: 442000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: the live GCS run moved to CAS-602; this task now covers the offline grammar test.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

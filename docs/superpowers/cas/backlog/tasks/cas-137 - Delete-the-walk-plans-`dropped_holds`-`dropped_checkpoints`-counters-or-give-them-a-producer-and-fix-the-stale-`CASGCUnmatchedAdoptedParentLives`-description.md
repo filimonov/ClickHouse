@@ -4,7 +4,7 @@ title: Correct the unmatched GC parent metric description
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-30 23:10'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -47,6 +47,7 @@ ordinal: 179000
 **Details.**
 - Current evidence: `src/Common/ProfileEvents.cpp:987` promises logging; `Gc/CasGc.cpp:329-335` counts without logging.
 - The dead counters have already been removed on this branch.
+- 26.6: wording and release-only fields stay as shipped (release freeze).
 - Historical account and provenance:
   - Earlier, `buildRefWalkPlan` counted `dropped_holds` and `dropped_checkpoints` when `RefScanSummary::holds` or `::checkpoint_observations` name a life the catalog cut lacks (`src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasGc.cpp:242-260`).
   - Nothing in production filled those two maps (`Gc/CasGc.h:239-240`), so both counters (`CasGc.h:322-323,338-339`) were always zero and nothing read them.
@@ -62,8 +63,8 @@ ordinal: 179000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The two maps and counters are removed, or a producer fills them and the REBUILD report row shows them, with a test that moves them
-- [ ] #2 The ProfileEvent description matches the code on both branches
+- [ ] #1 The two maps and counters are removed on the 26.8 branch.
+- [ ] #2 The ProfileEvent description matches the code on the 26.8 branch.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -78,6 +79,8 @@ ordinal: 179000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-096')
+
+2026-12-01: the criteria cover the 26.8 branch only; 26.6 wording stays as shipped (release freeze).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

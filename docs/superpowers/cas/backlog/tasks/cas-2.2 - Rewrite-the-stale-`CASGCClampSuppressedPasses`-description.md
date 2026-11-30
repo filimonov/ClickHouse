@@ -4,7 +4,7 @@ title: Explain how to diagnose suppressed GC rounds
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-30 23:10'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -43,6 +43,7 @@ ordinal: 8000
 **Goal.** Explain the current suppression causes and where to investigate them. Match the wording to each release's behavior.
 
 **Details.**
+- 26.6 wording port: dropped by the release freeze
 - Current `src/Common/ProfileEvents.cpp:888` no longer says every fold is suppressed. It names incomplete frontier, held namespace, unconfirmed parent and stop during intake. The old three-condition description below is historical.
 - The current description omits the fold seal hold set and `fold_ref_intake` / `tables_held`. The deep study reports that 26.6 and 26.8 release refs still need the earlier wording corrected.
 - Earlier finding: The description at `src/Common/ProfileEvents.cpp:842` still says the counter fires on "EVERY folding round by construction"
@@ -73,6 +74,8 @@ The pointer to the fold seal's hold set and the `tables_held` column stays usefu
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `system.events` is 2026-06-15 (6e28ecaaed5); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01: added the 26.6 freeze line to the Details; criteria unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -4,7 +4,7 @@ title: Make the remount test helper report its own request
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -60,7 +60,6 @@ ordinal: 283000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The return value is computed under the same lock that bumps the requested generation, or the seam returns the requested generation and tests wait for `handled >= requested`
-- [ ] #2 `CASPoolRemount.*` passes 50 TSan repetitions
 <!-- AC:END -->
 
 ## Definition of Done
@@ -79,6 +78,8 @@ First recorded: 2026-09-26 (0b1e807ecba, by 'remount-test-seam-stale-generation-
 PR 15 (fix/antalya-26.6/cas-remove-remount-machine, c64cf779b15, not yet merged) deleted `scheduleRemountForTest` with the remount worker; nothing is left to fix.
 
 2026-11-07 audit: reopened. scheduleRemountForTest is still in src on antalya-26.6 (ae6e7493aba) and antalya-26.8 (92d84fc434c); the removal branch fix/antalya-26.6/cas-remove-remount-machine is not on the Altinity remote.
+
+2026-12-01: the TSan repetition run moved to CAS-598; this task now covers the seam change that returns the request it latched.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

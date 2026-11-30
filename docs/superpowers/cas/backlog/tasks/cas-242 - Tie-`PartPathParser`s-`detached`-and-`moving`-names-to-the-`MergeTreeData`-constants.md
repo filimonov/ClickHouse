@@ -4,7 +4,7 @@ title: Keep part directory names in sync with MergeTree
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:none'
   - 'area:read-path'
@@ -52,8 +52,8 @@ a `static_assert` of equality in a `.cpp` that already includes both is enough.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A build fails if the parser's names and the `MergeTreeData` constants differ
-- [ ] #2 The existing part-path parser gtests pass unchanged
+- [ ] #1 The existing part-path parser gtests pass unchanged
+- [ ] #2 `unit_tests_dbms` fails to build if the parser's names and the `MergeTreeData` constants differ.
 <!-- AC:END -->
 
 ## Definition of Done

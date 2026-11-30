@@ -4,7 +4,7 @@ title: Explain how to avoid unrelated remote disk probes at startup
 status: To Do
 assignee: []
 created_date: '2026-07-23'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -51,7 +51,7 @@ appears nowhere under `docs/en`.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The CAS configuration or troubleshooting docs recommend `LOCAL` and name the `ATTACH`/restart cure
+- [ ] #1 The CAS configuration and troubleshooting docs recommend `search_orphaned_parts_disks = 'local'` and name the restart after the extra disk is available again.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -66,6 +66,8 @@ appears nowhere under `docs/en`.
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-23 (87aeefac9bd, by 'disk-lifecycle-rev8-closure')
+
+2026-12-01: the verified retry-without-restart procedure moved to CAS-603; this task now covers the `local` recommendation and the restart advice.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

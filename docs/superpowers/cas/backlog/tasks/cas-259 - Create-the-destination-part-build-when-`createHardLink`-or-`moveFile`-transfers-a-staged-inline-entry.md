@@ -1,10 +1,10 @@
 ---
 id: CAS-259
-title: "Create a destination build for staged inline file transfers"
+title: Create a destination build for staged inline file transfers
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -50,8 +50,8 @@ ordinal: 324000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Both inline arms call the idempotent `buildFor(*dst, dst_st)`
-- [ ] #2 gtests next to `CASWiringWrite.InlineOnlyPartPublishesWithoutBuildCrash` (`src/Disks/tests/gtest_ca_wiring.cpp:936`) publish a cross-part inline hardlink and move
+- [ ] #1 gtests next to `CASWiringWrite.InlineOnlyPartPublishesWithoutBuildCrash` (`src/Disks/tests/gtest_ca_wiring.cpp:936`) publish a cross-part inline hardlink and move
+- [ ] #2 Both staged-inline arms, in `createHardLink` and `moveFile`, call the idempotent `buildFor(*dst, dst_st)` when the destination is a different part with no committed manifest to repoint
 <!-- AC:END -->
 
 ## Definition of Done

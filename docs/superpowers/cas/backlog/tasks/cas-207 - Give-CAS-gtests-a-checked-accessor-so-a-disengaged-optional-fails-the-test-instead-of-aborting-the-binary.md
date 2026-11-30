@@ -4,7 +4,7 @@ title: Guard empty optionals in CAS tests
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 23:09'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -62,8 +62,8 @@ ordinal: 264000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A checked accessor in `cas_test_helpers.h` records a test failure and stops the test on an empty value
-- [ ] #2 The confirmed sites use it or an `ASSERT_*`, and each remaining `EXPECT_TRUE(x.has_value())` is followed by a guard
-- [ ] #3 A deliberately emptied optional in one test leaves the rest of the `CAS*` run executing and counted
+- [ ] #2 A deliberately emptied optional in one test leaves the rest of the `CAS*` run executing and counted
+- [ ] #3 The confirmed sites (the five unguarded dereferences in `gtest_cas_orphan_nomination.cpp` and `gtest_cas_gc_frontier_gate.cpp`) use the accessor or an `ASSERT_*`
 <!-- AC:END -->
 
 ## Definition of Done
@@ -78,6 +78,8 @@ ordinal: 264000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (55a6903535b, by 'cas-tests-unchecked-optional-deref')
+
+2026-12-01: the 16 remaining unchecked sites and the scan for missing guards moved to CAS-600; this task now covers the accessor and the five confirmed sites.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

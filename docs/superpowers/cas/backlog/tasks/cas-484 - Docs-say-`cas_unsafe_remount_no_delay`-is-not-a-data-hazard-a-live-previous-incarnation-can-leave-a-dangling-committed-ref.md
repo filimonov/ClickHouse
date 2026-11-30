@@ -1,10 +1,10 @@
 ---
 id: CAS-484
-title: "Correct the unsafe remount data-safety warning"
+title: Correct the unsafe remount data-safety warning
 status: To Do
 assignee: []
 created_date: '2026-11-13 17:27'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-30 23:10'
 labels:
   - 'user-impact:medium'
   - 'area:lease'
@@ -37,7 +37,7 @@ ordinal: 589000
 
 **Example.** The `cas_unsafe_remount_no_delay` description says the exposure is availability, not data.
 
-**Goal.** Warn about potential data damage and decide whether to strengthen the protocol.
+**Goal.** Warn about potential data damage.
 
 **Details.**
 - docs/en/antalya/cas/configuration.md:114 says the unsafe remount knob is 'not a data hazard ... availability, not data'.
@@ -52,6 +52,12 @@ ordinal: 589000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: the protocol decision (R1 to R4, the knob) moved to CAS-604; this task now covers the data-damage warning. Status left unchanged; mark done after the commit.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 
