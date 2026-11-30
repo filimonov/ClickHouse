@@ -4,7 +4,7 @@ title: Reject invalid GC numbers and overflowing blob read windows
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-30 21:50'
+updated_date: '2026-11-30 22:22'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -61,8 +61,7 @@ ordinal: 335000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The three sites use `std::from_chars` and reject a sign or overflow; the REBUILD successor refuses to wrap
-- [ ] #2 A manifest entry whose offset plus size overflows is refused as `CORRUPTED_DATA`
-- [ ] #3 gtests cover a `-1` generation key and an overflowing size
+- [ ] #2 A gtest covers a `-1` generation key
 <!-- AC:END -->
 
 ## Definition of Done

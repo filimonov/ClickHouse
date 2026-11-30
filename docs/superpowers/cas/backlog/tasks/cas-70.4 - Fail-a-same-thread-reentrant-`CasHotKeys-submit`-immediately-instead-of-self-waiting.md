@@ -1,10 +1,10 @@
 ---
 id: CAS-70.4
-title: "Reject a hot-key callback that submits to its own key"
+title: Reject a hot-key callback that submits to its own key
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-27 00:30'
+updated_date: '2026-11-30 22:21'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -21,6 +21,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - >-
@@ -71,6 +72,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `decide` is 2026-06-03 (87be5558142); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970: "until the deadline" is now the queue-wait window: `CasHotKeys::submit` ends the wait at the window of `policy` taken at entry (`cas_request_window_ms`, 120 s by default). The wait checks background owners every 200 ms (`kOwnerStopSlice`); a killed query does not end it. The self-wait still lasts one window, so the immediate failure is still wanted.
+
+2026-12-01, stabilization batch 2: dropped at the plan review. The same-thread guard stays active through writes and cleanup, and its exception must cross two catches that would otherwise convert or swallow it: the catalog's decision wrapper turns it into CatalogDecisionFailure, and CasHotKeys::hold can take the first failure as a stale-hint verdict and reread. That needs a typed bypass at both and tests for the write and cleanup paths, not only decide: exception routing in the hot-key lane and the catalog, too wide for a small fix. Evidence: tmp/stab/batch-02/PLAN-REVIEW-sol.md (Critical 1), CA/Backend/CasHotKeys.cpp:197, CA/Pool/CasRefCatalog.cpp:277.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
