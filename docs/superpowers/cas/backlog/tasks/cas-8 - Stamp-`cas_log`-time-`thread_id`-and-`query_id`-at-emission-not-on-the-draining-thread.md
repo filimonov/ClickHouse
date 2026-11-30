@@ -1,10 +1,10 @@
 ---
 id: CAS-8
-title: "Stamp CAS audit events with the emitting thread and time"
+title: Stamp CAS audit events with the emitting thread and time
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-30 23:19'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -79,6 +80,8 @@ Provenance: BACKLOG/operability-and-introspection.md#cas-log-drain-thread-attrib
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (5e6e8a16e82, by 'cas-log-drain-thread-attribution')
+
+2026-12-01, stabilization batch 1: implemented (commit 44ce63cf9904 on the working branch) and then REMOVED at the final review. Stamping the event at emission copies the query id (an allocation) before the sink's exception handler. On a foreground ref-log flush that detects a foreign object in its slot, an allocation failure in the audit emission can then escape before tripMountLost and scheduleRemount (CA/Pool/CasEventDispatcher.cpp:24, CA/Pool/CasRefLedger.cpp:4657, CA/Pool/CasPool.cpp:2011): the lane is faulted but the mount-wide fence can stay open. Prerequisite for taking this task again: fence the mount and schedule the remount BEFORE emitting the audit event, with a test that forces the emission to fail. Also noted: the test's timestamp assertion samples at delivery, so it would not catch a capture moved to the drain; give the dispatcher test a controllable clock. The implementation and its tests are kept in the branch history (the commit and its revert) for reuse. Evidence: tmp/stab/batch-01/final/FINAL-REVIEW-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
