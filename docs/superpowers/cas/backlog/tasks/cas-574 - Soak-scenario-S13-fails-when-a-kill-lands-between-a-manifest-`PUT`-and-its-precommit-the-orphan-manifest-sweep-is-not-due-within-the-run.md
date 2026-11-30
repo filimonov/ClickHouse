@@ -1,10 +1,10 @@
 ---
 id: CAS-574
-title: "Allow S13 time to sweep orphan manifests after a kill"
+title: Allow S13 time to sweep orphan manifests after a kill
 status: To Do
 assignee: []
 created_date: '2026-11-27 05:21'
-updated_date: '2026-11-27 05:21'
+updated_date: '2026-11-30 09:53'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -54,3 +54,9 @@ ordinal: 679000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-30: S13 leaves 1 to 5 orphan manifests in 4 of 5 runs, alike on the build of pull request 2974 and on the build before it; S40 left 3 (2 on 2026-11-27); S38 left none this time. Evidence: tmp/soak-2970/all-scenarios/REPORT.md (run of 2026-11-30 on the head of pull request 2974).
+<!-- SECTION:NOTES:END -->

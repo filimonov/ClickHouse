@@ -1,9 +1,10 @@
 ---
 id: CAS-575
-title: "Keep S47 workload alive and allow enough time for GC"
+title: Keep S47 workload alive and allow enough time for GC
 status: To Do
 assignee: []
 created_date: '2026-11-27 07:57'
+updated_date: '2026-11-30 09:53'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -52,3 +53,9 @@ ordinal: 680000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-30: three runs, three causes. Run 1 (600 s client timeout): TimeoutError as before. Run 2 (card now waits 3600 s for a manual GC round): 93/94, the 2700 s workload ended before cycle K5 because rounds take 330 to 393 s. Run 3 (5400 s workload): 73/75, the workload's final check failed with unreachable=86568 against reachable=43 (delete backlog: dangling 0, unaccounted 0; the drain was not watched to the end, so a leak is not excluded). OPEN in run 3: both replicas held 266596 rows with equal checksums while the failure dump's model_expected shows 260248 rows; not explained (candidates: inserts that returned an error but landed, see CAS-393; or the dump is older than the last inserts). Evidence: tmp/soak-2970/all-scenarios/REPORT.md (run of 2026-11-30 on the head of pull request 2974).
+<!-- SECTION:NOTES:END -->

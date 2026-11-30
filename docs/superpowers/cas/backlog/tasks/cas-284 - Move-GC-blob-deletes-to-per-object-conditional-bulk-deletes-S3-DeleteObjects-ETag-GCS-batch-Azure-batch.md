@@ -1,11 +1,10 @@
 ---
 id: CAS-284
-title: >-
-  Batch conditional GC blob deletes to reduce storage requests
+title: Batch conditional GC blob deletes to reduce storage requests
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-11-30 09:53'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -85,6 +84,8 @@ ordinal: 351000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `DELETE` is 2026-06-02 (019f825a59a); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-11-30 measurement: GC deleted 7 to 20 objects per second in rounds of 2 to 37 thousand objects under the S47 soak (pending_deletes phase up to 1218 s). Evidence: tmp/soak-2970/all-scenarios/REPORT.md (run of 2026-11-30 on the head of pull request 2974).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

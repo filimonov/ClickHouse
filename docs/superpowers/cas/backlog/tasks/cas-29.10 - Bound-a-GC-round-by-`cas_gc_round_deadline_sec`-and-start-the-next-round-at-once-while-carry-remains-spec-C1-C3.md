@@ -4,7 +4,7 @@ title: Limit GC work per round and resume backlog promptly
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-27 00:30'
+updated_date: '2026-11-30 09:53'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -101,6 +101,8 @@ CAS-487 makes the GC ref intake observe a time bound, and a namespace not walked
 The GC ref intake of CAS-487 uses a fixed time slice `kRefIntakeBudgetMs` (60 s), because no round deadline exists yet. Pass 1 (one read window per namespace) is not cut by it. After a GC leader change every cursor is resolved cold, with sequential `GET`s.
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 states the allowed shape of this deadline (`Retry` doc comment in `Backend/CasRetry.h`): a time budget may decide only whether the next pass starts, as `kRefIntakeBudgetMs` does for the ref intake, never as one deadline shared by the requests inside a pass. `cas_gc_round_deadline_sec` checked by `remaining()` before each window or chunk fits that; passing it to requests as a `Retry` bound does not. `SYSTEM CAS GC STOP` now ends the pre-fold drain of a scheduled round through a background owner (`Gc::runRegularRound`); C1's cut points are where a later stop could also be checked (CAS-54).
+
+2026-11-30 measurement: under the S47 soak load (TRUNCATE and DROP cycles, local RustFS) six GC rounds in a row on one server took 230, 522, 754, 721, 1323 and 1468 s; round 50 had 33279 candidates and deleted 9987 objects; phase pending_deletes took 896 s (1218 s in round 49), ref_object_cleanup 164 s, manifest_deletes 87 s. At the end of a 90 minute run fsck showed pending_gc 49203, awaiting_gc 17894, physical 2.3 GB against referenced 29 MB. Evidence: tmp/soak-2970/all-scenarios/REPORT.md (run of 2026-11-30 on the head of pull request 2974), s47_gc_rounds.tsv.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
