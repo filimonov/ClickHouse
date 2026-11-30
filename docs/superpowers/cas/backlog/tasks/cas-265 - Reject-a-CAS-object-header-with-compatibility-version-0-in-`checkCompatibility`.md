@@ -4,7 +4,7 @@ title: Reject CAS compatibility version zero
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:59'
 labels:
   - 'user-impact:low'
   - 'area:formats'
@@ -21,6 +21,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - >-
@@ -74,6 +75,8 @@ Provenance: BACKLOG/formats-and-storage.md#cas-format-version-floor, narrowed af
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (5345f6b693b, by 'cas-format-version-floor')
+
+2026-12-01, stabilization batch 2: dropped at the spec review. A central version floor changes what cas-fsck does with a gc/state of version 0: today it decodes, requireGenerationFourGcState throws inside the catch at CA/Tools/CasFsck.cpp:735-741 and fsck reports an unread snapshot and finishes; with the floor decodeGcState throws before that catch and fsck stops with an exception. Pool meta also loses its 'recreate the pool' hint. Which error code to use (the task says CORRUPTED_DATA, pool open returns UNKNOWN_FORMAT_VERSION today) is the owner's decision. Evidence: tmp/stab/batch-02/SPEC-REVIEW-r1-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

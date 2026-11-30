@@ -1,10 +1,10 @@
 ---
 id: CAS-143
-title: Show per-shard counts in the GC dry run
+title: Describe the GC dry run output and statuses in its help text
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-11-30 21:59'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -58,9 +58,9 @@ ordinal: 185000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Preserve the healthy, no-baseline and missing-seal statuses; add per-shard candidate counts.
-- [ ] #2 A gtest per case checks the reported status
-- [ ] #3 The CLI description states what the command previews and what the status means
+- [ ] #1 A gtest per case checks the reported status
+- [ ] #2 The CLI description states what the command previews and what the status means
+- [ ] #3 Preserve the healthy, no-baseline and missing-seal statuses
 <!-- AC:END -->
 
 ## Definition of Done
@@ -75,6 +75,8 @@ ordinal: 185000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-095')
+
+2026-12-01: per-shard candidate counts moved to CAS-597. This task is now the help text; the status checks already hold at 8369d42aab3f.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

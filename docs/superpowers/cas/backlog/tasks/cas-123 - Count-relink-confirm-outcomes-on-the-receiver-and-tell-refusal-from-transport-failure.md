@@ -4,7 +4,7 @@ title: Show relink confirmation outcomes on the receiver
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 21:53'
 labels:
   - 'user-impact:medium'
   - 'area:replication'
@@ -26,6 +26,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -77,6 +78,8 @@ have taken minutes. Keep `DataPartsExchange.cpp` changes minimal (shared file).
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-29 (a7bb8510f36, by 'relink-confirm-busy-lane')
+
+2026-12-01, stabilization batch 1: dropped after two spec review rounds. The change is small (about 35 lines, one upstream file), but it can only be shown by integration tests, and those do not come out deterministic and fast: the happy path goes through the replication queue and a concurrent mount renewal can cause an explicit refusal before the successful relink, so exact counter deltas can fail on a healthy run; the refusal test waits for outdated-part cleanup and a replica sync; the missing-reply arm races receiver shutdown. A way forward noted by the review: the asynchronous ALTER TABLE ... FETCH PART path with the parked-confirm failpoint gives a single controlled attempt. Draft design kept in tmp/stab/batch-01/SPEC.md history (draft 2) and SPEC-REVIEW-r2-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

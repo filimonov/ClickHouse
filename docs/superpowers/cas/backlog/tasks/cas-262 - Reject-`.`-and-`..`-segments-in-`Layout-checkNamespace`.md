@@ -4,7 +4,7 @@ title: Reject dot segments in CAS namespaces
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:59'
 labels:
   - 'user-impact:none'
   - 'area:formats'
@@ -53,7 +53,7 @@ Provenance: BACKLOG/formats-and-storage.md#checknamespace-admits-dot-segments (2
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 `checkNamespace` throws on a `.` or `..` segment, with gtest cases next to the existing namespace-validation cases
-- [ ] #2 The two parity comments are true
+- [ ] #2 The comments of `checkNamespace` and `validateNamespace` match the code
 <!-- AC:END -->
 
 ## Definition of Done

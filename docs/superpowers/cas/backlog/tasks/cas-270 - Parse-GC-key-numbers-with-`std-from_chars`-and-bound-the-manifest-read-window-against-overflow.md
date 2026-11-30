@@ -4,7 +4,7 @@ title: Reject invalid GC numbers and overflowing blob read windows
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 21:50'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-8
 dependencies: []
 references:
@@ -76,6 +77,8 @@ ordinal: 335000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-08-21 (c2af49103dc, by 'numeric-parse-and-window-wrap')
+
+2026-12-01, stabilization batch 2: the blob read window overflow moved to CAS-596 (taken there). The GC part is NOT a small fix: the proposed probe guard rejects a listed maximum of UINT64_MAX - 1 although one higher probe is representable, and a forced rebuild can still publish generation and round UINT64_MAX from a maximum of UINT64_MAX - 1, after which the regular round and the fold compute wrapped successors; these boundaries must be qualified together. Evidence: tmp/stab/batch-02/SPEC-REVIEW-r1-sol.md (CAS-270).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
