@@ -4,7 +4,7 @@ title: Test matching inline and blob digests on SHA-256 pools
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 22:53'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-8
 dependencies: []
 references:
@@ -72,6 +73,8 @@ ordinal: 256000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-26 (5245fbc7a76, by 'pool-hash-consistency')
+
+2026-12-01, stabilization batch 3: not taken as a small fix. The proposed test cannot see the inline digest: the manifest encoder writes only the inline path, placement, size and bytes, and the decoder fills the ref only for Blob, so getRelinkOffer returns no inline digest to compare; rehashing the decoded bytes would pass even with the inline truncation the test is meant to catch (CA/ContentAddressedTransaction.cpp:1184,1205; CA/Formats/CasPartManifestFormat.cpp:47,269,303). The task needs a different observation point first. Evidence: tmp/stab/batch-03/SPEC-REVIEW-r1-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

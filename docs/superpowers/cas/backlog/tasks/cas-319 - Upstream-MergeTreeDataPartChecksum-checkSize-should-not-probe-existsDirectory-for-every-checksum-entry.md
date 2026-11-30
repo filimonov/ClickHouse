@@ -1,10 +1,10 @@
 ---
 id: CAS-319
-title: "Avoid redundant directory probes when loading part checksums"
+title: Avoid redundant directory probes when loading part checksums
 status: To Do
 assignee: []
 created_date: '2026-09-27 07:37'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-30 22:53'
 labels:
   - 'user-impact:low'
   - 'area:upstream'
@@ -23,6 +23,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 dependencies: []
 priority: medium
 ordinal: 398000
@@ -68,6 +69,12 @@ ordinal: 398000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01, stabilization batch 3: not taken as a small fix. One line in an upstream file with no test that fails before; criterion 1's enumeration is not done and criterion 3 needs an upstream pull request first. Evidence: tmp/stab/batch-03/SPEC.md.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

@@ -4,7 +4,7 @@ title: Shut down the local upload pool after the context
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 22:53'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-8
 dependencies: []
 references:
@@ -74,6 +75,8 @@ ordinal: 25000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (e77a8472db9, by 'blob-upload-pool-teardown-order')
+
+2026-12-01, stabilization batch 3: not taken as a small fix. Moving shutdownBlobUploadPool after the context shutdown is right on the successful path, but Context::shutdown can throw and LocalServer::cleanup catches outside the moved call: with an upload worker parked in the local pool the outer GlobalThreadPool::shutdown can then wait without end (programs/local/LocalServer.cpp:992,1012,2186; src/Interpreters/Context.cpp:1033,1140; src/Common/ThreadPool.cpp:1255). No automated test exists for it. Needs a design of the exceptional path. Evidence: tmp/stab/batch-03/SPEC-REVIEW-r1-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

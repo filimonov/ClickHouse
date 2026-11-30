@@ -1,10 +1,10 @@
 ---
 id: CAS-67
-title: "Warn when a removed CAS disk still holds its lease"
+title: Warn when a removed CAS disk still holds its lease
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 22:53'
 labels:
   - 'user-impact:medium'
   - 'area:mounts'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -69,6 +70,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 2031-triage CAS-107: the removed-disk half (mount lease renewed until restart); reload half is CAS-66. Audit ranks CAS-107 #5 in 'Where to start'.
 
 Identifier trace: the earliest docs mention of `server_root_id` is 2026-06-28 (2243419abe5); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01, stabilization batch 3: not taken as a small fix. Touches the upstream DiskSelector.cpp, has no unit seam and only a slow integration test (60 to 120 s). Evidence: tmp/stab/batch-03/SPEC.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

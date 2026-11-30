@@ -1,10 +1,10 @@
 ---
 id: CAS-209
-title: "Limit `system.remote_data_paths` queries to the requested disk"
+title: Limit `system.remote_data_paths` queries to the requested disk
 status: To Do
 assignee: []
 created_date: '2026-07-25'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-30 22:53'
 labels:
   - 'user-impact:medium'
   - 'area:upstream'
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:medium'
   - 'estimate:1d'
   - '26.6:out-by-freeze'
+  - 'stab-20261201:skipped'
 milestone: m-5
 dependencies: []
 references:
@@ -79,6 +80,8 @@ ordinal: 266000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-25 (30f0e1dc93c, by 'remote-data-paths-no-pushdown')
+
+2026-12-01, stabilization batch 3: not taken as a small fix. The upstream commit 5155d6867fd applies cleanly, but it changes an error path: it evaluates eligible disk_name expressions on every configured disk name before non-remote disks are discarded, so a filter such as toUInt64(if(disk_name = 'default', 'invalid', '1')) = 1 can throw during pushdown where it did not. Not a silent backport for a small-fix pull request; take it as its own port with that behavior stated. Evidence: tmp/stab/batch-03/SPEC-REVIEW-r1-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
