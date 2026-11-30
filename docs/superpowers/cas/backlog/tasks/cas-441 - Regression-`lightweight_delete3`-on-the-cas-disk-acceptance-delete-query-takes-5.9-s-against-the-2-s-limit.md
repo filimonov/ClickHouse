@@ -4,7 +4,7 @@ title: Measure CAS lightweight delete latency in regression tests
 status: To Do
 assignee: []
 created_date: '2026-11-06 22:01'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-30 01:25'
 labels:
   - 'user-impact:none'
   - cas
@@ -67,6 +67,8 @@ PR 2577 @74562b9f124, job `RegressionTestsRelease / CASLightweightDelete (3)`, s
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-10: PR 2801 @3963b4f40ec: both lanes red on all three `delete_query_N/acceptance delete execution time` scenarios together with the `immediate removal` bar (CAS-340); the two earlier runs of the same PR (@945b634, @083b575, same server code) were green on both. Slow-runner correlation; the per-part S3 cost model is recorded in CAS-340.
+
+2026-11-30, PR 2974 head b5edc12cfc0: regression cas_s3_cache_lightweight_delete_3 failed on '/lightweight delete/acceptance/delete_query_1/acceptance delete execution time' with 2.0996 s against the assert execution_time < 2; the job finished normally (4267 s), no hang. Earlier heads passed; their margin to 2 s is not known. Open: read the execution_time of three passing heads to tell noise from a slowdown. Evidence: tmp/ci-2974/r4/TRIAGE.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
