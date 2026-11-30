@@ -1,10 +1,10 @@
 ---
 id: CAS-183
-title: "Report a retryable error while namespace removal is unresolved"
+title: Report a retryable error while namespace removal is unresolved
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-27 00:30'
+updated_date: '2026-11-30 21:06'
 labels:
   - 'user-impact:medium'
   - 'area:ref-ledger'
@@ -25,6 +25,7 @@ labels:
   - 'difficulty:medium'
   - 'estimate:1d'
   - '26.6:out-by-freeze'
+  - 'stab-20261201:skipped'
 milestone: m-8
 dependencies: []
 references:
@@ -75,6 +76,8 @@ First recorded: 2026-08-21 (7a9b839cd49, by 'lane-residuals-2031-cas-017')
 2026-11-17: PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) keeps `removal_write_may_land` and adds `removing_observed` (c821aece830). A `beginRemoving` that lands after a remount leaves the row `Removing` under an open lane until a restart, a remount, a retried `DROP` or the GC leader's next round (accepted residual, d0e2d1a80bd). fc82bf0d80b latches a `Removing` row at the recovery confirmation.
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 widens the window this task describes. After a `DROP` whose `Live -> Removing` write was sent and failed, `removal_admission_closed` stays set until the `DROP` is retried or the disk is remounted, and `CasRefLedger::acquireReadableRefTableRuntime` still returns `nullptr` for it, so `resolveRef` reports the table's refs absent for that whole time. Before the PR the lane stayed closed this way only when the outcome of the removal write was unknown; now any sent removal write that failed keeps it closed.
+
+2026-12-01, stabilization batch 1: not taken as a small fix. After a successful drop the lane stays closed, so 'closed means throw' would break the correct absent answer; the four PartFolderAccess callers need an audit and the owner's answer on proven-Removing semantics first. Evidence: tmp/stab/batch-01/DOSSIER.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

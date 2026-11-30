@@ -1,10 +1,10 @@
 ---
 id: CAS-353
-title: "Clarify lease write refusals after slow renewals"
+title: Clarify lease write refusals after slow renewals
 status: To Do
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-11-30 21:06'
 labels:
   - 'user-impact:low'
   - 'area:lease'
@@ -25,6 +25,7 @@ labels:
   - 'risk:low'
   - 'estimate:1d'
   - '26.6:out-by-freeze'
+  - 'stab-20261201:skipped'
 dependencies: []
 priority: high
 type: bug
@@ -86,6 +87,8 @@ ordinal: 447000
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. `9dbc97f3e19` prints the reserve and the slack at mount. With the 40 s default (`feb86da1f4a`) a renewal PUT shorter than 14 s does not refuse writes (4 s at 30 s). A renewal PUT slower than that is still unbounded by a request window.
 
 2026-11-17: The default mount lease is 40 s since PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) commit feb86da1f4a (30 s -> 120 s -> 40 s). Earlier notes that name 120 s no longer describe the default. At 40 s a restart after a kill waits about 47 s and the write window in a store outage is 14 s.
+
+2026-12-01, stabilization batch 1: not taken as a small fix. Criterion 2 is already done; criterion 1 is a verification, not an edit; a wording change touches five test assertions and runbooks and needs the owner's text. Evidence: tmp/stab/batch-01/DOSSIER.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

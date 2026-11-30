@@ -1,10 +1,10 @@
 ---
 id: CAS-496
-title: "Avoid misleading error logs after a GC leader loses authority"
+title: Avoid misleading error logs after a GC leader loses authority
 status: To Do
 assignee: []
 created_date: '2026-11-16 14:29'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-11-30 21:06'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -23,6 +23,7 @@ labels:
   - 'risk:low'
   - 'estimate:1d'
   - '26.6:out-by-freeze'
+  - 'stab-20261201:skipped'
 dependencies: []
 priority: medium
 type: bug
@@ -62,6 +63,12 @@ Code predates PR 2831.
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01, stabilization batch 1: not taken as a small fix. The classification already shipped (PR 2941); the remaining scheduler severity change needs an owner decision and a way to tell a proved loss of authority from other ABORTED. Evidence: tmp/stab/batch-01/DOSSIER.md.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

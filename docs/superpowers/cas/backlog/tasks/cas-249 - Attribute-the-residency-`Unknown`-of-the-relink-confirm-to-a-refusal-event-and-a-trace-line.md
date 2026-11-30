@@ -1,11 +1,10 @@
 ---
 id: CAS-249
-title: >-
-  Explain when a relink confirmation cannot find a resident table
+title: Explain when a relink confirmation cannot find a resident table
 status: To Do
 assignee: []
 created_date: '2026-06-07'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 21:06'
 labels:
   - 'user-impact:medium'
   - 'area:replication'
@@ -25,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -82,6 +82,8 @@ Provenance: BACKLOG/issue-2310.md#open-items [attach-partition-cas-relink-reside
 First recorded: 2026-06-07 (07a483c65e0, by 'open-items')
 
 Issue #2310 was closed on 2026-09-25 (rule-3 fix released in 26.6.4); this residency `Unknown` is its remaining open cause and is not covered by the closure.
+
+2026-12-01, stabilization batch 1: not taken as a small fix. The silent answer is deliberate per a code comment, so the task reverses a decision; needs the owner's choice of counter or trace-only (trace-only would be two LOG_TRACE lines), and the event name belongs to CAS-170.3. Evidence: tmp/stab/batch-01/DOSSIER.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-139
-title: "Show manifest bodies missing from the catalog"
+title: Show manifest bodies missing from the catalog
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-11-30 21:06'
 labels:
   - 'user-impact:low'
   - 'area:fsck'
@@ -21,6 +21,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -73,6 +74,8 @@ Provenance: BACKLOG/gc.md#gc-observability [fsck oracle gaps]. Sibling fsck blin
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-13 (45a6c8ee2b6, by 'fsck oracle gaps')
+
+2026-12-01, stabilization batch 1: not taken as a small fix. Changes report semantics and the SQL schema (40 to 80 lines); several stateless tests assert fsck_unreachable 0. Evidence: tmp/stab/batch-01/DOSSIER.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

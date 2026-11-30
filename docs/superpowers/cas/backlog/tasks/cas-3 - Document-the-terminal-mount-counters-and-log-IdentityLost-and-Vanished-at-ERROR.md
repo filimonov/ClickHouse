@@ -4,7 +4,7 @@ title: Make terminal CAS mount failures visible to operators
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-11-30 21:06'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -26,6 +26,7 @@ labels:
   - 'difficulty:low'
   - 'estimate:1d'
   - 'ga-20261122:major'
+  - 'stab-20261201:partial'
 milestone: m-7
 dependencies: []
 references:
@@ -78,6 +79,8 @@ Roadmap §3 "Alerts" needs these to exist before the first deployment.
 First recorded: 2026-08-22 (f07a9ed680d, by 'terminal-counters-undocumented-and-warned')
 
 2026-10-08: 9a is ready locally (branch `lease/antalya-26.6/pr09a-squash`) with the `lifecycle`, `is_local` and `listing_error` columns. Opens after https://github.com/Altinity/ClickHouse/pull/2517 merges.
+
+2026-12-01, stabilization batch 1: taking the part that is clear (ERROR level for IdentityLost and Vanished(replaced), the monitoring docs). Left open here: severity of Vanished(forgotten) (many stateless tests end with FORGET; ERROR there may fail the server-log check) and which seven counters the task means. Evidence: tmp/stab/batch-01/DOSSIER.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
