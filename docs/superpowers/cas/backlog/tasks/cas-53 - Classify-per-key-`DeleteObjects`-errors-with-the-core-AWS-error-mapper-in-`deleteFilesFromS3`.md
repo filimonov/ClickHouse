@@ -1,10 +1,10 @@
 ---
 id: CAS-53
-title: "Classify S3 batch-delete errors correctly"
+title: Classify S3 batch-delete errors correctly
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:20'
 labels:
   - 'user-impact:low'
   - 'area:upstream'
@@ -23,6 +23,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-5
 dependencies: []
 references:
@@ -70,6 +71,8 @@ ordinal: 63000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-26 (2b987d9c55e, by 'delete-files-from-s3-generic-error-classification')
+
+2026-12-01, stabilization: not taken as a small fix. Its acceptance criteria require its own upstream pull request (the fix itself is about 7 lines). Evidence: tmp/stab/batch-01/DOSSIER-C.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

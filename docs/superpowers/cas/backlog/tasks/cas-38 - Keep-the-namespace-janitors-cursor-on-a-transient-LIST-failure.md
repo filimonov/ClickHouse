@@ -1,10 +1,10 @@
 ---
 id: CAS-38
-title: "Keep janitor progress after a transient listing failure"
+title: Keep janitor progress after a transient listing failure
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:20'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-8
 dependencies: []
 references:
@@ -73,6 +74,8 @@ ordinal: 48000
 First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-078')
 
 2026-10-05: partly covered by draft PR #2483. A `LIST` failure on a page after the first of a pass keeps the cursor the previous page published (`CASNamespaceJanitorBatches.ListFailureAfterTheFirstPageKeepsTheCursor`). The first page of a pass still resets the cursor on any `LIST` failure, transient or not, so AC #1 holds only for later pages and AC #2 is unchanged.
+
+2026-12-01, stabilization: not taken as a small fix. 'Deterministic rejection' is not defined in the task, and the change would flip a pinned test. Evidence: tmp/stab/batch-01/DOSSIER-A.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

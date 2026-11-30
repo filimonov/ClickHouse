@@ -1,10 +1,10 @@
 ---
 id: CAS-244
-title: "Explain archived-object errors on CAS reads"
+title: Explain archived-object errors on CAS reads
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:20'
 labels:
   - 'user-impact:low'
   - 'area:backend'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:medium'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies:
   - CAS-243
@@ -75,6 +76,8 @@ ordinal: 309000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `NoSuchKey` is 2026-06-06 (4df7956ec79); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01, stabilization: not taken as a small fix. The change is in the shared upstream S3 read path and its test fixture is not verified. Evidence: tmp/stab/batch-01/DOSSIER-B.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

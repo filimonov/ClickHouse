@@ -4,7 +4,7 @@ title: Clean up CAS test object-store directories
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-11-30 21:20'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -25,6 +25,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-4
 dependencies: []
 references:
@@ -76,6 +77,8 @@ ordinal: 257000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-29 (294a3efc23a, by 'ca-gtest-tmp-scratch-leak')
+
+2026-12-01, stabilization: not taken as a small fix. The code part is already done in base commit 44d5f2ea3a59; the rest is the gate script in the other tree. Evidence: tmp/stab/batch-01/DOSSIER-C.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

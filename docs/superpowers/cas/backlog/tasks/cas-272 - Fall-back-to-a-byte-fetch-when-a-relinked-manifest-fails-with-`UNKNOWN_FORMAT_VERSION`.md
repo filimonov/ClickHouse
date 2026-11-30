@@ -4,7 +4,7 @@ title: Handle unknown manifest versions during relink
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-11-30 21:20'
 labels:
   - 'user-impact:low'
   - 'area:replication'
@@ -24,6 +24,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - >-
@@ -67,6 +68,8 @@ ordinal: 337000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (3ff0301f261, by 'relink-fallback-unknown-format-version')
+
+2026-12-01, stabilization: not taken as a small fix. Needs an owner decision (CAS-117), conflicts with the no-fallback rule, and the path is unreachable today. Evidence: tmp/stab/batch-01/DOSSIER-A.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

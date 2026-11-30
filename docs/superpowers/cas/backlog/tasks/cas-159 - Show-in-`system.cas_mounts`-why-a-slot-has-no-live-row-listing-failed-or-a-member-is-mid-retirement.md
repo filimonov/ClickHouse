@@ -1,10 +1,10 @@
 ---
 id: CAS-159
-title: 'Show mount listing failures in `system.cas_mounts`'
+title: Show mount listing failures in `system.cas_mounts`
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-11-30 21:20'
 labels:
   - 'user-impact:low'
   - 'area:mounts'
@@ -22,6 +22,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-7
 dependencies: []
 references:
@@ -71,6 +72,8 @@ First recorded: 2026-08-21 (71adf002454, by 'mounts-list-failure-indistinguishab
 2026-10-08: 9a is ready locally (branch `lease/antalya-26.6/pr09a-squash`): `lifecycle` computed from the lease clock, `is_local`, `listing_error`, local row without object-store I/O. Opens after https://github.com/Altinity/ClickHouse/pull/2517 merges.
 
 2026-10-14: PR C (CAS-388.3) adds a `retired` state to system.cas_mounts. The 'owner-only slot with no row' cause no longer arises from new decommissions.
+
+2026-12-01, stabilization: not taken as a small fix. Adds a column to system.cas_mounts and its owner question is open; only an integration test with fault injection can show it. Evidence: tmp/stab/batch-01/DOSSIER-B.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
