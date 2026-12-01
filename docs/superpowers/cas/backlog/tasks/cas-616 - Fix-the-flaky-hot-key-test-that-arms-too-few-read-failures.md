@@ -1,9 +1,10 @@
 ---
 id: CAS-616
 title: Fix the flaky hot-key test that arms too few read failures
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 05:26'
+updated_date: '2026-12-01 06:28'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -39,3 +40,9 @@ The product code is correct. Fix the test: arm far more failures than the window
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit b6fed91dd5c3; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+<!-- SECTION:NOTES:END -->

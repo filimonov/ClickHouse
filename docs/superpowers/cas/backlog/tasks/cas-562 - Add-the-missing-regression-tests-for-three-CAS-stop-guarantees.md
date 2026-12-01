@@ -1,9 +1,10 @@
 ---
 id: CAS-562
 title: Test three CAS stop guarantees
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 00:35'
+updated_date: '2026-12-01 06:27'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -48,3 +49,9 @@ ordinal: 667000
 - [ ] #2 A gtest flushes several ref-log items that share one failure, annotates one caller's exception and checks the others are unchanged
 - [ ] #3 A gtest stops recovery during the first backoff slice and checks no second slice starts
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 7cf6ad0296e1; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+<!-- SECTION:NOTES:END -->

@@ -1,9 +1,10 @@
 ---
 id: CAS-556
 title: Avoid counting a cancelled retry as a sent request
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 00:34'
+updated_date: '2026-12-01 06:27'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -40,3 +41,9 @@ ordinal: 661000
 <!-- AC:BEGIN -->
 - [ ] #1 A query killed during the pause after one failed `GET` leaves `CASRequestReissue` unchanged, or the event description states it counts admitted retries. Verify by gtest or doc change.
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit e0737ab4cba7; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+<!-- SECTION:NOTES:END -->

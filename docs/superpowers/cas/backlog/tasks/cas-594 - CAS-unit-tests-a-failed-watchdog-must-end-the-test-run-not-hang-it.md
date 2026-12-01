@@ -1,9 +1,10 @@
 ---
 id: CAS-594
 title: 'CAS unit tests: a failed watchdog must end the test run, not hang it'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-30 20:18'
+updated_date: '2026-12-01 06:27'
 labels:
   - 'area:testing'
   - 'complexity:small'
@@ -49,3 +50,9 @@ ordinal: 699000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 38bc45993838; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+<!-- SECTION:NOTES:END -->
