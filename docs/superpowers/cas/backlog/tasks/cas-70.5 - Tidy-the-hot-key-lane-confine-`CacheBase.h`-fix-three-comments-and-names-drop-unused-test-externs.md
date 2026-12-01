@@ -1,10 +1,10 @@
 ---
 id: CAS-70.5
-title: "Clean up hot-key includes, comments and test declarations"
+title: 'Clean up hot-key includes, comments and test declarations'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-01 04:06'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -73,6 +73,8 @@ ordinal: 89000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `CasRequests` is 2026-09-03 (d4d06729115); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+Split off: the leave comment in CasHotKeys.cpp and the two unused externs (CASRequestReissue in gtest_cas_ref_catalog.cpp, CASRequestConflictPause in gtest_cas_pool.cpp) are done by the task "Fix the hot-key leave comment and drop two unused test externs". The CASRequestConflictPause description is fixed by the task "Fix the description of the CASRequestConflictPause event". The name kOwnerStopSlice already follows the naming of the directory's constants. Criterion 1 (the CasHotKeys.h include) stays open. Criterion 2 is replaced by: the leave comment, the description and the extern removals are done by those two tasks; no further edit is needed for it. New task: CAS-614.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

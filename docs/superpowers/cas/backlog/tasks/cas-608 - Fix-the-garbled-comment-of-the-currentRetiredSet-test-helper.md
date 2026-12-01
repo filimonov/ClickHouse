@@ -1,0 +1,36 @@
+---
+id: CAS-608
+title: Fix the garbled comment of the currentRetiredSet test helper
+status: To Do
+assignee: []
+created_date: '2026-12-01 04:06'
+labels:
+  - 'area:testing'
+  - 'risk:low'
+  - 'difficulty:low'
+  - 'stab-20261201:batch-5'
+dependencies: []
+priority: low
+type: docs
+ordinal: 713000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The comment of `currentRetiredSet` in `src/Disks/tests/cas_test_helpers.h` has a line that starts `///:` and describes history ("the round no longer writes a separate retired-list object"). It also names a `CondemnedRow` that the helper does not read. Rewrite the comment to say what the helper does: it reads the condemned blob entries for one shard from the fold seal named by `<pool-prefix>/gc/state`, returns an empty result when `<pool-prefix>/gc/state` is absent, `snap_generation` is zero, the seal is absent, or no matching shard run contains a `Condemned` row, and throws `CORRUPTED_DATA` for a run the seal names but the store lacks.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `git grep -n '^///:' -- src/Disks/tests/cas_test_helpers.h` finds nothing.
+- [ ] #2 The comment states current behavior only, names the fields the code reads, and names the four empty-result cases (gc/state absent, `snap_generation` zero, seal absent, no `Condemned` row in a matching shard run) and the missing-run case.
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
+- [ ] #2 ASan lane green for touched suites
+- [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
+- [ ] #4 No fallback paths added; failures propagate
+<!-- DOD:END -->

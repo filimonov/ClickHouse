@@ -4,7 +4,7 @@ title: Reuse ref-ledger predicates and share matching defaults
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-12-01 04:06'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -49,6 +49,12 @@ ordinal: 579000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Split off: the seven raw uses of the terminal-removal predicate in CasRefLedger.cpp are replaced by RefTableState::isTerminal in the task "Use RefTableState::isTerminal at the seven sites that spell it out". Left here: the shared defaults of the mount lease TTL (disk setting 40 s against 30 s in PoolConfig and CasMountRuntime), the request window, the matching renewal cadence and the direct-pool TTL cleanup. New task: CAS-615.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

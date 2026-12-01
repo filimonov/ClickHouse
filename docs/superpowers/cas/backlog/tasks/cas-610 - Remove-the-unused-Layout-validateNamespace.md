@@ -1,0 +1,36 @@
+---
+id: CAS-610
+title: 'Remove the unused Layout::validateNamespace'
+status: To Do
+assignee: []
+created_date: '2026-12-01 04:06'
+labels:
+  - 'area:formats'
+  - 'risk:low'
+  - 'difficulty:low'
+  - 'stab-20261201:batch-5'
+dependencies: []
+priority: low
+type: chore
+ordinal: 715000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+`Layout::validateNamespace` in `CasLayout.h` is a public wrapper over the private `checkNamespace`. Its comment says GC ref intake uses it to re-validate a namespace parsed from a listed key. `Layout::parseRefObjectKey` now returns an opaque physical life id, and no source, test or tool calls the method. Delete it; `checkNamespace` stays for the key builders.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `git grep -n "validateNamespace" -- src/Disks` finds nothing.
+- [ ] #2 `unit_tests_dbms` builds and the gate passes.
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
+- [ ] #2 ASan lane green for touched suites
+- [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
+- [ ] #4 No fallback paths added; failures propagate
+<!-- DOD:END -->

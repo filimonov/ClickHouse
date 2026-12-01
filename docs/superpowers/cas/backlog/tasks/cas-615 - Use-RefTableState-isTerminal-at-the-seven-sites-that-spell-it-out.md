@@ -1,0 +1,43 @@
+---
+id: CAS-615
+title: 'Use RefTableState::isTerminal at the seven sites that spell it out'
+status: To Do
+assignee: []
+created_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 04:06'
+labels:
+  - 'area:ref-ledger'
+  - 'risk:low'
+  - 'difficulty:low'
+  - 'stab-20261201:batch-5'
+dependencies: []
+priority: low
+type: chore
+ordinal: 720000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+`RefTableState::isTerminal` already means "lifecycle is not `Live` and a remove transaction id is set". `CasRefLedger.cpp` writes the same expression out at seven sites. Example: `rt.state.getLifecycle() != RefLifecycle::Live && rt.state.getRemoveTxnId().has_value()` in `refuseTerminalLife` becomes `rt.state.isTerminal()`. The change keeps each site under its current lock (site 7 reads the append leader's private copy) and does not change behavior.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `git grep -c 'getLifecycle() != RefLifecycle::Live && .*getRemoveTxnId().has_value()' -- <CasRefLedger.cpp>` finds no match, with seven direct substitutions and the adjacent birth check preserved.
+- [ ] #2 `unit_tests_dbms` builds and the gate passes.
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
+- [ ] #2 ASan lane green for touched suites
+- [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
+- [ ] #4 No fallback paths added; failures propagate
+<!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Split from CAS-474.
+<!-- SECTION:NOTES:END -->

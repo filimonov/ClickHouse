@@ -1,0 +1,36 @@
+---
+id: CAS-606
+title: Update the test counts in the CAS correctness page
+status: To Do
+assignee: []
+created_date: '2026-12-01 04:06'
+labels:
+  - 'area:docs'
+  - 'risk:low'
+  - 'difficulty:low'
+  - 'stab-20261201:batch-5'
+dependencies: []
+priority: low
+type: docs
+ordinal: 711000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+`docs/en/antalya/cas/architecture/correctness.md` says "~1,900 test cases across ~130 files" and "10 dedicated `test_cas_*` suites". The tree has 4,274 declarations in `CAS`-prefixed unit-test suites across 184 files and 21 `tests/integration/test_cas_*` suites. Both counts are stale. State lower bounds so the numbers stay true as tests are added.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The unit and integration cells state lower bounds that the commands in the commit body reproduce.
+- [ ] #2 `git grep -n "~1,900\|~130 files\|10 dedicated" -- docs/en/antalya/cas/architecture/correctness.md` finds nothing.
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
+- [ ] #2 ASan lane green for touched suites
+- [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
+- [ ] #4 No fallback paths added; failures propagate
+<!-- DOD:END -->

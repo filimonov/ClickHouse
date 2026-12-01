@@ -1,10 +1,10 @@
 ---
 id: CAS-238
-title: "Correct misleading CAS source comments"
+title: Correct misleading CAS source comments
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-01 04:06'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -89,6 +89,8 @@ Provenance: BACKLOG/docs-and-cleanup.md#minor ([stale-recover-ref-table-comments
 First recorded: 2026-08-04 (967849c785b, by 's3cache-config-comment-stale')
 
 2026-11-11: one more false comment. `CA/Pool/CasRefLedger.h`, comment above `publishCkptContribution`, bullet on `runRecoveryWalkOnce`: "it is the only writer that mints seals, so it is the only writer that can record where the chain now ends". False: the commit path in `CA/Pool/CasRefLedger.cpp` (the contribution built with `.last_epoch_seal = refLogTxnIsEpochSeal(txn) ...`) also contributes an epoch seal's id when the committed transaction is a seal. Truth to state: both the recovery walk and the commit of a seal transaction contribute `last_epoch_seal`. The line predates the ref cleanup bundle branch (`fix/antalya-26.8/cas-ref-cleanup-per-life-licence`), which left it untouched.
+
+Split off: the comment fixes in CasRequests.h (isDefinitelyRefusedWrite, any_ambiguous), CasRequests.cpp (writeLoop), CasGc.cpp and CasOrphanManifestSweep.cpp (page hook) and gtest_ca_wiring.cpp are done by the task "Correct eight misleading comments in the CAS request engine, GC page hook and a wiring test". Left here: the s3cache XML comment in utils/ca-soak/configs/storage_conf_s3cache_ch1.xml (the file exists in the master harness, outside the stabilization branch tree). The CasRefLedger.h note about "the only writer that mints seals" and the old marker and review references are absent at this head and need no edit; release-ref work stays outside this task. New task: CAS-613.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-236
-title: "Tidy shared-code comments, names and a test tag"
+title: 'Tidy shared-code comments, names and a test tag'
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-01 04:06'
 labels:
   - 'user-impact:none'
   - 'area:upstream'
@@ -77,6 +77,8 @@ ordinal: 301000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-13 (45a6c8ee2b6, by 'Ring-2 comment/convention nits')
+
+Split off: the two comment fixes in S3Common.h (nit 1 and the CasRequestControl.cpp citation) are done by the task "Correct two stale comments in S3Common.h". Left here: the static_assert on DEFAULT_EXPECT_CONTINUE_MIN_BYTES, the cas_part_folder_cache_* member names and the no-parallel tag of 05011_cas_gc_rebuild_access.sh; criterion 1 then covers only those. New task: CAS-612.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
