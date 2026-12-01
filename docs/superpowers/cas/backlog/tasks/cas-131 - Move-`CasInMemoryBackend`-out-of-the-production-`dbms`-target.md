@@ -1,10 +1,10 @@
 ---
 id: CAS-131
 title: Keep the in-memory CAS backend in test builds
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 02:25'
 labels:
   - 'user-impact:none'
   - 'area:tooling'
@@ -67,6 +67,8 @@ ordinal: 170000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-22 (8b9cd77b94e, by 'in-memory-backend-ships-unused')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 352cac24018d; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

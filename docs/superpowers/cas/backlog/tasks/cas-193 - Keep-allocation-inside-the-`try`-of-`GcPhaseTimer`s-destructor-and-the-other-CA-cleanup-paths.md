@@ -1,10 +1,10 @@
 ---
 id: CAS-193
 title: Keep cleanup allocations inside exception handlers
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 02:25'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -74,6 +74,8 @@ ordinal: 250000
 - First recorded: 2026-08-21 (d8c5e8de79a, by 'noexcept-allocation-hardening')
 
 2026-12-01: the guard audit of five sibling cleanup sites moved to CAS-599; this task now covers `~GcPhaseTimer`.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 3a203fe9d2ab; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

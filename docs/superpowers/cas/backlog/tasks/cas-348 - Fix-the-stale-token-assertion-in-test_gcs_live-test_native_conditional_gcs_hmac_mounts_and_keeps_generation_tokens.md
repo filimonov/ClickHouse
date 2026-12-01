@@ -1,10 +1,10 @@
 ---
 id: CAS-348
 title: Fix the live GCS generation-token assertion
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-08 06:17'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 02:25'
 labels:
   - 'user-impact:none'
   - 'area:gcs'
@@ -64,6 +64,8 @@ ordinal: 442000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: the live GCS run moved to CAS-602; this task now covers the offline grammar test.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 514c27094421; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-246
-title: "Remove the unused resolveRef stale-read option"
-status: To Do
+title: Remove the unused resolveRef stale-read option
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-01 02:25'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -70,6 +70,8 @@ ordinal: 311000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (2583e3427aa, by 'resolve-ref-allow-stale-inert-parameter')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit ec91bd7a3ca9; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

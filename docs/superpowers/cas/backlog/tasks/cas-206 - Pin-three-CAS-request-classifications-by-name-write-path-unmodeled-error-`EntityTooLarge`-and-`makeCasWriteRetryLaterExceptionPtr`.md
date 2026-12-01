@@ -1,10 +1,10 @@
 ---
 id: CAS-206
 title: Test three CAS request error classifications
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-30 23:10'
+updated_date: '2026-12-01 02:25'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -77,6 +77,8 @@ ordinal: 263000
 First recorded: 2026-09-04 (229f9e617e8, by 'request-control-classification-gaps')
 
 2026-12-01: reworded description item 3 (event count is already pinned in `gtest_cas_part_write.cpp`); criteria unchanged.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 6306b4263995; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

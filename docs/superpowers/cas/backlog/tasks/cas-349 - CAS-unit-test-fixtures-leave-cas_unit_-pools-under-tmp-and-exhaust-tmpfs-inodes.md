@@ -1,10 +1,10 @@
 ---
 id: CAS-349
 title: Report failures to remove CAS test directories
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-08 15:53'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 02:25'
 labels:
   - 'user-impact:none'
   - 'complexity:small'
@@ -65,6 +65,8 @@ The earlier `makeLocalObjectStorageRoot` (`src/Disks/tests/cas_test_helpers.h`) 
 2026-10-19: ported to fix/antalya-26.6/cas-unit-test-temp-roots-2 @c3e92a4c3b4a (base 8fefc27bd625, 2 commits); release CAS* 2665, ASan 2669, TMPDIR empty after both. Local, not pushed. Body tmp/lease-series/port/cas349/pr-body.md.
 
 2026-12-01: the full-gate leftover-directory check moved to CAS-601; this task now covers the guard and the four helper sites.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 169453ae31ee; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

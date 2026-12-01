@@ -1,10 +1,10 @@
 ---
 id: CAS-207
 title: Guard empty optionals in CAS tests
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 02:25'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -80,6 +80,8 @@ ordinal: 264000
 First recorded: 2026-08-04 (55a6903535b, by 'cas-tests-unchecked-optional-deref')
 
 2026-12-01: the 16 remaining unchecked sites and the scan for missing guards moved to CAS-600; this task now covers the accessor and the five confirmed sites.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit b9cfcbee60f9; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
