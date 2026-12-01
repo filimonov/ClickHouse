@@ -4,7 +4,7 @@ title: Create a destination build for staged inline file transfers
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 02:02'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -21,6 +21,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-8
 dependencies: []
 references:
@@ -66,6 +67,8 @@ ordinal: 324000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (a41aaca7e24, by 'staged-inline-hardlink-no-dst-buildtxn')
+
+2026-12-01, stabilization batch 3: implemented on the working branch (commit 4c0ebda503df) and REMOVED at the final review. Creating the destination build eagerly for a staged inline transfer into a new part has two wrong outcomes the parent code did not have. (1) Critical: a transfer stages a top-level inline file into absent part B; before it commits, another transaction publishes B with only nested files; the new build enables the scratch-replacement branch, which drops B before the ownership-conflict check; if the replacement then fails, rollback drops only the refs the failing transaction created and cannot restore B (the parent commit refused the conflict without touching B). (2) Hard-link an inline entry into absent B and unlink it in the same transaction (or move B's only entry back out): the entry is erased but the build survives, both empty-staging exits are bypassed and commit publishes an empty B; a caught allocation failure after build creation leaves the same empty build. The task needs transfer-only builds that are created at commit, or dropped when their last entry leaves, with tests for the conflict, the emptied destination and undo. The two tests of the commit are kept in the branch history (the commit and its revert). Evidence: tmp/stab/batch-03/final/FINAL-REVIEW-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
