@@ -1,9 +1,10 @@
 ---
 id: CAS-609
 title: Fix the description of the CASRequestConflictPause event
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 05:04'
 labels:
   - 'area:observability'
   - 'risk:low'
@@ -34,3 +35,9 @@ The description of `CASRequestConflictPause` says the pause is a "flat jitter in
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit ac8530c9e631; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+<!-- SECTION:NOTES:END -->

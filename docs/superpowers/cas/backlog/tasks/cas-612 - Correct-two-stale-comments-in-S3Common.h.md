@@ -1,10 +1,10 @@
 ---
 id: CAS-612
 title: Correct two stale comments in S3Common.h
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 05:04'
 labels:
   - 'area:upstream'
   - 'risk:low'
@@ -42,4 +42,6 @@ The comment above `S3::isPreconditionFailedError` says the policy is shared by "
 
 <!-- SECTION:NOTES:BEGIN -->
 Split from CAS-236.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 03b9f9f0f381; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
 <!-- SECTION:NOTES:END -->

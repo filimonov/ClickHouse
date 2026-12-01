@@ -3,10 +3,10 @@ id: CAS-613
 title: >-
   Correct eight misleading comments in the CAS request engine, GC page hook and
   a wiring test
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 05:04'
 labels:
   - 'area:write-path'
   - 'risk:low'
@@ -37,7 +37,7 @@ Several comments describe code that does not exist. `isDefinitelyRefusedWrite` m
 - [ ] #1 The commit diff touches exactly the eight comment blocks listed in the task description.
 - [ ] #2 `git grep -nE 'there is no reissue left to sign|physical LIST page|CasRequestControl|recoverRefTable[^D]' -- src/Disks` finds nothing.
 - [ ] #3 `git diff` shows only comment lines, and `unit_tests_dbms` and `clickhouse` build.
-- [ ] #4 The literal `injected publish failure (B122)` and the `pre-B122` wording stay.
+- [ ] #4 The literal `injected publish failure (B122)` stays (it is code). The `pre-B122` sentence of the same test comment is replaced by a description of what `commit` does today.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -52,4 +52,6 @@ Several comments describe code that does not exist. `isDefinitelyRefusedWrite` m
 
 <!-- SECTION:NOTES:BEGIN -->
 Split from CAS-238.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 258a540ae728; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
 <!-- SECTION:NOTES:END -->

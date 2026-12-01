@@ -1,10 +1,10 @@
 ---
 id: CAS-615
 title: 'Use RefTableState::isTerminal at the seven sites that spell it out'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 05:04'
 labels:
   - 'area:ref-ledger'
   - 'risk:low'
@@ -40,4 +40,6 @@ ordinal: 720000
 
 <!-- SECTION:NOTES:BEGIN -->
 Split from CAS-474.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 9cef96984002; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
 <!-- SECTION:NOTES:END -->

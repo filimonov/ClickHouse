@@ -1,9 +1,10 @@
 ---
 id: CAS-607
 title: Name the two settings in the mount-lease paragraph of the configuration page
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 05:04'
 labels:
   - 'area:docs'
   - 'risk:low'
@@ -35,3 +36,9 @@ In `docs/en/antalya/cas/configuration.md`, the paragraph after the settings tabl
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 1a6edfe91c15; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+<!-- SECTION:NOTES:END -->

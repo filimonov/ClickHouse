@@ -1,9 +1,10 @@
 ---
 id: CAS-606
 title: Update the test counts in the CAS correctness page
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 05:04'
 labels:
   - 'area:docs'
   - 'risk:low'
@@ -34,3 +35,9 @@ ordinal: 711000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit fac2d8a7c03b; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+<!-- SECTION:NOTES:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-614
 title: Fix the hot-key leave comment and drop two unused test externs
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 05:04'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -40,4 +40,6 @@ A comment in `CasHotKeys.cpp` says the leave step "allocates nothing and cannot 
 
 <!-- SECTION:NOTES:BEGIN -->
 Split from CAS-70.5.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 2afa9da92ef7; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
 <!-- SECTION:NOTES:END -->

@@ -4,12 +4,13 @@ title: Remove plan tags from comments in ten shared and CAS product files
 status: To Do
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 04:46'
 labels:
   - 'area:docs'
   - 'risk:low'
   - 'difficulty:low'
   - 'stab-20261201:batch-5'
+  - 'stab-20261201:skipped'
 dependencies: []
 priority: low
 type: chore
@@ -61,4 +62,6 @@ Comments in ten files cite tags no reader can open. Examples: `src/IO/S3Defines.
 
 <!-- SECTION:NOTES:BEGIN -->
 Split from CAS-130.
+
+2026-12-01: implemented in the stabilization batch 5 and removed at the final code review: after two spec rounds and a plan review, several of the eighteen replacement comments were still imprecise (the empty-root probe: `store` can throw, admission can prevent the backend call, the test override replaces it; the read pipeline: fetched namespace-file bytes are served from memory too; the `Expect` gate: a throwing size probe leaves the request path). Next attempt: tag removal only, with no rewriting of the claims, or one block per commit. Review: tmp/stab/batch-05/final/FINAL-REVIEW-sol.md.
 <!-- SECTION:NOTES:END -->
