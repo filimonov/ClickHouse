@@ -4,6 +4,7 @@ title: Preserve the specific recovery error during shutdown
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:34'
+updated_date: '2026-12-01 04:07'
 labels:
   - 'user-impact:low'
   - 'area:ref-ledger'
@@ -12,6 +13,7 @@ labels:
   - 'confidence:plausible'
   - 'complexity:small'
   - 'risk:low'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2970'
@@ -51,3 +53,9 @@ ordinal: 663000
 - [ ] #1 A cold drop whose recovery walk is refused by the fence and then sees shutdown reports the fence refusal (gtest)
 - [ ] #2 Teardown during recovery after an unresolved stamp or tombstone reports the unresolved `NETWORK_ERROR` (210) with its "outcome unknown" text (gtest)
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: looked at for the stabilization batch 6 and not taken: one case can mislabel an unrelated failure as a fence refusal; needs typed fence provenance and the unresolved-write precedence designed. Details: tmp/stab/batch-06/SPEC.md (Dropped from the batch) and SPEC-REVIEW-r1-sol.md, SPEC-REVIEW-r2-sol.md.
+<!-- SECTION:NOTES:END -->

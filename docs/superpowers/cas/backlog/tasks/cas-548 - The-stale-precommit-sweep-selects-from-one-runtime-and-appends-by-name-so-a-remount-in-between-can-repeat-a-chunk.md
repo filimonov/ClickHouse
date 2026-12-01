@@ -4,6 +4,7 @@ title: Keep the stale-precommit sweep on one runtime
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
+updated_date: '2026-12-01 04:07'
 labels:
   - 'user-impact:medium'
   - 'area:ref-ledger'
@@ -11,6 +12,7 @@ labels:
   - 'confidence:plausible'
   - 'complexity:small'
   - 'risk:low'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2970'
@@ -46,3 +48,9 @@ ordinal: 653000
 - [ ] #1 A remount between the sweep's selection and its append does not repeat the chunk (gtest, red before the fix)
 - [ ] #2 The sweep appends only to the runtime it selected from
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: looked at for the stabilization batch 6 and not taken: the by-runtime append would skip the cold-admission and namespace-life checks of the by-name path; a test must interpose after chunk selection and before the append and compare both runtime identities. Details: tmp/stab/batch-06/SPEC.md (Dropped from the batch) and SPEC-REVIEW-r1-sol.md, SPEC-REVIEW-r2-sol.md.
+<!-- SECTION:NOTES:END -->

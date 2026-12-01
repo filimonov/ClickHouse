@@ -1,9 +1,10 @@
 ---
 id: CAS-555
-title: "Stop retry work when a query is killed"
+title: Stop retry work when a query is killed
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
+updated_date: '2026-12-01 04:07'
 labels:
   - 'user-impact:low'
   - 'area:backend'
@@ -12,6 +13,7 @@ labels:
   - 'confidence:plausible'
   - 'complexity:small'
   - 'risk:low'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2970'
@@ -45,3 +47,9 @@ ordinal: 660000
 - [ ] #1 A kill during admission of a fuse-timeout reissue sends no further `GET` and ends with the failed attempt's error (gtest)
 - [ ] #2 A kill during recovery's fence validation after the backoff starts no further walk and keeps a saved unresolved 210 (gtest)
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: looked at for the stabilization batch 6 and not taken: a stop check after admission can veto an owed settling read, turning Committed into an unresolved write; define which admission checks the guarantee covers first. Details: tmp/stab/batch-06/SPEC.md (Dropped from the batch) and SPEC-REVIEW-r1-sol.md, SPEC-REVIEW-r2-sol.md.
+<!-- SECTION:NOTES:END -->

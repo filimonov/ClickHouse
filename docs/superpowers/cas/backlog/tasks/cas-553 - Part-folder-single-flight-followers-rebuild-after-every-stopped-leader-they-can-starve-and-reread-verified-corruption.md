@@ -4,6 +4,7 @@ title: Prevent repeated part-view rebuilds after stopped leaders
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
+updated_date: '2026-12-01 04:07'
 labels:
   - 'user-impact:low'
   - 'area:read-path'
@@ -11,6 +12,7 @@ labels:
   - 'confidence:plausible'
   - 'complexity:small'
   - 'risk:low'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2970'
@@ -49,3 +51,9 @@ ordinal: 658000
 - [ ] #1 A follower that has seen one `LeaderStopped` builds the view itself instead of waiting for another leader (gtest)
 - [ ] #2 A leader that verified a corrupt manifest and then stopped hands its followers the corruption error, and they do not reread the object (gtest)
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: looked at for the stabilization batch 6 and not taken: the predicate would hand followers a stopped leader failure raised before the manifest was verified; needs failure provenance from the decode and identity-check sites. Details: tmp/stab/batch-06/SPEC.md (Dropped from the batch) and SPEC-REVIEW-r1-sol.md, SPEC-REVIEW-r2-sol.md.
+<!-- SECTION:NOTES:END -->

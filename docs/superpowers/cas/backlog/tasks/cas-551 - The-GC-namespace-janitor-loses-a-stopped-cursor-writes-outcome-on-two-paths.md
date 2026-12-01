@@ -1,9 +1,10 @@
 ---
 id: CAS-551
-title: "Report stopped GC janitor cursor writes accurately"
+title: Report stopped GC janitor cursor writes accurately
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
+updated_date: '2026-12-01 04:07'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -11,6 +12,7 @@ labels:
   - 'confidence:plausible'
   - 'complexity:small'
   - 'risk:low'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2970'
@@ -52,3 +54,9 @@ Related: CAS-38 (the first-page reset on a transient `LIST` failure).
 - [ ] #2 A cursor `PUT` conflict whose settling read observed the stop propagates; the round is not reported successful (gtest)
 - [ ] #3 A sent cursor write that gave up propagates its give-up with diagnostics; an ordinary competing cursor update is still accepted
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: looked at for the stabilization batch 6 and not taken: two spec review rounds kept widening the affected outcomes (GC Finish rows, the all-disks run, every exception of the first-page catch); needs per-site rules limited to NETWORK_ERROR and to conflicts with nothing observed, and the downstream Finish consumers listed. Details: tmp/stab/batch-06/SPEC.md (Dropped from the batch) and SPEC-REVIEW-r1-sol.md, SPEC-REVIEW-r2-sol.md.
+<!-- SECTION:NOTES:END -->
