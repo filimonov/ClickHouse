@@ -4,7 +4,7 @@ title: 'CAS unit tests: a failed watchdog must end the test run, not hang it'
 status: Done
 assignee: []
 created_date: '2026-11-30 20:18'
-updated_date: '2026-12-01 06:27'
+updated_date: '2026-12-01 06:28'
 labels:
   - 'area:testing'
   - 'complexity:small'
@@ -55,4 +55,6 @@ ordinal: 699000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 38bc45993838; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+
+Remaining after this commit (criterion 3): 89 future_status::ready checks in 19 files still use the old wait-then-get pattern: gtest_cas_ref_writer 23, gtest_cas_part_folder_access 13, gtest_cas_ns_file_incarnation 9, gtest_cas_backend 9, gtest_cas_owner_stop 5, gtest_cas_gc_stop_start 4, gtest_cas_gc_frontier_gate 4, gtest_cas_forget 3, gtest_cas_gc_teardown_stop 3, gtest_cas_ref_carve 3, gtest_cas_pool 3, gtest_cas_gc_bounded_walk 2, gtest_cas_gc_stop_request 2, and one each in gtest_cas_hot_keys, gtest_cas_confirm_exact_ref, gtest_cas_operation_gate, gtest_cas_event_dispatcher, gtest_cas_writer_duties, gtest_cas_ref_lane_exception_safety. Convert a file when it next hangs or is edited; the helper is src/Disks/tests/cas_test_watchdog.h.
 <!-- SECTION:NOTES:END -->
