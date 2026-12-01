@@ -4,7 +4,7 @@ title: Reject dot segments in CAS namespaces
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-30 21:59'
+updated_date: '2026-12-01 00:48'
 labels:
   - 'user-impact:none'
   - 'area:formats'
@@ -21,6 +21,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:half-day'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - >-
@@ -68,6 +69,8 @@ Provenance: BACKLOG/formats-and-storage.md#checknamespace-admits-dot-segments (2
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (5b3f6c38a57, by 'checknamespace-admits-dot-segments')
+
+2026-12-01, stabilization batch 2: implemented on the working branch (commit b5d580f684de) and REMOVED at the final review. Rejecting dot segments only in the validator is not enough and breaks existing data: a backup to Disk('cas', '.') creates a dot-segment catalog namespace through the namespace-file path, which opens a catalog life without calling checkNamespace (registerBackupEnginesFileAndDisk.cpp:65, BackupIO_Disk.cpp:85, CA/Parts/PartPathParser.cpp:369, ContentAddressedTransaction.cpp:1071); cas-fsck and GC rebuild would then throw BAD_ARGUMENTS when building a manifest prefix; existing dot-segment manifests would fail ordinary reads and the GC fold, and in decommission the throw can land outside the protection-view handler after the owner tombstone and drain have started (CasDecommission.cpp:561). The task needs validation at namespace creation and an explicit compatibility policy for lives that already exist. The implementation and its tests stay in the working branch history (the commit and its revert) for reuse. Evidence: tmp/stab/batch-02/final/FINAL-REVIEW-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -4,7 +4,7 @@ title: Count decoded part-folder views against the cache budget
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-12-01 00:48'
 labels:
   - 'user-impact:high'
   - 'area:read-path'
@@ -24,6 +24,7 @@ labels:
   - 'deep-20261122:certainty-high'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 milestone: m-8
 dependencies: []
 references:
@@ -70,6 +71,8 @@ ordinal: 28000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (c2af49103dc, by 'part-folder-cache-weight-always-256')
+
+2026-12-01, stabilization batch 2: implemented on the working branch (commit 952d2acf99f8) and REMOVED at the final review. Weighing a view by its decoded size changes cache behavior beyond the task: a view that fits the per-entry cap but exceeds the whole cache is inserted, evicts every older resident and then itself (a 2.4 KiB view flushes a 1 KiB cache with a 4 KiB per-entry limit; CA/Parts/PartFolderAccess.cpp:191, src/Common/LRUCachePolicy.h:231); the set must also be gated on the total budget, and explain must compare manifest identity on bypass (a stale view inserted after a concurrent repoint is reported as retained). Three behavior points to settle with tests: not a small fix. The implementation and its tests stay in the working branch history (the commit and its revert) for reuse. Evidence: tmp/stab/batch-02/final/FINAL-REVIEW-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

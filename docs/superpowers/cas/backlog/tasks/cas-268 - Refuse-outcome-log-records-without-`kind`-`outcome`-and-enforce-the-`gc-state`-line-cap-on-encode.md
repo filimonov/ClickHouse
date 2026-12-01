@@ -4,7 +4,7 @@ title: Reject incomplete GC outcomes and oversized state lines
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-12-01 00:48'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -22,6 +22,7 @@ labels:
   - 'complexity:small'
   - 'difficulty:low'
   - 'estimate:1d'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - >-
@@ -74,6 +75,8 @@ ordinal: 333000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-08-21 (bab19a3de54, by 'gc-state-encode-no-line-cap')
+
+2026-12-01, stabilization batch 2: implemented on the working branch (commit 46969706926f) and REMOVED at the final review. The cap on the encoded gc/state line can be hit by ordinary growth: a state at the exact cap becomes one byte too long when its lease sequence grows from 9 to 10, so a renewal or a lease steal fails before the state write, and fails again on every retry; a migration can hit the cap when it adds intent_sweep_cursor after raising the reader floor (CA/Formats/CasGcStateFormat.cpp:60, CA/Gc/CasGc.cpp:6174,6232, CA/Tools/CasMigratePool.cpp:236). Needs the lease growth qualified and the migration encoding checked before the floor write. The outcome-log half (incomplete records refused) is sound on its own and could be taken separately. The implementation and its tests stay in the working branch history (the commit and its revert) for reuse. Evidence: tmp/stab/batch-02/final/FINAL-REVIEW-sol.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
