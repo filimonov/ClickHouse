@@ -1,9 +1,10 @@
 ---
 id: CAS-596
 title: Reject a CAS blob read window whose offset plus size overflows
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-30 21:50'
+updated_date: '2026-12-01 01:11'
 labels:
   - 'area:read-path'
   - 'risk:low'
@@ -43,3 +44,9 @@ ordinal: 701000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit c937a01195ce; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+<!-- SECTION:NOTES:END -->

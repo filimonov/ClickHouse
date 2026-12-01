@@ -1,10 +1,10 @@
 ---
 id: CAS-12
-title: "Use one size unit in garbage-collection previews"
-status: To Do
+title: Use one size unit in garbage-collection previews
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-01 01:11'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -74,6 +74,8 @@ Provenance: BACKLOG/operability-and-introspection.md#byte-accounting-blobs-only-
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `previewDeletes` is 2026-06-13 (b9e64af811a); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 5fc30db219d3; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-6
 title: Resolve the unused GC anomaly event name
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-12-01 01:11'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -72,6 +72,8 @@ per anomaly is optional. Decide which, then make the vocabulary honest.
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (967849c785b, by 'gc-anomaly-never-emitted')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 640061b28a97; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

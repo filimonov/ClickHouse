@@ -1,10 +1,10 @@
 ---
 id: CAS-203
 title: Apply production GC gates to the test seam
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-01 01:11'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -68,6 +68,8 @@ ordinal: 260000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-08-21 (2583e3427aa, by 'gc-round-test-seam-drops-two-gates')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 591c40d63d48; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

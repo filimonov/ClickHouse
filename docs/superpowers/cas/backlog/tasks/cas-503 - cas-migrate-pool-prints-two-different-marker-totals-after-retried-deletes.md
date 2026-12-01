@@ -1,10 +1,10 @@
 ---
 id: CAS-503
-title: "Make migration marker counts agree"
-status: To Do
+title: Make migration marker counts agree
+status: Done
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-12-01 01:11'
 labels:
   - 'user-impact:low'
   - cas
@@ -55,6 +55,12 @@ ordinal: 608000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 5fa575a76deb; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 
