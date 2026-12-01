@@ -1,17 +1,16 @@
 ---
 id: CAS-76
-title: "Measure and reduce stack traces for expected S3 conflicts"
+title: 'Stop counting expected S3 answers (412, 404) as S3_ERROR'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-01 07:04'
 labels:
   - 'user-impact:medium'
   - 'area:backend'
   - 'area:upstream'
   - 'touches:upstream-code'
   - 'confidence:plausible'
-  - 'needs:measurement'
   - 'impact:cost'
   - 'impact:operability'
   - 'upstream:not-found'
@@ -27,10 +26,12 @@ labels:
   - 'difficulty:medium'
   - 'risk:medium'
   - 'estimate:1d'
+  - 'area:observability'
 dependencies: []
 references:
   - src/IO/WriteBufferFromS3.cpp
-priority: low
+  - tmp/intents/ux/report/REPORT.md
+priority: medium
 type: upstream
 ordinal: 101000
 ---
@@ -38,24 +39,28 @@ ordinal: 101000
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-**Problem.** Expected S3 conflicts may waste CPU capturing stack traces.
+**Problem.** Expected S3 answers are counted as errors. An operator cannot tell a healthy pool from a failing one by `system.errors`.
 
-**Example.** A 2026-09-04 test lane attributed 21% of about 280 CPU samples to stack work for expected errors.
+**Example.** On a healthy two-server stand the GC leader showed 16,400 `S3_ERROR` in 10 minutes; the other server showed 52. The last message was "The specified key does not exist. This error is expected for S3 disk." (a 404). On a production cluster one replica showed 118,692 `S3_ERROR` in 24.6 hours with 784 lost races.
 
-**Goal.** Measure a busier workload and avoid stack capture for expected conflicts if warranted.
+**Goal.** An expected answer of the store (a 412 on a conditional write, a 404 on a probe for a key that may be absent) does not increment `S3_ERROR` in `system.errors` and does not capture a stack trace. A real failure still does both.
 
 **Details.**
-- `WriteBufferFromS3` logs an expected `PreconditionFailed` at Debug but still throws a full `S3Exception` (`src/IO/WriteBufferFromS3.cpp:819-831`); every `DB::Exception` captures and later symbolizes a `StackTrace`.
-- On the 2026-09-04 CA-s3 stateless lane, 21% of the server's ~280 CPU samples were stack unwinding and symbolization for expected 412/404/timeout exceptions.
-- Low priority: audit F18/F19 show the production-like stand latency-bound, not CPU-bound.
-- Measure the share on a CPU-busier workload before shaping an upstream patch.
-- Provenance: BACKLOG/performance.md#stateless-lane-wall-time-is-drop-table (target 3). Verified 2026-09-26 against 59494ebf366.
+- Why it matters to the user: an alert on `S3_ERROR` fires constantly on the GC leader; the operator either gets false alarms or learns to ignore the counter. Source: usability study of 2026-11-23, finding 8 (`tmp/intents/ux/report/REPORT.md`, log line "00:33 | `system.errors`" in `tmp/intents/ux/report/LOG.md`).
+- 412: `WriteBufferFromS3` logs an expected `PreconditionFailed` at Debug but still throws a full `S3Exception` (`src/IO/WriteBufferFromS3.cpp`, about line 856 on 2026-11-21); CAS turns it into `PutOutcome::PreconditionFailed` later (`CA/Backend/CasObjectStorageBackend.cpp`). The exception constructor increments `ErrorCodes::S3_ERROR`, and every `DB::Exception` captures a `StackTrace`. Returning the 412 as an outcome without constructing an exception fixes both.
+- 404: the study's 16,400 were "key does not exist" answers on the GC leader, not 412. Where they are raised is NOT verified: likely reads of keys that GC and recovery expect to be absent (CAS-299 found that `S3_ERROR` tracks `ReadBufferFromS3RequestsErrors` on the production cluster). Find the throw sites first; if the 404 share is as large as the stand suggests, fixing the 412 alone will not quiet the counter.
+- Second cost of the same throws, CPU: on the 2026-09-04 CA-s3 stateless lane 21% of about 280 server CPU samples were stack unwinding and symbolization for expected 412 / 404 / timeout exceptions. The production-like stand was latency-bound, not CPU-bound, so this is a secondary reason.
+- Not in this task: log levels (CAS-168, CAS-175); a separate counter for requests that failed after all retries and the documented meaning of `S3_ERROR` (CAS-299).
+- Provenance: BACKLOG/performance.md#stateless-lane-wall-time-is-drop-table (target 3), verified 2026-09-26; merged soak note on `S3_ERROR` inflation (2026-07-19 soak); usability study 2026-11-23.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A measurement shows the stack-capture share of CPU for expected 412s on a named workload
-- [ ] #2 If worth it: expected conditional-write failures carry no captured stack trace, and error logs for real failures still do
+- [ ] #1 A count on a named workload shows which expected answers raise `S3_ERROR` on a CAS disk, by HTTP status and throw site (412 on conditional writes, 404 on reads and probes), and their share of the total
+- [ ] #2 An expected 412 on a conditional write does not increment `S3_ERROR` in `system.errors` and captures no stack trace; a test shows the counter unchanged across a lost race
+- [ ] #3 An expected 404 on a CAS probe for a key that may be absent does not increment `S3_ERROR`; a 404 where the key must exist still does
+- [ ] #4 A real failure (a 5xx after retries, access denied) still increments `S3_ERROR` and is logged with its stack trace
+- [ ] #5 On an idle healthy stand with GC running, `S3_ERROR` in `system.errors` on the GC leader stays near zero over 10 minutes (before: 16,400)
 <!-- AC:END -->
 
 ## Definition of Done
@@ -102,5 +107,10 @@ Remaining work: Profile a named, current-build workload with real catalog conten
 Links: CAS-175 shares the cancellation seam but owns log levels, including 409. CAS-232.1 overlaps upstream 412 plumbing. CAS-70.3 can share a contention workload, with separate CPU and error measurements.
 Owner questions: 1. If the CPU saving is negligible but the fresh run confirms meaningful `S3_ERROR` inflation, should the typed outcome proceed as an observability fix or should the task stay deferred?
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-76
+---
+
+created: 2026-12-01 07:04
+---
+2026-12-01 (owner's decision): the task is now about observability first. Before: 'measure the CPU share of stack capture, then decide'. Now: expected answers must not count as errors; the CPU saving is a side effect. This answers the open question of the 2026-11-22 deep study (proceed as an observability fix). Scope widened from 412 to 404, because the usability study's 16,400 errors on the GC leader were 'key does not exist'. Priority low -> medium. Still a change in shared code (WriteBufferFromS3 and the read path), estimate 12-18 h plus the 404 part, risk medium: not a stabilization-batch item.
 ---
 <!-- COMMENTS:END -->
