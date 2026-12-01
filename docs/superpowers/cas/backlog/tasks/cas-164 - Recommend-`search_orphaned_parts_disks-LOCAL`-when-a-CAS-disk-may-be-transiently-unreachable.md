@@ -1,10 +1,10 @@
 ---
 id: CAS-164
 title: Explain how to avoid unrelated remote disk probes at startup
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-23'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -68,6 +68,8 @@ appears nowhere under `docs/en`.
 First recorded: 2026-07-23 (87aeefac9bd, by 'disk-lifecycle-rev8-closure')
 
 2026-12-01: the verified retry-without-restart procedure moved to CAS-603; this task now covers the `local` recommendation and the restart advice.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit c892b184093d; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

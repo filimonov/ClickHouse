@@ -1,10 +1,10 @@
 ---
 id: CAS-60
 title: Document CAS disk commands and their exit status
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:low'
   - 'area:docs'
@@ -68,6 +68,8 @@ ordinal: 74000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `cas-gc-rebuild` is 2026-07-03 (11681d28eba); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit b80e9e051812; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

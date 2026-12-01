@@ -1,10 +1,10 @@
 ---
 id: CAS-247
-title: "Remove development paths from the CAS correctness page"
-status: To Do
+title: Remove development paths from the CAS correctness page
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:low'
   - 'area:docs'
@@ -67,6 +67,8 @@ ordinal: 312000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (3c7cd13190e, by 'public-docs-accuracy-m12')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit db63c1e6c9ad; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

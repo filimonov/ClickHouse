@@ -1,10 +1,10 @@
 ---
 id: CAS-242
 title: Keep part directory names in sync with MergeTree
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-30 23:09'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:none'
   - 'area:read-path'
@@ -68,6 +68,8 @@ a `static_assert` of equality in a `.cpp` that already includes both is enough.
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (f08734d17df, by 'partpathparser-duplicated-path-constants')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit f5aa7142947e; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

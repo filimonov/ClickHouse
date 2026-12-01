@@ -1,10 +1,10 @@
 ---
 id: CAS-2.2
 title: Explain how to diagnose suppressed GC rounds
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-30 23:10'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -76,6 +76,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `system.events` is 2026-06-15 (6e28ecaaed5); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-12-01: added the 26.6 freeze line to the Details; criteria unchanged.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit a531ef0e7f0c; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-109
 title: Correct the CAS format compatibility policy in public docs
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -71,6 +71,8 @@ settings surface can still change ... pre-release"). An operator planning a firs
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `26.6.4.20001.altinityantalya` is 2026-09-16 (cbf3fe14e36); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 03132e5af61e; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

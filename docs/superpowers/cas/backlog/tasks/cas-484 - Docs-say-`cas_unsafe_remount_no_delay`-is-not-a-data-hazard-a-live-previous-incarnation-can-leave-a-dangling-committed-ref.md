@@ -1,10 +1,10 @@
 ---
 id: CAS-484
 title: Correct the unsafe remount data-safety warning
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-13 17:27'
-updated_date: '2026-11-30 23:10'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:medium'
   - 'area:lease'
@@ -57,6 +57,8 @@ ordinal: 589000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: the protocol decision (R1 to R4, the knob) moved to CAS-604; this task now covers the data-damage warning. Status left unchanged; mark done after the commit.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 27c6f620b3f2; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

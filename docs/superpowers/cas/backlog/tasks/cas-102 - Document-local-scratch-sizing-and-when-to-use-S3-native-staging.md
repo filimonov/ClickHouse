@@ -1,10 +1,10 @@
 ---
 id: CAS-102
 title: Explain how much local scratch space CAS needs
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-06'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -72,6 +72,8 @@ Operator docs name the scratch path (`docs/en/antalya/cas/configuration.md:93`) 
 First recorded: 2026-07-06 (4abf5b743ed, by 'scratch=full-part')
 
 2031-triage CAS-046: the scratch = full part bytes half (`[scratch=full-part]`); guard and sweep half is CAS-125.
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit af3f6e3393a2; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

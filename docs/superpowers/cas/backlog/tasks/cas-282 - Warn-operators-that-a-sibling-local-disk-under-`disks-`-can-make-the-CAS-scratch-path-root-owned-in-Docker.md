@@ -1,10 +1,10 @@
 ---
 id: CAS-282
-title: "Warn about Docker scratch directory ownership"
-status: To Do
+title: Warn about Docker scratch directory ownership
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -62,6 +62,8 @@ ordinal: 349000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (b4420fe512a, by 'ca-scratch-path-docker-entrypoint')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 9bbe10f323bc; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

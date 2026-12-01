@@ -1,10 +1,10 @@
 ---
 id: CAS-137
 title: Correct the unmatched GC parent metric description
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-30 23:10'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -81,6 +81,8 @@ ordinal: 179000
 - First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-096')
 
 2026-12-01: the criteria cover the 26.8 branch only; 26.6 wording stays as shipped (release freeze).
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 8755fc25888c; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

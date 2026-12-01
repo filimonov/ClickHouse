@@ -1,10 +1,10 @@
 ---
 id: CAS-138
-title: "Correct obsolete garbage collection test comments"
-status: To Do
+title: Correct obsolete garbage collection test comments
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-01 03:09'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -66,6 +66,8 @@ ordinal: 180000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (f08734d17df, by 'retired-refs-map-staleness')
+
+2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 602aa7392947; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
