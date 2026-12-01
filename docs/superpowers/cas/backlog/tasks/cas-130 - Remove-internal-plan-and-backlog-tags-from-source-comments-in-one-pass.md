@@ -4,7 +4,7 @@ title: Remove internal plan tags from source comments
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-12-01 04:06'
+updated_date: '2026-12-01 06:19'
 labels:
   - 'user-impact:none'
   - 'area:upstream'
@@ -75,6 +75,8 @@ ordinal: 169000
 First recorded: 2026-08-22 (8b9cd77b94e, by 'internal-provenance-ships')
 
 Split off: the 18 comment blocks in ten files (S3Defines.h, PocoHTTPClient.h/.cpp, gtest_aws_s3_client.cpp, DiskObjectStorage.h/.cpp, ContentAddressedMetadataStorage.h/.cpp, ContentAddressedTransaction.cpp, ContentAddressedGarbageCollectionLog.h) are done by the task "Remove plan tags from comments in ten shared and CAS product files". Criterion 1 applies to the rest, as one commit: other bare and bracketed tags (including rev.7, Task 5, Task 8, [C1], [C2], [C5]), the test files, the probe B1/B2 names under CA/Gc, pre-B122 in gtest_ca_wiring.cpp, and M-W references. The literal `injected publish failure (B122)` in gtest_ca_wiring.cpp is code and stays outside the sweep. The B170 tag in ContentAddressedLog.h is removed by the cas_log comment task. New task: CAS-611.
+
+2026-12-01: the split-off task CAS-611 is archived (its commit was removed at review); the eighteen blocks it named are back in this task. Lesson for the next attempt: remove the tags only, do not rewrite the claims in the same commit.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

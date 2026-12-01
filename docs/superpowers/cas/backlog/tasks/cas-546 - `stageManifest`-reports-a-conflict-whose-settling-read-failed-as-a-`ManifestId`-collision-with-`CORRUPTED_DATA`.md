@@ -1,9 +1,10 @@
 ---
 id: CAS-546
-title: "Report an unreadable manifest conflict as a network error"
+title: Report an unreadable manifest conflict as a network error
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
+updated_date: '2026-12-01 06:06'
 labels:
   - 'user-impact:low'
   - 'area:write-path'
@@ -11,6 +12,7 @@ labels:
   - 'confidence:solid'
   - 'complexity:small'
   - 'risk:low'
+  - 'stab-20261201:skipped'
 dependencies: []
 references:
   - 'https://github.com/Altinity/ClickHouse/pull/2970'
@@ -41,3 +43,9 @@ ordinal: 651000
 - [ ] #1 A staged-manifest conflict whose settling read fails ends as retry-later `NETWORK_ERROR` (210), not `CORRUPTED_DATA` (gtest, red before the fix)
 - [ ] #2 An observed object with different bytes under the same `ManifestId` is still `CORRUPTED_DATA`
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-01: implemented in the stabilization batch 6 and removed at the final code review. Turning a manifest conflict with no observed object into a retry-later NETWORK_ERROR changes outcomes the task does not name: a CHECK TABLE that regenerates checksums.txt fails the query where it returned a failed check row; part loading enters its retry loop where it marked the part broken; a replicated ATTACH rolls a detached part back differently; a cancelled relink fetch logs at Information instead of Error. Next attempt needs a decision for each of these callers first. Review: tmp/stab/batch-06/final/FINAL-REVIEW-sol.md.
+<!-- SECTION:NOTES:END -->
