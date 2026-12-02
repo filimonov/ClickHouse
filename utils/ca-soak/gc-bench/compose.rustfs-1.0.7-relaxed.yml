@@ -1,0 +1,6 @@
+# RustFS 1.0.7 with metadata syncs off (README.md, "Object store modes").
+services:
+  rustfs1:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_DURABILITY_MODE: relaxed
