@@ -92,3 +92,52 @@ Binary: https://github.com/Altinity/ClickHouse/pull/2534 at `83e331483a1a`. Stan
 | 65 to 75 | `The service is unavailable` on ordinary requests; rounds fail on `head` and on the GC lease; mount lease renewals take up to 280 s and the disks go `not_live` |
 
 The control binary (the base of the PR) on the same stand has no aborted round.
+
+## Drain bench {#drain-bench}
+
+Measures GC alone: a fixed backlog of garbage, no load while GC runs. Use it to compare binaries or settings; the soak
+A/B above is too noisy on a cloud store (two identical stands made 729 and 2293 inserts in one round of runs).
+
+```bash
+export GCB_WORK=$PWD/tmp/gcb            # run directories, profiles
+export GCB_S3_BUCKET=<bucket> GCB_S3_REGION=<region>   # for STORE=s3; keys from configs/aws.env
+cd utils/ca-soak/gc-bench
+
+# one stand, by hand: stores are rustfs (1.0.7, relaxed), rustfs-strict (1.0.6), s3, gcs
+./standup.sh d-s3-base s3 /path/to/clickhouse 24600
+python3 drainbench.py d-s3-base 24600 12000            # 12000 unique blobs
+./finish.sh d-s3-base 24600                            # profiles into $GCB_WORK/profiles, stand removed with its volumes
+
+# a series on one store, one stand at a time
+./drainseries.sh d1 s3 24600 12000 base=/path/a/clickhouse new=/path/b/clickhouse new48=/path/b/clickhouse:conc48
+DRAIN_ARGS=--mixed ./drainseries.sh m1 s3 24600 12000 base=/path/a/clickhouse new=/path/b/clickhouse
+./drainres.sh 'd1-*' 'm1-*'                            # one line per run
+python3 summ.py d1-s3-base d1-s3-new                   # phase shares and fold_reduce waits
+```
+
+| Mode | Backlog | Rounds |
+|---|---|---|
+| default | one table, wide parts of 12 random `String` columns (13.75 blobs per part, every blob unique), `TRUNCATE` | background GC, started after the truncate |
+| `--mixed` | partition 1 is dropped and condemned first; then partition 2 (unique) and partition 3, whose content partition 4 keeps, are dropped | manual (`SYSTEM CAS GC RUN`), GC stays stopped |
+
+- `--mixed` gives the round that the default mode cannot: pending rows from the first wave interleaved with candidates,
+  part of which keep a reference and are not taken.
+- Result: `runs/NAME/drain.json`. Compare `condemned / round_seconds` (blobs per second of round time); `drain_s` of
+  the default mode also contains the waits between rounds.
+- A config name after `:` mounts `prof/NAME.xml` into both servers: `conc32`, `conc48` (`cas_gc_io_concurrency`),
+  `global_profiler` (all threads sampled at 10 Hz; `finish.sh` then saves stacks of the round thread and the pool
+  threads by phase into `profiles/NAME.trace_by_phase.tsv`). Join names with `+`.
+- One stand per store at a time: stands on one local RustFS disk or one uplink disturb each other.
+- `TRUNCATE` is slow on cloud stores (0.3 s per part on S3, 0.63 s on GCS); it is not part of the measurement.
+
+Results of 2026-12-03, blobs per second of GC round time (PR https://github.com/Altinity/ClickHouse/pull/3000):
+
+| Binary | S3 unique | S3 mixed | GCS unique | GCS mixed | RustFS unique | RustFS mixed | RustFS `strict` unique |
+|---|---|---|---|---|---|---|---|
+| base `c4d694a2e371` | 52, 53 | 17 | 34 | 14 | 1560 | 735 | 68 |
+| + candidate `HEAD` slots freed | 52 | 25 | 32 | 20 | 1615 | 877 | |
+| + one read-ahead window per kind of `HEAD` | 50 | 39 | 33 | 26 | 1597 | 1075 | 68 |
+| + pool 32 | 78 | | 54 | | 1699 | | |
+| + pool 48 | 99 | 60 | 71 | 52 | 1684 | 1165 | 69 |
+
+Backlog: 11340 blobs unique and 7617 mixed on S3 and GCS, 189089 and 189516 on RustFS, 18245 on `strict`.
