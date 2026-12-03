@@ -1,0 +1,1829 @@
+policy	card	phase	metric	median	min	max	repeats	per_unit	mark
+cas	cycle	cold	wall	2.3120047473348677	2.1750933728180826	2.360865421127528	3	0.011560023736674339	
+cas	cycle	cold	median_op_ms	81.21038787066936	81.08663093298674	81.60041621886194	3	0.4060519393533468	
+cas	cycle	cold	p90_op_ms	96.38527506031096	88.7781041674316	111.7992035113275	3	0.4819263753015548	
+cas	cycle	cold	GET	5393	5389	5397	3	26.965	~
+cas	cycle	cold	PUT	4208	4204	4212	3	21.04	~
+cas	cycle	cold	HEAD	1000	1000	1000	3	5.0	
+cas	cycle	cold	LIST	1400	1400	1400	3	7.0	
+cas	cycle	cold	DELETE	200	200	200	3	1.0	
+cas	cycle	cold	COPY	0	0	0	3	0.0	
+cas	cycle	cold	ABORT	0	0	0	3	0.0	
+cas	cycle	cold	bytes_read	45722387	45721838	45730274	3	228611.935	
+cas	cycle	cold	bytes_written	13328737	13293300	13354853	3	66643.685	
+cas	cycle	cold	gc_rounds	0	0	0	3	0.0	
+cas	cycle	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	cycle	cold	S3ReadRequestsErrors	1200	1200	1200	3	6.0	
+cas	cycle	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	cycle	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	cycle	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	cycle	cold	CASRequestAttempt	11601	11601	11601	3	58.005	
+cas	cycle	cold	CASRootGet	800	800	800	3	4.0	
+cas	cycle	cold	CASRootPut	3000	3000	3000	3	15.0	
+cas	cycle	cold	CASBlobPut	8	4	12	3	0.04	
+cas	cycle	cold	CASBlobHead	592	588	596	3	2.96	
+cas	cycle	cold	CASBlobHeadMiss	8	4	12	3	0.04	
+cas	cycle	cold	CASManifestPut	600	600	600	3	3.0	
+cas	cycle	cold	CASManifestGet	600	600	600	3	3.0	
+cas	cycle	cold	CASOtherGet	2401	2401	2401	3	12.005	
+cas	cycle	cold	CASHotKeyQueueWaitMicroseconds	832000	608000	1059000	3	4160.0	
+cas	cycle	cold	CASRefQueueWaitMicroseconds	3520242	3477180	3535275	3	17601.21	
+cas	cycle	hot	wall	2.231204448733479	2.1993344919756055	2.2728392900899053	3	0.011156022243667393	
+cas	cycle	hot	median_op_ms	83.99860025383532	83.08333740569651	89.36084457673132	3	0.4199930012691766	
+cas	cycle	hot	p90_op_ms	98.40628122910857	97.19442958012223	104.20313226059079	3	0.49203140614554286	
+cas	cycle	hot	GET	5400	5400	5400	3	27.0	
+cas	cycle	hot	PUT	4200	4200	4200	3	21.0	
+cas	cycle	hot	HEAD	1000	1000	1000	3	5.0	
+cas	cycle	hot	LIST	1400	1400	1400	3	7.0	
+cas	cycle	hot	DELETE	200	200	200	3	1.0	
+cas	cycle	hot	COPY	0	0	0	3	0.0	
+cas	cycle	hot	ABORT	0	0	0	3	0.0	
+cas	cycle	hot	bytes_read	125400636	125392758	125412570	3	627003.18	
+cas	cycle	hot	bytes_written	33186879	33186070	33188473	3	165934.395	
+cas	cycle	hot	gc_rounds	0	0	0	3	0.0	
+cas	cycle	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	cycle	hot	S3ReadRequestsErrors	1200	1200	1200	3	6.0	
+cas	cycle	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	cycle	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	cycle	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	cycle	hot	CASRequestAttempt	11600	11600	11600	3	58.0	
+cas	cycle	hot	CASRootGet	800	800	800	3	4.0	
+cas	cycle	hot	CASRootPut	3000	3000	3000	3	15.0	
+cas	cycle	hot	CASBlobPut	0	0	0	3	0.0	
+cas	cycle	hot	CASBlobHead	600	600	600	3	3.0	
+cas	cycle	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas	cycle	hot	CASManifestPut	600	600	600	3	3.0	
+cas	cycle	hot	CASManifestGet	600	600	600	3	3.0	
+cas	cycle	hot	CASOtherGet	2400	2400	2400	3	12.0	
+cas	cycle	hot	CASHotKeyQueueWaitMicroseconds	1025000	1003000	1057000	3	5125.0	
+cas	cycle	hot	CASRefQueueWaitMicroseconds	3544385	3474829	3629463	3	17721.925	
+cas	wide_insert	cold	wall	22.500078472308815	22.464162007905543	22.63915000623092	3	0.04500015694461763	
+cas	wide_insert	cold	median_op_ms	43.29984006471932	43.23989455588162	44.151404639706016	3	0.08659968012943864	
+cas	wide_insert	cold	p90_op_ms	48.13730507157743	47.482670936733484	49.47138926945627	3	0.09627461014315486	
+cas	wide_insert	cold	GET	3226	3098	3254	3	6.452	~
+cas	wide_insert	cold	PUT	2518	2518	2518	3	5.036	
+cas	wide_insert	cold	HEAD	500	500	500	3	1.0	
+cas	wide_insert	cold	LIST	6	6	6	3	0.012	
+cas	wide_insert	cold	DELETE	2	2	2	3	0.004	
+cas	wide_insert	cold	COPY	0	0	0	3	0.0	
+cas	wide_insert	cold	ABORT	0	0	0	3	0.0	
+cas	wide_insert	cold	bytes_read	29364657	28489290	29573830	3	58729.314	
+cas	wide_insert	cold	bytes_written	1273045518	1273042148	1273050695	3	2546091.036	
+cas	wide_insert	cold	gc_rounds	1	1	1	3	0.002	
+cas	wide_insert	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	wide_insert	cold	S3ReadRequestsErrors	521	521	522	3	1.042	
+cas	wide_insert	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	wide_insert	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	wide_insert	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	wide_insert	cold	CASRequestAttempt	6252	6124	6280	3	12.504	
+cas	wide_insert	cold	CASRootGet	2761	2646	2786	3	5.522	
+cas	wide_insert	cold	CASRootPut	1505	1505	1505	3	3.01	
+cas	wide_insert	cold	CASBlobPut	500	500	500	3	1.0	
+cas	wide_insert	cold	CASBlobHead	0	0	0	3	0.0	
+cas	wide_insert	cold	CASBlobHeadMiss	500	500	500	3	1.0	
+cas	wide_insert	cold	CASManifestPut	500	500	500	3	1.0	
+cas	wide_insert	cold	CASManifestGet	442	429	445	3	0.884	
+cas	wide_insert	cold	CASOtherGet	6	6	6	3	0.012	
+cas	wide_insert	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	wide_insert	cold	CASRefQueueWaitMicroseconds	2016559	2001312	2056869	3	4033.118	
+cas	wide_insert	hot	wall	22.548219833988696	21.946351741906255	22.560029989108443	3	0.04509643966797739	
+cas	wide_insert	hot	median_op_ms	43.41580253094435	42.53113572485745	43.64823247306049	3	0.0868316050618887	
+cas	wide_insert	hot	p90_op_ms	48.47777718678117	48.195829754695296	48.84040248580277	3	0.09695555437356233	
+cas	wide_insert	hot	GET	4236	4191	4279	3	8.472	~
+cas	wide_insert	hot	PUT	3024	3024	3024	3	6.048	
+cas	wide_insert	hot	HEAD	1000	1000	1000	3	2.0	
+cas	wide_insert	hot	LIST	6	6	7	3	0.012	~
+cas	wide_insert	hot	DELETE	4	4	4	3	0.008	
+cas	wide_insert	hot	COPY	0	0	0	3	0.0	
+cas	wide_insert	hot	ABORT	0	0	0	3	0.0	
+cas	wide_insert	hot	bytes_read	60781707	60183887	61682533	3	121563.414	
+cas	wide_insert	hot	bytes_written	1273650140	1273645554	1273653286	3	2547300.28	
+cas	wide_insert	hot	gc_rounds	1	1	1	3	0.002	
+cas	wide_insert	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	wide_insert	hot	S3ReadRequestsErrors	501	501	502	3	1.002	
+cas	wide_insert	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	wide_insert	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	wide_insert	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	wide_insert	hot	CASRequestAttempt	8270	8225	8314	3	16.54	
+cas	wide_insert	hot	CASRootGet	2790	2754	2819	3	5.58	
+cas	wide_insert	hot	CASRootPut	1506	1506	1506	3	3.012	
+cas	wide_insert	hot	CASBlobPut	500	500	500	3	1.0	
+cas	wide_insert	hot	CASBlobHead	500	500	500	3	1.0	
+cas	wide_insert	hot	CASBlobHeadMiss	500	500	500	3	1.0	
+cas	wide_insert	hot	CASManifestPut	500	500	500	3	1.0	
+cas	wide_insert	hot	CASManifestGet	1418	1409	1432	3	2.836	
+cas	wide_insert	hot	CASOtherGet	7	7	7	3	0.014	
+cas	wide_insert	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	wide_insert	hot	CASRefQueueWaitMicroseconds	2057117	2048910	2135720	3	4114.234	
+cas	attach_200	cold	wall	0.08031674195080996	0.07982303574681282	0.09255660092458129	3	0.00040158370975404976	
+cas	attach_200	cold	median_op_ms	80.31127229332924	79.81810718774796	92.55029074847698	3	0.4015563614666462	
+cas	attach_200	cold	p90_op_ms	80.31127229332924	79.81810718774796	92.55029074847698	3	0.4015563614666462	
+cas	attach_200	cold	GET	297	297	297	3	1.485	
+cas	attach_200	cold	PUT	0	0	0	3	0.0	
+cas	attach_200	cold	HEAD	0	0	0	3	0.0	
+cas	attach_200	cold	LIST	5	5	5	3	0.025	
+cas	attach_200	cold	DELETE	0	0	0	3	0.0	
+cas	attach_200	cold	COPY	0	0	0	3	0.0	
+cas	attach_200	cold	ABORT	0	0	0	3	0.0	
+cas	attach_200	cold	bytes_read	1178099	1177978	1178183	3	5890.495	
+cas	attach_200	cold	bytes_written	0	0	0	3	0.0	
+cas	attach_200	cold	gc_rounds	0	0	0	3	0.0	
+cas	attach_200	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	attach_200	cold	S3ReadRequestsErrors	1	1	1	3	0.005	
+cas	attach_200	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	attach_200	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	attach_200	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	attach_200	cold	CASRequestAttempt	302	302	302	3	1.51	
+cas	attach_200	cold	CASRootGet	94	94	94	3	0.47	
+cas	attach_200	cold	CASRootPut	0	0	0	3	0.0	
+cas	attach_200	cold	CASBlobPut	0	0	0	3	0.0	
+cas	attach_200	cold	CASBlobHead	0	0	0	3	0.0	
+cas	attach_200	cold	CASBlobHeadMiss	0	0	0	3	0.0	
+cas	attach_200	cold	CASManifestPut	0	0	0	3	0.0	
+cas	attach_200	cold	CASManifestGet	200	200	200	3	1.0	
+cas	attach_200	cold	CASOtherGet	3	3	3	3	0.015	
+cas	attach_200	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	attach_200	cold	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	attach_200	hot	wall	0.01986686186864972	0.019814438186585903	0.020496568642556667	3	9.93343093432486e-05	
+cas	attach_200	hot	median_op_ms	19.862302113324404	19.811558071523905	20.492078736424446	3	0.09931151056662202	
+cas	attach_200	hot	p90_op_ms	19.862302113324404	19.811558071523905	20.492078736424446	3	0.09931151056662202	
+cas	attach_200	hot	GET	3	3	3	3	0.015	
+cas	attach_200	hot	PUT	0	0	0	3	0.0	
+cas	attach_200	hot	HEAD	0	0	0	3	0.0	
+cas	attach_200	hot	LIST	5	5	5	3	0.025	
+cas	attach_200	hot	DELETE	0	0	0	3	0.0	
+cas	attach_200	hot	COPY	0	0	0	3	0.0	
+cas	attach_200	hot	ABORT	0	0	0	3	0.0	
+cas	attach_200	hot	bytes_read	3	3	3	3	0.015	
+cas	attach_200	hot	bytes_written	0	0	0	3	0.0	
+cas	attach_200	hot	gc_rounds	0	0	0	3	0.0	
+cas	attach_200	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	attach_200	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+cas	attach_200	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	attach_200	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	attach_200	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	attach_200	hot	CASRequestAttempt	8	8	8	3	0.04	
+cas	attach_200	hot	CASRootGet	3	3	3	3	0.015	
+cas	attach_200	hot	CASRootPut	0	0	0	3	0.0	
+cas	attach_200	hot	CASBlobPut	0	0	0	3	0.0	
+cas	attach_200	hot	CASBlobHead	0	0	0	3	0.0	
+cas	attach_200	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas	attach_200	hot	CASManifestPut	0	0	0	3	0.0	
+cas	attach_200	hot	CASManifestGet	0	0	0	3	0.0	
+cas	attach_200	hot	CASOtherGet	0	0	0	3	0.0	
+cas	attach_200	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	attach_200	hot	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	mutation	cold	wall	4.335994835011661	4.063355315942317	4.674965474288911	3	0.04335994835011661	
+cas	mutation	cold	median_op_ms	4335.990774910897	4063.352456316352	4674.9610137194395	3	43.35990774910897	
+cas	mutation	cold	p90_op_ms	4335.990774910897	4063.352456316352	4674.9610137194395	3	43.35990774910897	
+cas	mutation	cold	GET	201	201	201	3	2.01	
+cas	mutation	cold	PUT	336	334	344	3	3.36	~
+cas	mutation	cold	HEAD	103	103	103	3	1.03	
+cas	mutation	cold	LIST	0	0	0	3	0.0	
+cas	mutation	cold	DELETE	1	1	1	3	0.01	
+cas	mutation	cold	COPY	0	0	0	3	0.0	
+cas	mutation	cold	ABORT	0	0	0	3	0.0	
+cas	mutation	cold	bytes_read	8245281	8245281	8245281	3	82452.81	
+cas	mutation	cold	bytes_written	8766413	8766215	8768554	3	87664.13	
+cas	mutation	cold	gc_rounds	0	0	0	3	0.0	
+cas	mutation	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	mutation	cold	S3ReadRequestsErrors	102	102	102	3	1.02	
+cas	mutation	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	mutation	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	mutation	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	mutation	cold	CASRequestAttempt	441	439	449	3	4.41	
+cas	mutation	cold	CASRootGet	1	1	1	3	0.01	
+cas	mutation	cold	CASRootPut	136	134	144	3	1.36	
+cas	mutation	cold	CASBlobPut	100	100	100	3	1.0	
+cas	mutation	cold	CASBlobHead	0	0	0	3	0.0	
+cas	mutation	cold	CASBlobHeadMiss	100	100	100	3	1.0	
+cas	mutation	cold	CASManifestPut	100	100	100	3	1.0	
+cas	mutation	cold	CASManifestGet	0	0	0	3	0.0	
+cas	mutation	cold	CASOtherGet	0	0	0	3	0.0	
+cas	mutation	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	mutation	cold	CASRefQueueWaitMicroseconds	590991	560084	651567	3	5909.91	
+cas	mutation	hot	wall	4.024718066677451	3.9240345619618893	4.089020895306021	3	0.04024718066677451	
+cas	mutation	hot	median_op_ms	4024.713116697967	3924.0315021015704	4089.017945341766	3	40.24713116697967	
+cas	mutation	hot	p90_op_ms	4024.713116697967	3924.0315021015704	4089.017945341766	3	40.24713116697967	
+cas	mutation	hot	GET	202	202	202	3	2.02	
+cas	mutation	hot	PUT	336	336	337	3	3.36	~
+cas	mutation	hot	HEAD	103	103	103	3	1.03	
+cas	mutation	hot	LIST	0	0	0	3	0.0	
+cas	mutation	hot	DELETE	1	1	1	3	0.01	
+cas	mutation	hot	COPY	0	0	0	3	0.0	
+cas	mutation	hot	ABORT	0	0	0	3	0.0	
+cas	mutation	hot	bytes_read	8247453	8247453	8247453	3	82474.53	
+cas	mutation	hot	bytes_written	8768279	8768009	8768444	3	87682.79	
+cas	mutation	hot	gc_rounds	0	0	0	3	0.0	
+cas	mutation	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	mutation	hot	S3ReadRequestsErrors	102	102	102	3	1.02	
+cas	mutation	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	mutation	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	mutation	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	mutation	hot	CASRequestAttempt	442	442	443	3	4.42	
+cas	mutation	hot	CASRootGet	2	2	2	3	0.02	
+cas	mutation	hot	CASRootPut	135	135	136	3	1.35	
+cas	mutation	hot	CASBlobPut	100	100	100	3	1.0	
+cas	mutation	hot	CASBlobHead	0	0	0	3	0.0	
+cas	mutation	hot	CASBlobHeadMiss	100	100	100	3	1.0	
+cas	mutation	hot	CASManifestPut	100	100	100	3	1.0	
+cas	mutation	hot	CASManifestGet	0	0	0	3	0.0	
+cas	mutation	hot	CASOtherGet	0	0	0	3	0.0	
+cas	mutation	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	mutation	hot	CASRefQueueWaitMicroseconds	578595	570897	587099	3	5785.95	
+cas	lwd_concurrent	cold	wall	11.314522455912083	11.242366471793503	11.9535793797113	3	0.14143153069890105	
+cas	lwd_concurrent	cold	median_op_ms	1218.461669050157	1172.9157539084554	1240.6569388695061	3	15.230770863126963	
+cas	lwd_concurrent	cold	p90_op_ms	1492.791920946911	1419.053856516257	1509.4377148896456	3	18.659899011836387	
+cas	lwd_concurrent	cold	GET	171813	170601	173845	3	2147.6625	~
+cas	lwd_concurrent	cold	PUT	455	433	494	3	5.6875	~
+cas	lwd_concurrent	cold	HEAD	167	135	182	3	2.0875	~
+cas	lwd_concurrent	cold	LIST	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	DELETE	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	COPY	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	ABORT	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	bytes_read	5741749379	5707509142	5765217963	3	71771867.2375	
+cas	lwd_concurrent	cold	bytes_written	35743360	27137741	36394416	3	446792.0	noisy
+cas	lwd_concurrent	cold	gc_rounds	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	S3ReadRequestsErrors	167	135	182	3	2.0875	
+cas	lwd_concurrent	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	CASRequestAttempt	718	663	775	3	8.975	
+cas	lwd_concurrent	cold	CASRootGet	1	1	1	3	0.0125	
+cas	lwd_concurrent	cold	CASRootPut	210	202	228	3	2.625	
+cas	lwd_concurrent	cold	CASBlobPut	159	131	171	3	1.9875	
+cas	lwd_concurrent	cold	CASBlobHead	8	4	10	3	0.1	
+cas	lwd_concurrent	cold	CASBlobHeadMiss	159	131	172	3	1.9875	
+cas	lwd_concurrent	cold	CASManifestPut	92	90	92	3	1.15	
+cas	lwd_concurrent	cold	CASManifestGet	88	86	90	3	1.1	
+cas	lwd_concurrent	cold	CASOtherGet	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	lwd_concurrent	cold	CASRefQueueWaitMicroseconds	2405670	1565333	4217105	3	30070.875	
+cas	lwd_concurrent	hot	wall	15.113724404014647	15.097230940125883	15.20360217243433	3	0.1889215550501831	
+cas	lwd_concurrent	hot	median_op_ms	1498.9634805824608	1484.8246620967984	1606.0836694668978	3	18.73704350728076	
+cas	lwd_concurrent	hot	p90_op_ms	1767.5875909626484	1735.41846787557	1859.9311251193285	3	22.094844887033105	
+cas	lwd_concurrent	hot	GET	250182	248884	264702	3	3127.275	~
+cas	lwd_concurrent	hot	PUT	451	446	454	3	5.6375	~
+cas	lwd_concurrent	hot	HEAD	166	165	167	3	2.075	~
+cas	lwd_concurrent	hot	LIST	5	5	5	3	0.0625	
+cas	lwd_concurrent	hot	DELETE	1	1	1	3	0.0125	
+cas	lwd_concurrent	hot	COPY	0	0	0	3	0.0	
+cas	lwd_concurrent	hot	ABORT	0	0	0	3	0.0	
+cas	lwd_concurrent	hot	bytes_read	7030684217	7016895763	7233501298	3	87883552.7125	
+cas	lwd_concurrent	hot	bytes_written	43348603	42016453	48436322	3	541857.5375	
+cas	lwd_concurrent	hot	gc_rounds	1	1	1	3	0.0125	
+cas	lwd_concurrent	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	lwd_concurrent	hot	S3ReadRequestsErrors	193	190	199	3	2.4125	
+cas	lwd_concurrent	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	lwd_concurrent	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	lwd_concurrent	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	lwd_concurrent	hot	CASRequestAttempt	2241	2038	2270	3	28.0125	
+cas	lwd_concurrent	hot	CASRootGet	1286	1097	1317	3	16.075	
+cas	lwd_concurrent	hot	CASRootPut	205	201	213	3	2.5625	
+cas	lwd_concurrent	hot	CASBlobPut	146	138	148	3	1.825	
+cas	lwd_concurrent	hot	CASBlobHead	19	19	28	3	0.2375	
+cas	lwd_concurrent	hot	CASBlobHeadMiss	146	138	148	3	1.825	
+cas	lwd_concurrent	hot	CASManifestPut	91	90	92	3	1.1375	
+cas	lwd_concurrent	hot	CASManifestGet	283	283	285	3	3.5375	
+cas	lwd_concurrent	hot	CASOtherGet	5	5	5	3	0.0625	
+cas	lwd_concurrent	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	lwd_concurrent	hot	CASRefQueueWaitMicroseconds	2283632	1996236	2344293	3	28545.4	
+cas	select_subset	cold	wall	0.11365516623482108	0.10976760415360332	0.1139466930180788	3	0.11365516623482108	
+cas	select_subset	cold	median_op_ms	113.65035641938448	109.76419365033507	113.94338309764862	3	113.65035641938448	
+cas	select_subset	cold	p90_op_ms	113.65035641938448	109.76419365033507	113.94338309764862	3	113.65035641938448	
+cas	select_subset	cold	GET	200	200	200	3	200.0	
+cas	select_subset	cold	PUT	0	0	0	3	0.0	
+cas	select_subset	cold	HEAD	0	0	0	3	0.0	
+cas	select_subset	cold	LIST	0	0	0	3	0.0	
+cas	select_subset	cold	DELETE	0	0	0	3	0.0	
+cas	select_subset	cold	COPY	0	0	0	3	0.0	
+cas	select_subset	cold	ABORT	0	0	0	3	0.0	
+cas	select_subset	cold	bytes_read	381998304	381998304	381998304	3	381998304.0	
+cas	select_subset	cold	bytes_written	0	0	0	3	0.0	
+cas	select_subset	cold	gc_rounds	0	0	0	3	0.0	
+cas	select_subset	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	select_subset	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+cas	select_subset	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	select_subset	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	select_subset	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	select_subset	cold	CASRequestAttempt	0	0	0	3	0.0	
+cas	select_subset	cold	CASRootGet	0	0	0	3	0.0	
+cas	select_subset	cold	CASRootPut	0	0	0	3	0.0	
+cas	select_subset	cold	CASBlobPut	0	0	0	3	0.0	
+cas	select_subset	cold	CASBlobHead	0	0	0	3	0.0	
+cas	select_subset	cold	CASBlobHeadMiss	0	0	0	3	0.0	
+cas	select_subset	cold	CASManifestPut	0	0	0	3	0.0	
+cas	select_subset	cold	CASManifestGet	0	0	0	3	0.0	
+cas	select_subset	cold	CASOtherGet	0	0	0	3	0.0	
+cas	select_subset	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	select_subset	cold	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	select_subset	hot	wall	0.10952168889343739	0.10549026168882847	0.17395894695073366	3	0.10952168889343739	noisy
+cas	select_subset	hot	median_op_ms	109.51749887317419	105.48653174191713	173.95339719951153	3	109.51749887317419	
+cas	select_subset	hot	p90_op_ms	109.51749887317419	105.48653174191713	173.95339719951153	3	109.51749887317419	
+cas	select_subset	hot	GET	200	200	200	3	200.0	
+cas	select_subset	hot	PUT	0	0	0	3	0.0	
+cas	select_subset	hot	HEAD	0	0	0	3	0.0	
+cas	select_subset	hot	LIST	0	0	0	3	0.0	
+cas	select_subset	hot	DELETE	0	0	0	3	0.0	
+cas	select_subset	hot	COPY	0	0	0	3	0.0	
+cas	select_subset	hot	ABORT	0	0	0	3	0.0	
+cas	select_subset	hot	bytes_read	381998304	381998304	381998304	3	381998304.0	
+cas	select_subset	hot	bytes_written	0	0	0	3	0.0	
+cas	select_subset	hot	gc_rounds	0	0	0	3	0.0	
+cas	select_subset	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	select_subset	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+cas	select_subset	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	select_subset	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	select_subset	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	select_subset	hot	CASRequestAttempt	0	0	0	3	0.0	
+cas	select_subset	hot	CASRootGet	0	0	0	3	0.0	
+cas	select_subset	hot	CASRootPut	0	0	0	3	0.0	
+cas	select_subset	hot	CASBlobPut	0	0	0	3	0.0	
+cas	select_subset	hot	CASBlobHead	0	0	0	3	0.0	
+cas	select_subset	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas	select_subset	hot	CASManifestPut	0	0	0	3	0.0	
+cas	select_subset	hot	CASManifestGet	0	0	0	3	0.0	
+cas	select_subset	hot	CASOtherGet	0	0	0	3	0.0	
+cas	select_subset	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	select_subset	hot	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	dup_content	cold	wall	1.3255604826845229	1.3218601932749152	1.3278855881653726	3	0.06627802413422615	
+cas	dup_content	cold	median_op_ms	60.30678399838507	59.856186620891094	60.89306762441993	3	3.0153391999192536	
+cas	dup_content	cold	p90_op_ms	68.46726732328534	68.31791810691357	69.74843614734709	3	3.423363366164267	
+cas	dup_content	cold	GET	315	315	315	3	15.75	
+cas	dup_content	cold	PUT	166	166	166	3	8.3	
+cas	dup_content	cold	HEAD	140	140	140	3	7.0	
+cas	dup_content	cold	LIST	100	100	100	3	5.0	
+cas	dup_content	cold	DELETE	0	0	0	3	0.0	
+cas	dup_content	cold	COPY	0	0	0	3	0.0	
+cas	dup_content	cold	ABORT	0	0	0	3	0.0	
+cas	dup_content	cold	bytes_read	206584	206584	206584	3	10329.2	
+cas	dup_content	cold	bytes_written	8342316	8342309	8342324	3	417115.8	
+cas	dup_content	cold	gc_rounds	0	0	0	3	0.0	
+cas	dup_content	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	dup_content	cold	S3ReadRequestsErrors	160	160	160	3	8.0	
+cas	dup_content	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	dup_content	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	dup_content	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	dup_content	cold	CASRequestAttempt	721	721	721	3	36.05	
+cas	dup_content	cold	CASRootGet	60	60	60	3	3.0	
+cas	dup_content	cold	CASRootPut	100	100	100	3	5.0	
+cas	dup_content	cold	CASBlobPut	6	6	6	3	0.3	
+cas	dup_content	cold	CASBlobHead	114	114	114	3	5.7	
+cas	dup_content	cold	CASBlobHeadMiss	6	6	6	3	0.3	
+cas	dup_content	cold	CASManifestPut	20	20	20	3	1.0	
+cas	dup_content	cold	CASManifestGet	0	0	0	3	0.0	
+cas	dup_content	cold	CASOtherGet	141	141	141	3	7.05	
+cas	dup_content	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	dup_content	cold	CASRefQueueWaitMicroseconds	86514	85697	87136	3	4325.7	
+cas	dup_content	hot	wall	1.2013959330506623	1.198004940059036	1.2630628738552332	3	0.06006979665253311	
+cas	dup_content	hot	median_op_ms	59.20207151211798	58.91638365574181	61.78218638524413	3	2.960103575605899	
+cas	dup_content	hot	p90_op_ms	62.118191039189696	61.470379354432225	69.41349925473332	3	3.105909551959485	
+cas	dup_content	hot	GET	320	320	320	3	16.0	
+cas	dup_content	hot	PUT	160	160	160	3	8.0	
+cas	dup_content	hot	HEAD	140	140	140	3	7.0	
+cas	dup_content	hot	LIST	100	100	100	3	5.0	
+cas	dup_content	hot	DELETE	0	0	0	3	0.0	
+cas	dup_content	hot	COPY	0	0	0	3	0.0	
+cas	dup_content	hot	ABORT	0	0	0	3	0.0	
+cas	dup_content	hot	bytes_read	607010	607010	607010	3	30350.5	
+cas	dup_content	hot	bytes_written	327388	327372	327392	3	16369.4	
+cas	dup_content	hot	gc_rounds	0	0	0	3	0.0	
+cas	dup_content	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas	dup_content	hot	S3ReadRequestsErrors	160	160	160	3	8.0	
+cas	dup_content	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas	dup_content	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas	dup_content	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas	dup_content	hot	CASRequestAttempt	720	720	720	3	36.0	
+cas	dup_content	hot	CASRootGet	60	60	60	3	3.0	
+cas	dup_content	hot	CASRootPut	100	100	100	3	5.0	
+cas	dup_content	hot	CASBlobPut	0	0	0	3	0.0	
+cas	dup_content	hot	CASBlobHead	120	120	120	3	6.0	
+cas	dup_content	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas	dup_content	hot	CASManifestPut	20	20	20	3	1.0	
+cas	dup_content	hot	CASManifestGet	0	0	0	3	0.0	
+cas	dup_content	hot	CASOtherGet	140	140	140	3	7.0	
+cas	dup_content	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas	dup_content	hot	CASRefQueueWaitMicroseconds	84061	82533	84128	3	4203.05	
+s3	cycle	cold	wall	4.1279880572110415	4.010666381102055	4.159052907023579	3	0.020639940286055206	
+s3	cycle	cold	median_op_ms	157.7855832874775	157.08157164044678	162.05782908946276	3	0.7889279164373875	
+s3	cycle	cold	p90_op_ms	171.40256827697158	164.48148153722286	178.96576370112598	3	0.8570128413848579	
+s3	cycle	cold	GET	1200	1200	1200	3	6.0	
+s3	cycle	cold	PUT	6800	6800	6800	3	34.0	
+s3	cycle	cold	HEAD	0	0	0	3	0.0	
+s3	cycle	cold	LIST	0	0	0	3	0.0	
+s3	cycle	cold	DELETE	404	403	411	3	2.02	~
+s3	cycle	cold	COPY	0	0	0	3	0.0	
+s3	cycle	cold	ABORT	0	0	0	3	0.0	
+s3	cycle	cold	bytes_read	2458600	2458600	2458600	3	12293.0	
+s3	cycle	cold	bytes_written	7521800	7521800	7521800	3	37609.0	
+s3	cycle	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	cycle	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	cycle	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	cycle	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	cycle	hot	wall	4.201044226065278	3.979515064973384	6.327394457068294	3	0.02100522113032639	noisy
+s3	cycle	hot	median_op_ms	161.8272578343749	157.74927102029324	213.4586323518306	3	0.8091362891718745	
+s3	cycle	hot	p90_op_ms	181.12248093821108	164.54714369028807	315.9599056467414	3	0.9056124046910554	
+s3	cycle	hot	GET	1200	1200	1200	3	6.0	
+s3	cycle	hot	PUT	6800	6800	6800	3	34.0	
+s3	cycle	hot	HEAD	0	0	0	3	0.0	
+s3	cycle	hot	LIST	0	0	0	3	0.0	
+s3	cycle	hot	DELETE	398	396	400	3	1.99	~
+s3	cycle	hot	COPY	0	0	0	3	0.0	
+s3	cycle	hot	ABORT	0	0	0	3	0.0	
+s3	cycle	hot	bytes_read	2458600	2458600	2458600	3	12293.0	
+s3	cycle	hot	bytes_written	7521800	7521800	7521800	3	37609.0	
+s3	cycle	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	cycle	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	cycle	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	cycle	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	wide_insert	cold	wall	20.025985003449023	17.732159989420325	20.194461984094232	3	0.040051970006898044	
+s3	wide_insert	cold	median_op_ms	38.52703608572483	34.89287011325359	38.80970971658826	3	0.07705407217144966	
+s3	wide_insert	cold	p90_op_ms	45.725813740864396	37.05070298165083	46.16747694090009	3	0.09145162748172879	
+s3	wide_insert	cold	GET	0	0	0	3	0.0	
+s3	wide_insert	cold	PUT	5500	5500	5500	3	11.0	
+s3	wide_insert	cold	HEAD	0	0	0	3	0.0	
+s3	wide_insert	cold	LIST	0	0	0	3	0.0	
+s3	wide_insert	cold	DELETE	0	0	0	3	0.0	
+s3	wide_insert	cold	COPY	0	0	0	3	0.0	
+s3	wide_insert	cold	ABORT	0	0	0	3	0.0	
+s3	wide_insert	cold	bytes_read	0	0	0	3	0.0	
+s3	wide_insert	cold	bytes_written	1289762895	1289762895	1289762895	3	2579525.79	
+s3	wide_insert	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	wide_insert	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	wide_insert	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	wide_insert	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	wide_insert	hot	wall	19.487861189059913	17.85539669590071	21.490334145259112	3	0.038975722378119824	noisy
+s3	wide_insert	hot	median_op_ms	35.500222351402044	34.78204645216465	36.627853056415915	3	0.07100044470280409	
+s3	wide_insert	hot	p90_op_ms	42.40993484854698	37.37053135409951	52.20655696466565	3	0.08481986969709396	
+s3	wide_insert	hot	GET	0	0	0	3	0.0	
+s3	wide_insert	hot	PUT	5500	5500	5500	3	11.0	
+s3	wide_insert	hot	HEAD	0	0	0	3	0.0	
+s3	wide_insert	hot	LIST	0	0	0	3	0.0	
+s3	wide_insert	hot	DELETE	0	0	0	3	0.0	
+s3	wide_insert	hot	COPY	0	0	0	3	0.0	
+s3	wide_insert	hot	ABORT	0	0	0	3	0.0	
+s3	wide_insert	hot	bytes_read	0	0	0	3	0.0	
+s3	wide_insert	hot	bytes_written	1290160611	1290160611	1290160611	3	2580321.222	
+s3	wide_insert	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	wide_insert	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	wide_insert	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	wide_insert	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	attach_200	cold	wall	0.0633455952629447	0.06315860897302628	0.06644212501123548	3	0.0003167279763147235	
+s3	attach_200	cold	median_op_ms	63.34141455590725	63.153848983347416	66.43707491457462	3	0.31670707277953625	
+s3	attach_200	cold	p90_op_ms	63.34141455590725	63.153848983347416	66.43707491457462	3	0.31670707277953625	
+s3	attach_200	cold	GET	1805	1805	1805	3	9.025	
+s3	attach_200	cold	PUT	0	0	0	3	0.0	
+s3	attach_200	cold	HEAD	0	0	0	3	0.0	
+s3	attach_200	cold	LIST	0	0	0	3	0.0	
+s3	attach_200	cold	DELETE	0	0	0	3	0.0	
+s3	attach_200	cold	COPY	0	0	0	3	0.0	
+s3	attach_200	cold	ABORT	0	0	0	3	0.0	
+s3	attach_200	cold	bytes_read	193692	193692	193692	3	968.46	
+s3	attach_200	cold	bytes_written	0	0	0	3	0.0	
+s3	attach_200	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	attach_200	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	attach_200	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	attach_200	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	attach_200	hot	wall	0.032408080995082855	0.03230956010520458	0.032943875063210726	3	0.00016204040497541427	
+s3	attach_200	hot	median_op_ms	32.40411076694727	32.30491001158953	32.939244993031025	3	0.16202055383473635	
+s3	attach_200	hot	p90_op_ms	32.40411076694727	32.30491001158953	32.939244993031025	3	0.16202055383473635	
+s3	attach_200	hot	GET	1812	1811	1813	3	9.06	~
+s3	attach_200	hot	PUT	0	0	0	3	0.0	
+s3	attach_200	hot	HEAD	0	0	0	3	0.0	
+s3	attach_200	hot	LIST	0	0	0	3	0.0	
+s3	attach_200	hot	DELETE	0	0	0	3	0.0	
+s3	attach_200	hot	COPY	0	0	0	3	0.0	
+s3	attach_200	hot	ABORT	0	0	0	3	0.0	
+s3	attach_200	hot	bytes_read	221944	214650	221950	3	1109.72	
+s3	attach_200	hot	bytes_written	0	0	0	3	0.0	
+s3	attach_200	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	attach_200	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	attach_200	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	attach_200	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	mutation	cold	wall	4.885497459676117	3.9874170972034335	5.259894609916955	3	0.048854974596761164	noisy
+s3	mutation	cold	median_op_ms	4885.492569766939	3987.4110869131982	5259.891249705106	3	48.85492569766939	
+s3	mutation	cold	p90_op_ms	4885.492569766939	3987.4110869131982	5259.891249705106	3	48.85492569766939	
+s3	mutation	cold	GET	300	300	300	3	3.0	
+s3	mutation	cold	PUT	1101	1101	1101	3	11.01	
+s3	mutation	cold	HEAD	0	0	0	3	0.0	
+s3	mutation	cold	LIST	0	0	0	3	0.0	
+s3	mutation	cold	DELETE	0	0	0	3	0.0	
+s3	mutation	cold	COPY	0	0	0	3	0.0	
+s3	mutation	cold	ABORT	0	0	0	3	0.0	
+s3	mutation	cold	bytes_read	8251898	8251898	8251898	3	82518.98	
+s3	mutation	cold	bytes_written	8862931	8862931	8862931	3	88629.31	
+s3	mutation	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	mutation	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	mutation	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	mutation	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	mutation	hot	wall	4.8219381482340395	4.002065463922918	5.260809352155775	3	0.048219381482340395	noisy
+s3	mutation	hot	median_op_ms	4821.934998035431	4002.0615542307496	5260.8059220947325	3	48.21934998035431	
+s3	mutation	hot	p90_op_ms	4821.934998035431	4002.0615542307496	5260.8059220947325	3	48.21934998035431	
+s3	mutation	hot	GET	200	200	200	3	2.0	
+s3	mutation	hot	PUT	1101	1101	1101	3	11.01	
+s3	mutation	hot	HEAD	0	0	0	3	0.0	
+s3	mutation	hot	LIST	0	0	0	3	0.0	
+s3	mutation	hot	DELETE	0	0	0	3	0.0	
+s3	mutation	hot	COPY	0	0	0	3	0.0	
+s3	mutation	hot	ABORT	0	0	0	3	0.0	
+s3	mutation	hot	bytes_read	8247264	8247264	8247264	3	82472.64	
+s3	mutation	hot	bytes_written	8862035	8862035	8862035	3	88620.35	
+s3	mutation	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	mutation	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	mutation	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	mutation	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	wall	11.237151307985187	10.888338890392333	11.830944723915309	3	0.14046439134981484	
+s3	lwd_concurrent	cold	median_op_ms	1116.4234189782292	1097.2629149910063	1149.892111076042	3	13.955292737227865	
+s3	lwd_concurrent	cold	p90_op_ms	1501.186770806089	1431.1839462257922	1526.3805603142828	3	18.764834635076113	
+s3	lwd_concurrent	cold	GET	157897	152197	158513	3	1973.7125	~
+s3	lwd_concurrent	cold	PUT	1261	1235	1274	3	15.7625	~
+s3	lwd_concurrent	cold	HEAD	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	LIST	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	DELETE	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	COPY	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	ABORT	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	bytes_read	5422842664	5296669338	5489257428	3	67785533.3	
+s3	lwd_concurrent	cold	bytes_written	35130664	32925037	37226126	3	439133.3	
+s3	lwd_concurrent	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	wall	14.04928869009018	13.658924174960703	14.700682968832552	3	0.17561610862612725	
+s3	lwd_concurrent	hot	median_op_ms	1397.4171194713563	1383.5297499317676	1459.981635445729	3	17.467713993391953	
+s3	lwd_concurrent	hot	p90_op_ms	1730.7315957266837	1668.7497037928551	1826.3601611368358	3	21.634144946583547	
+s3	lwd_concurrent	hot	GET	227423	220654	242759	3	2842.7875	~
+s3	lwd_concurrent	hot	PUT	1313	1300	1339	3	16.4125	~
+s3	lwd_concurrent	hot	HEAD	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	LIST	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	DELETE	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	COPY	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	ABORT	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	bytes_read	6513874124	6486684987	6577897124	3	81423426.55	
+s3	lwd_concurrent	hot	bytes_written	55818170	51374645	56163863	3	697727.125	
+s3	lwd_concurrent	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	lwd_concurrent	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	select_subset	cold	wall	0.13242391031235456	0.12983415322378278	0.19940143590793014	3	0.13242391031235456	noisy
+s3	select_subset	cold	median_op_ms	132.4193486943841	129.82994318008423	199.39663587138057	3	132.4193486943841	
+s3	select_subset	cold	p90_op_ms	132.4193486943841	129.82994318008423	199.39663587138057	3	132.4193486943841	
+s3	select_subset	cold	GET	400	400	400	3	400.0	
+s3	select_subset	cold	PUT	0	0	0	3	0.0	
+s3	select_subset	cold	HEAD	0	0	0	3	0.0	
+s3	select_subset	cold	LIST	0	0	0	3	0.0	
+s3	select_subset	cold	DELETE	0	0	0	3	0.0	
+s3	select_subset	cold	COPY	0	0	0	3	0.0	
+s3	select_subset	cold	ABORT	0	0	0	3	0.0	
+s3	select_subset	cold	bytes_read	382062209	382062209	382062209	3	382062209.0	
+s3	select_subset	cold	bytes_written	0	0	0	3	0.0	
+s3	select_subset	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	select_subset	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	select_subset	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	select_subset	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	select_subset	hot	wall	0.1097631137818098	0.10938570694997907	0.1102109788917005	3	0.1097631137818098	
+s3	select_subset	hot	median_op_ms	109.757574275136	109.38131716102362	110.20754929631948	3	109.757574275136	
+s3	select_subset	hot	p90_op_ms	109.757574275136	109.38131716102362	110.20754929631948	3	109.757574275136	
+s3	select_subset	hot	GET	200	200	200	3	200.0	
+s3	select_subset	hot	PUT	0	0	0	3	0.0	
+s3	select_subset	hot	HEAD	0	0	0	3	0.0	
+s3	select_subset	hot	LIST	0	0	0	3	0.0	
+s3	select_subset	hot	DELETE	0	0	0	3	0.0	
+s3	select_subset	hot	COPY	0	0	0	3	0.0	
+s3	select_subset	hot	ABORT	0	0	0	3	0.0	
+s3	select_subset	hot	bytes_read	381998304	381998304	381998304	3	381998304.0	
+s3	select_subset	hot	bytes_written	0	0	0	3	0.0	
+s3	select_subset	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	select_subset	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	select_subset	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	select_subset	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	dup_content	cold	wall	1.5379295451566577	1.518973303027451	1.5891346191056073	3	0.07689647725783288	
+s3	dup_content	cold	median_op_ms	75.83402981981635	73.84596904739738	80.13498480431736	3	3.7917014909908175	
+s3	dup_content	cold	p90_op_ms	82.16060032136738	82.03974049538374	84.3627028632909	3	4.108030016068369	
+s3	dup_content	cold	GET	0	0	0	3	0.0	
+s3	dup_content	cold	PUT	320	320	320	3	16.0	
+s3	dup_content	cold	HEAD	0	0	0	3	0.0	
+s3	dup_content	cold	LIST	0	0	0	3	0.0	
+s3	dup_content	cold	DELETE	0	0	0	3	0.0	
+s3	dup_content	cold	COPY	0	0	0	3	0.0	
+s3	dup_content	cold	ABORT	0	0	0	3	0.0	
+s3	dup_content	cold	bytes_read	0	0	0	3	0.0	
+s3	dup_content	cold	bytes_written	162710100	162710100	162710100	3	8135505.0	
+s3	dup_content	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	dup_content	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	dup_content	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	dup_content	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3	dup_content	hot	wall	1.50036824028939	1.491726617794484	1.5520576988346875	3	0.0750184120144695	
+s3	dup_content	hot	median_op_ms	74.09493299201131	73.79337749443948	78.3872464671731	3	3.7047466496005654	
+s3	dup_content	hot	p90_op_ms	80.9159975964576	77.90498994290829	82.16291852295399	3	4.04579987982288	
+s3	dup_content	hot	GET	0	0	0	3	0.0	
+s3	dup_content	hot	PUT	320	320	320	3	16.0	
+s3	dup_content	hot	HEAD	0	0	0	3	0.0	
+s3	dup_content	hot	LIST	0	0	0	3	0.0	
+s3	dup_content	hot	DELETE	0	0	0	3	0.0	
+s3	dup_content	hot	COPY	0	0	0	3	0.0	
+s3	dup_content	hot	ABORT	0	0	0	3	0.0	
+s3	dup_content	hot	bytes_read	0	0	0	3	0.0	
+s3	dup_content	hot	bytes_written	162710100	162710100	162710100	3	8135505.0	
+s3	dup_content	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3	dup_content	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3	dup_content	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3	dup_content	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	cycle	cold	wall	22.342940479982644	21.222807321697474	22.61053046490997	3	0.11171470239991323	
+s3plain	cycle	cold	median_op_ms	888.3557899389416	844.5163778960705	888.6138079687953	3	4.441778949694708	
+s3plain	cycle	cold	p90_op_ms	927.1496550645679	875.4326735623181	966.4125661831349	3	4.63574827532284	
+s3plain	cycle	cold	GET	1200	1200	1200	3	6.0	
+s3plain	cycle	cold	PUT	9400	9400	9400	3	47.0	
+s3plain	cycle	cold	HEAD	7800	7800	7800	3	39.0	
+s3plain	cycle	cold	LIST	0	0	0	3	0.0	
+s3plain	cycle	cold	DELETE	14600	14600	14600	3	73.0	
+s3plain	cycle	cold	COPY	6800	6800	6800	3	34.0	
+s3plain	cycle	cold	ABORT	0	0	0	3	0.0	
+s3plain	cycle	cold	bytes_read	2458600	2458600	2458600	3	12293.0	
+s3plain	cycle	cold	bytes_written	7665000	7665000	7665000	3	38325.0	
+s3plain	cycle	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	cycle	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	cycle	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	cycle	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	cycle	hot	wall	21.736542314291	21.307626124005765	22.130758692044765	3	0.108682711571455	
+s3plain	cycle	hot	median_op_ms	866.5484036318958	848.6730484291911	883.8267459068447	3	4.332742018159479	
+s3plain	cycle	hot	p90_op_ms	899.9902185983956	880.3153216838837	912.1615796349943	3	4.499951092991978	
+s3plain	cycle	hot	GET	1200	1200	1200	3	6.0	
+s3plain	cycle	hot	PUT	9400	9400	9400	3	47.0	
+s3plain	cycle	hot	HEAD	7800	7800	7800	3	39.0	
+s3plain	cycle	hot	LIST	0	0	0	3	0.0	
+s3plain	cycle	hot	DELETE	14600	14600	14600	3	73.0	
+s3plain	cycle	hot	COPY	6800	6800	6800	3	34.0	
+s3plain	cycle	hot	ABORT	0	0	0	3	0.0	
+s3plain	cycle	hot	bytes_read	2458600	2458600	2458600	3	12293.0	
+s3plain	cycle	hot	bytes_written	7665000	7665000	7665000	3	38325.0	
+s3plain	cycle	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	cycle	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	cycle	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	cycle	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	wide_insert	cold	wall	19.688936023041606	19.219104970805347	21.737071515992284	3	0.039377872046083215	
+s3plain	wide_insert	cold	median_op_ms	38.732638116925955	37.78107021935284	39.45887554436922	3	0.07746527623385191	
+s3plain	wide_insert	cold	p90_op_ms	41.2777388934046	39.81369202956557	53.68037289008498	3	0.0825554777868092	
+s3plain	wide_insert	cold	GET	0	0	0	3	0.0	
+s3plain	wide_insert	cold	PUT	6500	6500	6500	3	13.0	
+s3plain	wide_insert	cold	HEAD	500	500	500	3	1.0	
+s3plain	wide_insert	cold	LIST	0	0	0	3	0.0	
+s3plain	wide_insert	cold	DELETE	0	0	0	3	0.0	
+s3plain	wide_insert	cold	COPY	0	0	0	3	0.0	
+s3plain	wide_insert	cold	ABORT	0	0	0	3	0.0	
+s3plain	wide_insert	cold	bytes_read	0	0	0	3	0.0	
+s3plain	wide_insert	cold	bytes_written	1289828963	1289828963	1289828963	3	2579657.926	
+s3plain	wide_insert	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	wide_insert	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	wide_insert	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	wide_insert	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	wide_insert	hot	wall	19.907840861938894	19.88239152217284	22.23567731771618	3	0.03981568172387779	
+s3plain	wide_insert	hot	median_op_ms	38.77398790791631	38.60171581618488	41.906028520315886	3	0.07754797581583261	
+s3plain	wide_insert	hot	p90_op_ms	42.562746815383434	42.39366794936359	51.345118740573525	3	0.08512549363076687	
+s3plain	wide_insert	hot	GET	0	0	0	3	0.0	
+s3plain	wide_insert	hot	PUT	6500	6500	6500	3	13.0	
+s3plain	wide_insert	hot	HEAD	500	500	500	3	1.0	
+s3plain	wide_insert	hot	LIST	0	0	0	3	0.0	
+s3plain	wide_insert	hot	DELETE	0	0	0	3	0.0	
+s3plain	wide_insert	hot	COPY	0	0	0	3	0.0	
+s3plain	wide_insert	hot	ABORT	0	0	0	3	0.0	
+s3plain	wide_insert	hot	bytes_read	0	0	0	3	0.0	
+s3plain	wide_insert	hot	bytes_written	1290227115	1290227115	1290227115	3	2580454.23	
+s3plain	wide_insert	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	wide_insert	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	wide_insert	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	wide_insert	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	attach_200	cold	wall	0.05824043694883585	0.05588687723502517	0.06013021105900407	3	0.00029120218474417927	
+s3plain	attach_200	cold	median_op_ms	58.23591724038124	55.8826569467783	60.125891119241714	3	0.2911795862019062	
+s3plain	attach_200	cold	p90_op_ms	58.23591724038124	55.8826569467783	60.125891119241714	3	0.2911795862019062	
+s3plain	attach_200	cold	GET	1805	1805	1806	3	9.025	~
+s3plain	attach_200	cold	PUT	0	0	0	3	0.0	
+s3plain	attach_200	cold	HEAD	0	0	0	3	0.0	
+s3plain	attach_200	cold	LIST	0	0	0	3	0.0	
+s3plain	attach_200	cold	DELETE	0	0	0	3	0.0	
+s3plain	attach_200	cold	COPY	0	0	0	3	0.0	
+s3plain	attach_200	cold	ABORT	0	0	0	3	0.0	
+s3plain	attach_200	cold	bytes_read	193692	193692	197788	3	968.46	
+s3plain	attach_200	cold	bytes_written	0	0	0	3	0.0	
+s3plain	attach_200	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	attach_200	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	attach_200	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	attach_200	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	attach_200	hot	wall	0.05096375523135066	0.04869526298716664	0.05226359935477376	3	0.0002548187761567533	
+s3plain	attach_200	hot	median_op_ms	50.95898499712348	48.69140312075615	52.258489187806845	3	0.2547949249856174	
+s3plain	attach_200	hot	p90_op_ms	50.95898499712348	48.69140312075615	52.258489187806845	3	0.2547949249856174	
+s3plain	attach_200	hot	GET	1812	1811	1812	3	9.06	~
+s3plain	attach_200	hot	PUT	0	0	0	3	0.0	
+s3plain	attach_200	hot	HEAD	0	0	0	3	0.0	
+s3plain	attach_200	hot	LIST	0	0	0	3	0.0	
+s3plain	attach_200	hot	DELETE	0	0	0	3	0.0	
+s3plain	attach_200	hot	COPY	0	0	0	3	0.0	
+s3plain	attach_200	hot	ABORT	0	0	0	3	0.0	
+s3plain	attach_200	hot	bytes_read	221934	214659	221950	3	1109.67	
+s3plain	attach_200	hot	bytes_written	0	0	0	3	0.0	
+s3plain	attach_200	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	attach_200	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	attach_200	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	attach_200	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	mutation	cold	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain	mutation	hot	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain	lwd_concurrent	cold	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain	lwd_concurrent	hot	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain	select_subset	cold	wall	0.12870564498007298	0.1262125400826335	0.1311411578208208	3	0.12870564498007298	
+s3plain	select_subset	cold	median_op_ms	128.70017532259226	126.20689021423459	131.13639783114195	3	128.70017532259226	
+s3plain	select_subset	cold	p90_op_ms	128.70017532259226	126.20689021423459	131.13639783114195	3	128.70017532259226	
+s3plain	select_subset	cold	GET	400	400	400	3	400.0	
+s3plain	select_subset	cold	PUT	0	0	0	3	0.0	
+s3plain	select_subset	cold	HEAD	0	0	0	3	0.0	
+s3plain	select_subset	cold	LIST	0	0	0	3	0.0	
+s3plain	select_subset	cold	DELETE	0	0	0	3	0.0	
+s3plain	select_subset	cold	COPY	0	0	0	3	0.0	
+s3plain	select_subset	cold	ABORT	0	0	0	3	0.0	
+s3plain	select_subset	cold	bytes_read	382062209	382062209	382062209	3	382062209.0	
+s3plain	select_subset	cold	bytes_written	0	0	0	3	0.0	
+s3plain	select_subset	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	select_subset	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	select_subset	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	select_subset	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	select_subset	hot	wall	0.11246646801009774	0.11044535273686051	0.1171988588757813	3	0.11246646801009774	
+s3plain	select_subset	hot	median_op_ms	112.46073804795742	110.44215317815542	117.19423905014992	3	112.46073804795742	
+s3plain	select_subset	hot	p90_op_ms	112.46073804795742	110.44215317815542	117.19423905014992	3	112.46073804795742	
+s3plain	select_subset	hot	GET	200	200	200	3	200.0	
+s3plain	select_subset	hot	PUT	0	0	0	3	0.0	
+s3plain	select_subset	hot	HEAD	0	0	0	3	0.0	
+s3plain	select_subset	hot	LIST	0	0	0	3	0.0	
+s3plain	select_subset	hot	DELETE	0	0	0	3	0.0	
+s3plain	select_subset	hot	COPY	0	0	0	3	0.0	
+s3plain	select_subset	hot	ABORT	0	0	0	3	0.0	
+s3plain	select_subset	hot	bytes_read	381998304	381998304	381998304	3	381998304.0	
+s3plain	select_subset	hot	bytes_written	0	0	0	3	0.0	
+s3plain	select_subset	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	select_subset	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	select_subset	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	select_subset	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	dup_content	cold	wall	1.6558461198583245	1.6553777526132762	1.6587437661364675	3	0.08279230599291623	
+s3plain	dup_content	cold	median_op_ms	81.21386496350169	81.03001955896616	81.88460557721555	3	4.060693248175085	
+s3plain	dup_content	cold	p90_op_ms	88.5329776443541	88.12654465436935	88.54851322248578	3	4.426648882217705	
+s3plain	dup_content	cold	GET	0	0	0	3	0.0	
+s3plain	dup_content	cold	PUT	400	400	400	3	20.0	
+s3plain	dup_content	cold	HEAD	60	60	60	3	3.0	
+s3plain	dup_content	cold	LIST	0	0	0	3	0.0	
+s3plain	dup_content	cold	DELETE	0	0	0	3	0.0	
+s3plain	dup_content	cold	COPY	0	0	0	3	0.0	
+s3plain	dup_content	cold	ABORT	0	0	0	3	0.0	
+s3plain	dup_content	cold	bytes_read	0	0	0	3	0.0	
+s3plain	dup_content	cold	bytes_written	162714660	162714660	162714660	3	8135733.0	
+s3plain	dup_content	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	dup_content	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	dup_content	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	dup_content	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	dup_content	hot	wall	1.681520672980696	1.6228110049851239	1.7013609972782433	3	0.08407603364903479	
+s3plain	dup_content	hot	median_op_ms	81.10755262896419	79.9329022411257	82.9067041631788	3	4.055377631448209	
+s3plain	dup_content	hot	p90_op_ms	91.84054615907371	85.25576726533473	94.30895671248436	3	4.5920273079536855	
+s3plain	dup_content	hot	GET	0	0	0	3	0.0	
+s3plain	dup_content	hot	PUT	400	400	400	3	20.0	
+s3plain	dup_content	hot	HEAD	60	60	60	3	3.0	
+s3plain	dup_content	hot	LIST	0	0	0	3	0.0	
+s3plain	dup_content	hot	DELETE	0	0	0	3	0.0	
+s3plain	dup_content	hot	COPY	0	0	0	3	0.0	
+s3plain	dup_content	hot	ABORT	0	0	0	3	0.0	
+s3plain	dup_content	hot	bytes_read	0	0	0	3	0.0	
+s3plain	dup_content	hot	bytes_written	162714660	162714660	162714660	3	8135733.0	
+s3plain	dup_content	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain	dup_content	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain	dup_content	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain	dup_content	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	cycle	cold	wall	2.1657656389288604	2.1393088228069246	2.19595890911296	3	0.010828828194644303	
+cas_cached	cycle	cold	median_op_ms	82.37483538687229	81.29828656092286	84.13313096389174	3	0.41187417693436146	
+cas_cached	cycle	cold	p90_op_ms	91.38340246863663	91.35397891514003	95.9469583351165	3	0.45691701234318316	
+cas_cached	cycle	cold	GET	5201	5197	5201	3	26.005	~
+cas_cached	cycle	cold	PUT	4203	4203	4207	3	21.015	~
+cas_cached	cycle	cold	HEAD	1000	1000	1000	3	5.0	
+cas_cached	cycle	cold	LIST	1400	1400	1400	3	7.0	
+cas_cached	cycle	cold	DELETE	200	200	200	3	1.0	
+cas_cached	cycle	cold	COPY	0	0	0	3	0.0	
+cas_cached	cycle	cold	ABORT	0	0	0	3	0.0	
+cas_cached	cycle	cold	bytes_read	50380540	50374578	50388529	3	251902.7	
+cas_cached	cycle	cold	bytes_written	13288955	13288664	13319479	3	66444.775	
+cas_cached	cycle	cold	gc_rounds	0	0	0	3	0.0	
+cas_cached	cycle	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	cycle	cold	S3ReadRequestsErrors	1200	1200	1200	3	6.0	
+cas_cached	cycle	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	cycle	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	cycle	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	cycle	cold	CASRequestAttempt	12001	12001	12001	3	60.005	
+cas_cached	cycle	cold	CASRootGet	800	800	800	3	4.0	
+cas_cached	cycle	cold	CASRootPut	3000	3000	3000	3	15.0	
+cas_cached	cycle	cold	CASBlobPut	3	3	7	3	0.015	
+cas_cached	cycle	cold	CASBlobHead	597	593	597	3	2.985	
+cas_cached	cycle	cold	CASBlobHeadMiss	3	3	7	3	0.015	
+cas_cached	cycle	cold	CASManifestPut	600	600	600	3	3.0	
+cas_cached	cycle	cold	CASManifestGet	600	600	600	3	3.0	
+cas_cached	cycle	cold	CASOtherGet	2801	2801	2801	3	14.005	
+cas_cached	cycle	cold	CASHotKeyQueueWaitMicroseconds	732000	714000	769000	3	3660.0	
+cas_cached	cycle	cold	CASRefQueueWaitMicroseconds	3508133	3496383	3598991	3	17540.665	
+cas_cached	cycle	hot	wall	2.2131229820661247	2.1896938560530543	2.2278591468930244	3	0.011065614910330623	
+cas_cached	cycle	hot	median_op_ms	83.3094920963049	81.91469800658524	84.13704601116478	3	0.41654746048152447	
+cas_cached	cycle	hot	p90_op_ms	99.20396911911666	98.23070038110018	101.50164240039885	3	0.4960198455955833	
+cas_cached	cycle	hot	GET	5200	5200	5200	3	26.0	
+cas_cached	cycle	hot	PUT	4200	4200	4200	3	21.0	
+cas_cached	cycle	hot	HEAD	1000	1000	1000	3	5.0	
+cas_cached	cycle	hot	LIST	1400	1400	1400	3	7.0	
+cas_cached	cycle	hot	DELETE	200	200	200	3	1.0	
+cas_cached	cycle	hot	COPY	0	0	0	3	0.0	
+cas_cached	cycle	hot	ABORT	0	0	0	3	0.0	
+cas_cached	cycle	hot	bytes_read	143300398	143298207	143303330	3	716501.99	
+cas_cached	cycle	hot	bytes_written	33190240	33189786	33191793	3	165951.2	
+cas_cached	cycle	hot	gc_rounds	0	0	0	3	0.0	
+cas_cached	cycle	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	cycle	hot	S3ReadRequestsErrors	1200	1200	1200	3	6.0	
+cas_cached	cycle	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	cycle	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	cycle	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	cycle	hot	CASRequestAttempt	12000	12000	12000	3	60.0	
+cas_cached	cycle	hot	CASRootGet	800	800	800	3	4.0	
+cas_cached	cycle	hot	CASRootPut	3000	3000	3000	3	15.0	
+cas_cached	cycle	hot	CASBlobPut	0	0	0	3	0.0	
+cas_cached	cycle	hot	CASBlobHead	600	600	600	3	3.0	
+cas_cached	cycle	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas_cached	cycle	hot	CASManifestPut	600	600	600	3	3.0	
+cas_cached	cycle	hot	CASManifestGet	600	600	600	3	3.0	
+cas_cached	cycle	hot	CASOtherGet	2800	2800	2800	3	14.0	
+cas_cached	cycle	hot	CASHotKeyQueueWaitMicroseconds	1162000	1094000	1171000	3	5810.0	
+cas_cached	cycle	hot	CASRefQueueWaitMicroseconds	3508294	3482541	3602069	3	17541.47	
+cas_cached	wide_insert	cold	wall	22.576361594721675	22.009941960684955	23.210757423192263	3	0.04515272318944335	
+cas_cached	wide_insert	cold	median_op_ms	44.18511898256838	42.88769024424255	45.232794946059585	3	0.08837023796513677	
+cas_cached	wide_insert	cold	p90_op_ms	48.89569962397218	46.913457941263914	50.78582181595266	3	0.09779139924794436	
+cas_cached	wide_insert	cold	GET	3226	3141	3264	3	6.452	~
+cas_cached	wide_insert	cold	PUT	2518	2518	2518	3	5.036	
+cas_cached	wide_insert	cold	HEAD	500	500	500	3	1.0	
+cas_cached	wide_insert	cold	LIST	6	6	6	3	0.012	
+cas_cached	wide_insert	cold	DELETE	2	2	2	3	0.004	
+cas_cached	wide_insert	cold	COPY	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	ABORT	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	bytes_read	28765051	27693744	29635616	3	57530.102	
+cas_cached	wide_insert	cold	bytes_written	1273048102	1273047385	1273048125	3	2546096.204	
+cas_cached	wide_insert	cold	gc_rounds	1	1	1	3	0.002	
+cas_cached	wide_insert	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	S3ReadRequestsErrors	521	521	522	3	1.042	
+cas_cached	wide_insert	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	CASRequestAttempt	6252	6167	6290	3	12.504	
+cas_cached	wide_insert	cold	CASRootGet	2787	2685	2795	3	5.574	
+cas_cached	wide_insert	cold	CASRootPut	1505	1505	1505	3	3.01	
+cas_cached	wide_insert	cold	CASBlobPut	500	500	500	3	1.0	
+cas_cached	wide_insert	cold	CASBlobHead	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	CASBlobHeadMiss	500	500	500	3	1.0	
+cas_cached	wide_insert	cold	CASManifestPut	500	500	500	3	1.0	
+cas_cached	wide_insert	cold	CASManifestGet	433	416	446	3	0.866	
+cas_cached	wide_insert	cold	CASOtherGet	6	6	6	3	0.012	
+cas_cached	wide_insert	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	wide_insert	cold	CASRefQueueWaitMicroseconds	2022729	1994133	2147112	3	4045.458	
+cas_cached	wide_insert	hot	wall	23.95357308909297	22.04668751731515	27.862744937185198	3	0.04790714617818594	noisy
+cas_cached	wide_insert	hot	median_op_ms	45.8786110393703	42.71156736649573	47.447680961340666	3	0.0917572220787406	
+cas_cached	wide_insert	hot	p90_op_ms	54.88876523450017	48.35601565428078	67.02559706754982	3	0.10977753046900034	
+cas_cached	wide_insert	hot	GET	4184	3800	4256	3	8.368	~
+cas_cached	wide_insert	hot	PUT	3024	3024	3026	3	6.048	~
+cas_cached	wide_insert	hot	HEAD	1000	1000	1000	3	2.0	
+cas_cached	wide_insert	hot	LIST	6	6	7	3	0.012	~
+cas_cached	wide_insert	hot	DELETE	4	4	4	3	0.008	
+cas_cached	wide_insert	hot	COPY	0	0	0	3	0.0	
+cas_cached	wide_insert	hot	ABORT	0	0	0	3	0.0	
+cas_cached	wide_insert	hot	bytes_read	59991823	53697793	61302876	3	119983.646	
+cas_cached	wide_insert	hot	bytes_written	1273649529	1273641704	1273650469	3	2547299.058	
+cas_cached	wide_insert	hot	gc_rounds	1	1	1	3	0.002	
+cas_cached	wide_insert	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	wide_insert	hot	S3ReadRequestsErrors	501	501	502	3	1.002	
+cas_cached	wide_insert	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	wide_insert	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	wide_insert	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	wide_insert	hot	CASRequestAttempt	8218	7836	8291	3	16.436	
+cas_cached	wide_insert	hot	CASRootGet	2750	2461	2802	3	5.5	
+cas_cached	wide_insert	hot	CASRootPut	1506	1506	1506	3	3.012	
+cas_cached	wide_insert	hot	CASBlobPut	500	500	500	3	1.0	
+cas_cached	wide_insert	hot	CASBlobHead	500	500	500	3	1.0	
+cas_cached	wide_insert	hot	CASBlobHeadMiss	500	500	500	3	1.0	
+cas_cached	wide_insert	hot	CASManifestPut	500	500	500	3	1.0	
+cas_cached	wide_insert	hot	CASManifestGet	1406	1310	1426	3	2.812	
+cas_cached	wide_insert	hot	CASOtherGet	7	7	7	3	0.014	
+cas_cached	wide_insert	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	wide_insert	hot	CASRefQueueWaitMicroseconds	2184017	2033878	2190977	3	4368.034	
+cas_cached	attach_200	cold	wall	0.07675411365926266	0.07374858111143112	0.08627367904409766	3	0.0003837705682963133	
+cas_cached	attach_200	cold	median_op_ms	76.74970431253314	73.7431007437408	86.26835886389017	3	0.3837485215626657	
+cas_cached	attach_200	cold	p90_op_ms	76.74970431253314	73.7431007437408	86.26835886389017	3	0.3837485215626657	
+cas_cached	attach_200	cold	GET	297	297	297	3	1.485	
+cas_cached	attach_200	cold	PUT	0	0	0	3	0.0	
+cas_cached	attach_200	cold	HEAD	0	0	0	3	0.0	
+cas_cached	attach_200	cold	LIST	5	5	5	3	0.025	
+cas_cached	attach_200	cold	DELETE	0	0	0	3	0.0	
+cas_cached	attach_200	cold	COPY	0	0	0	3	0.0	
+cas_cached	attach_200	cold	ABORT	0	0	0	3	0.0	
+cas_cached	attach_200	cold	bytes_read	1177949	1177914	1178092	3	5889.745	
+cas_cached	attach_200	cold	bytes_written	0	0	0	3	0.0	
+cas_cached	attach_200	cold	gc_rounds	0	0	0	3	0.0	
+cas_cached	attach_200	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	attach_200	cold	S3ReadRequestsErrors	1	1	1	3	0.005	
+cas_cached	attach_200	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	attach_200	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	attach_200	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	attach_200	cold	CASRequestAttempt	302	302	302	3	1.51	
+cas_cached	attach_200	cold	CASRootGet	94	94	94	3	0.47	
+cas_cached	attach_200	cold	CASRootPut	0	0	0	3	0.0	
+cas_cached	attach_200	cold	CASBlobPut	0	0	0	3	0.0	
+cas_cached	attach_200	cold	CASBlobHead	0	0	0	3	0.0	
+cas_cached	attach_200	cold	CASBlobHeadMiss	0	0	0	3	0.0	
+cas_cached	attach_200	cold	CASManifestPut	0	0	0	3	0.0	
+cas_cached	attach_200	cold	CASManifestGet	200	200	200	3	1.0	
+cas_cached	attach_200	cold	CASOtherGet	3	3	3	3	0.015	
+cas_cached	attach_200	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	attach_200	cold	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	attach_200	hot	wall	0.01994522102177143	0.01957112131640315	0.019971288740634918	3	9.972610510885715e-05	
+cas_cached	attach_200	hot	median_op_ms	19.94214067235589	19.56813083961606	19.967348780483007	3	0.09971070336177945	
+cas_cached	attach_200	hot	p90_op_ms	19.94214067235589	19.56813083961606	19.967348780483007	3	0.09971070336177945	
+cas_cached	attach_200	hot	GET	3	3	3	3	0.015	
+cas_cached	attach_200	hot	PUT	0	0	0	3	0.0	
+cas_cached	attach_200	hot	HEAD	0	0	0	3	0.0	
+cas_cached	attach_200	hot	LIST	5	5	5	3	0.025	
+cas_cached	attach_200	hot	DELETE	0	0	0	3	0.0	
+cas_cached	attach_200	hot	COPY	0	0	0	3	0.0	
+cas_cached	attach_200	hot	ABORT	0	0	0	3	0.0	
+cas_cached	attach_200	hot	bytes_read	3	3	3	3	0.015	
+cas_cached	attach_200	hot	bytes_written	0	0	0	3	0.0	
+cas_cached	attach_200	hot	gc_rounds	0	0	0	3	0.0	
+cas_cached	attach_200	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	attach_200	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+cas_cached	attach_200	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	attach_200	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	attach_200	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASRequestAttempt	8	8	8	3	0.04	
+cas_cached	attach_200	hot	CASRootGet	3	3	3	3	0.015	
+cas_cached	attach_200	hot	CASRootPut	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASBlobPut	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASBlobHead	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASManifestPut	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASManifestGet	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASOtherGet	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	attach_200	hot	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	mutation	cold	wall	4.628659126814455	4.443661795929074	4.74035853613168	3	0.04628659126814455	
+cas_cached	mutation	cold	median_op_ms	4628.655597101897	4443.659126292914	4740.35398568958	3	46.28655597101897	
+cas_cached	mutation	cold	p90_op_ms	4628.655597101897	4443.659126292914	4740.35398568958	3	46.28655597101897	
+cas_cached	mutation	cold	GET	201	201	201	3	2.01	
+cas_cached	mutation	cold	PUT	336	335	338	3	3.36	~
+cas_cached	mutation	cold	HEAD	103	103	103	3	1.03	
+cas_cached	mutation	cold	LIST	0	0	0	3	0.0	
+cas_cached	mutation	cold	DELETE	1	1	1	3	0.01	
+cas_cached	mutation	cold	COPY	0	0	0	3	0.0	
+cas_cached	mutation	cold	ABORT	0	0	0	3	0.0	
+cas_cached	mutation	cold	bytes_read	8245281	8245281	8245281	3	82452.81	
+cas_cached	mutation	cold	bytes_written	8766491	8766338	8766746	3	87664.91	
+cas_cached	mutation	cold	gc_rounds	0	0	0	3	0.0	
+cas_cached	mutation	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	mutation	cold	S3ReadRequestsErrors	102	102	102	3	1.02	
+cas_cached	mutation	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	mutation	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	mutation	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	mutation	cold	CASRequestAttempt	441	440	443	3	4.41	
+cas_cached	mutation	cold	CASRootGet	1	1	1	3	0.01	
+cas_cached	mutation	cold	CASRootPut	136	135	138	3	1.36	
+cas_cached	mutation	cold	CASBlobPut	100	100	100	3	1.0	
+cas_cached	mutation	cold	CASBlobHead	0	0	0	3	0.0	
+cas_cached	mutation	cold	CASBlobHeadMiss	100	100	100	3	1.0	
+cas_cached	mutation	cold	CASManifestPut	100	100	100	3	1.0	
+cas_cached	mutation	cold	CASManifestGet	0	0	0	3	0.0	
+cas_cached	mutation	cold	CASOtherGet	0	0	0	3	0.0	
+cas_cached	mutation	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	mutation	cold	CASRefQueueWaitMicroseconds	594559	555797	605737	3	5945.59	
+cas_cached	mutation	hot	wall	3.919859476853162	3.7461759569123387	4.147580430842936	3	0.039198594768531624	
+cas_cached	mutation	hot	median_op_ms	3919.8560169897974	3746.1726870387793	4147.577360738069	3	39.19856016989797	
+cas_cached	mutation	hot	p90_op_ms	3919.8560169897974	3746.1726870387793	4147.577360738069	3	39.19856016989797	
+cas_cached	mutation	hot	GET	2	2	2	3	0.02	
+cas_cached	mutation	hot	PUT	336	336	336	3	3.36	
+cas_cached	mutation	hot	HEAD	103	103	103	3	1.03	
+cas_cached	mutation	hot	LIST	0	0	0	3	0.0	
+cas_cached	mutation	hot	DELETE	1	1	1	3	0.01	
+cas_cached	mutation	hot	COPY	0	0	0	3	0.0	
+cas_cached	mutation	hot	ABORT	0	0	0	3	0.0	
+cas_cached	mutation	hot	bytes_read	189	189	189	3	1.89	
+cas_cached	mutation	hot	bytes_written	8768057	8767942	8768116	3	87680.57	
+cas_cached	mutation	hot	gc_rounds	0	0	0	3	0.0	
+cas_cached	mutation	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	mutation	hot	S3ReadRequestsErrors	102	102	102	3	1.02	
+cas_cached	mutation	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	mutation	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	mutation	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	mutation	hot	CASRequestAttempt	442	442	442	3	4.42	
+cas_cached	mutation	hot	CASRootGet	2	2	2	3	0.02	
+cas_cached	mutation	hot	CASRootPut	135	135	135	3	1.35	
+cas_cached	mutation	hot	CASBlobPut	100	100	100	3	1.0	
+cas_cached	mutation	hot	CASBlobHead	0	0	0	3	0.0	
+cas_cached	mutation	hot	CASBlobHeadMiss	100	100	100	3	1.0	
+cas_cached	mutation	hot	CASManifestPut	100	100	100	3	1.0	
+cas_cached	mutation	hot	CASManifestGet	0	0	0	3	0.0	
+cas_cached	mutation	hot	CASOtherGet	0	0	0	3	0.0	
+cas_cached	mutation	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	mutation	hot	CASRefQueueWaitMicroseconds	611528	602007	614652	3	6115.28	
+cas_cached	lwd_concurrent	cold	wall	4.025274167768657	3.9739714129827917	4.9749574372544885	3	0.050315927097108214	noisy
+cas_cached	lwd_concurrent	cold	median_op_ms	427.2568291053176	421.5006488375366	466.23423253186047	3	5.34071036381647	
+cas_cached	lwd_concurrent	cold	p90_op_ms	461.96713307872415	454.8250853549689	607.5697445310652	3	5.774589163484052	
+cas_cached	lwd_concurrent	cold	GET	280	280	301	3	3.5	~
+cas_cached	lwd_concurrent	cold	PUT	369	369	393	3	4.6125	~
+cas_cached	lwd_concurrent	cold	HEAD	120	120	150	3	1.5	~
+cas_cached	lwd_concurrent	cold	LIST	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	DELETE	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	COPY	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	ABORT	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	bytes_read	55929096	55778972	60755409	3	699113.7	
+cas_cached	lwd_concurrent	cold	bytes_written	26213009	26212136	32668625	3	327662.6125	noisy
+cas_cached	lwd_concurrent	cold	gc_rounds	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	S3ReadRequestsErrors	120	120	150	3	1.5	
+cas_cached	lwd_concurrent	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	CASRequestAttempt	575	574	641	3	7.1875	
+cas_cached	lwd_concurrent	cold	CASRootGet	1	1	1	3	0.0125	
+cas_cached	lwd_concurrent	cold	CASRootPut	160	160	167	3	2.0	
+cas_cached	lwd_concurrent	cold	CASBlobPut	118	118	134	3	1.475	
+cas_cached	lwd_concurrent	cold	CASBlobHead	2	2	15	3	0.025	
+cas_cached	lwd_concurrent	cold	CASBlobHeadMiss	118	118	135	3	1.475	
+cas_cached	lwd_concurrent	cold	CASManifestPut	90	90	90	3	1.125	
+cas_cached	lwd_concurrent	cold	CASManifestGet	82	82	82	3	1.025	
+cas_cached	lwd_concurrent	cold	CASOtherGet	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	cold	CASRefQueueWaitMicroseconds	908218	751782	921073	3	11352.725	
+cas_cached	lwd_concurrent	hot	wall	5.350375588983297	5.2100921319797635	5.45465253200382	3	0.06687969486229121	
+cas_cached	lwd_concurrent	hot	median_op_ms	543.1475376244634	543.0661670397967	545.3567819204181	3	6.789344220305793	
+cas_cached	lwd_concurrent	hot	p90_op_ms	615.6706970185041	565.7927713822573	649.4043283164501	3	7.695883712731302	
+cas_cached	lwd_concurrent	hot	GET	301	269	326	3	3.7625	~
+cas_cached	lwd_concurrent	hot	PUT	419	399	424	3	5.2375	~
+cas_cached	lwd_concurrent	hot	HEAD	151	135	165	3	1.8875	~
+cas_cached	lwd_concurrent	hot	LIST	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	DELETE	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	COPY	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	ABORT	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	bytes_read	50340618	42942573	55724285	3	629257.725	noisy
+cas_cached	lwd_concurrent	hot	bytes_written	37348079	34143467	41981489	3	466850.9875	noisy
+cas_cached	lwd_concurrent	hot	gc_rounds	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	S3ReadRequestsErrors	151	135	165	3	1.8875	
+cas_cached	lwd_concurrent	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	CASRequestAttempt	675	631	696	3	8.4375	
+cas_cached	lwd_concurrent	hot	CASRootGet	1	1	1	3	0.0125	
+cas_cached	lwd_concurrent	hot	CASRootPut	189	187	196	3	2.3625	
+cas_cached	lwd_concurrent	hot	CASBlobPut	135	120	138	3	1.6875	
+cas_cached	lwd_concurrent	hot	CASBlobHead	16	15	27	3	0.2	
+cas_cached	lwd_concurrent	hot	CASBlobHeadMiss	135	120	138	3	1.6875	
+cas_cached	lwd_concurrent	hot	CASManifestPut	90	90	91	3	1.125	
+cas_cached	lwd_concurrent	hot	CASManifestGet	83	81	84	3	1.0375	
+cas_cached	lwd_concurrent	hot	CASOtherGet	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	lwd_concurrent	hot	CASRefQueueWaitMicroseconds	907045	848461	1027970	3	11338.0625	
+cas_cached	select_subset	cold	wall	0.14884628495201468	0.14610834931954741	0.19802290108054876	3	0.14884628495201468	noisy
+cas_cached	select_subset	cold	median_op_ms	148.84229516610503	146.1048792116344	198.01716087386012	3	148.84229516610503	
+cas_cached	select_subset	cold	p90_op_ms	148.84229516610503	146.1048792116344	198.01716087386012	3	148.84229516610503	
+cas_cached	select_subset	cold	GET	200	200	200	3	200.0	
+cas_cached	select_subset	cold	PUT	0	0	0	3	0.0	
+cas_cached	select_subset	cold	HEAD	0	0	0	3	0.0	
+cas_cached	select_subset	cold	LIST	0	0	0	3	0.0	
+cas_cached	select_subset	cold	DELETE	0	0	0	3	0.0	
+cas_cached	select_subset	cold	COPY	0	0	0	3	0.0	
+cas_cached	select_subset	cold	ABORT	0	0	0	3	0.0	
+cas_cached	select_subset	cold	bytes_read	401741950	401741950	401741950	3	401741950.0	
+cas_cached	select_subset	cold	bytes_written	0	0	0	3	0.0	
+cas_cached	select_subset	cold	gc_rounds	0	0	0	3	0.0	
+cas_cached	select_subset	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	select_subset	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+cas_cached	select_subset	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	select_subset	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	select_subset	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASRequestAttempt	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASRootGet	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASRootPut	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASBlobPut	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASBlobHead	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASBlobHeadMiss	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASManifestPut	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASManifestGet	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASOtherGet	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	select_subset	cold	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	select_subset	hot	wall	0.009450853802263737	0.008634057827293873	0.009690346196293831	3	0.009450853802263737	
+cas_cached	select_subset	hot	median_op_ms	9.447024203836918	8.629577700048685	9.686016011983156	3	9.447024203836918	
+cas_cached	select_subset	hot	p90_op_ms	9.447024203836918	8.629577700048685	9.686016011983156	3	9.447024203836918	
+cas_cached	select_subset	hot	GET	0	0	0	3	0.0	
+cas_cached	select_subset	hot	PUT	0	0	0	3	0.0	
+cas_cached	select_subset	hot	HEAD	0	0	0	3	0.0	
+cas_cached	select_subset	hot	LIST	0	0	0	3	0.0	
+cas_cached	select_subset	hot	DELETE	0	0	0	3	0.0	
+cas_cached	select_subset	hot	COPY	0	0	0	3	0.0	
+cas_cached	select_subset	hot	ABORT	0	0	0	3	0.0	
+cas_cached	select_subset	hot	bytes_read	0	0	0	3	0.0	
+cas_cached	select_subset	hot	bytes_written	0	0	0	3	0.0	
+cas_cached	select_subset	hot	gc_rounds	0	0	0	3	0.0	
+cas_cached	select_subset	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	select_subset	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+cas_cached	select_subset	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	select_subset	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	select_subset	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASRequestAttempt	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASRootGet	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASRootPut	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASBlobPut	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASBlobHead	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASManifestPut	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASManifestGet	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASOtherGet	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	select_subset	hot	CASRefQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	dup_content	cold	wall	1.3446302991360426	1.3186711501330137	1.3606417463161051	3	0.06723151495680213	
+cas_cached	dup_content	cold	median_op_ms	62.10787198506296	61.354677425697446	62.407514080405235	3	3.105393599253148	
+cas_cached	dup_content	cold	p90_op_ms	70.9139337297529	69.0359472297132	72.28109734132886	3	3.545696686487645	
+cas_cached	dup_content	cold	GET	315	315	315	3	15.75	
+cas_cached	dup_content	cold	PUT	166	166	166	3	8.3	
+cas_cached	dup_content	cold	HEAD	140	140	140	3	7.0	
+cas_cached	dup_content	cold	LIST	100	100	100	3	5.0	
+cas_cached	dup_content	cold	DELETE	0	0	0	3	0.0	
+cas_cached	dup_content	cold	COPY	0	0	0	3	0.0	
+cas_cached	dup_content	cold	ABORT	0	0	0	3	0.0	
+cas_cached	dup_content	cold	bytes_read	206584	206584	206584	3	10329.2	
+cas_cached	dup_content	cold	bytes_written	8342339	8342329	8342353	3	417116.95	
+cas_cached	dup_content	cold	gc_rounds	0	0	0	3	0.0	
+cas_cached	dup_content	cold	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	dup_content	cold	S3ReadRequestsErrors	160	160	160	3	8.0	
+cas_cached	dup_content	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	dup_content	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	dup_content	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	dup_content	cold	CASRequestAttempt	721	721	721	3	36.05	
+cas_cached	dup_content	cold	CASRootGet	60	60	60	3	3.0	
+cas_cached	dup_content	cold	CASRootPut	100	100	100	3	5.0	
+cas_cached	dup_content	cold	CASBlobPut	6	6	6	3	0.3	
+cas_cached	dup_content	cold	CASBlobHead	114	114	114	3	5.7	
+cas_cached	dup_content	cold	CASBlobHeadMiss	6	6	6	3	0.3	
+cas_cached	dup_content	cold	CASManifestPut	20	20	20	3	1.0	
+cas_cached	dup_content	cold	CASManifestGet	0	0	0	3	0.0	
+cas_cached	dup_content	cold	CASOtherGet	141	141	141	3	7.05	
+cas_cached	dup_content	cold	CASHotKeyQueueWaitMicroseconds	0	0	0	3	0.0	
+cas_cached	dup_content	cold	CASRefQueueWaitMicroseconds	86807	85809	87057	3	4340.35	
+cas_cached	dup_content	hot	wall	1.225650052074343	1.207616237923503	1.2623295080848038	3	0.06128250260371715	
+cas_cached	dup_content	hot	median_op_ms	60.01440458931029	59.98529796488583	61.470081796869636	3	3.0007202294655144	
+cas_cached	dup_content	hot	p90_op_ms	66.23009443283081	64.48463867418468	68.45448445528746	3	3.3115047216415405	
+cas_cached	dup_content	hot	GET	320	320	320	3	16.0	
+cas_cached	dup_content	hot	PUT	160	160	160	3	8.0	
+cas_cached	dup_content	hot	HEAD	140	140	140	3	7.0	
+cas_cached	dup_content	hot	LIST	100	100	100	3	5.0	
+cas_cached	dup_content	hot	DELETE	0	0	0	3	0.0	
+cas_cached	dup_content	hot	COPY	0	0	0	3	0.0	
+cas_cached	dup_content	hot	ABORT	0	0	0	3	0.0	
+cas_cached	dup_content	hot	bytes_read	607010	607010	607010	3	30350.5	
+cas_cached	dup_content	hot	bytes_written	327423	327408	327423	3	16371.15	
+cas_cached	dup_content	hot	gc_rounds	0	0	0	3	0.0	
+cas_cached	dup_content	hot	gc_rounds_overlapping	0	0	0	3	0.0	
+cas_cached	dup_content	hot	S3ReadRequestsErrors	160	160	160	3	8.0	
+cas_cached	dup_content	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+cas_cached	dup_content	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	dup_content	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas_cached	dup_content	hot	CASRequestAttempt	720	720	720	3	36.0	
+cas_cached	dup_content	hot	CASRootGet	60	60	60	3	3.0	
+cas_cached	dup_content	hot	CASRootPut	100	100	100	3	5.0	
+cas_cached	dup_content	hot	CASBlobPut	0	0	0	3	0.0	
+cas_cached	dup_content	hot	CASBlobHead	120	120	120	3	6.0	
+cas_cached	dup_content	hot	CASBlobHeadMiss	0	0	0	3	0.0	
+cas_cached	dup_content	hot	CASManifestPut	20	20	20	3	1.0	
+cas_cached	dup_content	hot	CASManifestGet	0	0	0	3	0.0	
+cas_cached	dup_content	hot	CASOtherGet	140	140	140	3	7.0	
+cas_cached	dup_content	hot	CASHotKeyQueueWaitMicroseconds	0	0	1000	3	0.0	
+cas_cached	dup_content	hot	CASRefQueueWaitMicroseconds	86021	81879	86165	3	4301.05	
+s3_cached	cycle	cold	wall	4.082155121956021	3.9758731559850276	4.100690423045307	3	0.020410775609780104	
+s3_cached	cycle	cold	median_op_ms	158.9534948579967	156.75928629934788	160.7809797860682	3	0.7947674742899835	
+s3_cached	cycle	cold	p90_op_ms	167.88074201904237	160.90259202755988	170.8398239221424	3	0.8394037100952119	
+s3_cached	cycle	cold	GET	1200	1200	1200	3	6.0	
+s3_cached	cycle	cold	PUT	6800	6800	6800	3	34.0	
+s3_cached	cycle	cold	HEAD	0	0	0	3	0.0	
+s3_cached	cycle	cold	LIST	0	0	0	3	0.0	
+s3_cached	cycle	cold	DELETE	404	404	404	3	2.02	
+s3_cached	cycle	cold	COPY	0	0	0	3	0.0	
+s3_cached	cycle	cold	ABORT	0	0	0	3	0.0	
+s3_cached	cycle	cold	bytes_read	4534000	4534000	4534000	3	22670.0	
+s3_cached	cycle	cold	bytes_written	7521800	7521800	7521800	3	37609.0	
+s3_cached	cycle	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	cycle	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	cycle	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	cycle	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	cycle	hot	wall	4.082875811960548	4.02273959107697	4.2871542908251286	3	0.020414379059802742	
+s3_cached	cycle	hot	median_op_ms	159.093247493729	157.49161271378398	168.6854031868279	3	0.795466237468645	
+s3_cached	cycle	hot	p90_op_ms	190.3878603130579	182.84598607569933	196.6136301867664	3	0.9519393015652895	
+s3_cached	cycle	hot	GET	1200	1200	1200	3	6.0	
+s3_cached	cycle	hot	PUT	6800	6800	6800	3	34.0	
+s3_cached	cycle	hot	HEAD	0	0	0	3	0.0	
+s3_cached	cycle	hot	LIST	0	0	0	3	0.0	
+s3_cached	cycle	hot	DELETE	388	380	392	3	1.94	~
+s3_cached	cycle	hot	COPY	0	0	0	3	0.0	
+s3_cached	cycle	hot	ABORT	0	0	0	3	0.0	
+s3_cached	cycle	hot	bytes_read	4534000	4534000	4534000	3	22670.0	
+s3_cached	cycle	hot	bytes_written	7521800	7521800	7521800	3	37609.0	
+s3_cached	cycle	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	cycle	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	cycle	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	cycle	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	wall	18.08635504124686	17.827709751203656	18.843277256004512	3	0.036172710082493724	
+s3_cached	wide_insert	cold	median_op_ms	35.07841983810067	34.71568203531206	35.67941579967737	3	0.07015683967620134	
+s3_cached	wide_insert	cold	p90_op_ms	37.45409408584237	36.271279864013195	41.28234097734094	3	0.07490818817168474	
+s3_cached	wide_insert	cold	GET	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	PUT	5500	5500	5500	3	11.0	
+s3_cached	wide_insert	cold	HEAD	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	LIST	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	DELETE	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	COPY	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	ABORT	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	bytes_read	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	bytes_written	1289762895	1289762895	1289762895	3	2579525.79	
+s3_cached	wide_insert	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	wall	20.35081155691296	17.918030214961618	24.581617010291666	3	0.04070162311382592	noisy
+s3_cached	wide_insert	hot	median_op_ms	37.94046025723219	34.76807405240834	38.90690999105573	3	0.07588092051446438	
+s3_cached	wide_insert	hot	p90_op_ms	46.07401750981808	37.68748673610389	72.85391832701862	3	0.09214803501963616	
+s3_cached	wide_insert	hot	GET	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	PUT	5500	5500	5500	3	11.0	
+s3_cached	wide_insert	hot	HEAD	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	LIST	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	DELETE	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	COPY	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	ABORT	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	bytes_read	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	bytes_written	1290160611	1290160611	1290160611	3	2580321.222	
+s3_cached	wide_insert	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	wide_insert	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	attach_200	cold	wall	0.08458757819607854	0.08053193800151348	0.0861031929962337	3	0.0004229378909803927	
+s3_cached	attach_200	cold	median_op_ms	84.58327921107411	80.52702806890011	86.09819272533059	3	0.42291639605537057	
+s3_cached	attach_200	cold	p90_op_ms	84.58327921107411	80.52702806890011	86.09819272533059	3	0.42291639605537057	
+s3_cached	attach_200	cold	GET	1804	1804	1804	3	9.02	
+s3_cached	attach_200	cold	PUT	0	0	0	3	0.0	
+s3_cached	attach_200	cold	HEAD	0	0	0	3	0.0	
+s3_cached	attach_200	cold	LIST	0	0	0	3	0.0	
+s3_cached	attach_200	cold	DELETE	0	0	0	3	0.0	
+s3_cached	attach_200	cold	COPY	0	0	0	3	0.0	
+s3_cached	attach_200	cold	ABORT	0	0	0	3	0.0	
+s3_cached	attach_200	cold	bytes_read	196139	196139	196139	3	980.695	
+s3_cached	attach_200	cold	bytes_written	0	0	0	3	0.0	
+s3_cached	attach_200	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	attach_200	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	attach_200	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	attach_200	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	attach_200	hot	wall	0.016632988583296537	0.016104565002024174	0.01748731406405568	3	8.316494291648269e-05	
+s3_cached	attach_200	hot	median_op_ms	16.629869118332863	16.101284883916378	17.482764087617397	3	0.08314934559166431	
+s3_cached	attach_200	hot	p90_op_ms	16.629869118332863	16.101284883916378	17.482764087617397	3	0.08314934559166431	
+s3_cached	attach_200	hot	GET	2	2	3	3	0.01	~
+s3_cached	attach_200	hot	PUT	0	0	0	3	0.0	
+s3_cached	attach_200	hot	HEAD	0	0	0	3	0.0	
+s3_cached	attach_200	hot	LIST	0	0	0	3	0.0	
+s3_cached	attach_200	hot	DELETE	0	0	0	3	0.0	
+s3_cached	attach_200	hot	COPY	0	0	0	3	0.0	
+s3_cached	attach_200	hot	ABORT	0	0	0	3	0.0	
+s3_cached	attach_200	hot	bytes_read	19321	12866	19365	3	96.605	noisy
+s3_cached	attach_200	hot	bytes_written	0	0	0	3	0.0	
+s3_cached	attach_200	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	attach_200	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	attach_200	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	attach_200	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	mutation	cold	wall	4.355467440094799	3.9549501640722156	5.170286351349205	3	0.043554674400947985	noisy
+s3_cached	mutation	cold	median_op_ms	4355.4643099196255	3954.9471139907837	5170.282911043614	3	43.554643099196255	
+s3_cached	mutation	cold	p90_op_ms	4355.4643099196255	3954.9471139907837	5170.282911043614	3	43.554643099196255	
+s3_cached	mutation	cold	GET	300	300	300	3	3.0	
+s3_cached	mutation	cold	PUT	1101	1101	1101	3	11.01	
+s3_cached	mutation	cold	HEAD	0	0	0	3	0.0	
+s3_cached	mutation	cold	LIST	0	0	0	3	0.0	
+s3_cached	mutation	cold	DELETE	0	0	0	3	0.0	
+s3_cached	mutation	cold	COPY	0	0	0	3	0.0	
+s3_cached	mutation	cold	ABORT	0	0	0	3	0.0	
+s3_cached	mutation	cold	bytes_read	8251898	8251898	8251898	3	82518.98	
+s3_cached	mutation	cold	bytes_written	8862931	8862931	8862931	3	88629.31	
+s3_cached	mutation	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	mutation	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	mutation	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	mutation	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	mutation	hot	wall	3.921918082050979	3.683044936042279	4.082489120773971	3	0.03921918082050979	
+s3_cached	mutation	hot	median_op_ms	3921.91413231194	3683.0406463705003	4082.485710736364	3	39.2191413231194	
+s3_cached	mutation	hot	p90_op_ms	3921.91413231194	3683.0406463705003	4082.485710736364	3	39.2191413231194	
+s3_cached	mutation	hot	GET	0	0	0	3	0.0	
+s3_cached	mutation	hot	PUT	1101	1101	1101	3	11.01	
+s3_cached	mutation	hot	HEAD	0	0	0	3	0.0	
+s3_cached	mutation	hot	LIST	0	0	0	3	0.0	
+s3_cached	mutation	hot	DELETE	0	0	0	3	0.0	
+s3_cached	mutation	hot	COPY	0	0	0	3	0.0	
+s3_cached	mutation	hot	ABORT	0	0	0	3	0.0	
+s3_cached	mutation	hot	bytes_read	0	0	0	3	0.0	
+s3_cached	mutation	hot	bytes_written	8862035	8862035	8862035	3	88620.35	
+s3_cached	mutation	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	mutation	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	mutation	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	mutation	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	wall	4.0960266618058085	3.9328872500918806	4.163647145032883	3	0.051200333272572604	
+s3_cached	lwd_concurrent	cold	median_op_ms	420.26384687051177	394.4372464902699	422.7083991281688	3	5.253298085881397	
+s3_cached	lwd_concurrent	cold	p90_op_ms	463.27809570357203	444.9121399782598	493.68884949944913	3	5.79097619629465	
+s3_cached	lwd_concurrent	cold	GET	339	316	345	3	4.2375	~
+s3_cached	lwd_concurrent	cold	PUT	1196	1183	1196	3	14.95	~
+s3_cached	lwd_concurrent	cold	HEAD	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	LIST	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	DELETE	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	COPY	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	ABORT	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	bytes_read	54402346	53523300	56372302	3	680029.325	
+s3_cached	lwd_concurrent	cold	bytes_written	25259719	24326068	26162724	3	315746.4875	
+s3_cached	lwd_concurrent	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	wall	5.046660086140037	4.781826625112444	5.1694987141527236	3	0.06308325107675046	
+s3_cached	lwd_concurrent	hot	median_op_ms	482.5776983052492	474.5704559609294	507.37956375814974	3	6.032221228815615	
+s3_cached	lwd_concurrent	hot	p90_op_ms	635.4267484508455	568.5176122933626	664.3296628724784	3	7.9428343556355685	
+s3_cached	lwd_concurrent	hot	GET	362	327	372	3	4.525	~
+s3_cached	lwd_concurrent	hot	PUT	1235	1222	1235	3	15.4375	~
+s3_cached	lwd_concurrent	hot	HEAD	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	LIST	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	DELETE	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	COPY	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	ABORT	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	bytes_read	43744064	39793352	44667344	3	546800.8	
+s3_cached	lwd_concurrent	hot	bytes_written	33347306	31734546	40223893	3	416841.325	noisy
+s3_cached	lwd_concurrent	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	lwd_concurrent	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	select_subset	cold	wall	0.15447176806628704	0.1474317447282374	0.15454739099368453	3	0.15447176806628704	
+s3_cached	select_subset	cold	median_op_ms	154.4674071483314	147.42802502587438	154.5428209938109	3	154.4674071483314	
+s3_cached	select_subset	cold	p90_op_ms	154.4674071483314	147.42802502587438	154.5428209938109	3	154.4674071483314	
+s3_cached	select_subset	cold	GET	400	400	400	3	400.0	
+s3_cached	select_subset	cold	PUT	0	0	0	3	0.0	
+s3_cached	select_subset	cold	HEAD	0	0	0	3	0.0	
+s3_cached	select_subset	cold	LIST	0	0	0	3	0.0	
+s3_cached	select_subset	cold	DELETE	0	0	0	3	0.0	
+s3_cached	select_subset	cold	COPY	0	0	0	3	0.0	
+s3_cached	select_subset	cold	ABORT	0	0	0	3	0.0	
+s3_cached	select_subset	cold	bytes_read	401754655	401754655	401754655	3	401754655.0	
+s3_cached	select_subset	cold	bytes_written	0	0	0	3	0.0	
+s3_cached	select_subset	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	select_subset	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	select_subset	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	select_subset	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	select_subset	hot	wall	0.009319613687694073	0.009170038159936666	0.009415922220796347	3	0.009319613687694073	
+s3_cached	select_subset	hot	median_op_ms	9.314293973147869	9.16551798582077	9.413511957973242	3	9.314293973147869	
+s3_cached	select_subset	hot	p90_op_ms	9.314293973147869	9.16551798582077	9.413511957973242	3	9.314293973147869	
+s3_cached	select_subset	hot	GET	0	0	0	3	0.0	
+s3_cached	select_subset	hot	PUT	0	0	0	3	0.0	
+s3_cached	select_subset	hot	HEAD	0	0	0	3	0.0	
+s3_cached	select_subset	hot	LIST	0	0	0	3	0.0	
+s3_cached	select_subset	hot	DELETE	0	0	0	3	0.0	
+s3_cached	select_subset	hot	COPY	0	0	0	3	0.0	
+s3_cached	select_subset	hot	ABORT	0	0	0	3	0.0	
+s3_cached	select_subset	hot	bytes_read	0	0	0	3	0.0	
+s3_cached	select_subset	hot	bytes_written	0	0	0	3	0.0	
+s3_cached	select_subset	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	select_subset	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	select_subset	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	select_subset	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	dup_content	cold	wall	1.5327219436876476	1.503883637022227	1.5332389697432518	3	0.07663609718438238	
+s3_cached	dup_content	cold	median_op_ms	74.43658402189612	73.50805215537548	75.11725416406989	3	3.721829201094806	
+s3_cached	dup_content	cold	p90_op_ms	82.15781850740314	79.83937175013125	82.9347463324666	3	4.107890925370157	
+s3_cached	dup_content	cold	GET	0	0	0	3	0.0	
+s3_cached	dup_content	cold	PUT	320	320	320	3	16.0	
+s3_cached	dup_content	cold	HEAD	0	0	0	3	0.0	
+s3_cached	dup_content	cold	LIST	0	0	0	3	0.0	
+s3_cached	dup_content	cold	DELETE	0	0	0	3	0.0	
+s3_cached	dup_content	cold	COPY	0	0	0	3	0.0	
+s3_cached	dup_content	cold	ABORT	0	0	0	3	0.0	
+s3_cached	dup_content	cold	bytes_read	0	0	0	3	0.0	
+s3_cached	dup_content	cold	bytes_written	162710100	162710100	162710100	3	8135505.0	
+s3_cached	dup_content	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	dup_content	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	dup_content	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	dup_content	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	dup_content	hot	wall	1.5468862066045403	1.4901930531486869	1.5897537772543728	3	0.07734431033022701	
+s3_cached	dup_content	hot	median_op_ms	75.69662644527853	73.7375975586474	76.57939218915999	3	3.7848313222639263	
+s3_cached	dup_content	hot	p90_op_ms	83.75682681798935	78.35787539370358	85.07628100924194	3	4.1878413408994675	
+s3_cached	dup_content	hot	GET	0	0	0	3	0.0	
+s3_cached	dup_content	hot	PUT	320	320	320	3	16.0	
+s3_cached	dup_content	hot	HEAD	0	0	0	3	0.0	
+s3_cached	dup_content	hot	LIST	0	0	0	3	0.0	
+s3_cached	dup_content	hot	DELETE	0	0	0	3	0.0	
+s3_cached	dup_content	hot	COPY	0	0	0	3	0.0	
+s3_cached	dup_content	hot	ABORT	0	0	0	3	0.0	
+s3_cached	dup_content	hot	bytes_read	0	0	0	3	0.0	
+s3_cached	dup_content	hot	bytes_written	162710100	162710100	162710100	3	8135505.0	
+s3_cached	dup_content	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3_cached	dup_content	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3_cached	dup_content	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3_cached	dup_content	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	cold	wall	23.03322426835075	22.00663042999804	23.266245271079242	3	0.11516612134175375	
+s3plain_cached	cycle	cold	median_op_ms	866.2223203573376	866.1986354272813	913.1910963915288	3	4.331111601786688	
+s3plain_cached	cycle	cold	p90_op_ms	962.8957036416978	952.7865132316947	1102.7494054287672	3	4.814478518208489	
+s3plain_cached	cycle	cold	GET	1200	1200	1200	3	6.0	
+s3plain_cached	cycle	cold	PUT	9400	9400	9400	3	47.0	
+s3plain_cached	cycle	cold	HEAD	7800	7800	7800	3	39.0	
+s3plain_cached	cycle	cold	LIST	0	0	0	3	0.0	
+s3plain_cached	cycle	cold	DELETE	14600	14600	14600	3	73.0	
+s3plain_cached	cycle	cold	COPY	6800	6800	6800	3	34.0	
+s3plain_cached	cycle	cold	ABORT	0	0	0	3	0.0	
+s3plain_cached	cycle	cold	bytes_read	4534000	4534000	4534000	3	22670.0	
+s3plain_cached	cycle	cold	bytes_written	7665000	7665000	7665000	3	38325.0	
+s3plain_cached	cycle	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	hot	wall	21.49724318087101	21.455852821003646	23.00286663416773	3	0.10748621590435505	
+s3plain_cached	cycle	hot	median_op_ms	854.2823363095522	849.9054200947285	917.8356141783297	3	4.271411681547761	
+s3plain_cached	cycle	hot	p90_op_ms	898.9825999829918	886.672004358843	952.2452495526522	3	4.494912999914959	
+s3plain_cached	cycle	hot	GET	1200	1200	1200	3	6.0	
+s3plain_cached	cycle	hot	PUT	9400	9400	9400	3	47.0	
+s3plain_cached	cycle	hot	HEAD	7800	7800	7800	3	39.0	
+s3plain_cached	cycle	hot	LIST	0	0	0	3	0.0	
+s3plain_cached	cycle	hot	DELETE	14600	14600	14600	3	73.0	
+s3plain_cached	cycle	hot	COPY	6800	6800	6800	3	34.0	
+s3plain_cached	cycle	hot	ABORT	0	0	0	3	0.0	
+s3plain_cached	cycle	hot	bytes_read	4534000	4534000	4534000	3	22670.0	
+s3plain_cached	cycle	hot	bytes_written	7665000	7665000	7665000	3	38325.0	
+s3plain_cached	cycle	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	cycle	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	wall	19.455695286858827	19.365573360119015	20.110146631021053	3	0.038911390573717654	
+s3plain_cached	wide_insert	cold	median_op_ms	37.99202688969672	37.939387606456876	39.231873815879226	3	0.07598405377939343	
+s3plain_cached	wide_insert	cold	p90_op_ms	41.018977062776685	40.79717928543687	43.10155403800309	3	0.08203795412555337	
+s3plain_cached	wide_insert	cold	GET	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	PUT	6500	6500	6500	3	13.0	
+s3plain_cached	wide_insert	cold	HEAD	500	500	500	3	1.0	
+s3plain_cached	wide_insert	cold	LIST	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	DELETE	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	COPY	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	ABORT	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	bytes_read	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	bytes_written	1289828963	1289828963	1289828963	3	2579657.926	
+s3plain_cached	wide_insert	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	wall	20.754101312253624	19.428783047012985	21.595137623138726	3	0.041508202624507246	
+s3plain_cached	wide_insert	hot	median_op_ms	40.7995127607137	38.05082198232412	42.02638193964958	3	0.08159902552142739	
+s3plain_cached	wide_insert	hot	p90_op_ms	44.31134890764952	40.29327081516385	46.891514770686626	3	0.08862269781529904	
+s3plain_cached	wide_insert	hot	GET	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	PUT	6500	6500	6500	3	13.0	
+s3plain_cached	wide_insert	hot	HEAD	500	500	500	3	1.0	
+s3plain_cached	wide_insert	hot	LIST	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	DELETE	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	COPY	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	ABORT	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	bytes_read	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	bytes_written	1290227115	1290227115	1290227115	3	2580454.23	
+s3plain_cached	wide_insert	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	wide_insert	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	wall	0.08417881513014436	0.07383207464590669	0.08847740571945906	3	0.0004208940756507218	
+s3plain_cached	attach_200	cold	median_op_ms	84.17411474511027	73.82730534300208	88.47336564213037	3	0.42087057372555137	
+s3plain_cached	attach_200	cold	p90_op_ms	84.17411474511027	73.82730534300208	88.47336564213037	3	0.42087057372555137	
+s3plain_cached	attach_200	cold	GET	1804	1804	1804	3	9.02	
+s3plain_cached	attach_200	cold	PUT	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	HEAD	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	LIST	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	DELETE	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	COPY	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	ABORT	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	bytes_read	196139	196139	196139	3	980.695	
+s3plain_cached	attach_200	cold	bytes_written	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	wall	0.03117310395464301	0.030565437860786915	0.03125855186954141	3	0.00015586551977321507	
+s3plain_cached	attach_200	hot	median_op_ms	31.16897400468588	30.561037827283144	31.25509200617671	3	0.1558448700234294	
+s3plain_cached	attach_200	hot	p90_op_ms	31.16897400468588	30.561037827283144	31.25509200617671	3	0.1558448700234294	
+s3plain_cached	attach_200	hot	GET	3	3	4	3	0.015	~
+s3plain_cached	attach_200	hot	PUT	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	HEAD	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	LIST	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	DELETE	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	COPY	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	ABORT	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	bytes_read	25778	25777	25812	3	128.89	
+s3plain_cached	attach_200	hot	bytes_written	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	attach_200	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	mutation	cold	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain_cached	mutation	hot	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain_cached	lwd_concurrent	cold	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain_cached	lwd_concurrent	hot	status	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	UNSUPPORTED (mutations are not supported on the immutable s3plain disk)	3		
+s3plain_cached	select_subset	cold	wall	0.1504359571263194	0.1478378651663661	0.1960295857861638	3	0.1504359571263194	noisy
+s3plain_cached	select_subset	cold	median_op_ms	150.4323366098106	147.83316478133202	196.02607609704137	3	150.4323366098106	
+s3plain_cached	select_subset	cold	p90_op_ms	150.4323366098106	147.83316478133202	196.02607609704137	3	150.4323366098106	
+s3plain_cached	select_subset	cold	GET	400	400	400	3	400.0	
+s3plain_cached	select_subset	cold	PUT	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	HEAD	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	LIST	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	DELETE	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	COPY	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	ABORT	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	bytes_read	401754655	401754655	401754655	3	401754655.0	
+s3plain_cached	select_subset	cold	bytes_written	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	select_subset	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	wall	0.009372849948704243	0.009229948744177818	0.009711879305541515	3	0.009372849948704243	
+s3plain_cached	select_subset	hot	median_op_ms	9.369459934532642	9.226769208908081	9.707869030535221	3	9.369459934532642	
+s3plain_cached	select_subset	hot	p90_op_ms	9.369459934532642	9.226769208908081	9.707869030535221	3	9.369459934532642	
+s3plain_cached	select_subset	hot	GET	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	PUT	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	HEAD	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	LIST	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	DELETE	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	COPY	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	ABORT	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	bytes_read	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	bytes_written	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	select_subset	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	wall	1.6440849248319864	1.643456251360476	1.687616216018796	3	0.08220424624159932	
+s3plain_cached	dup_content	cold	median_op_ms	81.07598987407982	79.62289755232632	83.95865955390036	3	4.053799493703991	
+s3plain_cached	dup_content	cold	p90_op_ms	88.52336136624217	86.66384085081518	90.83303469233215	3	4.4261680683121085	
+s3plain_cached	dup_content	cold	GET	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	PUT	400	400	400	3	20.0	
+s3plain_cached	dup_content	cold	HEAD	60	60	60	3	3.0	
+s3plain_cached	dup_content	cold	LIST	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	DELETE	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	COPY	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	ABORT	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	bytes_read	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	bytes_written	162714660	162714660	162714660	3	8135733.0	
+s3plain_cached	dup_content	cold	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	cold	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	wall	1.618162278085947	1.6151611250825226	1.6357975509017706	3	0.08090811390429735	
+s3plain_cached	dup_content	hot	median_op_ms	79.96269059367478	79.960897564888	80.0815608818084	3	3.998134529683739	
+s3plain_cached	dup_content	hot	p90_op_ms	85.26518661528826	84.14995092898607	85.52307253703475	3	4.263259330764413	
+s3plain_cached	dup_content	hot	GET	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	PUT	400	400	400	3	20.0	
+s3plain_cached	dup_content	hot	HEAD	60	60	60	3	3.0	
+s3plain_cached	dup_content	hot	LIST	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	DELETE	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	COPY	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	ABORT	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	bytes_read	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	bytes_written	162714660	162714660	162714660	3	8135733.0	
+s3plain_cached	dup_content	hot	S3ReadRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	S3WriteRequestsErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	DiskS3ReadRequestRetryableErrors	0	0	0	3	0.0	
+s3plain_cached	dup_content	hot	DiskS3WriteRequestRetryableErrors	0	0	0	3	0.0	
+cas/s3	cycle	cold	ratio:cas/s3:wall	0.5558969311091191	0.5269136786911208	0.5886466728451263	3		
+cas/s3	cycle	cold	ratio:cas/s3:GET	4.494166666666667	4.490833333333334	4.4975	3		
+cas/s3	cycle	cold	ratio:cas/s3:PUT	0.6188235294117647	0.6182352941176471	0.6194117647058823	3		
+cas/s3	cycle	cold	ratio:cas/s3:bytes_read	18.596919791751404	18.59669649393964	18.600127714959733	3		
+cas/s3	cycle	cold	ratio:cas/s3:bytes_written	1.7720142784971682	1.767303039166157	1.7754863197638864	3		
+cas/s3plain	cycle	cold	ratio:cas/s3plain:wall	0.10566493802562203	0.0961982460426429	0.10893962859339315	3		
+cas/s3plain	cycle	cold	ratio:cas/s3plain:GET	4.494166666666667	4.490833333333334	4.4975	3		
+cas/s3plain	cycle	cold	ratio:cas/s3plain:PUT	0.44765957446808513	0.4472340425531915	0.4480851063829787	3		
+cas/s3plain	cycle	cold	ratio:cas/s3plain:bytes_read	18.596919791751404	18.59669649393964	18.600127714959733	3		
+cas/s3plain	cycle	cold	ratio:cas/s3plain:bytes_written	1.7389089367253752	1.7342857142857142	1.742316112198304	3		
+cas/s3	cycle	hot	ratio:cas/s3:wall	0.5235209089992168	0.3526261028725677	0.5711347370172869	3		
+cas/s3	cycle	hot	ratio:cas/s3:GET	4.5	4.5	4.5	3		
+cas/s3	cycle	hot	ratio:cas/s3:PUT	0.6176470588235294	0.6176470588235294	0.6176470588235294	3		
+cas/s3	cycle	hot	ratio:cas/s3:bytes_read	51.004895468966076	51.001691206377615	51.00974945090702	3		
+cas/s3	cycle	hot	ratio:cas/s3:bytes_written	4.412092717168763	4.4119851631258475	4.412304634528969	3		
+cas/s3plain	cycle	hot	ratio:cas/s3plain:wall	0.10270046868781374	0.10118143263888027	0.10471389143719495	3		
+cas/s3plain	cycle	hot	ratio:cas/s3plain:GET	4.5	4.5	4.5	3		
+cas/s3plain	cycle	hot	ratio:cas/s3plain:PUT	0.44680851063829785	0.44680851063829785	0.44680851063829785	3		
+cas/s3plain	cycle	hot	ratio:cas/s3plain:bytes_read	51.004895468966076	51.001691206377615	51.00974945090702	3		
+cas/s3plain	cycle	hot	ratio:cas/s3plain:bytes_written	4.32966457925636	4.329559034572733	4.329872537508154	3		
+cas/s3	wide_insert	cold	ratio:cas/s3:wall	1.1304887126566727	1.1141707310662972	1.266859876140781	3		
+cas/s3	wide_insert	cold	ratio:cas/s3:GET	0 → 3226	0 → 3226	0 → 3226	3		
+cas/s3	wide_insert	cold	ratio:cas/s3:PUT	0.4578181818181818	0.4578181818181818	0.4578181818181818	3		
+cas/s3	wide_insert	cold	ratio:cas/s3:bytes_read	0 → 29364657	0 → 29364657	0 → 29364657	3		
+cas/s3	wide_insert	cold	ratio:cas/s3:bytes_written	0.9870384106529906	0.9870357977696358	0.9870424245690523	3		
+cas/s3plain	wide_insert	cold	ratio:cas/s3plain:wall	1.1427777735667066	1.0334493306229557	1.1779502760727292	3		
+cas/s3plain	wide_insert	cold	ratio:cas/s3plain:GET	0 → 3226	0 → 3226	0 → 3226	3		
+cas/s3plain	wide_insert	cold	ratio:cas/s3plain:PUT	0.3873846153846154	0.3873846153846154	0.3873846153846154	3		
+cas/s3plain	wide_insert	cold	ratio:cas/s3plain:bytes_read	0 → 29364657	0 → 29364657	0 → 29364657	3		
+cas/s3plain	wide_insert	cold	ratio:cas/s3plain:bytes_written	0.9869878522800701	0.9869852395305532	0.9869918659905298	3		
+cas/s3	wide_insert	hot	ratio:cas/s3:wall	1.1570392263798968	1.0497756729429595	1.2291158866800624	3		
+cas/s3	wide_insert	hot	ratio:cas/s3:GET	0 → 4236	0 → 4236	0 → 4236	3		
+cas/s3	wide_insert	hot	ratio:cas/s3:PUT	0.5498181818181819	0.5498181818181819	0.5498181818181819	3		
+cas/s3	wide_insert	hot	ratio:cas/s3:bytes_read	0 → 60781707	0 → 60781707	0 → 60781707	3		
+cas/s3	wide_insert	hot	ratio:cas/s3:bytes_written	0.987202778584906	0.9871992239887101	0.9872052170409967	3		
+cas/s3plain	wide_insert	hot	ratio:cas/s3plain:wall	1.1332233437851202	0.9869882274474542	1.1340798620147343	3		
+cas/s3plain	wide_insert	hot	ratio:cas/s3plain:GET	0 → 4236	0 → 4236	0 → 4236	3		
+cas/s3plain	wide_insert	hot	ratio:cas/s3plain:PUT	0.4652307692307692	0.4652307692307692	0.4652307692307692	3		
+cas/s3plain	wide_insert	hot	ratio:cas/s3plain:bytes_read	0 → 60781707	0 → 60781707	0 → 60781707	3		
+cas/s3plain	wide_insert	hot	ratio:cas/s3plain:bytes_written	0.9871518937966205	0.9871483393836441	0.9871543321270224	3		
+cas/s3	attach_200	cold	ratio:cas/s3:wall	1.2679136034229184	1.2638504401023711	1.3930409496825968	3		
+cas/s3	attach_200	cold	ratio:cas/s3:GET	0.16454293628808864	0.16454293628808864	0.16454293628808864	3		
+cas/s3	attach_200	cold	ratio:cas/s3:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3	attach_200	cold	ratio:cas/s3:bytes_read	6.082331743179894	6.0817070400429545	6.082765421390661	3		
+cas/s3	attach_200	cold	ratio:cas/s3:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	attach_200	cold	ratio:cas/s3plain:wall	1.4371306096250125	1.3705775562250204	1.5392695168450037	3		
+cas/s3plain	attach_200	cold	ratio:cas/s3plain:GET	0.16454293628808864	0.1644518272425249	0.16454293628808864	3		
+cas/s3plain	attach_200	cold	ratio:cas/s3plain:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	attach_200	cold	ratio:cas/s3plain:bytes_read	6.0817070400429545	5.956372479624648	6.082765421390661	3		
+cas/s3plain	attach_200	cold	ratio:cas/s3plain:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3	attach_200	hot	ratio:cas/s3:wall	0.6114042417257679	0.6030517609276499	0.6343809255160666	3		
+cas/s3	attach_200	hot	ratio:cas/s3:GET	0.0016556291390728477	0.001654715940430226	0.0016565433462175593	3		
+cas/s3	attach_200	hot	ratio:cas/s3:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3	attach_200	hot	ratio:cas/s3:bytes_read	1.3516923187831164e-05	1.3516557783284524e-05	1.397624039133473e-05	3		
+cas/s3	attach_200	hot	ratio:cas/s3:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	attach_200	hot	ratio:cas/s3plain:wall	0.3921767519956413	0.38879470511225067	0.4079834597851031	3		
+cas/s3plain	attach_200	hot	ratio:cas/s3plain:GET	0.0016556291390728477	0.0016556291390728477	0.0016565433462175593	3		
+cas/s3plain	attach_200	hot	ratio:cas/s3plain:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	attach_200	hot	ratio:cas/s3plain:bytes_read	1.351753223931439e-05	1.3516557783284524e-05	1.397565441001775e-05	3		
+cas/s3plain	attach_200	hot	ratio:cas/s3plain:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3	mutation	cold	ratio:cas/s3:wall	0.9569067455003522	0.8243501356161429	1.0190444633424838	3		
+cas/s3	mutation	cold	ratio:cas/s3:GET	0.67	0.67	0.67	3		
+cas/s3	mutation	cold	ratio:cas/s3:PUT	0.30517711171662126	0.3033605812897366	0.31244323342415986	3		
+cas/s3	mutation	cold	ratio:cas/s3:bytes_read	0.9991981238740469	0.9991981238740469	0.9991981238740469	3		
+cas/s3	mutation	cold	ratio:cas/s3:bytes_written	0.9891099231168561	0.9890875828774928	0.9893514910586577	3		
+cas/s3	mutation	hot	ratio:cas/s3:wall	0.8480035972264724	0.7458994043100798	1.0056602279394822	3		
+cas/s3	mutation	hot	ratio:cas/s3:GET	1.01	1.01	1.01	3		
+cas/s3	mutation	hot	ratio:cas/s3:PUT	0.30517711171662126	0.30517711171662126	0.3060853769300636	3		
+cas/s3	mutation	hot	ratio:cas/s3:bytes_read	1.0000229166909171	1.0000229166909171	1.0000229166909171	3		
+cas/s3	mutation	hot	ratio:cas/s3:bytes_written	0.9894204886349467	0.9893900215921061	0.9894391073833493	3		
+cas/s3	lwd_concurrent	cold	ratio:cas/s3:wall	1.0325143793709026	0.9563498706101365	1.0637553105845443	3		
+cas/s3	lwd_concurrent	cold	ratio:cas/s3:GET	1.096723928005905	1.0804575134423073	1.128885589072058	3		
+cas/s3	lwd_concurrent	cold	ratio:cas/s3:PUT	0.35714285714285715	0.34337827121332276	0.4	3		
+cas/s3	lwd_concurrent	cold	ratio:cas/s3:bytes_read	1.0631357611152703	1.0397597884345386	1.084030173038527	3		
+cas/s3	lwd_concurrent	cold	ratio:cas/s3:bytes_written	0.9601686729368508	0.7724801614908275	1.105372060781587	3		
+cas/s3	lwd_concurrent	hot	ratio:cas/s3:wall	1.075764384760296	1.0342106012807728	1.1053016142956456	3		
+cas/s3	lwd_concurrent	hot	ratio:cas/s3:GET	1.1000734314471272	1.0903900576291714	1.127937857460096	3		
+cas/s3	lwd_concurrent	hot	ratio:cas/s3:PUT	0.3434881949733435	0.3330843913368185	0.34923076923076923	3		
+cas/s3	lwd_concurrent	hot	ratio:cas/s3:bytes_read	1.0838639815391424	1.0772231132233037	1.0996677451229777	3		
+cas/s3	lwd_concurrent	hot	ratio:cas/s3:bytes_written	0.843774258683442	0.7527379167034677	0.8624107996275113	3		
+cas/s3	select_subset	cold	ratio:cas/s3:wall	0.8454447572389319	0.569981684020065	0.8604691762183078	3		
+cas/s3	select_subset	cold	ratio:cas/s3:GET	0.5	0.5	0.5	3		
+cas/s3	select_subset	cold	ratio:cas/s3:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3	select_subset	cold	ratio:cas/s3:bytes_read	0.9998327366630495	0.9998327366630495	0.9998327366630495	3		
+cas/s3	select_subset	cold	ratio:cas/s3:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	select_subset	cold	ratio:cas/s3plain:wall	0.8666628244209116	0.852857729516046	0.9028159400284311	3		
+cas/s3plain	select_subset	cold	ratio:cas/s3plain:GET	0.5	0.5	0.5	3		
+cas/s3plain	select_subset	cold	ratio:cas/s3plain:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	select_subset	cold	ratio:cas/s3plain:bytes_read	0.9998327366630495	0.9998327366630495	0.9998327366630495	3		
+cas/s3plain	select_subset	cold	ratio:cas/s3plain:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3	select_subset	hot	ratio:cas/s3:wall	0.9937457229289247	0.9610720583102714	1.5903261203064059	3		
+cas/s3	select_subset	hot	ratio:cas/s3:GET	1.0	1.0	1.0	3		
+cas/s3	select_subset	hot	ratio:cas/s3:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3	select_subset	hot	ratio:cas/s3:bytes_read	1.0	1.0	1.0	3		
+cas/s3	select_subset	hot	ratio:cas/s3:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	select_subset	hot	ratio:cas/s3plain:wall	0.9916369152659253	0.9379707885852437	1.484305808259722	3		
+cas/s3plain	select_subset	hot	ratio:cas/s3plain:GET	1.0	1.0	1.0	3		
+cas/s3plain	select_subset	hot	ratio:cas/s3plain:PUT	0 → 0	0 → 0	0 → 0	3		
+cas/s3plain	select_subset	hot	ratio:cas/s3plain:bytes_read	1.0	1.0	1.0	3		
+cas/s3plain	select_subset	hot	ratio:cas/s3plain:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas/s3	dup_content	cold	ratio:cas/s3:wall	0.8619123592878877	0.8356029578618895	0.8702326700807239	3		
+cas/s3	dup_content	cold	ratio:cas/s3:GET	0 → 315	0 → 315	0 → 315	3		
+cas/s3	dup_content	cold	ratio:cas/s3:PUT	0.51875	0.51875	0.51875	3		
+cas/s3	dup_content	cold	ratio:cas/s3:bytes_read	0 → 206584	0 → 206584	0 → 206584	3		
+cas/s3	dup_content	cold	ratio:cas/s3:bytes_written	0.05127103972033697	0.05127099669903712	0.05127108888753679	3		
+cas/s3plain	dup_content	cold	ratio:cas/s3plain:wall	0.8005336164920559	0.7985248026851571	0.8005368974246535	3		
+cas/s3plain	dup_content	cold	ratio:cas/s3plain:GET	0 → 315	0 → 315	0 → 315	3		
+cas/s3plain	dup_content	cold	ratio:cas/s3plain:PUT	0.415	0.415	0.415	3		
+cas/s3plain	dup_content	cold	ratio:cas/s3plain:bytes_read	0 → 206584	0 → 206584	0 → 206584	3		
+cas/s3plain	dup_content	cold	ratio:cas/s3plain:bytes_written	0.051269602874135616	0.05126955985404143	0.05126965203995756	3		
+cas/s3	dup_content	hot	ratio:cas/s3:wall	0.7984739398562353	0.7740665401503383	0.8467120307356788	3		
+cas/s3	dup_content	hot	ratio:cas/s3:GET	0 → 320	0 → 320	0 → 320	3		
+cas/s3	dup_content	hot	ratio:cas/s3:PUT	0.5	0.5	0.5	3		
+cas/s3	dup_content	hot	ratio:cas/s3:bytes_read	0 → 607010	0 → 607010	0 → 607010	3		
+cas/s3	dup_content	hot	ratio:cas/s3:bytes_written	0.002012093901976583	0.002011995567576936	0.0020121184855764946	3		
+cas/s3plain	dup_content	hot	ratio:cas/s3plain:wall	0.7403178369878477	0.7124532926112822	0.742383818528708	3		
+cas/s3plain	dup_content	hot	ratio:cas/s3plain:GET	0 → 320	0 → 320	0 → 320	3		
+cas/s3plain	dup_content	hot	ratio:cas/s3plain:PUT	0.4	0.4	0.4	3		
+cas/s3plain	dup_content	hot	ratio:cas/s3plain:bytes_read	0 → 607010	0 → 607010	0 → 607010	3		
+cas/s3plain	dup_content	hot	ratio:cas/s3plain:bytes_written	0.002012037514013796	0.002011939182369923	0.002012062096924764	3		
+cas_cached/s3_cached	cycle	cold	ratio:cas_cached/s3_cached:wall	0.5355095563351913	0.5240635788925742	0.5447270458486971	3		
+cas_cached/s3_cached	cycle	cold	ratio:cas_cached/s3_cached:GET	4.3341666666666665	4.3308333333333335	4.3341666666666665	3		
+cas_cached/s3_cached	cycle	cold	ratio:cas_cached/s3_cached:PUT	0.6180882352941176	0.6180882352941176	0.6186764705882353	3		
+cas_cached/s3_cached	cycle	cold	ratio:cas_cached/s3_cached:bytes_read	11.111720335244817	11.110405381561534	11.11348235553595	3		
+cas_cached/s3_cached	cycle	cold	ratio:cas_cached/s3_cached:bytes_written	1.7667253848812785	1.7666866973330853	1.7707834560876385	3		
+cas_cached/s3plain_cached	cycle	cold	ratio:cas_cached/s3plain_cached:wall	0.09533875429374254	0.09194903594806336	0.09841423228413135	3		
+cas_cached/s3plain_cached	cycle	cold	ratio:cas_cached/s3plain_cached:GET	4.3341666666666665	4.3308333333333335	4.3341666666666665	3		
+cas_cached/s3plain_cached	cycle	cold	ratio:cas_cached/s3plain_cached:PUT	0.4471276595744681	0.4471276595744681	0.4475531914893617	3		
+cas_cached/s3plain_cached	cycle	cold	ratio:cas_cached/s3plain_cached:bytes_read	11.111720335244817	11.110405381561534	11.11348235553595	3		
+cas_cached/s3plain_cached	cycle	cold	ratio:cas_cached/s3plain_cached:bytes_written	1.7337188519243314	1.7336808871493803	1.7377011089367254	3		
+cas_cached/s3_cached	cycle	hot	ratio:cas_cached/s3_cached:wall	0.5443290092428847	0.5162219113042874	0.5456592973919608	3		
+cas_cached/s3_cached	cycle	hot	ratio:cas_cached/s3_cached:GET	4.333333333333333	4.333333333333333	4.333333333333333	3		
+cas_cached/s3_cached	cycle	hot	ratio:cas_cached/s3_cached:PUT	0.6176470588235294	0.6176470588235294	0.6176470588235294	3		
+cas_cached/s3_cached	cycle	hot	ratio:cas_cached/s3_cached:bytes_read	31.605734009704456	31.6052507719453	31.606380679311865	3		
+cas_cached/s3_cached	cycle	hot	ratio:cas_cached/s3_cached:bytes_written	4.41253955170305	4.412479193809992	4.412746018240314	3		
+cas_cached/s3plain_cached	cycle	hot	ratio:cas_cached/s3plain_cached:wall	0.10205578283560515	0.09621074700223761	0.10363464413313474	3		
+cas_cached/s3plain_cached	cycle	hot	ratio:cas_cached/s3plain_cached:GET	4.333333333333333	4.333333333333333	4.333333333333333	3		
+cas_cached/s3plain_cached	cycle	hot	ratio:cas_cached/s3plain_cached:PUT	0.44680851063829785	0.44680851063829785	0.44680851063829785	3		
+cas_cached/s3plain_cached	cycle	hot	ratio:cas_cached/s3plain_cached:bytes_read	31.605734009704456	31.6052507719453	31.606380679311865	3		
+cas_cached/s3plain_cached	cycle	hot	ratio:cas_cached/s3plain_cached:bytes_written	4.330103065883888	4.330043835616438	4.3303056751467714	3		
+cas_cached/s3_cached	wide_insert	cold	ratio:cas_cached/s3_cached:wall	1.2169362986898218	1.198112265079982	1.301948357198555	3		
+cas_cached/s3_cached	wide_insert	cold	ratio:cas_cached/s3_cached:GET	0 → 3226	0 → 3226	0 → 3226	3		
+cas_cached/s3_cached	wide_insert	cold	ratio:cas_cached/s3_cached:PUT	0.4578181818181818	0.4578181818181818	0.4578181818181818	3		
+cas_cached/s3_cached	wide_insert	cold	ratio:cas_cached/s3_cached:bytes_read	0 → 28765051	0 → 28765051	0 → 28765051	3		
+cas_cached/s3_cached	wide_insert	cold	ratio:cas_cached/s3_cached:bytes_written	0.987040414122008	0.9870398582058759	0.9870404319547431	3		
+cas_cached/s3plain_cached	wide_insert	cold	ratio:cas_cached/s3plain_cached:wall	1.1312852939031879	1.122635354627218	1.1985577184609428	3		
+cas_cached/s3plain_cached	wide_insert	cold	ratio:cas_cached/s3plain_cached:GET	0 → 3226	0 → 3226	0 → 3226	3		
+cas_cached/s3plain_cached	wide_insert	cold	ratio:cas_cached/s3plain_cached:PUT	0.3873846153846154	0.3873846153846154	0.3873846153846154	3		
+cas_cached/s3plain_cached	wide_insert	cold	ratio:cas_cached/s3plain_cached:bytes_read	0 → 28765051	0 → 28765051	0 → 28765051	3		
+cas_cached/s3plain_cached	wide_insert	cold	ratio:cas_cached/s3plain_cached:bytes_written	0.9869898556464652	0.9869892997588084	0.9869898734782869	3		
+cas_cached/s3_cached	wide_insert	hot	ratio:cas_cached/s3_cached:wall	1.0833321047497055	0.9744506668973099	1.555011605791339	3		
+cas_cached/s3_cached	wide_insert	hot	ratio:cas_cached/s3_cached:GET	0 → 4184	0 → 4184	0 → 4184	3		
+cas_cached/s3_cached	wide_insert	hot	ratio:cas_cached/s3_cached:PUT	0.5498181818181819	0.5498181818181819	0.5501818181818182	3		
+cas_cached/s3_cached	wide_insert	hot	ratio:cas_cached/s3_cached:bytes_read	0 → 59991823	0 → 59991823	0 → 59991823	3		
+cas_cached/s3_cached	wide_insert	hot	ratio:cas_cached/s3_cached:bytes_written	0.9872023050004586	0.9871962398641234	0.9872030335919161	3		
+cas_cached/s3plain_cached	wide_insert	hot	ratio:cas_cached/s3plain_cached:wall	1.1347436153858668	1.1092114117127567	1.3425175351116982	3		
+cas_cached/s3plain_cached	wide_insert	hot	ratio:cas_cached/s3plain_cached:GET	0 → 4184	0 → 4184	0 → 4184	3		
+cas_cached/s3plain_cached	wide_insert	hot	ratio:cas_cached/s3plain_cached:PUT	0.4652307692307692	0.4652307692307692	0.4655384615384615	3		
+cas_cached/s3plain_cached	wide_insert	hot	ratio:cas_cached/s3plain_cached:bytes_read	0 → 59991823	0 → 59991823	0 → 59991823	3		
+cas_cached/s3plain_cached	wide_insert	hot	ratio:cas_cached/s3plain_cached:bytes_written	0.9871514202365836	0.9871453554128724	0.9871521487904864	3		
+cas_cached/s3_cached	attach_200	cold	ratio:cas_cached/s3_cached:wall	0.9157681156269345	0.9073922589596135	1.001980020042595	3		
+cas_cached/s3_cached	attach_200	cold	ratio:cas_cached/s3_cached:GET	0.16463414634146342	0.16463414634146342	0.16463414634146342	3		
+cas_cached/s3_cached	attach_200	cold	ratio:cas_cached/s3_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	attach_200	cold	ratio:cas_cached/s3_cached:bytes_read	6.005684743982584	6.005506299104207	6.006413818771382	3		
+cas_cached/s3_cached	attach_200	cold	ratio:cas_cached/s3_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	attach_200	cold	ratio:cas_cached/s3plain_cached:wall	1.0248858802623266	0.8335301031007899	1.039576823858328	3		
+cas_cached/s3plain_cached	attach_200	cold	ratio:cas_cached/s3plain_cached:GET	0.16463414634146342	0.16463414634146342	0.16463414634146342	3		
+cas_cached/s3plain_cached	attach_200	cold	ratio:cas_cached/s3plain_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	attach_200	cold	ratio:cas_cached/s3plain_cached:bytes_read	6.005684743982584	6.005506299104207	6.006413818771382	3		
+cas_cached/s3plain_cached	attach_200	cold	ratio:cas_cached/s3plain_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	attach_200	hot	ratio:cas_cached/s3_cached:wall	1.199136338120328	1.1420443795702695	1.2152530238440633	3		
+cas_cached/s3_cached	attach_200	hot	ratio:cas_cached/s3_cached:GET	1.5	1.0	1.5	3		
+cas_cached/s3_cached	attach_200	hot	ratio:cas_cached/s3_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	attach_200	hot	ratio:cas_cached/s3_cached:bytes_read	0.00015527146628021324	0.00015491866769945777	0.000233172703248873	3		
+cas_cached/s3_cached	attach_200	hot	ratio:cas_cached/s3_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	attach_200	hot	ratio:cas_cached/s3plain_cached:wall	0.6380724578993123	0.6278207439618207	0.6533944918962385	3		
+cas_cached/s3plain_cached	attach_200	hot	ratio:cas_cached/s3plain_cached:GET	1.0	0.75	1.0	3		
+cas_cached/s3plain_cached	attach_200	hot	ratio:cas_cached/s3plain_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	attach_200	hot	ratio:cas_cached/s3plain_cached:bytes_read	0.00011637830708355962	0.00011622501162250116	0.00011638282189548823	3		
+cas_cached/s3plain_cached	attach_200	hot	ratio:cas_cached/s3plain_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	mutation	cold	ratio:cas_cached/s3_cached:wall	1.0883696414519641	0.8594614483527561	1.1703457527385261	3		
+cas_cached/s3_cached	mutation	cold	ratio:cas_cached/s3_cached:GET	0.67	0.67	0.67	3		
+cas_cached/s3_cached	mutation	cold	ratio:cas_cached/s3_cached:PUT	0.30517711171662126	0.3042688465031789	0.3069936421435059	3		
+cas_cached/s3_cached	mutation	cold	ratio:cas_cached/s3_cached:bytes_read	0.9991981238740469	0.9991981238740469	0.9991981238740469	3		
+cas_cached/s3_cached	mutation	cold	ratio:cas_cached/s3_cached:bytes_written	0.9891187238172112	0.989101460904976	0.9891474953376034	3		
+cas_cached/s3_cached	mutation	hot	ratio:cas_cached/s3_cached:wall	1.0159440253588783	0.9551897511722796	1.0642985749354876	3		
+cas_cached/s3_cached	mutation	hot	ratio:cas_cached/s3_cached:GET	0 → 2	0 → 2	0 → 2	3		
+cas_cached/s3_cached	mutation	hot	ratio:cas_cached/s3_cached:PUT	0.30517711171662126	0.30517711171662126	0.30517711171662126	3		
+cas_cached/s3_cached	mutation	hot	ratio:cas_cached/s3_cached:bytes_read	0 → 189	0 → 189	0 → 189	3		
+cas_cached/s3_cached	mutation	hot	ratio:cas_cached/s3_cached:bytes_written	0.9893954379552777	0.9893824612518457	0.9894020955683429	3		
+cas_cached/s3_cached	lwd_concurrent	cold	ratio:cas_cached/s3_cached:wall	1.010446310885203	0.9827265543222907	1.1948556791584697	3		
+cas_cached/s3_cached	lwd_concurrent	cold	ratio:cas_cached/s3_cached:GET	0.8259587020648967	0.8115942028985508	0.9525316455696202	3		
+cas_cached/s3_cached	lwd_concurrent	cold	ratio:cas_cached/s3_cached:PUT	0.31191885038038886	0.3085284280936455	0.3285953177257525	3		
+cas_cached/s3_cached	lwd_concurrent	cold	ratio:cas_cached/s3_cached:bytes_read	1.0280640470909104	0.9894747956186001	1.1351207604912252	3		
+cas_cached/s3_cached	lwd_concurrent	cold	ratio:cas_cached/s3_cached:bytes_written	1.0775686806433329	1.0018886412592205	1.293309121926495	3		
+cas_cached/s3_cached	lwd_concurrent	hot	ratio:cas_cached/s3_cached:wall	1.0601814859053762	1.0551608257625484	1.0895610695331825	3		
+cas_cached/s3_cached	lwd_concurrent	hot	ratio:cas_cached/s3_cached:GET	0.8314917127071824	0.8226299694189603	0.8763440860215054	3		
+cas_cached/s3_cached	lwd_concurrent	hot	ratio:cas_cached/s3_cached:PUT	0.34288052373158756	0.3230769230769231	0.34331983805668015	3		
+cas_cached/s3_cached	lwd_concurrent	hot	ratio:cas_cached/s3_cached:bytes_read	1.1507988375291331	1.0791393748382896	1.2475397014875118	3		
+cas_cached/s3_cached	lwd_concurrent	hot	ratio:cas_cached/s3_cached:bytes_written	1.1768902885832997	0.8488354670195647	1.258916957189885	3		
+cas_cached/s3_cached	select_subset	cold	ratio:cas_cached/s3_cached:wall	1.0095945430638749	0.9453951204230813	1.2819358744930855	3		
+cas_cached/s3_cached	select_subset	cold	ratio:cas_cached/s3_cached:GET	0.5	0.5	0.5	3		
+cas_cached/s3_cached	select_subset	cold	ratio:cas_cached/s3_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	select_subset	cold	ratio:cas_cached/s3_cached:bytes_read	0.9999683762220503	0.9999683762220503	0.9999683762220503	3		
+cas_cached/s3_cached	select_subset	cold	ratio:cas_cached/s3_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	select_subset	cold	ratio:cas_cached/s3plain_cached:wall	0.9894328975288142	0.9883012660871935	1.0101684410870477	3		
+cas_cached/s3plain_cached	select_subset	cold	ratio:cas_cached/s3plain_cached:GET	0.5	0.5	0.5	3		
+cas_cached/s3plain_cached	select_subset	cold	ratio:cas_cached/s3plain_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	select_subset	cold	ratio:cas_cached/s3plain_cached:bytes_read	0.9999683762220503	0.9999683762220503	0.9999683762220503	3		
+cas_cached/s3plain_cached	select_subset	cold	ratio:cas_cached/s3plain_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	select_subset	hot	ratio:cas_cached/s3_cached:wall	1.0037098417604002	0.9415509157874109	1.0397798150248745	3		
+cas_cached/s3_cached	select_subset	hot	ratio:cas_cached/s3_cached:GET	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	select_subset	hot	ratio:cas_cached/s3_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	select_subset	hot	ratio:cas_cached/s3_cached:bytes_read	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	select_subset	hot	ratio:cas_cached/s3_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	select_subset	hot	ratio:cas_cached/s3plain_cached:wall	0.9731230696896285	0.9354394121354326	1.0338740350402686	3		
+cas_cached/s3plain_cached	select_subset	hot	ratio:cas_cached/s3plain_cached:GET	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	select_subset	hot	ratio:cas_cached/s3plain_cached:PUT	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	select_subset	hot	ratio:cas_cached/s3plain_cached:bytes_read	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3plain_cached	select_subset	hot	ratio:cas_cached/s3plain_cached:bytes_written	0 → 0	0 → 0	0 → 0	3		
+cas_cached/s3_cached	dup_content	cold	ratio:cas_cached/s3_cached:wall	0.887729018247415	0.8600558531028151	0.8941052791813635	3		
+cas_cached/s3_cached	dup_content	cold	ratio:cas_cached/s3_cached:GET	0 → 315	0 → 315	0 → 315	3		
+cas_cached/s3_cached	dup_content	cold	ratio:cas_cached/s3_cached:PUT	0.51875	0.51875	0.51875	3		
+cas_cached/s3_cached	dup_content	cold	ratio:cas_cached/s3_cached:bytes_read	0 → 206584	0 → 206584	0 → 206584	3		
+cas_cached/s3_cached	dup_content	cold	ratio:cas_cached/s3_cached:bytes_written	0.05127118107603646	0.05127111961703668	0.05127126711863615	3		
+cas_cached/s3plain_cached	dup_content	cold	ratio:cas_cached/s3plain_cached:wall	0.8062506945601374	0.8020699723086216	0.818172250111884	3		
+cas_cached/s3plain_cached	dup_content	cold	ratio:cas_cached/s3plain_cached:GET	0 → 315	0 → 315	0 → 315	3		
+cas_cached/s3plain_cached	dup_content	cold	ratio:cas_cached/s3plain_cached:PUT	0.415	0.415	0.415	3		
+cas_cached/s3plain_cached	dup_content	cold	ratio:cas_cached/s3plain_cached:bytes_read	0 → 206584	0 → 206584	0 → 206584	3		
+cas_cached/s3plain_cached	dup_content	cold	ratio:cas_cached/s3plain_cached:bytes_written	0.05126974422587369	0.05126968276859627	0.05126983026606208	3		
+cas_cached/s3_cached	dup_content	hot	ratio:cas_cached/s3_cached:wall	0.7940408924613119	0.7806755485746139	0.8224773625703189	3		
+cas_cached/s3_cached	dup_content	hot	ratio:cas_cached/s3_cached:GET	0 → 320	0 → 320	0 → 320	3		
+cas_cached/s3_cached	dup_content	hot	ratio:cas_cached/s3_cached:PUT	0.5	0.5	0.5	3		
+cas_cached/s3_cached	dup_content	hot	ratio:cas_cached/s3_cached:bytes_read	0 → 607010	0 → 607010	0 → 607010	3		
+cas_cached/s3_cached	dup_content	hot	ratio:cas_cached/s3_cached:bytes_written	0.0020123090084758107	0.0020122168199761415	0.0020123090084758107	3		
+cas_cached/s3plain_cached	dup_content	hot	ratio:cas_cached/s3plain_cached:wall	0.7574333357493109	0.7476753985530717	0.771690547763026	3		
+cas_cached/s3plain_cached	dup_content	hot	ratio:cas_cached/s3plain_cached:GET	0 → 320	0 → 320	0 → 320	3		
+cas_cached/s3plain_cached	dup_content	hot	ratio:cas_cached/s3plain_cached:PUT	0.4	0.4	0.4	3		
+cas_cached/s3plain_cached	dup_content	hot	ratio:cas_cached/s3plain_cached:bytes_read	0 → 607010	0 → 607010	0 → 607010	3		
+cas_cached/s3plain_cached	dup_content	hot	ratio:cas_cached/s3plain_cached:bytes_written	0.0020122526144847673	0.0020121604285686366	0.0020122526144847673	3		

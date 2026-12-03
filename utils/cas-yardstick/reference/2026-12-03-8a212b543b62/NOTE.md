@@ -1,0 +1,3 @@
+Binary: the head of https://github.com/Altinity/ClickHouse/pull/3000, tree `8a212b543b62` (`26.8.39.20001.altinityantalya`, `RelWithDebInfo`). `git_rev` in `manifest.tsv` is the revision of the worktree that holds the tool, not of the binary.
+
+Against `2026-09-30-647dbf9dfe9` (binary `26.6.2`), wall time of `cas` relative to `s3`, median: `cycle` 1.32 -> 0.56, `wide_insert` 1.42 -> 1.13, `attach_200` cold 2.24 -> 1.27, `mutation` cold 1.63 -> 0.96, `lwd_concurrent` cold 1.17 -> 1.03, `select_subset` 0.86 -> 0.85, `dup_content` 0.90 -> 0.86. The change comes from the work between the two binaries; PR 3000 itself touches GC only, and no card measures GC.

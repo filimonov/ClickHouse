@@ -192,7 +192,23 @@ Accept only a complete run (default cards, `--scale 1`, `--repeats 3`, six polic
 
 ### Current reference
 
-`reference/2026-09-30-647dbf9dfe9/`: all seven cards, all six policies, `--scale 1`, 3 repeats, GC on, RustFS 1.0.0-rc.3 on one host (kernel 6.14.0-37), binary `26.6.2.20000.altinityantalya` (`RelWithDebInfo`). No `FAILED` cell, 8 `UNSUPPORTED` rows (capability matrix).
+`reference/2026-12-03-8a212b543b62/`: all seven cards, all six policies, `--scale 1`, 3 repeats, GC on, RustFS 1.0.0-rc.3 on one host (kernel 6.14.0-37), binary `26.8.39.20001.altinityantalya` (`RelWithDebInfo`), the head of https://github.com/Altinity/ClickHouse/pull/3000. No `FAILED` cell. Wall time 2500 s.
+
+Wall time of `cas` relative to `s3` (median of 3 repeats), this reference against the previous one:
+
+| Card | `2026-09-30-647dbf9dfe9` (`26.6.2`) | `2026-12-03-8a212b543b62` (`26.8.39`) |
+|---|---:|---:|
+| `cycle` cold / hot | 1.32 / 1.35 | 0.56 / 0.52 |
+| `wide_insert` cold / hot | 1.42 / 1.41 | 1.13 / 1.16 |
+| `attach_200` cold / hot | 2.24 / 1.27 | 1.27 / 0.61 |
+| `mutation` cold / hot | 1.63 / 1.31 | 0.96 / 0.85 |
+| `lwd_concurrent` cold / hot | 1.17 / 1.08 | 1.03 / 1.08 |
+| `select_subset` cold / hot | 0.86 / 0.97 | 0.85 / 0.99 |
+| `dup_content` cold / hot | 0.90 / 0.83 | 0.86 / 0.80 |
+
+No card measures GC: for GC use the drain bench (`utils/ca-soak/gc-bench/README.md`, section "Drain bench").
+
+Previous reference: `reference/2026-09-30-647dbf9dfe9/`: same shape, binary `26.6.2.20000.altinityantalya`, 8 `UNSUPPORTED` rows (capability matrix).
 
 The reference was accepted at `workload_hash` `5be7b704d42c…`. The later fix that stops counting unfinished GC rounds of an earlier server process changed the hash to `d9ce020cbea7…` and no cell of the reference, so only its manifest's `workload_hash` was updated (`NOTE.md` in the reference directory).
 
