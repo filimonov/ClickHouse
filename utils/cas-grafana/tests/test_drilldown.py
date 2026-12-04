@@ -16,12 +16,12 @@ class GcRows(unittest.TestCase):
                          ["GC: rounds", "GC: stage flow", "GC: phases", "GC: round cost", "GC: ref-log cleanup", "GC: anomalies"])
         self.assertTrue(all(r["collapsed"] for r in drilldown.gc_rows()))
 
-    def test_rounds_panel_groups_by_outcome(self):
-        sql = panel(drilldown.gc_rows(), "Rounds per interval, by outcome and host")["targets"][0]["query"]
-        self.assertIn("concat(hostName(), ' ', toString(outcome))", sql)
+    def test_rounds_panel_groups_by_status(self):
+        sql = panel(drilldown.gc_rows(), "Rounds per interval, by status and host")["targets"][0]["query"]
+        self.assertIn("concat(hostName(), ' ', toString(status))", sql)
 
     def test_rounds_panel_colors_outcomes(self):
-        p = panel(drilldown.gc_rows(), "Rounds per interval, by outcome and host")
+        p = panel(drilldown.gc_rows(), "Rounds per interval, by status and host")
         regexps = {o["matcher"]["options"] for o in p["fieldConfig"]["overrides"] if o["matcher"]["id"] == "byRegexp"}
         self.assertIn(".*Deferred$", regexps)
 
@@ -32,7 +32,7 @@ class GcRows(unittest.TestCase):
 
     def test_phase_table_reads_profile_events_map(self):
         sql = panel(drilldown.gc_rows(), "Phases: duration and S3 requests per phase")["targets"][0]["query"]
-        for k in ("'CASRootList'", "'CASGCGet'", "quantile(0.99)(phase_duration_microseconds)"):
+        for k in ("'CASRootList'", "'CASGCGet'", "quantile(0.99)(duration_microseconds)"):
             self.assertIn(k, sql)
         self.assertNotIn("ProfileEvents['S3ListObjects']", sql)
 
@@ -64,11 +64,11 @@ class ObjectRows(unittest.TestCase):
                   "Blob bytes per 5 minutes: published vs reused", "Bytes uploaded under blobs/ per 5 minutes", "Net blobs over the period"):
             self.assertIn(t, titles)
         sql = panel(drilldown.object_rows(), "Blob events per 5 minutes (cas_log)")["targets"][0]["query"]
-        self.assertIn("object_kind = 'blob'", sql)
+        self.assertIn("event_type IN ('BlobWrite', 'BlobReuse'", sql)
 
     def test_refs_row_has_totals_and_snapshot_bytes(self):
         titles = [p["title"] for p in next(r for r in drilldown.object_rows() if r["title"] == "Objects: refs")["panels"]]
-        for t in ("Ref-log keys per round (total)", "Snapshots and checkpoints per round (total)", "Ref lives per round (total)",
+        for t in ("Ref-log keys per round (total)", "Snapshots and checkpoints per round (total)", "Namespaces in seal per round (total)",
                   "Ref objects per 5 minutes: log keys written, snapshots, checkpoints, deleted", "Snapshot bytes per 5 minutes"):
             self.assertIn(t, titles)
         sql = panel(drilldown.object_rows(), "Snapshot bytes per 5 minutes")["targets"][0]["query"]
@@ -84,10 +84,10 @@ class ObjectRows(unittest.TestCase):
 
     def test_latest_round_inventory_reads_phase_metrics(self):
         sql = panel(drilldown.object_rows(), "Inventory, latest round")["targets"][0]["query"]
-        for key in ("namespaces_seen", "seal_ref_lives", "ref_log_keys_listed", "ref_keys_listed", "tables_scanned"):
+        for key in ("namespaces_with_ref_objects", "seal_namespaces", "ref_log_keys_listed", "ref_keys_listed"):
             self.assertIn(f"mapContains(phase_metrics, '{key}')", sql)
         self.assertIn("/* now */", sql)
-        self.assertIn('AS "Ref lives"', sql)
+        self.assertIn('AS "Namespaces in seal"', sql)
 
     def test_no_system_parts_anywhere(self):
         for p, _ in checks.iter_panels(drilldown.build()):
@@ -97,8 +97,8 @@ class ObjectRows(unittest.TestCase):
     def test_namespaces_per_round_derives_added(self):
         sql = panel(drilldown.object_rows(), "Namespaces per round: added, removed, changed")["targets"][0]["query"]
         self.assertIn("lagInFrame", sql)
-        self.assertIn("namespace_removals", sql)
-        self.assertIn("GROUP BY round_id", sql)
+        self.assertIn("namespace_removals_folded", sql)
+        self.assertIn("GROUP BY round_attempt_id", sql)
 
 
 class WritesRows(unittest.TestCase):

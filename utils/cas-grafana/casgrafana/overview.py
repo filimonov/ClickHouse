@@ -2,7 +2,7 @@
 from . import panels as P
 from .panels import SETTINGS, DRILLDOWN_LINK, guarded, c
 
-INTEGRITY_EVENTS = "('read_missing', 'dangling_access', 'corrupt_dangle', 'corrupt_decode', 'snap_journal_incoherent', 'exception')"
+INTEGRITY_EVENTS = "('ManifestRead')"
 METRICS_USED = set()  # filled by _m() so tests can hand the checker exactly the names this module uses
 
 
@@ -64,11 +64,11 @@ def tile_writes() -> dict:
 def tile_gc() -> dict:
     a = f"""SELECT if(count() = 0, NULL, dateDiff('minute', max(event_time), now())) AS "Minutes since last success" /* now */
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE disk_name IN ($disk) AND event_type = 'Finish' AND outcome IN ('Success', 'Deferred') AND event_date >= today() - 7
+WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status IN ('Ok', 'Deferred') AND event_date >= today() - 7
 {SETTINGS}"""
-    b = f"""SELECT countIf(outcome IN ('Error', 'Aborted', 'Stopped')) AS "Failed rounds"
+    b = f"""SELECT countIf(status = 'Failed') AS "Failed rounds"
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE disk_name IN ($disk) AND event_type = 'Finish' AND $timeFilter
+WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND $timeFilter
 {SETTINGS}"""
     return P.stat(
         "GC: last success",
@@ -86,9 +86,9 @@ WHERE disk_name IN ($disk) AND event_type = 'Finish' AND $timeFilter
 def tile_garbage() -> dict:
     a = f"""SELECT if(count() = 0, NULL, round(100 * sum(net) / greatest(sum(cond), 1), 1)) AS "Backlog growth %, last 10 rounds",
        if(count() = 0, NULL, sum(net)) AS "Net objects, last 10 rounds" /* now */
-FROM (SELECT toInt64(entries_condemned) - toInt64(entries_redeleted) AS net, toInt64(entries_condemned) AS cond
+FROM (SELECT toInt64(blobs_condemned) - toInt64(blobs_deleted) AS net, toInt64(blobs_condemned) AS cond
       FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-      WHERE disk_name IN ($disk) AND event_type = 'Finish' AND outcome = 'Success' AND event_date >= today() - 7
+      WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status = 'Ok' AND event_date >= today() - 7
       ORDER BY event_time DESC LIMIT 10)
 {SETTINGS}"""
     return P.stat(
@@ -111,7 +111,7 @@ WHERE disk_name IN ($disk) AND event_type IN {INTEGRITY_EVENTS} AND $timeFilter
 {SETTINGS}"""
     b = f"""SELECT if(count() = 0, NULL, sum(anomalies)) AS "GC anomalies"
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE disk_name IN ($disk) AND event_type = 'Finish' AND $timeFilter
+WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND $timeFilter
 {SETTINGS}"""
     cc = _metric_sql(f"""{guarded(c(_m('CASRefNeedsRecovery')))} AS "Lanes needing recovery\"""")
     d = f"""SELECT if(count() = 0, NULL, max(v)) AS "Wedged lanes"
@@ -123,8 +123,8 @@ FROM (SELECT hostName() AS host, argMax(value, event_time) AS v
 {SETTINGS}"""
     return P.stat(
         "Integrity",
-        "Signals that must stay at zero. Integrity events: the storage found data that should exist but does not, or "
-        "could not be decoded (an event log: no rows means no events, so this field cannot show 'no data'; the "
+        "Signals that must stay at zero. Integrity events: a read could not use a part's description "
+        "(an event log: no rows means no events, so this field cannot show 'no data'; the "
         "Storage online tile's Metrics age tells whether logging itself stopped). GC anomalies: garbage collection hit an inconsistency and worked around it; a value that "
         "stays above zero across rounds deserves a look. Wedged lanes and Lanes needing recovery: a table's write queue to "
         "the shared storage is stuck. What to do: any red value is a support case; keep the selected time range and open "
@@ -171,18 +171,18 @@ FROM (
     FROM clusterAllReplicas('$cluster', system.cas_log)
     WHERE disk_name IN ($disk) AND event_type IN {INTEGRITY_EVENTS} AND $timeFilter
     UNION ALL
-    SELECT event_time, hostName() AS host, concat('GC round ', toString(round), ': ', toString(outcome)) AS what, error AS detail
+    SELECT event_time, hostName() AS host, concat('GC round ', toString(round_number), ': ', toString(status), ' ', toString(reason_code)) AS what, error AS detail
     FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-    WHERE disk_name IN ($disk) AND event_type = 'Finish' AND outcome IN ('Error', 'Aborted', 'Stopped') AND $timeFilter
+    WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status = 'Failed' AND $timeFilter
     UNION ALL
-    SELECT event_time, hostName() AS host, concat('Storage lease: ', toString(event_type), ' ', toString(outcome)) AS what,
-           concat(toString(reason), ' ', toString(detail)) AS detail
+    SELECT event_time, hostName() AS host, concat('Storage lease: ', toString(event_type), ' ', toString(status)) AS what,
+           concat(toString(reason_code), ' ', error) AS detail
     FROM clusterAllReplicas('$cluster', system.cas_log)
-    WHERE disk_name IN ($disk) AND event_type IN ('mount_remount', 'watermark_renew') AND outcome = 'failed' AND $timeFilter
+    WHERE disk_name IN ($disk) AND event_type IN ('MountRemount', 'MountLeaseRenew') AND status = 'Failed' AND $timeFilter
     UNION ALL
-    SELECT event_time, hostName() AS host, 'GC fenced out an expired host' AS what, concat(toString(reason), ' ', toString(detail)) AS detail
+    SELECT event_time, hostName() AS host, 'GC fenced out an expired host' AS what, concat(toString(reason_code), ' ', target_server_root_id) AS detail
     FROM clusterAllReplicas('$cluster', system.cas_log)
-    WHERE disk_name IN ($disk) AND event_type = 'gc_fence_out' AND $timeFilter
+    WHERE disk_name IN ($disk) AND event_type = 'MountFence' AND $timeFilter
 )
 ORDER BY "Time" DESC LIMIT 100
 {SETTINGS}"""
@@ -191,7 +191,7 @@ ORDER BY "Time" DESC LIMIT 100
 def rows() -> list:
     attention = P.table(
         "Needs attention",
-        "Recent events that need a person: integrity findings, garbage-collection rounds that failed or were aborted, "
+        "Recent events that need a person: integrity findings, garbage-collection rounds that failed, "
         "failed storage-lease renewals or reconnects, and hosts fenced out of the pool. Empty is good. "
         "What to do: read the Details column; the same events appear with full context on the Drilldown.",
         NEEDS_ATTENTION_SQL, h=8)
@@ -213,31 +213,31 @@ def rows() -> list:
         {"Wait per operation": f"sum(ProfileEvent_{_m('CASRefQueueWaitMicroseconds')}) / greatest(sum(ProfileEvent_{_m('CASRefBatchedMutations')}), 1) / 1000"},
         unit="ms")
     rounds = P.raw_ts(
-        "GC rounds per 30 minutes, by outcome",
-        "How many garbage-collection rounds finished, colored by outcome. Success and Deferred are healthy (Deferred = "
-        "nothing to do). Error, Aborted or Stopped bars need a look at Needs attention.",
-        f"""SELECT $timeSeries AS t, toString(outcome) AS outcome, count()
+        "GC rounds per 30 minutes, by status",
+        "How many garbage-collection rounds finished, colored by status. Ok and Deferred are healthy (Deferred = "
+        "nothing to do). Failed bars need a look at Needs attention.",
+        f"""SELECT $timeSeries AS t, toString(status) AS status, count()
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter
-GROUP BY t, outcome ORDER BY t
+WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter
+GROUP BY t, status ORDER BY t
 {SETTINGS}""", unit="short", stack=True, draw="bars", interval="30m", w=6)
     rounds["fieldConfig"]["overrides"] = P.outcome_color_overrides()
     duration = P.raw_ts(
         "GC round duration",
         "Wall-clock time of each finished round. Rounds take a few minutes on otel.demo; a long round after a large "
         "deletion is normal, a round that never finishes is not.",
-        f"""SELECT toUInt64(event_time) * 1000 AS t, toString(outcome) AS outcome, duration_ms
+        f"""SELECT toUInt64(event_time) * 1000 AS t, toString(status) AS status, intDiv(duration_microseconds, 1000) AS duration_ms
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter
+WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter
 ORDER BY t
 {SETTINGS}""", unit="ms", draw="points", w=6)
     stages = P.raw_ts(
         "GC per round: marked vs deleted objects",
         "Marked: objects a round found to be garbage. Deleted: objects it physically removed. Over time the two lines "
         "should track each other; deleted staying below marked for many rounds means the backlog grows.",
-        f"""SELECT toUInt64(event_time) * 1000 AS t, entries_condemned AS "Marked", entries_redeleted AS "Deleted"
+        f"""SELECT toUInt64(event_time) * 1000 AS t, blobs_condemned AS "Marked", blobs_deleted AS "Deleted"
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND outcome = 'Success' AND $timeFilter
+WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND status = 'Ok' AND $timeFilter
 ORDER BY t
 {SETTINGS}""", unit="short", w=6)
     backlog = P.raw_ts(
@@ -245,9 +245,9 @@ ORDER BY t
         "Running total of marked minus deleted objects since the start of the selected period. Flat or falling is healthy; "
         "a line that keeps rising means garbage is being found faster than it is removed.",
         f"""SELECT t, sum(net) OVER (ORDER BY t) AS "Net backlog change"
-FROM (SELECT toUInt64(event_time) * 1000 AS t, toInt64(entries_condemned) - toInt64(entries_redeleted) AS net
+FROM (SELECT toUInt64(event_time) * 1000 AS t, toInt64(blobs_condemned) - toInt64(blobs_deleted) AS net
       FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND outcome = 'Success' AND $timeFilter)
+      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND status = 'Ok' AND $timeFilter)
 ORDER BY t
 {SETTINGS}""", unit="short", w=6)
     from .drilldown import pm_latest, PHASE_WHERE, UPLOADS_FROM  # noqa: E402 - the Overview reuses the Drilldown's inventory expressions
@@ -256,7 +256,7 @@ ORDER BY t
         "What the shared storage holds right now, as counted by the last garbage-collection round. Tables: tables with "
         "data in the storage. Write-log entries: records of inserts and deletes not yet compacted away. "
         "The total counts of data objects, parts and part descriptions are not available yet.",
-        [P.target(f"""SELECT {pm_latest('namespaces_seen')} AS "Tables", {pm_latest('ref_log_keys_listed')} AS "Write-log entries" /* now */
+        [P.target(f"""SELECT {pm_latest('namespaces_with_ref_objects')} AS "Tables", {pm_latest('ref_log_keys_listed')} AS "Write-log entries" /* now */
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE {PHASE_WHERE} AND event_date >= today() - 7
 {SETTINGS}""", fmt="table", table="cas_gc_log")],

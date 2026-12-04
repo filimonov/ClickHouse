@@ -92,7 +92,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Finished rounds per bucket. `NotALeader` on a host is normal: only the leader runs the fold. Recurring `Error` or `Aborted` is not; `Deferred` is a cheap round that found nothing changed.",
+          "description": "Finished rounds per bucket. `Skipped` on a host is normal: only the leader runs the fold. Recurring `Failed` is not; `Deferred` is a cheap round that found too few changes to fold.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -117,7 +117,7 @@
               {
                 "matcher": {
                   "id": "byRegexp",
-                  "options": ".*Success$"
+                  "options": ".*Ok$"
                 },
                 "properties": [
                   {
@@ -147,7 +147,7 @@
               {
                 "matcher": {
                   "id": "byRegexp",
-                  "options": ".*(Error|Aborted|Stopped)$"
+                  "options": ".*Failed$"
                 },
                 "properties": [
                   {
@@ -162,7 +162,7 @@
               {
                 "matcher": {
                   "id": "byRegexp",
-                  "options": ".*NotALeader$"
+                  "options": ".*Skipped$"
                 },
                 "properties": [
                   {
@@ -208,7 +208,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', toString(outcome)) AS series, count()\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', toString(status)) AS series, count()\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -216,7 +216,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "Rounds per interval, by outcome and host",
+          "title": "Rounds per interval, by status and host",
           "type": "timeseries"
         },
         {
@@ -296,7 +296,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`duration_ms` per finished round, all outcomes. Phase rows do not sum to it: bookkeeping between phases is untimed (CAS-134).",
+          "description": "`duration_microseconds` per finished round, all statuses, shown in milliseconds. Phase rows do not sum to it: bookkeeping between phases is untimed.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -350,7 +350,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, duration_ms AS \"duration\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, intDiv(duration_microseconds, 1000) AS \"duration\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -358,7 +358,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "Round duration by outcome",
+          "title": "Round duration by status",
           "type": "timeseries"
         },
         {
@@ -366,7 +366,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Finish rows, newest first, with counts and the error text. `error_code` is the structured twin of `error`.",
+          "description": "`RoundFinish` rows, newest first, with counts and the error text. `error_code` is the structured twin of `error`.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -429,7 +429,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", round AS \"Round\", toString(trigger) AS \"Trigger\", toString(outcome) AS \"Outcome\",\n       duration_ms AS \"ms\", candidates_marked AS \"Marked\", objects_deleted AS \"Deleted\", entries_condemned AS \"Condemned\",\n       entries_graduated AS \"Graduated\", entries_redeleted AS \"Redeleted\", anomalies AS \"Anomalies\", fence_outs AS \"Fence-outs\",\n       error_code AS \"Code\", error AS \"Error\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter\nORDER BY event_time DESC LIMIT 50\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", round_number AS \"Round\", toString(trigger) AS \"Trigger\", toString(status) AS \"Status\", toString(reason_code) AS \"Reason\",\n       intDiv(duration_microseconds, 1000) AS \"ms\", blobs_condemned AS \"Condemned\",\n       blobs_scheduled_for_deletion AS \"Scheduled\", blobs_deleted AS \"Deleted\", anomalies AS \"Anomalies\", mounts_fenced AS \"Fence-outs\",\n       error_code AS \"Code\", error AS \"Error\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter\nORDER BY event_time DESC LIMIT 50\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -459,7 +459,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "The three stages of the retired-cursor pipeline. Condemned this round, graduated next round, redeleted the round after; in steady state the three lines track each other with a two-round lag.",
+          "description": "The three stages of blob deletion. Condemned this round, deletion confirmed (scheduled) next round, body deleted the round after; in steady state the three lines track each other with a two-round lag.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -513,7 +513,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, entries_condemned AS \"Condemned\", entries_graduated AS \"Graduated\", entries_redeleted AS \"Redeleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, blobs_condemned AS \"Condemned\", blobs_scheduled_for_deletion AS \"Scheduled\", blobs_deleted AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -521,7 +521,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "Stage flow per round: condemned \u2192 graduated \u2192 redeleted",
+          "title": "Stage flow per round: condemned \u2192 scheduled \u2192 deleted",
           "type": "timeseries"
         },
         {
@@ -529,7 +529,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`objects_spared` (in-degree > 0 at recheck), `objects_replaced` (412-saves: a resurrection won), `objects_absent` (already gone). A steady non-zero `replaced` means writers race GC on the same content.",
+          "description": "`blobs_spared` (referenced again, left alone), `blobs_replaced` (delete refused: the body has a newer version), `blobs_already_absent` (already gone). A steady non-zero `blobs_replaced` means writers race GC on the same content.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -583,7 +583,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, objects_spared AS \"Spared\", objects_replaced AS \"Replaced\", objects_absent AS \"Absent\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, blobs_spared AS \"Spared\", blobs_replaced AS \"Replaced\", blobs_already_absent AS \"Absent\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -653,7 +653,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, manifests_deleted AS \"Manifests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, manifests_deleted AS \"Manifests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -669,7 +669,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Running sums of condemned \u2212 graduated and graduated \u2212 redeleted. These are the durable backlog between stages and cannot go negative the way `CASGCPendingReclaim_*` does.",
+          "description": "Running sums of condemned \u2212 scheduled and scheduled \u2212 deleted. These are the durable backlog between stages and cannot go negative the way `CASGCPendingReclaim_*` does.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -723,7 +723,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT t, sum(cg) OVER (ORDER BY t) AS \"Condemned \u2212 graduated\", sum(gr) OVER (ORDER BY t) AS \"Graduated \u2212 redeleted\"\nFROM (SELECT toUInt64(event_time) * 1000 AS t, toInt64(entries_condemned) - toInt64(entries_graduated) AS cg,\n             toInt64(entries_graduated) - toInt64(entries_redeleted) AS gr\n      FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success')\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT t, sum(cg) OVER (ORDER BY t) AS \"Condemned \u2212 scheduled\", sum(gr) OVER (ORDER BY t) AS \"Scheduled \u2212 deleted\"\nFROM (SELECT toUInt64(event_time) * 1000 AS t, toInt64(blobs_condemned) - toInt64(blobs_scheduled_for_deletion) AS cg,\n             toInt64(blobs_scheduled_for_deletion) - toInt64(blobs_deleted) AS gr\n      FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok')\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -753,7 +753,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`phase_duration_microseconds` summed per bucket and phase. On otel.demo `fold_ref_intake` and `pending_deletes` dominate; a phase that grows across rounds is the one to read in the round log.",
+          "description": "`duration_microseconds` of the `PhaseFinish` rows, summed per bucket and phase. A phase that grows across rounds is the one to read in the round log.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -808,7 +808,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, toString(phase) AS phase, sum(phase_duration_microseconds) / 1e6\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\nGROUP BY t, phase ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, toString(phase) AS phase, sum(duration_microseconds) / 1e6\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY t, phase ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -824,7 +824,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Per phase over the selected range, from the CAS-semantic counters in each Phase row (`CAS<Class><Verb>`; the raw `S3*` keys miss requests made on pool threads). Requests issued on GC worker pools are still attributed to the phase only partially (CAS-135).",
+          "description": "Per phase over the selected range, from the CAS-semantic counters in each `PhaseFinish` row (`CAS<Class><Verb>`; the raw `S3*` keys miss requests made on pool threads). Requests issued on GC worker pools are still attributed to the phase only partially.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -887,7 +887,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT toString(phase) AS \"Phase\", count() AS \"Rounds\",\n       round(quantile(0.5)(phase_duration_microseconds) / 1e6, 2) AS \"p50 s\", round(quantile(0.99)(phase_duration_microseconds) / 1e6, 2) AS \"p99 s\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList'])) AS \"LIST\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet'])) AS \"GET\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead'])) AS \"HEAD\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut'])) AS \"PUT\", sum(ProfileEvents['CASBulkDeleteRequests']) AS \"DELETE requests\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobDelete', 'CASManifestDelete', 'CASRootDelete', 'CASGCDelete', 'CASMetaDelete', 'CASOtherDelete'])) AS \"Keys deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\nGROUP BY phase ORDER BY \"p99 s\" DESC\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toString(phase) AS \"Phase\", count() AS \"Rounds\",\n       round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS \"p50 s\", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS \"p99 s\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList'])) AS \"LIST\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet'])) AS \"GET\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead'])) AS \"HEAD\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut'])) AS \"PUT\", sum(ProfileEvents['CASBulkDeleteRequests']) AS \"DELETE requests\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobDelete', 'CASManifestDelete', 'CASRootDelete', 'CASGCDelete', 'CASMetaDelete', 'CASOtherDelete'])) AS \"Keys deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY phase ORDER BY \"p99 s\" DESC\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -917,7 +917,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "CAS-semantic counters from the Finish row's `ProfileEvents` (`CAS<Class><Verb>` summed per verb; the raw `S3*` keys miss requests made on pool threads). A GC round is ~55\u2013100x the S3 cost of one insert on otel.demo, driven by GET and HEAD verification, not PUT.",
+          "description": "CAS-semantic counters from the `RoundFinish` row's `ProfileEvents` (`CAS<Class><Verb>` summed per verb; the raw `S3*` keys miss requests made on pool threads). A GC round is ~55\u2013100x the S3 cost of one insert on otel.demo, driven by GET and HEAD verification, not PUT.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -971,7 +971,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']) AS \"PUT\", arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) AS \"GET\", arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) AS \"HEAD\", arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) AS \"LIST\", ProfileEvents['CASBulkDeleteRequests'] AS \"DELETE requests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']) AS \"PUT\", arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) AS \"GET\", arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) AS \"HEAD\", arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) AS \"LIST\", ProfileEvents['CASBulkDeleteRequests'] AS \"DELETE requests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -987,7 +987,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "PUT + GET + HEAD + LIST + DELETE requests of a round divided by objects deleted + marked + graduated + redeleted. Six requests per garbage blob was the otel.demo figure (audit F7).",
+          "description": "PUT + GET + HEAD + LIST + DELETE requests of a round divided by blobs condemned + scheduled + deleted.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1041,7 +1041,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, (arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']) + arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) + arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) + arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) + ProfileEvents['CASBulkDeleteRequests']) / greatest(objects_deleted + candidates_marked + entries_graduated + entries_redeleted, 1) AS \"Requests per item\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, (arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']) + arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) + arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) + arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) + ProfileEvents['CASBulkDeleteRequests']) / greatest(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, 1) AS \"Requests per item\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1494,7 +1494,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, anomalies AS \"Anomalies\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, anomalies AS \"Anomalies\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1581,7 +1581,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`gc_fold_clamp`, `gc_anomaly`, `gc_fence_out` rows with their reason and detail map.",
+          "description": "`NamespaceFoldHold` and `MountFence` rows with their reason and error.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -1644,7 +1644,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", toString(event_type) AS \"Event\", namespace AS \"Namespace\", round AS \"Round\", toString(outcome) AS \"Outcome\", toString(reason) AS \"Reason\", toString(detail) AS \"Detail\"\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('gc_fold_clamp', 'gc_anomaly', 'gc_fence_out') AND $timeFilter\nORDER BY event_time DESC LIMIT 200\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", toString(event_type) AS \"Event\", namespace AS \"Namespace\", round_number AS \"Round\", toString(status) AS \"Status\", toString(reason) AS \"Reason\", error AS \"Detail\"\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('NamespaceFoldHold', 'MountFence') AND $timeFilter\nORDER BY event_time DESC LIMIT 200\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1652,7 +1652,7 @@
               "table": "cas_log"
             }
           ],
-          "title": "Fold clamps, GC anomalies and fence-outs from cas_log",
+          "title": "Fold holds and fence-outs from cas_log",
           "type": "table"
         }
       ],
@@ -1745,7 +1745,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Every `cas_log` row with `object_kind = 'blob'`, by `event_type`: `blob_put`, `blob_reuse_adopt`, `blob_reuse_resurrect`, `blob_retire`, `blob_delete`, `indegree_zero`, `gc_retire_observe`, `gc_recheck_verdict`, ... The GC's three decisions per garbage blob show here as three rows.",
+          "description": "Blob rows of `cas_log`, by `event_type`: `BlobWrite`, `BlobReuse`, `BlobIntentObserve`, `BlobCondemn`, `BlobDeleteSchedule`, `BlobSpare`, `BlobDelete`, `BlobIntentAdopt`, `BlobIntentDelete`, `BlobHeaderValidate`. The GC's decisions per garbage blob show here as separate rows.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1800,7 +1800,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, toString(event_type) AS event, count()\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND object_kind = 'blob' AND $timeFilter\nGROUP BY t, event ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, toString(event_type) AS event, count()\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('BlobWrite', 'BlobReuse', 'BlobIntentObserve', 'BlobCondemn', 'BlobDeleteSchedule', 'BlobSpare', 'BlobDelete', 'BlobIntentAdopt', 'BlobIntentDelete', 'BlobHeaderValidate') AND $timeFilter\nGROUP BY t, event ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1816,7 +1816,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "From `cas_log`: `blob_put` rows carry the blob size; `blob_reuse_adopt` rows carry it only for `observed` reuse \u2014 the `delete_tmp` re-adoption rows record size 0, so bytes saved by deduplication are understated (CAS-289.6).",
+          "description": "From `cas_log`: `payload_bytes` of `BlobWrite` rows (uploaded) and of `BlobReuse` rows (reused); a reuse row without a known size adds nothing, so bytes saved by deduplication can be understated.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1871,7 +1871,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t,\n       sumIf(toUInt64OrZero(detail['size']), event_type = 'blob_put') AS \"Published\",\n       sumIf(toUInt64OrZero(detail['size']), event_type = 'blob_reuse_adopt') AS \"Reused (size known)\"\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('blob_put', 'blob_reuse_adopt') AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t,\n       sumIf(payload_bytes, event_type = 'BlobWrite') AS \"Published\",\n       sumIf(payload_bytes, event_type = 'BlobReuse') AS \"Reused (size known)\"\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('BlobWrite', 'BlobReuse') AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2185,7 +2185,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`cas_log` rows with `object_kind = 'manifest'`: `manifest_put`, `manifest_delete`, `ref_publish`, `ref_drop`, `ref_repoint`, `ref_resolve` (a manifest read on the write path).",
+          "description": "Manifest and part-ref rows of `cas_log`: `ManifestWrite`, `ManifestRead`, `ManifestActivate`, `ManifestRelease`, `ManifestDelete`, `RefPublish`, `RefRepoint`, `RefMove`, `RefDrop`.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2240,7 +2240,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, toString(event_type) AS event, count()\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND object_kind = 'manifest' AND $timeFilter\nGROUP BY t, event ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, toString(event_type) AS event, count()\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('ManifestWrite', 'ManifestRead', 'ManifestActivate', 'ManifestRelease', 'ManifestDelete', 'RefPublish', 'RefRepoint', 'RefMove', 'RefDrop') AND $timeFilter\nGROUP BY t, event ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2398,7 +2398,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`manifests_deleted` from the Finish row: owner-removed manifest bodies deleted or found absent.",
+          "description": "`manifests_deleted` from the `RoundFinish` row: owner-removed manifest bodies deleted or found absent.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2452,7 +2452,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, manifests_deleted AS \"Manifests deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, manifests_deleted AS \"Manifests deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2536,7 +2536,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['ref_log_keys_listed'], mapContains(phase_metrics, 'ref_log_keys_listed')) AS \"Ref-log keys\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\nGROUP BY round_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['ref_log_keys_listed'], mapContains(phase_metrics, 'ref_log_keys_listed')) AS \"Ref-log keys\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY round_attempt_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2606,7 +2606,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['ref_keys_listed'], mapContains(phase_metrics, 'ref_keys_listed')) - maxIf(phase_metrics['ref_log_keys_listed'], mapContains(phase_metrics, 'ref_log_keys_listed')) AS \"Snapshots + checkpoints\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\nGROUP BY round_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['ref_keys_listed'], mapContains(phase_metrics, 'ref_keys_listed')) - maxIf(phase_metrics['ref_log_keys_listed'], mapContains(phase_metrics, 'ref_log_keys_listed')) AS \"Snapshots + checkpoints\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY round_attempt_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2622,7 +2622,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`seal_ref_lives`: ref lives (table incarnations) recorded in the round's seal.",
+          "description": "`seal_namespaces`: namespaces recorded in the round's fold seal.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2676,7 +2676,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['seal_ref_lives'], mapContains(phase_metrics, 'seal_ref_lives')) AS \"Ref lives\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\nGROUP BY round_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['seal_namespaces'], mapContains(phase_metrics, 'seal_namespaces')) AS \"Namespaces in seal\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY round_attempt_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2684,7 +2684,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "Ref lives per round (total)",
+          "title": "Namespaces in seal per round (total)",
           "type": "timeseries"
         },
         {
@@ -2763,7 +2763,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`cas_log` rows with `object_kind` in `root` or `snapshot`: `root_add`, `root_remove`, `root_repoint`, `precommit`, `precommit_removed`, `gc_fold_begin`, `gc_fold_end`, `gc_fence`, ...",
+          "description": "Ref-plane rows of `cas_log`: `PrecommitAdd`, `PrecommitRemove`, `PrecommitSkip`, `NamespaceFoldHold`, `GCStateRebuild`.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2818,7 +2818,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, toString(event_type) AS event, count()\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND object_kind = 'root' AND $timeFilter\nGROUP BY t, event ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, toString(event_type) AS event, count()\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('PrecommitAdd', 'PrecommitRemove', 'PrecommitSkip', 'NamespaceFoldHold', 'GCStateRebuild') AND $timeFilter\nGROUP BY t, event ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2827,77 +2827,6 @@
             }
           ],
           "title": "Ref events per 5 minutes (cas_log)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`cas_log` rows with `object_kind = 'snapshot'`.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "bars",
-                "fillOpacity": 25,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "always",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 129
-          },
-          "id": 46,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, toString(event_type) AS event, count()\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND object_kind = 'snapshot' AND $timeFilter\nGROUP BY t, event ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "cas_log"
-            }
-          ],
-          "title": "Snapshot events per 5 minutes (cas_log)",
           "type": "timeseries"
         },
         {
@@ -2931,10 +2860,10 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 0,
-            "y": 137
+            "x": 16,
+            "y": 129
           },
-          "id": 47,
+          "id": 46,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3002,10 +2931,10 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 8,
+            "x": 0,
             "y": 137
           },
-          "id": 48,
+          "id": 47,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3073,10 +3002,10 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 16,
+            "x": 8,
             "y": 137
           },
-          "id": 49,
+          "id": 48,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3125,14 +3054,14 @@
         "x": 0,
         "y": 145
       },
-      "id": 50,
+      "id": 49,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Population counts the fold records in `phase_metrics` of the newest round: `namespaces_seen`, `tables_scanned`, `seal_ref_lives` (ref lives = table incarnations with a fold state, not parts), `ref_log_keys_listed` and `ref_keys_listed \u2212 ref_log_keys_listed` (snapshot and checkpoint keys). Blob and manifest totals are not recorded anywhere (CAS-289.6).",
+          "description": "Population counts the fold records in `phase_metrics` of the newest round: `namespaces_with_ref_objects`, `seal_namespaces` (namespaces in the new fold seal), `ref_log_keys_listed` and `ref_keys_listed \u2212 ref_log_keys_listed` (snapshot and checkpoint keys). Blob and manifest totals are not recorded anywhere (CAS-289.6).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3181,22 +3110,7 @@
               {
                 "matcher": {
                   "id": "byName",
-                  "options": "Tables scanned"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "fixedColor": "blue",
-                      "mode": "fixed"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "Ref lives"
+                  "options": "Namespaces in seal"
                 },
                 "properties": [
                   {
@@ -3246,7 +3160,7 @@
             "x": 0,
             "y": 146
           },
-          "id": 51,
+          "id": 50,
           "options": {
             "colorMode": "background",
             "graphMode": "none",
@@ -3280,7 +3194,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT if(countIf(mapContains(phase_metrics, 'namespaces_seen')) = 0, NULL, argMaxIf(phase_metrics['namespaces_seen'], event_time, mapContains(phase_metrics, 'namespaces_seen'))) AS \"Namespaces\", if(countIf(mapContains(phase_metrics, 'tables_scanned')) = 0, NULL, argMaxIf(phase_metrics['tables_scanned'], event_time, mapContains(phase_metrics, 'tables_scanned'))) AS \"Tables scanned\",\n       if(countIf(mapContains(phase_metrics, 'seal_ref_lives')) = 0, NULL, argMaxIf(phase_metrics['seal_ref_lives'], event_time, mapContains(phase_metrics, 'seal_ref_lives'))) AS \"Ref lives\", if(countIf(mapContains(phase_metrics, 'ref_log_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_log_keys_listed'], event_time, mapContains(phase_metrics, 'ref_log_keys_listed'))) AS \"Ref-log keys\",\n       if(countIf(mapContains(phase_metrics, 'ref_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_keys_listed'], event_time, mapContains(phase_metrics, 'ref_keys_listed'))) - if(countIf(mapContains(phase_metrics, 'ref_log_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_log_keys_listed'], event_time, mapContains(phase_metrics, 'ref_log_keys_listed'))) AS \"Snapshots + checkpoints\" /* now */\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND event_date >= today() - 7\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT if(countIf(mapContains(phase_metrics, 'namespaces_with_ref_objects')) = 0, NULL, argMaxIf(phase_metrics['namespaces_with_ref_objects'], event_time, mapContains(phase_metrics, 'namespaces_with_ref_objects'))) AS \"Namespaces\",\n       if(countIf(mapContains(phase_metrics, 'seal_namespaces')) = 0, NULL, argMaxIf(phase_metrics['seal_namespaces'], event_time, mapContains(phase_metrics, 'seal_namespaces'))) AS \"Namespaces in seal\", if(countIf(mapContains(phase_metrics, 'ref_log_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_log_keys_listed'], event_time, mapContains(phase_metrics, 'ref_log_keys_listed'))) AS \"Ref-log keys\",\n       if(countIf(mapContains(phase_metrics, 'ref_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_keys_listed'], event_time, mapContains(phase_metrics, 'ref_keys_listed'))) - if(countIf(mapContains(phase_metrics, 'ref_log_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_log_keys_listed'], event_time, mapContains(phase_metrics, 'ref_log_keys_listed'))) AS \"Snapshots + checkpoints\" /* now */\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND event_date >= today() - 7\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -3296,7 +3210,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`namespaces_seen` in each round: namespaces the fold saw in the catalog.",
+          "description": "`namespaces_with_ref_objects` in each round: live namespaces that have listed ref objects.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3325,7 +3239,7 @@
             "x": 8,
             "y": 146
           },
-          "id": 52,
+          "id": 51,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3350,7 +3264,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['namespaces_seen'], mapContains(phase_metrics, 'namespaces_seen')) AS \"Namespaces\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\nGROUP BY round_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['namespaces_with_ref_objects'], mapContains(phase_metrics, 'namespaces_with_ref_objects')) AS \"Namespaces\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY round_attempt_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -3366,7 +3280,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Added = `namespaces_seen` minus the previous round's plus `namespace_removals`; Removed = `namespace_removals`; Changed = `tables_changed` (namespaces whose ref log advanced).",
+          "description": "Added = `namespaces_with_ref_objects` minus the previous round's plus `namespace_removals_folded`; Removed = `namespace_removals_folded`; Changed = `namespaces_with_folded_logs` (namespaces with at least one ref log folded).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3395,7 +3309,7 @@
             "x": 16,
             "y": 146
           },
-          "id": 53,
+          "id": 52,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3420,7 +3334,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT t, seen - lagInFrame(seen, 1, seen) OVER (ORDER BY t) + removed AS \"Added\", removed AS \"Removed\", changed AS \"Changed\"\nFROM (SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['namespaces_seen'], mapContains(phase_metrics, 'namespaces_seen')) AS seen,\n             maxIf(phase_metrics['namespace_removals'], mapContains(phase_metrics, 'namespace_removals')) AS removed, maxIf(phase_metrics['tables_changed'], mapContains(phase_metrics, 'tables_changed')) AS changed\n      FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\n      GROUP BY round_id)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT t, seen - lagInFrame(seen, 1, seen) OVER (ORDER BY t) + removed AS \"Added\", removed AS \"Removed\", changed AS \"Changed\"\nFROM (SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['namespaces_with_ref_objects'], mapContains(phase_metrics, 'namespaces_with_ref_objects')) AS seen,\n             maxIf(phase_metrics['namespace_removals_folded'], mapContains(phase_metrics, 'namespace_removals_folded')) AS removed, maxIf(phase_metrics['namespaces_with_folded_logs'], mapContains(phase_metrics, 'namespaces_with_folded_logs')) AS changed\n      FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\n      GROUP BY round_attempt_id)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -3465,7 +3379,7 @@
             "x": 0,
             "y": 154
           },
-          "id": 54,
+          "id": 53,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3514,14 +3428,14 @@
         "x": 0,
         "y": 162
       },
-      "id": 55,
+      "id": 54,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`seal_bytes` written by `fold_seal_write`: the size of the round's fold seal, the GC's durable state.",
+          "description": "`seal_bytes` written by `WriteFoldSeal`: the size of the round's fold seal, the GC's durable state.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3550,7 +3464,7 @@
             "x": 0,
             "y": 163
           },
-          "id": 56,
+          "id": 55,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3575,7 +3489,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['seal_bytes'], mapContains(phase_metrics, 'seal_bytes')) AS \"Seal bytes\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Phase' AND $timeFilter\nGROUP BY round_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['seal_bytes'], mapContains(phase_metrics, 'seal_bytes')) AS \"Seal bytes\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY round_attempt_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -3620,7 +3534,7 @@
             "x": 8,
             "y": 163
           },
-          "id": 57,
+          "id": 56,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3691,7 +3605,7 @@
             "x": 16,
             "y": 163
           },
-          "id": 58,
+          "id": 57,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3777,7 +3691,7 @@
             "x": 0,
             "y": 171
           },
-          "id": 59,
+          "id": 58,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -3819,7 +3733,7 @@
         "x": 0,
         "y": 179
       },
-      "id": 60,
+      "id": 59,
       "panels": [
         {
           "datasource": {
@@ -3870,7 +3784,7 @@
             "x": 0,
             "y": 180
           },
-          "id": 61,
+          "id": 60,
           "interval": "5m",
           "options": {
             "cellHeight": "sm",
@@ -3913,7 +3827,7 @@
         "x": 0,
         "y": 188
       },
-      "id": 62,
+      "id": 61,
       "panels": [
         {
           "datasource": {
@@ -3949,7 +3863,7 @@
             "x": 0,
             "y": 189
           },
-          "id": 63,
+          "id": 62,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4020,7 +3934,7 @@
             "x": 8,
             "y": 189
           },
-          "id": 64,
+          "id": 63,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4062,7 +3976,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`watermark_renew` (only nontrivial renewals: outcome recovered/failed) and `mount_remount` rows from `cas_log`, with `classification`, `attempts_sent`, `elapsed_ms` from the detail map.",
+          "description": "`MountLeaseRenew` (only renewals that needed a retry or ended without the lease) and `MountRemount` rows from `cas_log`, with `reason_code`, `attempts` and `duration_microseconds`.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -4106,7 +4020,7 @@
             "x": 0,
             "y": 197
           },
-          "id": 65,
+          "id": 64,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -4125,7 +4039,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", toString(event_type) AS \"Event\", toString(outcome) AS \"Outcome\",\n       detail['classification'] AS \"Classification\", detail['attempts_sent'] AS \"Attempts\", detail['elapsed_ms'] AS \"Elapsed ms\",\n       detail['step'] AS \"Step\", detail['error'] AS \"Error\", toString(reason) AS \"Reason\"\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('watermark_renew', 'mount_remount') AND $timeFilter\nORDER BY event_time DESC LIMIT 200\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", toString(event_type) AS \"Event\", toString(status) AS \"Status\",\n       toString(reason_code) AS \"Reason code\", attempts AS \"Attempts\", intDiv(duration_microseconds, 1000) AS \"Elapsed ms\",\n       error AS \"Error\", reason AS \"Reason\"\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('MountLeaseRenew', 'MountRemount') AND $timeFilter\nORDER BY event_time DESC LIMIT 200\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -4148,7 +4062,7 @@
         "x": 0,
         "y": 205
       },
-      "id": 66,
+      "id": 65,
       "panels": [
         {
           "datasource": {
@@ -4184,7 +4098,7 @@
             "x": 0,
             "y": 206
           },
-          "id": 67,
+          "id": 66,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4255,7 +4169,7 @@
             "x": 8,
             "y": 206
           },
-          "id": 68,
+          "id": 67,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4326,7 +4240,7 @@
             "x": 16,
             "y": 206
           },
-          "id": 69,
+          "id": 68,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4375,7 +4289,7 @@
         "x": 0,
         "y": 214
       },
-      "id": 70,
+      "id": 69,
       "panels": [
         {
           "datasource": {
@@ -4411,7 +4325,7 @@
             "x": 0,
             "y": 215
           },
-          "id": 71,
+          "id": 70,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4482,7 +4396,7 @@
             "x": 8,
             "y": 215
           },
-          "id": 72,
+          "id": 71,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4553,7 +4467,7 @@
             "x": 16,
             "y": 215
           },
-          "id": 73,
+          "id": 72,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4624,7 +4538,7 @@
             "x": 0,
             "y": 223
           },
-          "id": 74,
+          "id": 73,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4695,7 +4609,7 @@
             "x": 8,
             "y": 223
           },
-          "id": 75,
+          "id": 74,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4744,7 +4658,7 @@
         "x": 0,
         "y": 231
       },
-      "id": 76,
+      "id": 75,
       "panels": [
         {
           "datasource": {
@@ -4780,7 +4694,7 @@
             "x": 0,
             "y": 232
           },
-          "id": 77,
+          "id": 76,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4851,7 +4765,7 @@
             "x": 8,
             "y": 232
           },
-          "id": 78,
+          "id": 77,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4922,7 +4836,7 @@
             "x": 16,
             "y": 232
           },
-          "id": 79,
+          "id": 78,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4993,7 +4907,7 @@
             "x": 0,
             "y": 240
           },
-          "id": 80,
+          "id": 79,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5042,7 +4956,7 @@
         "x": 0,
         "y": 248
       },
-      "id": 81,
+      "id": 80,
       "panels": [
         {
           "datasource": {
@@ -5078,7 +4992,7 @@
             "x": 0,
             "y": 249
           },
-          "id": 82,
+          "id": 81,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5149,7 +5063,7 @@
             "x": 8,
             "y": 249
           },
-          "id": 83,
+          "id": 82,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5220,7 +5134,7 @@
             "x": 16,
             "y": 249
           },
-          "id": 84,
+          "id": 83,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5291,7 +5205,7 @@
             "x": 0,
             "y": 257
           },
-          "id": 85,
+          "id": 84,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5362,7 +5276,7 @@
             "x": 8,
             "y": 257
           },
-          "id": 86,
+          "id": 85,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5433,7 +5347,7 @@
             "x": 16,
             "y": 257
           },
-          "id": 87,
+          "id": 86,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5482,7 +5396,7 @@
         "x": 0,
         "y": 265
       },
-      "id": 88,
+      "id": 87,
       "panels": [
         {
           "datasource": {
@@ -5518,7 +5432,7 @@
             "x": 0,
             "y": 266
           },
-          "id": 89,
+          "id": 88,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5567,7 +5481,7 @@
         "x": 0,
         "y": 274
       },
-      "id": 90,
+      "id": 89,
       "panels": [
         {
           "datasource": {
@@ -5603,7 +5517,7 @@
             "x": 0,
             "y": 275
           },
-          "id": 91,
+          "id": 90,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5674,7 +5588,7 @@
             "x": 12,
             "y": 275
           },
-          "id": 92,
+          "id": 91,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5723,7 +5637,7 @@
         "x": 0,
         "y": 283
       },
-      "id": 93,
+      "id": 92,
       "panels": [
         {
           "datasource": {
@@ -5759,7 +5673,7 @@
             "x": 0,
             "y": 284
           },
-          "id": 94,
+          "id": 93,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5830,7 +5744,7 @@
             "x": 8,
             "y": 284
           },
-          "id": 95,
+          "id": 94,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5901,7 +5815,7 @@
             "x": 16,
             "y": 284
           },
-          "id": 96,
+          "id": 95,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5972,7 +5886,7 @@
             "x": 0,
             "y": 292
           },
-          "id": 97,
+          "id": 96,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6043,7 +5957,7 @@
             "x": 8,
             "y": 292
           },
-          "id": 98,
+          "id": 97,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6114,7 +6028,7 @@
             "x": 16,
             "y": 292
           },
-          "id": 99,
+          "id": 98,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6163,7 +6077,7 @@
         "x": 0,
         "y": 300
       },
-      "id": 100,
+      "id": 99,
       "panels": [
         {
           "datasource": {
@@ -6199,7 +6113,7 @@
             "x": 0,
             "y": 301
           },
-          "id": 101,
+          "id": 100,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6248,7 +6162,7 @@
         "x": 0,
         "y": 309
       },
-      "id": 102,
+      "id": 101,
       "panels": [
         {
           "datasource": {
@@ -6284,7 +6198,7 @@
             "x": 0,
             "y": 310
           },
-          "id": 103,
+          "id": 102,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6355,7 +6269,7 @@
             "x": 12,
             "y": 310
           },
-          "id": 104,
+          "id": 103,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6441,7 +6355,7 @@
             "x": 0,
             "y": 318
           },
-          "id": 105,
+          "id": 104,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6483,7 +6397,7 @@
         "x": 0,
         "y": 326
       },
-      "id": 106,
+      "id": 105,
       "panels": [
         {
           "datasource": {
@@ -6534,7 +6448,7 @@
             "x": 0,
             "y": 327
           },
-          "id": 107,
+          "id": 106,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6613,7 +6527,7 @@
             "x": 12,
             "y": 327
           },
-          "id": 108,
+          "id": 107,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6648,7 +6562,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "From `cas_gc_log` Finish rows with outcome Success: averages per round over the range, from the CAS-semantic counters (`CAS<Class><Verb>`).",
+          "description": "From `cas_gc_log` `RoundFinish` rows with status `Ok`: averages per round over the range, from the CAS-semantic counters (`CAS<Class><Verb>`).",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -6692,7 +6606,7 @@
             "x": 0,
             "y": 335
           },
-          "id": 109,
+          "id": 108,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6711,7 +6625,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT count() AS \"Rounds\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']))) AS \"PUT/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']))) AS \"GET/round\",\n       round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']))) AS \"HEAD/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']))) AS \"LIST/round\", round(avg(ProfileEvents['CASBulkDeleteRequests'])) AS \"DELETE requests/round\",\n       round(avg(duration_ms)) AS \"avg ms\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'Finish' AND $timeFilter AND outcome = 'Success'\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT count() AS \"Rounds\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']))) AS \"PUT/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']))) AS \"GET/round\",\n       round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']))) AS \"HEAD/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']))) AS \"LIST/round\", round(avg(ProfileEvents['CASBulkDeleteRequests'])) AS \"DELETE requests/round\",\n       round(avg(duration_microseconds) / 1000) AS \"avg ms\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -6734,7 +6648,7 @@
         "x": 0,
         "y": 339
       },
-      "id": 110,
+      "id": 109,
       "panels": [
         {
           "datasource": {
@@ -6770,7 +6684,7 @@
             "x": 0,
             "y": 340
           },
-          "id": 111,
+          "id": 110,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6841,7 +6755,7 @@
             "x": 12,
             "y": 340
           },
-          "id": 112,
+          "id": 111,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6890,7 +6804,7 @@
         "x": 0,
         "y": 348
       },
-      "id": 113,
+      "id": 112,
       "panels": [
         {
           "datasource": {
@@ -6941,7 +6855,7 @@
             "x": 0,
             "y": 349
           },
-          "id": 114,
+          "id": 113,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,

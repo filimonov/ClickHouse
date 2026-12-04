@@ -32,13 +32,13 @@ class Tiles(unittest.TestCase):
 
     def test_gc_tile_counts_deferred_as_success(self):
         sql = sql_of(tile("GC: last success"), "A")
-        self.assertIn("outcome IN ('Success', 'Deferred')", sql)
+        self.assertIn("status IN ('Ok', 'Deferred')", sql)
         self.assertIn("/* now */", sql)
 
     def test_garbage_tile_uses_last_10_success_rounds(self):
         sql = sql_of(tile("Garbage trend"), "A")
         self.assertIn("ORDER BY event_time DESC LIMIT 10", sql)
-        self.assertIn("toInt64(entries_condemned) - toInt64(entries_redeleted)", sql)
+        self.assertIn("toInt64(blobs_condemned) - toInt64(blobs_deleted)", sql)
         self.assertIn("100 * sum(net) / greatest(sum(cond), 1)", sql)
 
     def test_s3_errors_tile_excludes_benign_conditional_write_answers(self):
@@ -53,13 +53,13 @@ class Tiles(unittest.TestCase):
         self.assertIn("if(count() = 0, NULL, max(v)) AS \"Wedged lanes\"", sql)
 
     def test_gc_rounds_bars_color_deferred_separately(self):
-        p = next(p for r in overview.rows() for p in r["panels"] if p["title"] == "GC rounds per 30 minutes, by outcome")
+        p = next(p for r in overview.rows() for p in r["panels"] if p["title"] == "GC rounds per 30 minutes, by status")
         colors = {o["matcher"]["options"]: next(x["value"]["fixedColor"] for x in o["properties"] if x["id"] == "color")
                   for o in p["fieldConfig"]["overrides"] if o["matcher"]["id"] == "byRegexp"}
         self.assertEqual(colors[".*Deferred$"], "blue")
-        self.assertEqual(colors[".*Success$"], "green")
-        self.assertEqual(colors[".*(Error|Aborted|Stopped)$"], "red")
-        self.assertEqual(colors[".*NotALeader$"], "#8e8e8e")
+        self.assertEqual(colors[".*Ok$"], "green")
+        self.assertEqual(colors[".*Failed$"], "red")
+        self.assertEqual(colors[".*Skipped$"], "#8e8e8e")
 
     def test_every_tile_links_to_drilldown_and_passes_checks(self):
         d = overview.build()
@@ -77,7 +77,7 @@ class Rows(unittest.TestCase):
     def test_needs_attention_unions_three_sources(self):
         sql = overview.rows()[0]["panels"][0]["targets"][0]["query"]
         self.assertEqual(sql.count("UNION ALL"), 3)
-        for needle in ("system.cas_log", "system.cas_gc_log", "outcome IN ('Error', 'Aborted', 'Stopped')", "gc_fence_out", "ORDER BY \"Time\" DESC LIMIT 100"):
+        for needle in ("system.cas_log", "system.cas_gc_log", "status = 'Failed'", "'MountFence'", "ORDER BY \"Time\" DESC LIMIT 100"):
             self.assertIn(needle, sql)
 
     def test_objects_row_in_plain_words(self):
@@ -88,7 +88,7 @@ class Rows(unittest.TestCase):
                                   "Data uploaded per second, by kind"])
         stat = row["panels"][0]
         self.assertEqual(stat["type"], "stat")
-        self.assertIn("mapContains(phase_metrics, 'namespaces_seen')", stat["targets"][0]["query"])
+        self.assertIn("mapContains(phase_metrics, 'namespaces_with_ref_objects')", stat["targets"][0]["query"])
         self.assertEqual(len(stat["targets"]), 1)
         uploaded = row["panels"][4]["targets"][0]["query"]
         self.assertIn("'GC state'", uploaded)
