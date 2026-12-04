@@ -23,14 +23,14 @@ class FakeClient:
     def query(self, sql, settings=None, timeout=3600):
         self.queries.append(sql)
         if 'cas_gc_log' in sql and 'Manual' in sql:
-            return json.dumps(dict(outcome='Success', entries_condemned=0, entries_bodies_deleted=0,
-                                   manifests_deleted=0, objects_deleted=0))
+            return json.dumps(dict(status='Ok', blobs_condemned=0, blob_deletes_answered=0,
+                                   manifests_deleted=0, blobs_deleted=0))
         return '\n'.join(json.dumps(r) for r in self.rows) if sql.startswith('SELECT') else ''
 
 
-def row(round_id, t0, t1, finished):
-    return dict(round_id=round_id, t0=t0, t1=t1, outcome='Success', objects_deleted=5, manifests_deleted=2,
-                duration_ms=30, finished=finished)
+def row(round_attempt_id, t0, t1, finished):
+    return dict(round_attempt_id=round_attempt_id, t0=t0, t1=t1, status='Ok', blobs_deleted=5, manifests_deleted=2,
+                duration_microseconds=30000, finished=finished)
 
 
 class EmulatingClient(FakeClient):
@@ -53,7 +53,7 @@ class CollectTest(unittest.TestCase):
         rounds = gc.collect(c, T0, T1, 0)
         self.assertEqual(c.queries[0], 'SYSTEM FLUSH LOGS')
         self.assertIn(f't1 >= {T0}) AND t0 <= {T1}', c.queries[1])
-        self.assertEqual([(r['round_id'], r['started_in_window'], r['finished_in_window']) for r in rounds],
+        self.assertEqual([(r['round_attempt_id'], r['started_in_window'], r['finished_in_window']) for r in rounds],
                          [('a', True, True), ('b', False, True), ('c', True, False)])
 
     def test_bounds_are_compared_as_integers(self):
@@ -153,12 +153,12 @@ class RunnerGcTest(unittest.TestCase):
 
 
 def finish(outcome, **work):
-    counters = dict(entries_condemned=0, entries_bodies_deleted=0, manifests_deleted=0, objects_deleted=0)
-    return dict(outcome=outcome, **(counters | work))
+    counters = dict(blobs_condemned=0, blob_deletes_answered=0, manifests_deleted=0, blobs_deleted=0)
+    return dict(status=outcome, **(counters | work))
 
 
 class ScriptedClient:
-    """Answers each Manual-Finish query with the next scripted row; records every statement."""
+    """Answers each Manual-RoundFinish query with the next scripted row; records every statement."""
     def __init__(self, finishes):
         self.finishes = list(finishes)
         self.queries = []
@@ -173,29 +173,29 @@ class ScriptedClient:
 
 class DrainTest(unittest.TestCase):
     def test_stops_at_the_first_deferred(self):
-        c = ScriptedClient([finish('Success', objects_deleted=3), finish('Deferred')])
+        c = ScriptedClient([finish('Ok', blobs_deleted=3), finish('Deferred')])
         self.assertEqual(gc.drain(c), 2)
         self.assertEqual(c.runs(), 2)
 
     def test_stops_at_not_a_leader(self):
-        self.assertEqual(gc.drain(ScriptedClient([finish('NotALeader')])), 1)
+        self.assertEqual(gc.drain(ScriptedClient([finish('Skipped')])), 1)
 
     def test_stops_after_two_idle_successes(self):
-        c = ScriptedClient([finish('Success', manifests_deleted=1), finish('Success'), finish('Success')])
+        c = ScriptedClient([finish('Ok', manifests_deleted=1), finish('Ok'), finish('Ok')])
         self.assertEqual(gc.drain(c), 3)
 
     def test_work_between_idle_rounds_resets_the_count(self):
-        c = ScriptedClient([finish('Success'), finish('Success', entries_condemned=1), finish('Success'),
-                            finish('Success')])
+        c = ScriptedClient([finish('Ok'), finish('Ok', blobs_condemned=1), finish('Ok'),
+                            finish('Ok')])
         self.assertEqual(gc.drain(c), 4)
 
     def test_each_work_counter_counts_as_work(self):
-        for counter in ('entries_condemned', 'entries_bodies_deleted', 'manifests_deleted', 'objects_deleted'):
-            c = ScriptedClient([finish('Success', **{counter: 1}), finish('Success'), finish('Success')])
+        for counter in ('blobs_condemned', 'blob_deletes_answered', 'manifests_deleted', 'blobs_deleted'):
+            c = ScriptedClient([finish('Ok', **{counter: 1}), finish('Ok'), finish('Ok')])
             self.assertEqual(gc.drain(c), 3, counter)
 
     def test_caps_at_eight_rounds(self):
-        c = ScriptedClient([finish('Success', objects_deleted=1)] * 20)
+        c = ScriptedClient([finish('Ok', blobs_deleted=1)] * 20)
         self.assertEqual(gc.drain(c), 8)
         self.assertEqual(c.runs(), 8)
 

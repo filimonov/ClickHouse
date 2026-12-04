@@ -12,8 +12,8 @@ GET_PER_CALL = 7
 ALL_COUNTERS = sorted({c for cs in R.AGGREGATES.values() for c in cs} | set(R.CAS_DIAGNOSTICS) | set(R.S3_ERROR_COUNTERS))
 
 
-IDLE_ROUND = json.dumps(dict(outcome='Success', entries_condemned=0, entries_bodies_deleted=0,
-                             manifests_deleted=0, objects_deleted=0))
+IDLE_ROUND = json.dumps(dict(status='Ok', blobs_condemned=0, blob_deletes_answered=0,
+                             manifests_deleted=0, blobs_deleted=0))
 
 
 class FakeClient:

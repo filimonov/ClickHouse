@@ -30,8 +30,8 @@ SERVER_STOP_TIMEOUT_SEC = 120
 RM_PREFIX_TIMEOUT_SEC = 1800 + 120
 # What defines the measurement; docs, tests and accepted references do not.
 WORKLOAD_GLOBS = ('yardstick.py', 'yardstick/*.py', 'yardstick/cards/*.py', 'etc/*', 'rustfs.sh', 'server.sh')
-GC_ROUNDS_COLUMNS = ['round_id', 'started_in_window', 'finished_in_window', 'outcome', 'objects_deleted',
-                     'manifests_deleted', 'duration_ms']
+GC_ROUNDS_COLUMNS = ['round_attempt_id', 'started_in_window', 'finished_in_window', 'status', 'blobs_deleted',
+                     'manifests_deleted', 'duration_microseconds']
 TABLE_METRICS = ['wall', 'median_op_ms', 'p90_op_ms'] + R.REQUEST_METRICS + ['bytes_read', 'bytes_written']
 
 
