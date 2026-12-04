@@ -134,9 +134,9 @@ def intents_fault_track(seed: int, t_start: int, t_end: int, *, compress: bool =
 class ObservedFaultApplier:
     """Applies one fault with the checks around it that make it evidence rather than weather:
 
-    - starts only while both servers serve the pool (`system.cas_mounts.lifecycle = 'live'`), so the pool
+    - starts only while both servers serve the pool (`system.cas_disks.state = 'Live'`), so the pool
       stays served by one of them; otherwise the fault is skipped and logged;
-    - aims a `FREEZE_LONG` at the current GC leader (`is_leader` of the server's own row);
+    - aims a `FREEZE_LONG` at the current GC leader (`is_leader` in `system.cas_gc`);
     - opens a noise window on the servers the fault affects, closed 25 s after they serve again;
     - after the fault, requires every affected server to serve a write-then-read through the CAS disk within
       `recover_limit_s` (a missed bound is a fault failure), then holds `quiet_s` of quiet;
@@ -168,7 +168,8 @@ class ObservedFaultApplier:
     def _own_row(self, n):
         import json
         r = self.nodes[n].query(
-            f"SELECT lifecycle, is_leader FROM system.cas_mounts WHERE disk = '{self.disk}' AND is_leader IS NOT NULL "
+            f"SELECT d.state AS state, g.is_leader AS is_leader FROM system.cas_disks AS d "
+            f"INNER JOIN system.cas_gc AS g ON d.disk_name = g.disk_name WHERE d.disk_name = '{self.disk}' "
             f"FORMAT JSONEachRow", timeout=5)
         rows = [json.loads(line) for line in r.splitlines() if line.strip()]
         return rows[0] if rows else None
@@ -178,7 +179,7 @@ class ObservedFaultApplier:
             row = self._own_row(n)
         except Exception:
             return False
-        return row is not None and row["lifecycle"] == "live"
+        return row is not None and row["state"] == "Live"
 
     def leader(self):
         found = None

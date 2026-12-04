@@ -254,7 +254,7 @@ if "restart" in steps:
     leader = None
     while leader is None and time.time() - t_lead < 900:
         for p in (P1, P2):
-            if tryq(p, "SELECT max(is_leader) FROM system.cas_mounts", 20) == "1":
+            if tryq(p, "SELECT max(is_leader) FROM system.cas_gc", 20) == "1":
                 leader = p
         if leader is None:
             time.sleep(2)

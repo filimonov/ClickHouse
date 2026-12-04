@@ -29,8 +29,10 @@ _INSERT_SETTINGS = {
     "min_insert_block_size_bytes": 4000000000, "max_insert_block_size": 2000000, "max_block_size": 65536,
 }
 _LOG = "/var/log/clickhouse-server/clickhouse-server.log"
-_MOUNT_SQL = ("SELECT server_root_id, writer_epoch, renewal_sequence, state, lifecycle, "
-              "dateDiff('millisecond', now64(3), expires_at) FROM system.cas_mounts WHERE server_root_id = '{root}'")
+_MOUNT_SQL = ("SELECT server_root_id, writer_epoch, renewal_sequence_number, toString(state), "
+              "(SELECT toString(state) FROM system.cas_disks WHERE server_root_id = '{root}'), "
+              "dateDiff('millisecond', now64(3), lease_expiration_time) "
+              "FROM system.cas_mounts WHERE server_root_id = '{root}'")
 
 
 def _gen(seed, rows):
@@ -183,7 +185,7 @@ class S52ServerWriteLimit(Scenario):
                 continue
             f = rows_[0].split("\t")
             if f[1] != base[1] or f[3] != base[3] or f[4] != base[4]:
-                problems.append(f"epoch/state/lifecycle changed: {f} vs {base}")
+                problems.append(f"epoch/slot state/disk state changed: {f} vs {base}")
             seqs.append(int(f[2]))
             ttl = int(f[5])
             ttl_min = ttl if ttl_min is None else min(ttl_min, ttl)

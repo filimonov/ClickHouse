@@ -138,27 +138,31 @@ def _event_delta(before, after):
 
 
 def _mount_lifecycle(node):
+    """(disk state, slot state, renewal sequence number): the disk state is this server's own view in
+    `system.cas_disks`, the slot is the stored lease in `system.cas_mounts`."""
+    disk_state = node.query(
+        f"SELECT toString(state) FROM system.cas_disks WHERE disk_name = '{_DISK}' LIMIT 1 FORMAT TabSeparated"
+    ).strip()
     row = node.query(
-        f"SELECT lifecycle, state, renewal_sequence FROM system.cas_mounts "
-        f"WHERE disk = '{_DISK}' AND server_root_id = '{_SERVER_ROOT_ID}' "
+        f"SELECT toString(state), renewal_sequence_number FROM system.cas_mounts "
+        f"WHERE disk_name = '{_DISK}' AND server_root_id = '{_SERVER_ROOT_ID}' "
         "LIMIT 1 FORMAT TabSeparated"
     ).strip()
     if not row:
-        return "missing", "missing", 0
-    lifecycle, state, sequence = row.split("\t")
-    return lifecycle, state, int(sequence)
+        return disk_state or "missing", "missing", 0
+    state, sequence = row.split("\t")
+    return disk_state or "missing", state, int(sequence)
 
 
 def _mount_epoch_reason(node):
     row = node.query(
-        f"SELECT writer_epoch, lifecycle_reason FROM system.cas_mounts "
-        f"WHERE disk = '{_DISK}' AND server_root_id = '{_SERVER_ROOT_ID}' "
-        "LIMIT 1 FORMAT TabSeparated"
+        f"SELECT writer_epoch, toString(reason_code) FROM system.cas_disks "
+        f"WHERE disk_name = '{_DISK}' LIMIT 1 FORMAT TabSeparated"
     ).strip()
     if not row:
         return None, ""
-    epoch, _, reason = (row + "\t").partition("\t")
-    return int(epoch), reason.strip()
+    epoch, reason = row.split("\t")
+    return (None if epoch == "\\N" else int(epoch)), ("" if reason == "None" else reason)
 
 
 def _renewal_outcomes(node, since):
@@ -293,14 +297,14 @@ class S39(Scenario):
             def pulse_recovered():
                 nonlocal observed_non_live
                 lifecycle, state, sequence = _mount_lifecycle(node)
-                observed_non_live = observed_non_live or lifecycle != "live"
+                observed_non_live = observed_non_live or lifecycle != "Live"
                 events = _profile_events(node)
                 stats = _ctl("/stats")
                 if (
                     stats["faults"] == 1
                     and events["CASMountRenewalRecovered"] > recovered_before
                     and sequence > mount_before[2]
-                    and lifecycle == "live"
+                    and lifecycle == "Live"
                 ):
                     return {
                         "pulse": pulse,
@@ -351,13 +355,13 @@ class S39(Scenario):
                 mutation_errors.append(mutation_error)
 
             final_mount = _mount_lifecycle(node)
-            observed_non_live = observed_non_live or final_mount[0] != "live"
+            observed_non_live = observed_non_live or final_mount[0] != "Live"
             pulse_ok = (
                 evidence is not None
                 and stats["faults"] == 1
                 and stats["by_mode"].get("503") == 1
-                and final_mount[0] == "live"
-                and final_mount[1] == "live"
+                and final_mount[0] == "Live"
+                and final_mount[1] == "Live"
                 and mutation_ok
             )
             pulse_evidence.append(
@@ -378,7 +382,7 @@ class S39(Scenario):
         if all(pulse["ok"] for pulse in pulse_evidence):
             while time.monotonic() < short_deadline:
                 lifecycle = _mount_lifecycle(node)
-                observed_non_live = observed_non_live or lifecycle[0] != "live"
+                observed_non_live = observed_non_live or lifecycle[0] != "Live"
                 time.sleep(min(0.25, max(0.0, short_deadline - time.monotonic())))
         residual_wait_s = max(0.0, time.monotonic() - residual_started)
 
@@ -441,8 +445,8 @@ class S39(Scenario):
             and short_delta["CASRemountSucceeded"] == 0
             and short_delta["CASRemountFailed"] == 0
             and not observed_non_live
-            and short_lifecycle[0] == "live"
-            and short_lifecycle[1] == "live"
+            and short_lifecycle[0] == "Live"
+            and short_lifecycle[1] == "Live"
         )
         result.add(
             Verdict.check(
@@ -507,13 +511,12 @@ class S39(Scenario):
         saw_reason = ""
         while time.monotonic() < long_deadline:
             try:
-                if _mount_lifecycle(node)[0] == "not_live":
+                if _mount_lifecycle(node)[0] == "WritesPaused":
                     saw_reason = _mount_epoch_reason(node)[1]
 
-                # `system.cas_mounts.lifecycle` has no `paused` value; a mount whose lease ran out while renewal
-                # retries reads `not_live` (reason `lease_expired`), per the column docs in
-                # StorageSystemContentAddressedMounts.cpp.
-                saw_paused = saw_paused or _mount_lifecycle(node)[0] == "not_live"
+                # A mount whose lease ran out while renewal retries reads `WritesPaused` with reason
+                # `InsufficientLeaseBudget` in `system.cas_disks`.
+                saw_paused = saw_paused or _mount_lifecycle(node)[0] == "WritesPaused"
             except Exception:
                 pass
             time.sleep(0.5)
@@ -525,7 +528,7 @@ class S39(Scenario):
             lifecycle = _mount_lifecycle(node)
             if (
                 events["CASMountRenewalRecovered"] > long_before["CASMountRenewalRecovered"]
-                and lifecycle[0] == "live"
+                and lifecycle[0] == "Live"
             ):
                 return events, lifecycle
             return None
@@ -562,7 +565,7 @@ class S39(Scenario):
         active_until = requested_deadline - _ELAPSED_TOLERANCE_S
         while write_recovered and time.monotonic() < active_until:
             lifecycle = _mount_lifecycle(node)
-            if lifecycle[0] != "live" or lifecycle[1] != "live":
+            if lifecycle[0] != "Live" or lifecycle[1] != "Live":
                 post_clear_observed_non_live = True
                 post_clear_probe_errors.append(
                     f"mount left Live during post-clear soak: {lifecycle}"
@@ -615,11 +618,11 @@ class S39(Scenario):
             {"writer_epoch_before": epoch_before, "writer_epoch_after": epoch_after,
              "not_live_reason": saw_reason})
         # mounts-and-leases.md, "An expired lease is a pause": the background renewal has no deadline,
-        # so an outage past the TTL pauses writes (`not_live` / `lease_expired`) and nothing is lost
+        # so an outage past the TTL pauses writes (`WritesPaused` / `InsufficientLeaseBudget`) and nothing is lost
         # or remounted; the first confirmed renewal resumes writes under the same writer epoch.
         pause_ok = (
             saw_paused
-            and saw_reason == "lease_expired"
+            and saw_reason == "InsufficientLeaseBudget"
             and long_fault_stats["faults"] > 0
             and long_delta["CASMountLeaseLost"] == 0
             and long_delta["CASMountRenewalDeadlineExceeded"] == 0
@@ -628,7 +631,7 @@ class S39(Scenario):
         result.add(
             Verdict.check(
                 "leg B: an outage past the TTL pauses writes and loses no lease",
-                "not_live/lease_expired seen, lease_lost=0, deadline_exceeded=0, remount_attempts=0, "
+                "WritesPaused/InsufficientLeaseBudget seen, lease_lost=0, deadline_exceeded=0, remount_attempts=0, "
                 "targeted faults>0",
                 f"delta={long_delta} outcomes={long_outcomes} faults={long_fault_stats['faults']} "
                 f"saw_paused={saw_paused} reason={saw_reason!r}",
@@ -643,15 +646,15 @@ class S39(Scenario):
             recovered_state is not None
             and long_delta["CASMountRenewalRecovered"] >= 1
             and long_outcomes.get("Ok", 0) >= 1
-            and final_lifecycle[0] == "live"
-            and final_lifecycle[1] == "live"
+            and final_lifecycle[0] == "Live"
+            and final_lifecycle[1] == "Live"
             and epoch_before is not None
             and epoch_after == epoch_before
         )
         result.add(
             Verdict.check(
                 "leg B: the first confirmed renewal resumes writes under the same writer epoch",
-                "renewal recovered>=1, final lifecycle=live, writer_epoch unchanged",
+                "renewal recovered>=1, final disk state=Live, writer_epoch unchanged",
                 f"delta={long_delta} mount={final_lifecycle} epoch {epoch_before}->{epoch_after}",
                 resume_ok,
                 _failure_note(
@@ -664,7 +667,7 @@ class S39(Scenario):
             write_recovered
             and not post_clear_probe_errors
             and not post_clear_observed_non_live
-            and final_lifecycle[0] == "live"
+            and final_lifecycle[0] == "Live"
         )
         result.add(
             Verdict.check(

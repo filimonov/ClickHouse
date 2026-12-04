@@ -142,15 +142,15 @@ def _victim_catalog(node) -> list:
 
 
 def _victim_mount_rows(node) -> list:
-    out = node.query(f"SELECT state, retirement_verified, server_uuid, writer_epoch FROM system.cas_mounts "
-                     f"WHERE disk = '{_DISK}' AND server_root_id = '{_VICTIM_SRID}' FORMAT JSONEachRow")
+    out = node.query(f"SELECT toString(state) AS state, is_retirement_verified AS retirement_verified, server_uuid, writer_epoch "
+                     f"FROM system.cas_mounts WHERE disk_name = '{_DISK}' AND server_root_id = '{_VICTIM_SRID}' FORMAT JSONEachRow")
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
 def _victim_state(node) -> str:
-    """The row's state; a `retired` row also names `retirement_verified`, as `retired/0` or `retired/1`."""
+    """The row's state; a `Retired` row also names `retirement_verified`, as `Retired/0` or `Retired/1`."""
     rows = _victim_mount_rows(node)
-    return ",".join(r["state"] + (f"/{r['retirement_verified']}" if r["state"] == "retired" else "")
+    return ",".join(r["state"] + (f"/{r['retirement_verified']}" if r["state"] == "Retired" else "")
                     for r in rows) if rows else "absent"
 
 
@@ -337,8 +337,8 @@ class S47(Scenario):
         if name == "A":
             self._check_refusal_while_live(c)
 
-        state = _wait(lambda: _victim_state(observer) == "fenced" and "fenced", _FENCE_WAIT_S, 3)
-        if not c.check("the killed victim is fenced by GC", "fenced", _victim_state(observer), state == "fenced"):
+        state = _wait(lambda: _victim_state(observer) == "Fenced" and "Fenced", _FENCE_WAIT_S, 3)
+        if not c.check("the killed victim is fenced by GC", "Fenced", _victim_state(observer), state == "Fenced"):
             c.save()
             raise RuntimeError(f"cycle {name}: the victim never reached fenced")
         lives = [life for _ns, _st, life in _victim_catalog(observer)]
@@ -355,8 +355,8 @@ class S47(Scenario):
             self._recover_after_kill(c, step)
 
         rows = _victim_mount_rows(observer)
-        c.check("no victim row in system.cas_mounts other than retired and verified", "retired/1",
-                rows, bool(rows) and all(r["state"] == "retired" and r["retirement_verified"] == 1 for r in rows))
+        c.check("no victim row in system.cas_mounts other than Retired and verified", "Retired/1",
+                rows, bool(rows) and all(r["state"] == "Retired" and r["retirement_verified"] == 1 for r in rows))
         c.check("survivor content shared with the victim is intact", self.shared_checksum,
                 _checksum(observer, _SHARED_TABLE), _checksum(observer, _SHARED_TABLE) == self.shared_checksum)
         self._rejoin(c, old_uuid, new_uuid=(name == "N"))
@@ -384,7 +384,7 @@ class S47(Scenario):
                     e.body[:400], "Code: 236" in e.body and "alive or contended" in e.body)
             c.check("the refusal names the terminal state to wait for", "text names terminated or fenced",
                     e.body[:400], "fenced" in e.body or "terminated" in e.body,
-                    "the lifecycle design lists `NoWait` on a hard-killed member -> wait for state = 'fenced' "
+                    "the lifecycle design lists `NoWait` on a hard-killed member -> wait for state = 'Fenced' "
                     "among the refusal texts")
 
     def _decommission(self, node, bound_s=_FENCE_WAIT_S):
@@ -463,29 +463,29 @@ class S47(Scenario):
         if tombstoned and not verified:
             self._check_start_refused(c)
 
-        # The rerun rule: no run in progress (the executor was killed) and the row shows `retired` with
-        # `retirement_verified = 0`. A killed run's lease reads `live`, then `expired`, then `fenced` once GC
-        # fences it; over a tombstone the row reads `retired`, with the owner's verified mark.
-        settled = ("retired/1" if verified else "retired/0") if tombstoned else "fenced"
+        # The rerun rule: no run in progress (the executor was killed) and the row shows `Retired` with
+        # `retirement_verified = 0`. A killed run's lease reads `Live`, then `Expired`, then `Fenced` once GC
+        # fences it; over a tombstone the row reads `Retired`, with the owner's verified mark.
+        settled = ("Retired/1" if verified else "Retired/0") if tombstoned else "Fenced"
         _wait(lambda: _victim_state(observer) == settled, _FENCE_WAIT_S, 3)
         c.obs["victim_state_before_rerun"] = _victim_state(observer)
-        retired = c.obs["victim_state_before_rerun"] == "retired/1"
-        rule_holds = c.obs["victim_state_before_rerun"] == "retired/0"
+        retired = c.obs["victim_state_before_rerun"] == "Retired/1"
+        rule_holds = c.obs["victim_state_before_rerun"] == "Retired/0"
         c.obs["rerun_rule_holds"] = rule_holds
         if step == 1:
             # No tombstone: the id is not retired and the rule does not apply. The member is known dead, so a
             # new run decommissions it.
-            c.check("after a kill before the tombstone the id is not retired", "fenced",
-                    c.obs["victim_state_before_rerun"], c.obs["victim_state_before_rerun"] == "fenced")
+            c.check("after a kill before the tombstone the id is not retired", "Fenced",
+                    c.obs["victim_state_before_rerun"], c.obs["victim_state_before_rerun"] == "Fenced")
             report = self._decommission(executor)
             c.obs["rerun_report"] = report
             c.check("a new decommission after the kill retires the member", "member_retired=1",
                     report, report.get("member_retired") == 1 and not report.get("warnings"))
         elif step == 6:
-            c.check("after a kill past the verified mark the rule says no rerun", "retired, verified",
+            c.check("after a kill past the verified mark the rule says no rerun", "Retired, verified",
                     f"state={c.obs['victim_state_before_rerun']} verified={verified}", retired and not rule_holds)
         else:
-            c.check("the rerun rule holds after the kill", "retired/0",
+            c.check("the rerun rule holds after the kill", "Retired/0",
                     f"state={c.obs['victim_state_before_rerun']} owner={owner}", rule_holds)
             report = self._decommission(executor)
             c.obs["rerun_report"] = report
@@ -542,8 +542,8 @@ class S47(Scenario):
         rows = _victim_mount_rows(observer)
         c.obs["victim_after_rejoin"] = rows
         uuid_now = rows[0]["server_uuid"] if rows else None
-        c.check("system.cas_mounts shows the rejoined victim live", "live", rows,
-                len(rows) == 1 and rows[0]["state"] == "live")
+        c.check("system.cas_mounts shows the rejoined victim live", "Live", rows,
+                len(rows) == 1 and rows[0]["state"] == "Live")
         c.check("the rejoin keeps or replaces the uuid as configured",
                 "new uuid" if new_uuid else f"same uuid {old_uuid}", f"{old_uuid} -> {uuid_now}",
                 (uuid_now != old_uuid) if new_uuid else (uuid_now == old_uuid))

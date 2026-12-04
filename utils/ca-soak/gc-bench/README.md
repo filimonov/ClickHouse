@@ -75,7 +75,7 @@ docker exec gcbench-$NAME-ch1-1 grep 'Conditional batch delete' /var/log/clickho
   minus `duration_microseconds`) to `system.blob_storage_log` by time. Columns: round, phase, phase seconds,
   background flag, thread, object class, request type, error class, count, summed request time, seconds with
   activity, requests per second of the phase.
-- `system.cas_mounts` shows whether the disk is live (`lifecycle`, `lifecycle_reason`, `last_renewal_error`).
+- `system.cas_disks` shows whether the disk is live (`state`, `reason_code`, `last_renewal_error`).
 - The collector writes `events.tsv`, `gc_log.jsonl`, `cas_log_agg.tsv`, `blob_agg.tsv`, `parts.tsv` into
   `$D/collect`. The harness drops old `system.cas_log` partitions during the run; `cas_log_agg.tsv` keeps the counts.
 
@@ -89,7 +89,7 @@ Binary: https://github.com/Altinity/ClickHouse/pull/2534 at `83e331483a1a`. Stan
 | 11 to 17 | Rounds pass; every body is counted `absent`, none `deleted`: the aborted attempt removed it, the repeat got `Gone` |
 | 22 | First `Aborted` round: `removeManyByConditional ... gave up at the policy deadline after 16 attempt(s)`; 12 chunks of 1000 keys |
 | 50 | 52 chunks, 51 failed; 888 thousand delete keys timed out in ten minutes, none answered |
-| 65 to 75 | `The service is unavailable` on ordinary requests; rounds fail on `head` and on the GC lease; mount lease renewals take up to 280 s and the disks go `not_live` |
+| 65 to 75 | `The service is unavailable` on ordinary requests; rounds fail on `head` and on the GC lease; mount lease renewals take up to 280 s and the disks go `WritesPaused` |
 
 The control binary (the base of the PR) on the same stand has no aborted round.
 

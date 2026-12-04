@@ -35,7 +35,7 @@ class _Node:
         return ""
 
     def scalar(self, query, **kwargs):
-        if "system.cas_mounts" in query:
+        if "system.cas_disks" in query:
             return "closed(forgotten)"
         return "0"
 
