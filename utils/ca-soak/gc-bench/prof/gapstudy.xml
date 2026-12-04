@@ -1,0 +1,6 @@
+<clickhouse>
+    <!-- Wall and CPU stacks of every thread at 20 Hz, and one allocation sample per 4 MiB. -->
+    <global_profiler_real_time_period_ns>50000000</global_profiler_real_time_period_ns>
+    <global_profiler_cpu_time_period_ns>50000000</global_profiler_cpu_time_period_ns>
+    <total_memory_profiler_step>4194304</total_memory_profiler_step>
+</clickhouse>

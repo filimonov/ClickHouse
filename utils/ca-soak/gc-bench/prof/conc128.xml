@@ -1,0 +1,9 @@
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <ca>
+                <cas_gc_io_concurrency>128</cas_gc_io_concurrency>
+            </ca>
+        </disks>
+    </storage_configuration>
+</clickhouse>

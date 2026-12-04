@@ -1,0 +1,9 @@
+<clickhouse>
+    <storage_configuration>
+        <disks>
+            <ca>
+                <cas_gc_shards>4096</cas_gc_shards>
+            </ca>
+        </disks>
+    </storage_configuration>
+</clickhouse>
