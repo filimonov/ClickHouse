@@ -1363,7 +1363,7 @@
         "type": "vertamedia-clickhouse-datasource",
         "uid": "${datasource}"
       },
-      "description": "Data write calls: writes of table data objects. Reissued: writes retried after an unclear answer. Gave up: writes that ended without a proven outcome; normally zero.",
+      "description": "Blobs written: table data bodies a part write published. Reissued: writes retried after an unclear answer. Gave up: writes that ended without a proven outcome; normally zero.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1418,7 +1418,7 @@
           "extrapolate": false,
           "format": "time_series",
           "intervalFactor": 1,
-          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobPutRequests) / $interval AS \"Data write calls\", sum(ProfileEvent_CASRequestReissue) / $interval AS \"Reissued\", sum(ProfileEvent_CASRequestGaveUp) / $interval AS \"Gave up\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobsWritten) / $interval AS \"Blobs written\", sum(ProfileEvent_CASRequestReissue) / $interval AS \"Reissued\", sum(ProfileEvent_CASRequestGaveUp) / $interval AS \"Gave up\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -1426,7 +1426,7 @@
           "table": "metric_log"
         }
       ],
-      "title": "Writes: calls, reissues and gave up per second",
+      "title": "Writes: blobs written, reissues and gave up per second",
       "type": "timeseries"
     },
     {

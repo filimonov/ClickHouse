@@ -5,8 +5,8 @@ from casgrafana import panels as P
 
 class SqlHelpers(unittest.TestCase):
     def test_rate_count_gauge(self):
-        self.assertEqual(P.r("CASBlobPutRequests"), "sum(ProfileEvent_CASBlobPutRequests) / $interval")
-        self.assertEqual(P.c("CASBlobPutRequests"), "sum(ProfileEvent_CASBlobPutRequests)")
+        self.assertEqual(P.r("CASBlobsWritten"), "sum(ProfileEvent_CASBlobsWritten) / $interval")
+        self.assertEqual(P.c("CASBlobsWritten"), "sum(ProfileEvent_CASBlobsWritten)")
         self.assertEqual(P.g("MemoryTracking"), "max(CurrentMetric_MemoryTracking)")
         self.assertEqual(P.guarded("sum(x)"), "if(count() = 0, NULL, sum(x))")
 

@@ -397,9 +397,9 @@ ORDER BY event_time DESC LIMIT 200
     upload_pool = P.metric_ts("Blob upload pool: threads active and scheduled",
                               "`CurrentMetric_CASBlobUploadPoolThreadsActive` / `Scheduled` (max per bucket). Scheduled far above active means uploads queue behind the pool.",
                               {"Active": g("CASBlobUploadPoolThreadsActive"), "Scheduled": g("CASBlobUploadPoolThreadsScheduled"), "Threads": g("CASBlobUploadPoolThreads")})
-    fanout = P.metric_ts("Blob HEAD and PUT calls and intent reads per second",
-                         "`CASBlobHeadRequests` and `CASBlobPutRequests` (calls CAS makes on blob keys, any answer) and `CASIntentGetRequests` (reads of blob deletion intents).",
-                         {"Blob HEAD": r("CASBlobHeadRequests"), "Blob PUT": r("CASBlobPutRequests"), "Intent GET": r("CASIntentGetRequests")}, unit="ops")
+    fanout = P.metric_ts("Blob bodies written and reused per second",
+                         "`CASBlobsWritten` (bodies a part write published) and `CASBlobsReused` (bodies it found present and used). Call counts per request kind are in the `cas_requests_total` table panel.",
+                         {"Written": r("CASBlobsWritten"), "Reused": r("CASBlobsReused")}, unit="ops")
     pfv = P.metric_ts("Part-folder view cache per second",
                       "`CASPartFolderCacheHits` and `CASPartFolderCacheMisses` (a build from manifests with no retained entry).",
                       {"Hits": r("CASPartFolderCacheHits"), "Misses": r("CASPartFolderCacheMisses")}, unit="ops")

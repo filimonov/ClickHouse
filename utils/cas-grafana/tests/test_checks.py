@@ -3,7 +3,7 @@ import unittest
 
 from casgrafana import checks, panels as P
 
-KNOWN = {"S3PutObject", "CASBlobPutRequests", "CASMountLeasesLost", "MemoryTracking", "CASRequestGaveUp"}
+KNOWN = {"S3PutObject", "CASBlobsWritten", "CASMountLeasesLost", "MemoryTracking", "CASRequestGaveUp"}
 ASYNC = {"CASGCIsLeader_", "CASGCWedgedNamespaces_", "CASGCPendingReclaim_", "CASGCLastSuccessAgeSeconds_"}
 
 
@@ -117,7 +117,7 @@ class KnownNames(unittest.TestCase):
     def test_loads_from_repo(self):
         root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
         known, async_prefixes = checks.load_known_names(checks.source_root(root))
-        self.assertIn("CASBlobPutRequests", known)
+        self.assertIn("CASBlobsWritten", known)
         self.assertIn("MemoryTracking", known)
         self.assertIn("CASGCIsLeader_", async_prefixes)
 

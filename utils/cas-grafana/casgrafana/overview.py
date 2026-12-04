@@ -198,10 +198,10 @@ def rows() -> list:
         "answered slowly; Lost means a host was cut off and had to reconnect.",
         {"Deadline exceeded": P.r(_m("CASMountRenewalDeadlineExceeded")), "Lost": P.r(_m("CASMountLeasesLost"))}, unit="ops")
     writes = P.metric_ts(
-        "Writes: calls, reissues and gave up per second",
-        "Data write calls: writes of table data objects. Reissued: writes retried after an unclear answer. Gave up: writes "
+        "Writes: blobs written, reissues and gave up per second",
+        "Blobs written: table data bodies a part write published. Reissued: writes retried after an unclear answer. Gave up: writes "
         "that ended without a proven outcome; normally zero.",
-        {"Data write calls": P.r(_m("CASBlobPutRequests")), "Reissued": P.r(_m("CASRequestReissue")),
+        {"Blobs written": P.r(_m("CASBlobsWritten")), "Reissued": P.r(_m("CASRequestReissue")),
          "Gave up": P.r(_m("CASRequestGaveUp"))}, unit="ops")
     delay = P.metric_ts(
         "Insert delay caused by storage (ms per operation)",

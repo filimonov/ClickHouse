@@ -4531,7 +4531,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASBlobHeadRequests` and `CASBlobPutRequests` (calls CAS makes on blob keys, any answer) and `CASIntentGetRequests` (reads of blob deletion intents).",
+          "description": "`CASBlobsWritten` (bodies a part write published) and `CASBlobsReused` (bodies it found present and used). Call counts per request kind are in the `cas_requests_total` table panel.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4586,7 +4586,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobHeadRequests) / $interval AS \"Blob HEAD\", sum(ProfileEvent_CASBlobPutRequests) / $interval AS \"Blob PUT\", sum(ProfileEvent_CASIntentGetRequests) / $interval AS \"Intent GET\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobsWritten) / $interval AS \"Written\", sum(ProfileEvent_CASBlobsReused) / $interval AS \"Reused\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -4594,7 +4594,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Blob HEAD and PUT calls and intent reads per second",
+          "title": "Blob bodies written and reused per second",
           "type": "timeseries"
         }
       ],
