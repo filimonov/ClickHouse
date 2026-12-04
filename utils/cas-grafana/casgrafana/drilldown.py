@@ -9,17 +9,13 @@ MANIFEST_EVENTS = ("ManifestWrite", "ManifestRead", "ManifestActivate", "Manifes
                    "RefPublish", "RefRepoint", "RefMove", "RefDrop")
 REF_EVENTS = ("PrecommitAdd", "PrecommitRemove", "PrecommitSkip", "NamespaceFoldHold", "GCStateRebuild")
 COUNTERS_ROW = "All CAS counters, nonzero in range"
-S3_CLASSES = ("Blob", "Manifest", "Root", "GC", "Meta", "Other")
+S3_CLASSES = ("Blob", "Manifest", "Root", "GC", "Other")
 VERBS = ("Put", "Get", "Head", "List", "Delete")
-
-
-def _has(cls: str, verb: str) -> bool:
-    return cls != "Meta" or verb in ("Put", "Delete")
 
 
 def cas_verb_sum(verb: str) -> str:
     """Sum of the CAS<Class><Verb> keys of a ProfileEvents map: the raw S3* keys miss requests made on pool threads."""
-    keys = ", ".join(f"'CAS{cls}{verb}'" for cls in S3_CLASSES if _has(cls, verb))
+    keys = ", ".join(f"'CAS{cls}{verb}'" for cls in S3_CLASSES)
     return f"arraySum(x -> ProfileEvents[x], [{keys}])"
 
 
@@ -323,9 +319,9 @@ GROUP BY phase ORDER BY "p99 s" DESC
     anomalies = gc_finish_ts("Anomalies per round", "`anomalies`: fold clamps surfaced and survived. Steady > 0 across rounds warrants reading the round log.",
                              {"Anomalies": "anomalies"}, status=None, draw="bars")
     counters = P.metric_ts("GC anomaly counters per 5 minutes",
-                           "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCCondemnMarkerUnconfirmedCarry`, `CASGCMetaWriteAnomaly`, `CASGCHeartbeatFenceOuts`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero.",
-                           {"Unmatched remove deltas": c("CASGCUnmatchedRemoveDeltas"), "Condemn marker unconfirmed carry": c("CASGCCondemnMarkerUnconfirmedCarry"),
-                            "Meta write anomaly": c("CASGCMetaWriteAnomaly"), "Heartbeat fence-outs": c("CASGCHeartbeatFenceOuts"),
+                           "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCIntentUnconfirmedCarry`, `CASGCHeartbeatFenceOuts`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero, except that the intent carry rises under object storage errors.",
+                           {"Unmatched remove deltas": c("CASGCUnmatchedRemoveDeltas"), "Intent unconfirmed carry": c("CASGCIntentUnconfirmedCarry"),
+                            "Heartbeat fence-outs": c("CASGCHeartbeatFenceOuts"),
                             "Stuck removals": c("CASGCStuckRemovals"), "Namespace cleanup leaks": c("CASGCNamespaceCleanupLeaks")})
     anomaly_table = P.table("Fold holds and fence-outs from cas_log",
                             "`NamespaceFoldHold` and `MountFence` rows with their reason and error.",
@@ -384,9 +380,9 @@ WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('MountLe
 ORDER BY event_time DESC LIMIT 200
 {SETTINGS}""")
     cond = P.metric_ts("Conditional writes per second",
-                       "`CASConditionalWrite*`. Unresolved = response lost, resolved by a read; DefiniteFailure = the backend said no; FenceLostPostWrite = the write landed after the lease was gone.",
+                       "`CASConditionalWrite*`. Unresolved = response lost, resolved by a read; DefiniteFailure = the backend said no; Fence lost post-write (`CASRequestFenceLostPostWrite`) = the write landed after the lease was gone.",
                        {"Attempts": r("CASConditionalWriteAttempts"), "Committed": r("CASConditionalWriteCommitted"), "Unresolved": r("CASConditionalWriteUnresolved"),
-                        "Definite failure": r("CASConditionalWriteDefiniteFailure"), "Fence lost post-write": r("CASConditionalWriteFenceLostPostWrite")}, unit="ops")
+                        "Definite failure": r("CASConditionalWriteDefiniteFailure"), "Fence lost post-write": r("CASRequestFenceLostPostWrite")}, unit="ops")
     requests = P.metric_ts("Request outcomes per second",
                            "`CASRequest*`: reissues (retries), conflict pauses (409 on one key), resolve reads, gave up, refused, first-attempt fuse.",
                            {"Reissue": r("CASRequestReissue"), "Conflict pause": r("CASRequestConflictPause"), "Resolve read": r("CASRequestResolveRead"),
@@ -461,7 +457,7 @@ PRICE_VARIABLES = [
 ]
 
 def _class_verb_series(verb: str) -> dict:
-    return {cls: r(f"CAS{cls}{verb}") for cls in S3_CLASSES if _has(cls, verb)}
+    return {cls: r(f"CAS{cls}{verb}") for cls in S3_CLASSES}
 
 
 def s3_rows() -> list:
@@ -472,14 +468,14 @@ def s3_rows() -> list:
                            {"Requests": "(sum(ProfileEvent_S3PutObject) + sum(ProfileEvent_S3GetObject) + sum(ProfileEvent_S3HeadObject) + sum(ProfileEvent_S3ListObjects) + sum(ProfileEvent_S3DeleteObjects)) / $interval"},
                            unit="reqps", by_host=True, w=12)
     put_by_class = P.metric_ts("PUT per second by object class",
-                               "`CAS<Class>Put`: which subsystem writes. Blob = data, Manifest = part descriptions, Root = ref-log keys, GC = collector state, Meta = `.meta` sidecars, Other = everything else.",
+                               "`CAS<Class>Put`: which subsystem writes. Blob = data, Manifest = part descriptions, Root = ref-log keys, GC = collector state, Other = everything else.",
                                _class_verb_series("Put"), unit="reqps", stack=True)
     get_by_class = P.metric_ts("GET per second by object class", "`CAS<Class>Get` (bodies); streams are counted separately in `CAS<Class>GetStream`.", _class_verb_series("Get"), unit="reqps", stack=True)
     head_by_class = P.metric_ts("HEAD per second by object class", "`CAS<Class>Head`. Blob HEAD is the writer's HEAD-before-PUT; its misses are new blobs, not errors.", _class_verb_series("Head"), unit="reqps", stack=True)
     list_by_class = P.metric_ts("LIST per second by object class", "`CAS<Class>List`. `CASRootList` at a constant 155 per 10 minutes on otel.demo is `clearOldTemporaryDirectories` (audit F16).", _class_verb_series("List"), unit="reqps", stack=True)
     delete_by_class = P.metric_ts("DELETE per second by object class", "`CAS<Class>Delete`.", _class_verb_series("Delete"), unit="reqps", stack=True)
     gc_total = " + ".join(f"sum(ProfileEvent_CASGC{v})" for v in VERBS)
-    all_total = " + ".join(f"sum(ProfileEvent_CAS{cls}{v})" for cls in S3_CLASSES for v in VERBS if _has(cls, v))
+    all_total = " + ".join(f"sum(ProfileEvent_CAS{cls}{v})" for cls in S3_CLASSES for v in VERBS)
     gc_share = P.metric_ts("GC-state objects' share of CAS requests (%)",
                            "`CASGC*` verbs (objects under `gc/`) over all `CAS<Class>*` verbs, per 5-minute bucket. This is not the collector's share of traffic: its blob HEADs, manifest GETs and ref-log reads are counted under their object class; see GC: round cost for the collector's own requests.",
                            {"GC %": f"100 * ({gc_total}) / greatest({all_total}, 1)"}, unit="percent")

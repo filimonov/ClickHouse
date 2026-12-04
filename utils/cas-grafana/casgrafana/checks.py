@@ -8,8 +8,14 @@ ROW_PREFIXES = ("GC:", "Objects:", "Writes:", "S3:")
 COUNTERS_ROW = "All CAS counters, nonzero in range"
 EXPECTED_TITLES = {"cas-overview": "CAS / Overview", "cas-drilldown": "CAS / Drilldown"}
 METRIC_RE = re.compile(r"\b(ProfileEvent|CurrentMetric)_([A-Za-z0-9]+)")
+QUOTED_EVENT_RE = re.compile(r"'(CAS[A-Za-z0-9]+)'")
 ASYNC_RE = re.compile(r"\b(CASGC[A-Za-z]+_)")
 NAME_RE = re.compile(r"^\s*M\(([A-Za-z0-9_]+),", re.M)
+
+
+def source_root(default: str) -> str:
+    """The server checkout the names are checked against: `CAS_SOURCE_ROOT` or `default`."""
+    return os.environ.get("CAS_SOURCE_ROOT") or default
 
 
 def load_known_names(repo_root: str):
@@ -48,6 +54,9 @@ def _check_query(where: str, sql: str, known, async_prefixes, out: list):
             continue  # LIKE 'ProfileEvent_CAS%' / COLUMNS('^(ProfileEvent|CurrentMetric)_CAS') prefixes in the counters row
         if name not in known:
             out.append(f"{where}: unknown metric {kind}_{name}")
+    for name in QUOTED_EVENT_RE.findall(sql):
+        if name not in known:
+            out.append(f"{where}: unknown quoted event name {name}")
     for prefix in ASYNC_RE.findall(sql):
         if prefix not in async_prefixes:
             out.append(f"{where}: unknown asynchronous metric prefix {prefix}")

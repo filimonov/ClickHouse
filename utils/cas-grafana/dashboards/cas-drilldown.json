@@ -887,7 +887,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT toString(phase) AS \"Phase\", count() AS \"Rounds\",\n       round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS \"p50 s\", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS \"p99 s\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList'])) AS \"LIST\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet'])) AS \"GET\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead'])) AS \"HEAD\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut'])) AS \"PUT\", sum(ProfileEvents['CASBulkDeleteRequests']) AS \"DELETE requests\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobDelete', 'CASManifestDelete', 'CASRootDelete', 'CASGCDelete', 'CASMetaDelete', 'CASOtherDelete'])) AS \"Keys deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY phase ORDER BY \"p99 s\" DESC\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toString(phase) AS \"Phase\", count() AS \"Rounds\",\n       round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS \"p50 s\", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS \"p99 s\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList'])) AS \"LIST\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet'])) AS \"GET\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead'])) AS \"HEAD\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut'])) AS \"PUT\", sum(ProfileEvents['CASBulkDeleteRequests']) AS \"DELETE requests\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobDelete', 'CASManifestDelete', 'CASRootDelete', 'CASGCDelete', 'CASOtherDelete'])) AS \"Keys deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY phase ORDER BY \"p99 s\" DESC\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -971,7 +971,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']) AS \"PUT\", arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) AS \"GET\", arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) AS \"HEAD\", arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) AS \"LIST\", ProfileEvents['CASBulkDeleteRequests'] AS \"DELETE requests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut']) AS \"PUT\", arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) AS \"GET\", arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) AS \"HEAD\", arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) AS \"LIST\", ProfileEvents['CASBulkDeleteRequests'] AS \"DELETE requests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1041,7 +1041,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, (arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']) + arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) + arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) + arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) + ProfileEvents['CASBulkDeleteRequests']) / greatest(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, 1) AS \"Requests per item\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS t, (arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut']) + arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) + arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) + arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) + ProfileEvents['CASBulkDeleteRequests']) / greatest(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, 1) AS \"Requests per item\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1510,7 +1510,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCCondemnMarkerUnconfirmedCarry`, `CASGCMetaWriteAnomaly`, `CASGCHeartbeatFenceOuts`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero.",
+          "description": "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCIntentUnconfirmedCarry`, `CASGCHeartbeatFenceOuts`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero, except that the intent carry rises under object storage errors.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1565,7 +1565,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCUnmatchedRemoveDeltas) AS \"Unmatched remove deltas\", sum(ProfileEvent_CASGCCondemnMarkerUnconfirmedCarry) AS \"Condemn marker unconfirmed carry\", sum(ProfileEvent_CASGCMetaWriteAnomaly) AS \"Meta write anomaly\", sum(ProfileEvent_CASGCHeartbeatFenceOuts) AS \"Heartbeat fence-outs\", sum(ProfileEvent_CASGCStuckRemovals) AS \"Stuck removals\", sum(ProfileEvent_CASGCNamespaceCleanupLeaks) AS \"Namespace cleanup leaks\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCUnmatchedRemoveDeltas) AS \"Unmatched remove deltas\", sum(ProfileEvent_CASGCIntentUnconfirmedCarry) AS \"Intent unconfirmed carry\", sum(ProfileEvent_CASGCHeartbeatFenceOuts) AS \"Heartbeat fence-outs\", sum(ProfileEvent_CASGCStuckRemovals) AS \"Stuck removals\", sum(ProfileEvent_CASGCNamespaceCleanupLeaks) AS \"Namespace cleanup leaks\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -4149,7 +4149,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASConditionalWrite*`. Unresolved = response lost, resolved by a read; DefiniteFailure = the backend said no; FenceLostPostWrite = the write landed after the lease was gone.",
+          "description": "`CASConditionalWrite*`. Unresolved = response lost, resolved by a read; DefiniteFailure = the backend said no; Fence lost post-write (`CASRequestFenceLostPostWrite`) = the write landed after the lease was gone.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4204,7 +4204,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASConditionalWriteAttempts) / $interval AS \"Attempts\", sum(ProfileEvent_CASConditionalWriteCommitted) / $interval AS \"Committed\", sum(ProfileEvent_CASConditionalWriteUnresolved) / $interval AS \"Unresolved\", sum(ProfileEvent_CASConditionalWriteDefiniteFailure) / $interval AS \"Definite failure\", sum(ProfileEvent_CASConditionalWriteFenceLostPostWrite) / $interval AS \"Fence lost post-write\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASConditionalWriteAttempts) / $interval AS \"Attempts\", sum(ProfileEvent_CASConditionalWriteCommitted) / $interval AS \"Committed\", sum(ProfileEvent_CASConditionalWriteUnresolved) / $interval AS \"Unresolved\", sum(ProfileEvent_CASConditionalWriteDefiniteFailure) / $interval AS \"Definite failure\", sum(ProfileEvent_CASRequestFenceLostPostWrite) / $interval AS \"Fence lost post-write\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -5724,7 +5724,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CAS<Class>Put`: which subsystem writes. Blob = data, Manifest = part descriptions, Root = ref-log keys, GC = collector state, Meta = `.meta` sidecars, Other = everything else.",
+          "description": "`CAS<Class>Put`: which subsystem writes. Blob = data, Manifest = part descriptions, Root = ref-log keys, GC = collector state, Other = everything else.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -5779,7 +5779,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobPut) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestPut) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootPut) / $interval AS \"Root\", sum(ProfileEvent_CASGCPut) / $interval AS \"GC\", sum(ProfileEvent_CASMetaPut) / $interval AS \"Meta\", sum(ProfileEvent_CASOtherPut) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobPut) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestPut) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootPut) / $interval AS \"Root\", sum(ProfileEvent_CASGCPut) / $interval AS \"GC\", sum(ProfileEvent_CASOtherPut) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -6063,7 +6063,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobDelete) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestDelete) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootDelete) / $interval AS \"Root\", sum(ProfileEvent_CASGCDelete) / $interval AS \"GC\", sum(ProfileEvent_CASMetaDelete) / $interval AS \"Meta\", sum(ProfileEvent_CASOtherDelete) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobDelete) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestDelete) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootDelete) / $interval AS \"Root\", sum(ProfileEvent_CASGCDelete) / $interval AS \"GC\", sum(ProfileEvent_CASOtherDelete) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -6134,7 +6134,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, 100 * (sum(ProfileEvent_CASGCPut) + sum(ProfileEvent_CASGCGet) + sum(ProfileEvent_CASGCHead) + sum(ProfileEvent_CASGCList) + sum(ProfileEvent_CASGCDelete)) / greatest(sum(ProfileEvent_CASBlobPut) + sum(ProfileEvent_CASBlobGet) + sum(ProfileEvent_CASBlobHead) + sum(ProfileEvent_CASBlobList) + sum(ProfileEvent_CASBlobDelete) + sum(ProfileEvent_CASManifestPut) + sum(ProfileEvent_CASManifestGet) + sum(ProfileEvent_CASManifestHead) + sum(ProfileEvent_CASManifestList) + sum(ProfileEvent_CASManifestDelete) + sum(ProfileEvent_CASRootPut) + sum(ProfileEvent_CASRootGet) + sum(ProfileEvent_CASRootHead) + sum(ProfileEvent_CASRootList) + sum(ProfileEvent_CASRootDelete) + sum(ProfileEvent_CASGCPut) + sum(ProfileEvent_CASGCGet) + sum(ProfileEvent_CASGCHead) + sum(ProfileEvent_CASGCList) + sum(ProfileEvent_CASGCDelete) + sum(ProfileEvent_CASMetaPut) + sum(ProfileEvent_CASMetaDelete) + sum(ProfileEvent_CASOtherPut) + sum(ProfileEvent_CASOtherGet) + sum(ProfileEvent_CASOtherHead) + sum(ProfileEvent_CASOtherList) + sum(ProfileEvent_CASOtherDelete), 1) AS \"GC %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, 100 * (sum(ProfileEvent_CASGCPut) + sum(ProfileEvent_CASGCGet) + sum(ProfileEvent_CASGCHead) + sum(ProfileEvent_CASGCList) + sum(ProfileEvent_CASGCDelete)) / greatest(sum(ProfileEvent_CASBlobPut) + sum(ProfileEvent_CASBlobGet) + sum(ProfileEvent_CASBlobHead) + sum(ProfileEvent_CASBlobList) + sum(ProfileEvent_CASBlobDelete) + sum(ProfileEvent_CASManifestPut) + sum(ProfileEvent_CASManifestGet) + sum(ProfileEvent_CASManifestHead) + sum(ProfileEvent_CASManifestList) + sum(ProfileEvent_CASManifestDelete) + sum(ProfileEvent_CASRootPut) + sum(ProfileEvent_CASRootGet) + sum(ProfileEvent_CASRootHead) + sum(ProfileEvent_CASRootList) + sum(ProfileEvent_CASRootDelete) + sum(ProfileEvent_CASGCPut) + sum(ProfileEvent_CASGCGet) + sum(ProfileEvent_CASGCHead) + sum(ProfileEvent_CASGCList) + sum(ProfileEvent_CASGCDelete) + sum(ProfileEvent_CASOtherPut) + sum(ProfileEvent_CASOtherGet) + sum(ProfileEvent_CASOtherHead) + sum(ProfileEvent_CASOtherList) + sum(ProfileEvent_CASOtherDelete), 1) AS \"GC %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -6705,7 +6705,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT count() AS \"Rounds\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASMetaPut', 'CASOtherPut']))) AS \"PUT/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']))) AS \"GET/round\",\n       round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']))) AS \"HEAD/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']))) AS \"LIST/round\", round(avg(ProfileEvents['CASBulkDeleteRequests'])) AS \"DELETE requests/round\",\n       round(avg(duration_microseconds) / 1000) AS \"avg ms\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT count() AS \"Rounds\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut']))) AS \"PUT/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']))) AS \"GET/round\",\n       round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']))) AS \"HEAD/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']))) AS \"LIST/round\", round(avg(ProfileEvents['CASBulkDeleteRequests'])) AS \"DELETE requests/round\",\n       round(avg(duration_microseconds) / 1000) AS \"avg ms\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",

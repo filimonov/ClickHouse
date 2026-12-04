@@ -41,6 +41,10 @@ class Problems(unittest.TestCase):
         probs = self.one(lambda o, d: o["panels"][1]["targets"][0].__setitem__("query", "SELECT $timeSeries, sum(ProfileEvent_Nope) FROM clusterAllReplicas('$cluster', system.metric_log) WHERE $timeFilter " + P.SETTINGS))
         self.assertTrue(any("unknown metric" in p and "ProfileEvent_Nope" in p for p in probs), probs)
 
+    def test_unknown_quoted_event_name(self):
+        probs = self.one(lambda o, d: o["panels"][1]["targets"][0].__setitem__("query", "SELECT $timeSeries, ProfileEvents['CASNope'] FROM clusterAllReplicas('$cluster', system.query_log) WHERE $timeFilter " + P.SETTINGS))
+        self.assertTrue(any("unknown quoted event name CASNope" in p for p in probs), probs)
+
     def test_banned_metric(self):
         probs = self.one(lambda o, d: d["panels"][0]["panels"][0]["targets"][0].__setitem__("query", "SELECT $timeSeries, sum(ProfileEvent_S3ReadRequestsErrors) FROM clusterAllReplicas('$cluster', system.metric_log) WHERE $timeFilter " + P.SETTINGS))
         self.assertTrue(any("banned" in p for p in probs), probs)

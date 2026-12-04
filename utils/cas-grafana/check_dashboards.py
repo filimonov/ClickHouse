@@ -10,8 +10,7 @@ from casgrafana import checks  # noqa: E402
 
 
 def main() -> int:
-    # CAS_SOURCE_ROOT points the name check at the checkout of the server the boards are for.
-    root = os.environ.get("CAS_SOURCE_ROOT") or os.path.abspath(os.path.join(HERE, "..", ".."))
+    root = checks.source_root(os.path.abspath(os.path.join(HERE, "..", "..")))
     known, async_prefixes = checks.load_known_names(root)
     boards = []
     for uid in ("cas-overview", "cas-drilldown"):
