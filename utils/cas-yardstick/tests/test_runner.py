@@ -1,3 +1,4 @@
+import json
 import os
 import shutil
 import tempfile
@@ -11,6 +12,10 @@ GET_PER_CALL = 7
 ALL_COUNTERS = sorted({c for cs in R.AGGREGATES.values() for c in cs} | set(R.CAS_DIAGNOSTICS) | set(R.S3_ERROR_COUNTERS))
 
 
+IDLE_ROUND = json.dumps(dict(outcome='Success', entries_condemned=0, entries_bodies_deleted=0,
+                             manifests_deleted=0, objects_deleted=0))
+
+
 class FakeClient:
     """Every events() call advances each counter; DiskS3GetObject by GET_PER_CALL."""
     def __init__(self, log=None):
@@ -19,6 +24,8 @@ class FakeClient:
 
     def query(self, sql, settings=None, timeout=3600):
         self.queries.append(sql)
+        if 'trigger = \'Manual\'' in sql:
+            return IDLE_ROUND
         return ''
 
     def events(self):
@@ -202,9 +209,10 @@ class RunOneTest(unittest.TestCase):
         self.deps.client_for = lambda run_dir: LoggingClient(self.log)
         runner.run_one('cas', card, 1, self.deps)
         hot = self.log[self.log.index('before_window hot'):]
-        self.assertEqual(hot[:4], ['before_window hot', 'settle yardstick.c', 'events', 'measured hot'])
+        self.assertEqual(hot[:5], ['before_window hot', 'settle yardstick.c', 'SYSTEM CAS GC STOP cas', 'events',
+                                   'measured hot'])
         cold = self.log[self.log.index('before_window cold'):]
-        self.assertEqual(cold[:3], ['before_window cold', 'settle yardstick.c', 'events'])
+        self.assertEqual(cold[:4], ['before_window cold', 'settle yardstick.c', 'SYSTEM CAS GC STOP cas', 'events'])
 
     def test_interrupt_still_tears_down_stops_and_cleans_up(self):
         cleanups = []

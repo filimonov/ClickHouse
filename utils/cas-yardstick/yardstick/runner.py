@@ -128,8 +128,30 @@ def _check_invariants(card, c, counts, phase, when, checked, path):
         raise AssertionError(f'invariants violated: {violated}')
 
 
-def _window(card, c, policy, counts, phase, k, pass_dir, process_start_us):
-    """One measured pass; returns its sample rows."""
+def _gc_rows(policy, card, phase, k, gc_cost, units):
+    """Cost of the manual GC rounds run after the window, as `gc_*` sample rows."""
+    drain_wall, rounds, delta, present = gc_cost
+    rows = [_row(policy, card, phase, k, 'gc_wall', drain_wall, units),
+            _row(policy, card, phase, k, 'gc_drain_rounds', rounds, units)]
+    rows += [_row(policy, card, phase, k, f'gc_{m}', v, units) for m, v in R.aggregate(delta, present).items()]
+    return rows
+
+
+def _drain_gc(c, phase_dir):
+    """Run manual GC rounds; returns (wall, rounds, events delta, counters present in both snapshots)."""
+    before = c.events()
+    t0 = time.monotonic()
+    rounds = gc.drain(c)
+    wall = time.monotonic() - t0
+    after = c.events()
+    delta = R.delta(before, after)
+    _write_kv(os.path.join(phase_dir, 'events_gc_delta.tsv'), ['event', 'value'], sorted(delta.items()))
+    return wall, rounds, delta, set(before) & set(after)
+
+
+def _window(card, c, policy, counts, phase, k, pass_dir, process_start_us, gc_on=False):
+    """One measured pass; returns its sample rows.
+    With GC on, a CAS policy's background GC is paused around the window, so its requests are not the card's."""
     phase_dir = os.path.join(pass_dir, phase)
     os.makedirs(phase_dir, exist_ok=True)
     card.before_window(c, phase)
@@ -137,6 +159,17 @@ def _window(card, c, policy, counts, phase, k, pass_dir, process_start_us):
     checked = []
     inv_path = os.path.join(phase_dir, 'invariants.tsv')
     _check_invariants(card, c, counts, phase, 'before', checked, inv_path)
+    pause_gc = gc_on and policy.startswith('cas')
+    if not pause_gc:
+        return _measure(card, c, policy, counts, phase, k, phase_dir, process_start_us, checked, inv_path, False)
+    gc.pause(c)
+    try:
+        return _measure(card, c, policy, counts, phase, k, phase_dir, process_start_us, checked, inv_path, True)
+    finally:
+        gc.resume(c)
+
+
+def _measure(card, c, policy, counts, phase, k, phase_dir, process_start_us, checked, inv_path, drain):
     before = c.events()
     t_start_us = time.time_ns() // 1000
     t0 = time.monotonic()
@@ -144,6 +177,7 @@ def _window(card, c, policy, counts, phase, k, pass_dir, process_start_us):
     wall = time.monotonic() - t0
     t_end_us = time.time_ns() // 1000
     after = c.events()
+    gc_cost = _drain_gc(c, phase_dir) if drain else None
     delta = R.delta(before, after)
     _write_kv(os.path.join(phase_dir, 'events_before.tsv'), ['event', 'value'], sorted(before.items()))
     _write_kv(os.path.join(phase_dir, 'events_after.tsv'), ['event', 'value'], sorted(after.items()))
@@ -164,6 +198,8 @@ def _window(card, c, policy, counts, phase, k, pass_dir, process_start_us):
         rows.append(_row(policy, card.name, phase, k, 'p90_op_ms', _p90(ms), units))
     present = set(before) & set(after)
     rows += [_row(policy, card.name, phase, k, m, v, units) for m, v in R.aggregate(delta, present).items()]
+    if gc_cost:
+        rows += _gc_rows(policy, card.name, phase, k, gc_cost, units)
     if is_cas:
         inside = sum(r['started_in_window'] and r['finished_in_window'] for r in rounds)
         rows.append(_row(policy, card.name, phase, k, 'gc_rounds', inside, units))
@@ -222,7 +258,7 @@ def run_one(policy, card, k, deps: Deps) -> list[dict]:
         else:
             for i, phase in enumerate(phases):
                 try:
-                    rows += _window(card, c, policy, counts, phase, k, pass_dir, process_start_us)
+                    rows += _window(card, c, policy, counts, phase, k, pass_dir, process_start_us, deps.gc)
                 except Exception:
                     _log_error(pass_dir, f'{phase} window')
                     failed = list(phases[i:])

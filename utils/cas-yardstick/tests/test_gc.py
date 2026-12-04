@@ -22,6 +22,9 @@ class FakeClient:
 
     def query(self, sql, settings=None, timeout=3600):
         self.queries.append(sql)
+        if 'cas_gc_log' in sql and 'Manual' in sql:
+            return json.dumps(dict(outcome='Success', entries_condemned=0, entries_bodies_deleted=0,
+                                   manifests_deleted=0, objects_deleted=0))
         return '\n'.join(json.dumps(r) for r in self.rows) if sql.startswith('SELECT') else ''
 
 
@@ -33,7 +36,7 @@ def row(round_id, t0, t1, finished):
 class EmulatingClient(FakeClient):
     """Applies the HAVING clause of `gc._SQL` to its rows, so tests exercise the filter the server would run."""
     def query(self, sql, settings=None, timeout=3600):
-        if not sql.startswith('SELECT'):
+        if not sql.startswith('SELECT') or 'Manual' in sql:
             return super().query(sql)
         self.queries.append(sql)
         m = re.search(r'HAVING \(\(finished = 0 AND t0 >= (\d+)\) OR t1 >= (\d+)\) AND t0 <= (\d+) ', sql)
@@ -147,6 +150,161 @@ class RunnerGcTest(unittest.TestCase):
                 for m, v in (('gc_rounds', inside), ('gc_rounds_overlapping', over))]
         table = R.render_table(R.build_summary(rows), ['cas'], [])
         self.assertIn('0 (0..3), 0 (0..1) overlapping', table)
+
+
+def finish(outcome, **work):
+    counters = dict(entries_condemned=0, entries_bodies_deleted=0, manifests_deleted=0, objects_deleted=0)
+    return dict(outcome=outcome, **(counters | work))
+
+
+class ScriptedClient:
+    """Answers each Manual-Finish query with the next scripted row; records every statement."""
+    def __init__(self, finishes):
+        self.finishes = list(finishes)
+        self.queries = []
+
+    def query(self, sql, settings=None, timeout=3600):
+        self.queries.append(sql)
+        return json.dumps(self.finishes.pop(0)) if 'trigger = \'Manual\'' in sql else ''
+
+    def runs(self):
+        return self.queries.count('SYSTEM CAS GC RUN cas')
+
+
+class DrainTest(unittest.TestCase):
+    def test_stops_at_the_first_deferred(self):
+        c = ScriptedClient([finish('Success', objects_deleted=3), finish('Deferred')])
+        self.assertEqual(gc.drain(c), 2)
+        self.assertEqual(c.runs(), 2)
+
+    def test_stops_at_not_a_leader(self):
+        self.assertEqual(gc.drain(ScriptedClient([finish('NotALeader')])), 1)
+
+    def test_stops_after_two_idle_successes(self):
+        c = ScriptedClient([finish('Success', manifests_deleted=1), finish('Success'), finish('Success')])
+        self.assertEqual(gc.drain(c), 3)
+
+    def test_work_between_idle_rounds_resets_the_count(self):
+        c = ScriptedClient([finish('Success'), finish('Success', entries_condemned=1), finish('Success'),
+                            finish('Success')])
+        self.assertEqual(gc.drain(c), 4)
+
+    def test_each_work_counter_counts_as_work(self):
+        for counter in ('entries_condemned', 'entries_bodies_deleted', 'manifests_deleted', 'objects_deleted'):
+            c = ScriptedClient([finish('Success', **{counter: 1}), finish('Success'), finish('Success')])
+            self.assertEqual(gc.drain(c), 3, counter)
+
+    def test_caps_at_eight_rounds(self):
+        c = ScriptedClient([finish('Success', objects_deleted=1)] * 20)
+        self.assertEqual(gc.drain(c), 8)
+        self.assertEqual(c.runs(), 8)
+
+    def test_flushes_logs_before_reading_each_round(self):
+        c = ScriptedClient([finish('Deferred')])
+        gc.drain(c)
+        self.assertEqual(c.queries[:2], ['SYSTEM CAS GC RUN cas', 'SYSTEM FLUSH LOGS'])
+
+    def test_missing_finish_row_raises(self):
+        class Silent(ScriptedClient):
+            def query(self, sql, settings=None, timeout=3600):
+                self.queries.append(sql)
+                return ''
+        with self.assertRaises(RuntimeError):
+            gc.drain(Silent([]))
+
+
+class WindowGcTest(unittest.TestCase):
+    def run_card(self, policy, gc_on=True, **card_args):
+        from tests.test_runner import FakeCard, FakeClient, FakeServer
+        from yardstick import runner
+        log = []
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+
+        class Logging(FakeClient):
+            def events(self):
+                log.append('events')
+                return super().events()
+
+            def query(self, sql, settings=None, timeout=3600):
+                log.append(sql)
+                return super().query(sql)
+
+        deps = runner.Deps(run_id='R', runs_dir=d, endpoint='e', gc=gc_on, scale=1.0, server=FakeServer([]),
+                           client_for=lambda run_dir: Logging(), write_config=lambda *a: 'h',
+                           config_hashes={policy: 'h'})
+        card = FakeCard('c', has_hot=False, **card_args)
+        return d, log, runner.run_one(policy, card, 1, deps)
+
+    def test_stop_precedes_the_first_snapshot_and_start_follows_the_drain(self):
+        _, log, _ = self.run_card('cas')
+        interesting = [e for e in log if e in ('events', 'SYSTEM CAS GC STOP cas', 'SYSTEM CAS GC START cas',
+                                               'SYSTEM CAS GC RUN cas')]
+        self.assertEqual(interesting, ['SYSTEM CAS GC STOP cas', 'events', 'events', 'events', 'SYSTEM CAS GC RUN cas',
+                                       'SYSTEM CAS GC RUN cas', 'events', 'SYSTEM CAS GC START cas'])
+
+    def test_gc_rows_carry_the_unit_count(self):
+        d, _, rows = self.run_card('cas')
+        by = {r['metric']: r for r in rows}
+        for m in ('gc_wall', 'gc_drain_rounds', 'gc_GET', 'gc_PUT', 'gc_HEAD', 'gc_LIST', 'gc_DELETE', 'gc_COPY',
+                  'gc_ABORT', 'gc_bytes_read', 'gc_bytes_written'):
+            self.assertEqual(by[m]['unit_count'], 4, m)
+        self.assertEqual(by['gc_drain_rounds']['value'], 2)
+        self.assertEqual(by['gc_GET']['value'], 7)
+        self.assertTrue(os.path.isfile(os.path.join(d, 'R', 'cas', 'c', 'k1', 'cold', 'events_gc_delta.tsv')))
+
+    def test_foreground_delta_excludes_the_drain(self):
+        _, _, rows = self.run_card('cas')
+        self.assertEqual({r['metric']: r['value'] for r in rows}['GET'], 7)
+
+    def test_start_is_issued_when_the_measured_step_raises(self):
+        d, log, rows = self.run_card('cas', fail_in='cold')
+        self.assertEqual([r['value'] for r in rows], ['FAILED'])
+        self.assertEqual(log.count('SYSTEM CAS GC STOP cas'), 1)
+        self.assertEqual(log.count('SYSTEM CAS GC START cas'), 1)
+        self.assertNotIn('SYSTEM CAS GC RUN cas', log)
+
+    def test_gc_off_runs_no_gc_statement_and_has_no_gc_request_rows(self):
+        _, log, rows = self.run_card('cas', gc_on=False)
+        self.assertFalse([q for q in log if q.startswith('SYSTEM CAS GC')])
+        self.assertEqual([r['metric'] for r in rows if r['metric'].startswith('gc_')],
+                         ['gc_rounds', 'gc_rounds_overlapping'])
+
+    def test_plain_s3_runs_no_gc_statement_and_has_no_gc_rows(self):
+        _, log, rows = self.run_card('s3')
+        self.assertFalse([q for q in log if 'GC' in q])
+        self.assertEqual([r['metric'] for r in rows if r['metric'].startswith('gc_')], [])
+
+
+class GcReportTest(unittest.TestCase):
+    def rows(self, repeats=((1, 2.0, 10),)):
+        out = []
+        for k, wall, get in repeats:
+            for m, v in (('wall', 1.0), ('GET', 1), ('gc_wall', wall), ('gc_GET', get), ('gc_PUT', 2), ('gc_HEAD', 0),
+                         ('gc_LIST', 4), ('gc_DELETE', 6), ('gc_drain_rounds', 2)):
+                out.append(dict(policy='cas', card='c', phase='cold', repeat=k, metric=m, value=v, unit_count=2))
+        return out
+
+    def test_gc_line_follows_the_per_unit_line(self):
+        lines = R.render_table(R.build_summary(self.rows()), ['cas'], [], {'c': 'insert'}).splitlines()
+        i = next(i for i, line in enumerate(lines) if line.startswith('per insert c/cold cas:'))
+        self.assertEqual(lines[i + 1], 'gc per insert c/cold cas: wall=1 GET=5 PUT=1 HEAD=0 LIST=2 DELETE=3')
+
+    def test_no_gc_line_without_gc_rows(self):
+        rows = [r for r in self.rows() if not r['metric'].startswith('gc_')]
+        self.assertNotIn('gc per', R.render_table(R.build_summary(rows), ['cas'], [], {'c': 'insert'}))
+
+    def test_gc_marks_follow_the_foreground_rules(self):
+        summary = R.build_summary(self.rows(((1, 1.0, 10), (2, 2.0, 12))))
+        marks = {r['metric']: r['mark'] for r in summary}
+        self.assertEqual((marks['gc_GET'], marks['gc_wall'], marks['gc_PUT']), ('~', 'noisy', ''))
+
+    def test_header_mentions_the_pause_only_with_gc_on(self):
+        on = R.render_header({'scale': '1', 'repeats': '1', 'gc': 'on'}, [])
+        off = R.render_header({'scale': '1', 'repeats': '1', 'gc': 'off'}, [])
+        self.assertIn('GC paused in the window: cas columns are the foreground only; '
+                      '"gc per ..." lines are the manual rounds run after it\n', on)
+        self.assertNotIn('GC paused', off)
 
 
 class TwoProcessesTest(unittest.TestCase):

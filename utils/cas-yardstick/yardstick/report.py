@@ -26,6 +26,7 @@ REQUEST_METRICS = ['GET', 'PUT', 'HEAD', 'LIST', 'DELETE', 'COPY', 'ABORT']
 RATIO_METRICS = ['wall', 'GET', 'PUT', 'bytes_read', 'bytes_written']
 RATIO_COLUMNS = ['wall', 'GET', 'PUT', 'bytes_r', 'bytes_w']
 RATIO_PAIRS = [('cas', 's3'), ('cas', 's3plain'), ('cas_cached', 's3_cached'), ('cas_cached', 's3plain_cached')]
+GC_LINE_METRICS = ['GET', 'PUT', 'HEAD', 'LIST', 'DELETE']
 BYTES_METRICS = ['bytes_read', 'bytes_written']
 COMPAT_FIELDS = ['workload_hash', 'scale', 'counts', 'gc', 'repeats', 'config_hash', 'build_type', 'store',
                  'store_version']
@@ -199,9 +200,10 @@ def build_summary(rows, pairs=RATIO_PAIRS, strict=True):
         if len(units) != 1:
             raise ValueError(f'unit_count differs within {key}: {sorted(units)}')
         median, lo, hi = summarize(values)
-        if metric in REQUEST_METRICS:
+        base = metric.removeprefix('gc_')
+        if base in REQUEST_METRICS:
             mark = mark_requests(values)
-        elif metric == 'wall' or metric in BYTES_METRICS:
+        elif base == 'wall' or base in BYTES_METRICS:
             mark = mark_spread(values)
         else:
             mark = ''
@@ -289,6 +291,9 @@ def render_header(manifest, summary):
         lines.append('GC-disabled process window: CAS runs with cas_gc_enabled = 0; mount renewal still runs')
     missing = [' '.join((r['policy'], r['card'], r['phase'], r['metric'])) for r in summary
                if r['median'] == UNAVAILABLE]
+    if manifest.get('gc') == 'on':
+        lines.append('GC paused in the window: cas columns are the foreground only; '
+                     '"gc per ..." lines are the manual rounds run after it')
     lines.append('unavailable: ' + (', '.join(missing) if missing else 'none'))
     return '\n'.join(lines) + '\n\n'
 
@@ -327,6 +332,11 @@ def render_table(summary, policies_uncached, policies_cached, units=None):
                         if (p, card, phase, m) in idx and isinstance(idx[(p, card, phase, m)]['per_unit'], float)]
                 if unit:
                     lines.append(f'per {(units or {}).get(card, "unit")} {card}/{phase} {p}: ' + ' '.join(unit))
+                gc_unit = [f'{m}={_plain(idx[(p, card, phase, g)]["per_unit"])}'
+                           for m, g in [('wall', 'gc_wall')] + [(m, f'gc_{m}') for m in GC_LINE_METRICS]
+                           if (p, card, phase, g) in idx and isinstance(idx[(p, card, phase, g)]['per_unit'], float)]
+                if gc_unit:
+                    lines.append(f'gc per {(units or {}).get(card, "unit")} {card}/{phase} {p}: ' + ' '.join(gc_unit))
         blocks.append('\n'.join(lines))
     return '\n\n'.join(blocks) + '\n'
 

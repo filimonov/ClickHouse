@@ -34,3 +34,46 @@ def collect(client, t_start_us: int, t_end_us: int, process_start_us: int) -> li
             manifests_deleted=r['manifests_deleted'],
             duration_ms=r['duration_ms']))
     return rounds
+
+
+DISK = 'cas'  # the CAS disk's name under both `cas` and `cas_cached`
+MAX_DRAIN_ROUNDS = 8
+_IDLE_ROUNDS_TO_STOP = 2
+_WORK_COLUMNS = ('entries_condemned', 'entries_bodies_deleted', 'manifests_deleted', 'objects_deleted')
+_LAST_MANUAL_SQL = ('SELECT outcome, ' + ', '.join(_WORK_COLUMNS) + ' FROM system.cas_gc_log '
+                    "WHERE event_type = 'Finish' AND trigger = 'Manual' "
+                    'ORDER BY event_time_microseconds DESC LIMIT 1 FORMAT JSONEachRow')
+
+
+def pause(client, disk: str = DISK) -> None:
+    """Stop the background scheduler; synchronous, so a round in flight ends first."""
+    client.query(f'SYSTEM CAS GC STOP {disk}')
+
+
+def resume(client, disk: str = DISK) -> None:
+    client.query(f'SYSTEM CAS GC START {disk}')
+
+
+def _run_round(client, disk: str) -> dict:
+    client.query(f'SYSTEM CAS GC RUN {disk}')
+    client.query('SYSTEM FLUSH LOGS')
+    text = client.query(_LAST_MANUAL_SQL).strip()
+    if not text:
+        raise RuntimeError(f'SYSTEM CAS GC RUN {disk} left no Manual Finish row in system.cas_gc_log')
+    return json.loads(text)
+
+
+def drain(client, disk: str = DISK) -> int:
+    """Run manual GC rounds until it has nothing more to do; returns the number of rounds run.
+    Stops at the first `Deferred` or `NotALeader`, after two consecutive `Success` rounds that did no work,
+    or after MAX_DRAIN_ROUNDS."""
+    idle = 0
+    for n in range(1, MAX_DRAIN_ROUNDS + 1):
+        last = _run_round(client, disk)
+        if last['outcome'] in ('Deferred', 'NotALeader'):
+            return n
+        no_work = last['outcome'] == 'Success' and not any(int(last[c]) for c in _WORK_COLUMNS)
+        idle = idle + 1 if no_work else 0
+        if idle >= _IDLE_ROUNDS_TO_STOP:
+            return n
+    return MAX_DRAIN_ROUNDS

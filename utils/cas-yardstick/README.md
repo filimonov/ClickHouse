@@ -56,7 +56,7 @@ utils/cas-yardstick/rustfs.sh stop
 | `--policies` | all six | Subset of `cas, s3, s3plain, cas_cached, s3_cached, s3plain_cached`. |
 | `--repeats` | 3 | Repeats per (policy, card). |
 | `--scale` | 1.0 | Multiplies every count and row parameter as `max(1, round(scale * n))`; worker counts and deletes per worker stay. A reference is defined at 1.0 only. |
-| `--gc` | `on` | `off` runs CAS with `cas_gc_enabled = 0`; the table header then says "GC-disabled process window". |
+| `--gc` | `on` | `off` runs CAS with `cas_gc_enabled = 0`; the table header then says "GC-disabled process window". `on` pauses the CAS background GC inside each window and drains it after (see Measurement). |
 | `--endpoint`, `--endpoint-version` | RustFS started by `rustfs.sh` | Use a running store; the manifest records `external` and the stated version. |
 | `--port-base` | 19700 | First port of the per-process server port range. |
 | `--runs-dir` | `<repo>/tmp/cas-yardstick/runs` | Where run directories go. |
@@ -84,7 +84,8 @@ Every card is `setup` (not measured), a cold reset where it has a fixture, `meas
 | Card | Unit | Measured step | Cold reset | Merges off | Hot pass |
 |---|---|---|---|---|---|
 | `cycle` | cycle (200) | 8 workers x 25 iterations of: `CREATE TABLE`, 3 inserts of 1000 rows, `SELECT count(), sum(k)`, `DROP TABLE SYNC` | no | no | second pass, new table names |
-| `wide_insert` | insert (500) | 500 sequential 20000-row inserts into a 30-column table (10M rows, 500 parts) | no | yes | `TRUNCATE` (not measured), then 500 inserts of values shifted by one, so nothing deduplicates against the cold pass |
+| `compact_insert` | insert (500) | 500 sequential 20000-row inserts into a 30-column table (10M rows, 500 compact parts: one data file each) | no | yes | `TRUNCATE` (not measured), then 500 inserts of values shifted by one, so nothing deduplicates against the cold pass |
+| `wide_part_insert` | insert (500) | 500 sequential 20000-row inserts into a 30-column table (10M rows, 500 wide parts: `min_bytes_for_wide_part = 0`, two files per column) | no | yes | `TRUNCATE` (not measured), then 500 inserts of values shifted by one, so nothing deduplicates against the cold pass |
 | `attach_200` | part (200) | `ATTACH TABLE` of 200 parts, 2M rows; setup left the table `DETACH ... PERMANENTLY` | yes | yes | `DETACH TABLE` + `ATTACH TABLE` |
 | `mutation` | part (100) | `ALTER TABLE ... UPDATE` of every row of 100 parts, `mutations_sync = 2` | yes | yes | the same with the next pass value |
 | `lwd_concurrent` | delete (80) | 8 workers x 10 lightweight deletes on 50 parts, 5M rows; half the rows go | yes | no | 8 x 10 deletes removing the other half |
@@ -95,7 +96,7 @@ Notes:
 
 - Merges are off through `max_parts_to_merge_at_once = 1` on the table. Unlike `SYSTEM STOP MERGES` it survives `DETACH`/`ATTACH` and the cold restart, and it does not block mutations. The part-count invariants pin it.
 - `lwd_concurrent` sets `lightweight_delete_mode = 'lightweight_update_force'`. The default mode registers concurrent deletes as mutations and loses some of them (ClickHouse#122083).
-- Cards that create their data inside `measured` (`cycle`, `wide_insert`, `dup_content`) have no fixture to reset. Cold is the first pass on the fresh process, hot the second.
+- Cards that create their data inside `measured` (`cycle`, `compact_insert`, `wide_part_insert`, `dup_content`) have no fixture to reset. Cold is the first pass on the fresh process, hot the second.
 
 ### Capability matrix
 
@@ -103,7 +104,7 @@ An unsupported pair prints `UNSUPPORTED (<reason>)` in every cell, gets no ratio
 
 | Card | `cas`, `s3` (+ cached) | `s3plain`, `s3plain_cached` |
 |---|---|---|
-| `cycle`, `wide_insert`, `attach_200`, `select_subset`, `dup_content` | run | run |
+| `cycle`, `compact_insert`, `wide_part_insert`, `attach_200`, `select_subset`, `dup_content` | run | run |
 | `mutation`, `lwd_concurrent` | run | `UNSUPPORTED (mutations are not supported on the immutable s3plain disk)`: `s3_plain_rewritable` has no hard links and the server rejects `ALTER ... UPDATE` and `DELETE` with error 344 |
 
 A full run prints 8 `UNSUPPORTED` rows: 2 cards x 2 policies x cold and hot.
@@ -132,16 +133,17 @@ Not reset:
 
 ## Measurement
 
-- **Window.** The counter delta covers everything the process did between two `system.events` snapshots: the measured step, CAS GC rounds and mount renewal, obsolete-part cleanup, cache downloads, and merges where they are on. It does not isolate the requests of `measured` alone. A bounded settle (`SYSTEM FLUSH LOGS`, no running merges or unfinished mutations on the card table, at most 60 s) precedes each window.
+- **Window.** The counter delta covers everything the process did between two `system.events` snapshots: the measured step, mount renewal, obsolete-part cleanup, cache downloads, and merges where they are on. It does not isolate the requests of `measured` alone. With `--gc on` the background CAS GC does not run in the window: it is stopped (`SYSTEM CAS GC STOP cas`) after the settle and started again after the drain. A bounded settle (`SYSTEM FLUSH LOGS`, no running merges or unfinished mutations on the card table, at most 60 s) precedes each window.
+- **GC drain.** With `--gc on`, right after the window the runner runs manual rounds (`SYSTEM CAS GC RUN cas`) until GC has nothing more to do and counts their requests separately as `gc_*` metrics (`gc_wall`, `gc_drain_rounds`, `gc_GET`, `gc_PUT`, ...; `events_gc_delta.tsv`). It stops at the first `Deferred` or `NotALeader` round, after two consecutive `Success` rounds that deleted and condemned nothing, or after 8 rounds. Limit: garbage the table engine releases later (outdated parts after `old_parts_lifetime`) is collected in the drain of a later pass. `gc per ...` of a pass is the cost of what GC could see right after it, not the full cost of the card.
 - **API calls, not wire requests.** GET, PUT, HEAD, LIST, DELETE and COPY are sums of `DiskS3*` counters (an N-part upload is N + 2 PUT); the exact list is in `--list-counters`. Bytes are `ReadBufferFromS3Bytes` and `WriteBufferFromS3Bytes`: buffer payload, not network bytes.
 - **Fresh prefix.** Every (policy, card, repeat) uses `test/<run-id>/<policy>/<card>/k<N>/` and never reuses it, because `DROP TABLE` does not empty a CAS prefix. Prefixes are deleted after the run.
 - **Order.** Policies rotate per repeat so store drift is not confounded with the policy.
 - **Wall.** Runner clock around `measured`. For concurrent cards it is elapsed time; per-operation latency is in `median_op_ms` and `p90_op_ms`.
-- **Per unit.** Values divide by the unit count that `measured` returns: completed operations for `cycle`, `wide_insert`, `lwd_concurrent` and `dup_content`, the part count for `attach_200` and `mutation`. The invariants check that the part count matches.
+- **Per unit.** Values divide by the unit count that `measured` returns: completed operations for `cycle`, `compact_insert`, `wide_part_insert`, `lwd_concurrent` and `dup_content`, the part count for `attach_200` and `mutation`. The invariants check that the part count matches.
 
 ## Output
 
-A header line with scale, repeats and `--gc`, "GC-disabled process window" under `--gc off`, and the list of `unavailable` metrics (or `none`). Then two blocks, uncached and cached policies. Rows are card x phase (cold, hot). Per policy: `wall`, `median_op_ms`, `p90_op_ms`, GET, PUT, HEAD, LIST, DELETE, COPY, MiB read, MiB written, and for CAS policies `gc_rounds`. Then the paired ratios for wall, GET, PUT and bytes: `cas/s3` and `cas/s3plain` in the uncached block, `cas_cached/s3_cached` and `cas_cached/s3plain_cached` in the cached one. Under each block a per-unit line per card and policy, named by the unit (`per part attach_200/cold cas: ...`).
+A header line with scale, repeats and `--gc`, "GC-disabled process window" under `--gc off`, and the list of `unavailable` metrics (or `none`). Then two blocks, uncached and cached policies. Rows are card x phase (cold, hot). Per policy: `wall`, `median_op_ms`, `p90_op_ms`, GET, PUT, HEAD, LIST, DELETE, COPY, MiB read, MiB written, and for CAS policies `gc_rounds`. Then the paired ratios for wall, GET, PUT and bytes: `cas/s3` and `cas/s3plain` in the uncached block, `cas_cached/s3_cached` and `cas_cached/s3plain_cached` in the cached one. Under each block a per-unit line per card and policy, named by the unit (`per part attach_200/cold cas: ...`). With `--gc on` each CAS policy gets a second line, `gc per part attach_200/cold cas: wall=... GET=... PUT=... HEAD=... LIST=... DELETE=...`, from the `gc_*` metrics. The main table and the ratios are the foreground only.
 
 Each cell is the median over repeats with min..max. Ratios are computed per repeat, then summarized.
 
@@ -154,7 +156,7 @@ Each cell is the median over repeats with min..max. Ratios are computed per repe
 | `FAILED (n of K repeats ok)` | Error, timeout, violated invariant or server that did not start in at least one repeat. The pass gets no numbers, per-unit line or ratio; `compare` flags it with `no reference !` and `no current !` rows instead of a numeric comparison; logs are kept; the run continues; exit code is non-zero. |
 | `unavailable` | The binary lacks a counter behind the metric. Its ratios and comparisons are suppressed. |
 
-**GC column.** After each pass the runner flushes logs and collects `system.cas_gc_log` rounds whose span overlaps the window into `gc_rounds.tsv`. A round without its `Finish` row counts as still running. The cell is `N, M overlapping`: N rounds began and ended inside the window, M only overlapped it; each with min..max over repeats when they differ. A 20 s GC interval on a short window does not amortize reclamation; use a long GC soak for that, not this tool.
+**GC column.** With `--gc on` the background GC is paused in the window, so the cell normally reads `0, 0 overlapping`; a non-zero value means a round ran in the window. After each pass the runner flushes logs and collects `system.cas_gc_log` rounds whose span overlaps the window into `gc_rounds.tsv`. A round without its `Finish` row counts as still running. The cell is `N, M overlapping`: N rounds began and ended inside the window, M only overlapped it; each with min..max over repeats when they differ. A 20 s GC interval on a short window does not amortize reclamation; use a long GC soak for that, not this tool.
 
 ### Run directory
 
@@ -164,10 +166,11 @@ Each cell is the median over repeats with min..max. Ratios are computed per repe
     server.log  server.err.log  stdout.log  server_control.log  error.txt (FAILED passes only)
     etc/  data/  caches/  ...
 <run-id>/<policy>/<card>/k<N>/{cold,hot}/
-    events_before.tsv  events_after.tsv  events_delta.tsv  card.tsv  invariants.tsv  gc_rounds.tsv
+    events_before.tsv  events_after.tsv  events_delta.tsv  events_gc_delta.tsv (CAS, GC on)  card.tsv  invariants.tsv  gc_rounds.tsv
 ```
 
 `events_delta.tsv` keeps every counter; the table shows aggregates.
+A run made before the GC pause is not comparable: the workload hash changed and the `gc_*` rows are new. Accept the reference again.
 
 ## Reference and compare
 

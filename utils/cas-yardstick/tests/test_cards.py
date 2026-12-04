@@ -6,7 +6,8 @@ from yardstick.config import POLICIES
 
 EXPECTED_COUNTS = {
     'cycle': ({'iterations': 25, 'rows_per_insert': 1000}, {'iterations': 1, 'rows_per_insert': 10}),
-    'wide_insert': ({'inserts': 500, 'rows_per_insert': 20000}, {'inserts': 5, 'rows_per_insert': 200}),
+    'compact_insert': ({'inserts': 500, 'rows_per_insert': 20000}, {'inserts': 5, 'rows_per_insert': 200}),
+    'wide_part_insert': ({'inserts': 500, 'rows_per_insert': 20000}, {'inserts': 5, 'rows_per_insert': 200}),
     'attach_200': ({'parts': 200, 'rows_per_part': 10000}, {'parts': 2, 'rows_per_part': 100}),
     'mutation': ({'parts': 100, 'rows_per_part': 10000}, {'parts': 1, 'rows_per_part': 100}),
     'lwd_concurrent': ({'parts': 50, 'rows_per_part': 100000}, {'parts': 1, 'rows_per_part': 1000}),
@@ -17,7 +18,8 @@ FULL = {name: full for name, (full, _) in EXPECTED_COUNTS.items()}
 FLAGS = {
     # name: (unit, has_hot, stops_merges, cold_reset_needed)
     'cycle': ('cycle', True, False, False),
-    'wide_insert': ('insert', True, True, False),
+    'compact_insert': ('insert', True, True, False),
+    'wide_part_insert': ('insert', True, True, False),
     'attach_200': ('part', True, True, True),
     'mutation': ('part', True, True, True),
     'lwd_concurrent': ('delete', True, False, True),
@@ -66,7 +68,7 @@ class RegistryTest(unittest.TestCase):
 
 class SetupTest(unittest.TestCase):
     def test_table_settings_and_merge_stop(self):
-        for name in ('wide_insert', 'attach_200', 'mutation', 'lwd_concurrent', 'select_subset'):
+        for name in ('compact_insert', 'wide_part_insert', 'attach_200', 'mutation', 'lwd_concurrent', 'select_subset'):
             card = CARDS[name]
             c = FakeClient()
             card.setup(c, 's3', card.counts(0.01))
@@ -77,12 +79,13 @@ class SetupTest(unittest.TestCase):
             self.assertEqual('max_parts_to_merge_at_once = 1' in create, card.stops_merges, name)
             self.assertEqual(c.sqls('SYSTEM STOP MERGES'), [], name)
 
-    def test_before_window_only_prepares_wide_insert_hot(self):
+    def test_before_window_only_prepares_the_insert_cards_hot(self):
         for name, card in CARDS.items():
             for phase in ('cold', 'hot'):
                 c = FakeClient()
                 card.before_window(c, phase)
-                expected = ['TRUNCATE TABLE yardstick.wide_insert'] if (name, phase) == ('wide_insert', 'hot') else []
+                expected = ([f'TRUNCATE TABLE yardstick.{name}']
+                            if name in ('compact_insert', 'wide_part_insert') and phase == 'hot' else [])
                 self.assertEqual([s for s, _ in c.calls], expected, (name, phase))
 
     def test_per_card_table_settings(self):
@@ -95,7 +98,7 @@ class SetupTest(unittest.TestCase):
 
     def test_wide_table_has_thirty_data_columns(self):
         c = FakeClient()
-        CARDS['wide_insert'].setup(c, 'cas', CARDS['wide_insert'].counts(0.01))
+        CARDS['compact_insert'].setup(c, 'cas', CARDS['compact_insert'].counts(0.01))
         create = c.sqls('CREATE TABLE')[0][0]
         self.assertEqual(len(re.findall(r'\bu\d+ UInt64', create)), 15)
         self.assertEqual(len(re.findall(r'\bs\d+ String', create)), 15)
@@ -110,11 +113,22 @@ class SetupTest(unittest.TestCase):
             self.assertTrue(all(st.get('max_insert_threads') == 1 for _, st in inserts), name)
 
 
-class WideInsertTest(unittest.TestCase):
+class WidePartInsertTest(unittest.TestCase):
+    def test_only_the_wide_card_forces_wide_parts(self):
+        for name, wide in (('compact_insert', False), ('wide_part_insert', True)):
+            c = FakeClient()
+            CARDS[name].setup(c, 'cas', CARDS[name].counts(0.01))
+            create = [sql for sql, _ in c.sqls('CREATE TABLE')]
+            self.assertEqual(len(create), 1)
+            self.assertIn(f'yardstick.{name} ', create[0])
+            self.assertEqual('min_bytes_for_wide_part = 0, min_rows_for_wide_part = 0' in create[0], wide)
+
+
+class CompactInsertTest(unittest.TestCase):
     def test_measured_issues_one_insert_per_part(self):
-        card = CARDS['wide_insert']
+        card = CARDS['compact_insert']
         c = FakeClient()
-        result = card.measured(c, 'cas', FULL['wide_insert'], 'cold')
+        result = card.measured(c, 'cas', FULL['compact_insert'], 'cold')
         inserts = c.sqls('INSERT')
         self.assertEqual(len(inserts), 500)
         self.assertEqual(result['unit_count'], 500)
@@ -124,7 +138,7 @@ class WideInsertTest(unittest.TestCase):
 
     def test_columns_follow_the_column_index(self):
         c = FakeClient()
-        CARDS['wide_insert'].measured(c, 'cas', {'inserts': 2, 'rows_per_insert': 10}, 'cold')
+        CARDS['compact_insert'].measured(c, 'cas', {'inserts': 2, 'rows_per_insert': 10}, 'cold')
         sql = c.sqls('INSERT')[1][0]
         self.assertIn('SELECT number + 0, number * 0 + 0, number * 1 + 0,', sql)
         self.assertIn('number * 14 + 0, toString(number * 0 + 0)', sql)
@@ -132,28 +146,28 @@ class WideInsertTest(unittest.TestCase):
 
     def test_hot_pass_inserts_different_values(self):
         cold, hot = FakeClient(), FakeClient()
-        CARDS['wide_insert'].measured(cold, 'cas', {'inserts': 3, 'rows_per_insert': 10}, 'cold')
-        CARDS['wide_insert'].measured(hot, 'cas', {'inserts': 3, 'rows_per_insert': 10}, 'hot')
+        CARDS['compact_insert'].measured(cold, 'cas', {'inserts': 3, 'rows_per_insert': 10}, 'cold')
+        CARDS['compact_insert'].measured(hot, 'cas', {'inserts': 3, 'rows_per_insert': 10}, 'hot')
         for (a, _), (b, _) in zip(cold.sqls('INSERT'), hot.sqls('INSERT')):
             self.assertNotEqual(a, b)
             self.assertEqual(a.replace(' + 0', ' + 1'), b)
 
     def test_truncate_runs_before_the_hot_window_not_in_it(self):
-        card = CARDS['wide_insert']
+        card = CARDS['compact_insert']
         c = FakeClient()
         card.before_window(c, 'cold')
         self.assertEqual(c.sqls('TRUNCATE'), [])
         card.before_window(c, 'hot')
-        self.assertEqual(len(c.sqls('TRUNCATE TABLE yardstick.wide_insert')), 1)
+        self.assertEqual(len(c.sqls('TRUNCATE TABLE yardstick.compact_insert')), 1)
         card.measured(c, 'cas', {'inserts': 3, 'rows_per_insert': 10}, 'hot')
         self.assertEqual(len(c.sqls('TRUNCATE')), 1)
 
     def test_invariants(self):
-        card = CARDS['wide_insert']
+        card = CARDS['compact_insert']
         c = FakeClient(lambda sql: '500\t10000000')
-        self.assertEqual(card.invariants(c, FULL['wide_insert'], 'cold', 'after'),
+        self.assertEqual(card.invariants(c, FULL['compact_insert'], 'cold', 'after'),
                          {'active_parts': (500, 500), 'rows': (10_000_000, 10_000_000)})
-        self.assertEqual(card.invariants(FakeClient(lambda s: '0\t0'), FULL['wide_insert'], 'hot', 'before'),
+        self.assertEqual(card.invariants(FakeClient(lambda s: '0\t0'), FULL['compact_insert'], 'hot', 'before'),
                          {'active_parts': (0, 0), 'rows': (0, 0)})
 
 

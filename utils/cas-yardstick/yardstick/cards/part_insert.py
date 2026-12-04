@@ -1,4 +1,4 @@
-"""500 inserts of 20000 rows into a 30-column table, merges stopped."""
+"""500 inserts of 20000 rows into a 30-column table, merges stopped: once as compact parts, once as wide parts."""
 import time
 
 from .base import DB, NO_MERGES, SINGLE_PART, Card, parts_and_rows, table_engine
@@ -8,8 +8,10 @@ COLUMNS = 15
 VALUE_OFFSET = {'cold': 0, 'hot': 1}
 
 
-class WideInsert(Card):
-    name = 'wide_insert'
+class CompactInsert(Card):
+    """The default part format at this size: one data file per part, the small files inline in the CAS manifest."""
+    name = 'compact_insert'
+    table_settings = NO_MERGES
     unit = 'insert'
     stops_merges = True
     COUNTS = {'inserts': 500, 'rows_per_insert': 20000}
@@ -20,7 +22,7 @@ class WideInsert(Card):
     def setup(self, c, policy, counts):
         c.query(f'CREATE DATABASE IF NOT EXISTS {DB}')
         columns = ', '.join([f'u{i} UInt64' for i in range(COLUMNS)] + [f's{i} String' for i in range(COLUMNS)])
-        c.query(f'CREATE TABLE {self.table} (k UInt64, {columns}) {table_engine(policy, NO_MERGES)}')
+        c.query(f'CREATE TABLE {self.table} (k UInt64, {columns}) {table_engine(policy, self.table_settings)}')
 
     def before_window(self, c, phase):
         if phase == 'hot':
@@ -43,3 +45,9 @@ class WideInsert(Card):
         parts, rows = parts_and_rows(c, self.table)
         inserts = counts['inserts'] if when == 'after' else 0
         return {'active_parts': (inserts, parts), 'rows': (inserts * counts['rows_per_insert'], rows)}
+
+
+class WidePartInsert(CompactInsert):
+    """The same inserts as wide parts: two files per column, so one insert uploads tens of objects."""
+    name = 'wide_part_insert'
+    table_settings = f'{NO_MERGES}, min_bytes_for_wide_part = 0, min_rows_for_wide_part = 0'
