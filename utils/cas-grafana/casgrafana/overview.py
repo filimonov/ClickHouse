@@ -21,11 +21,10 @@ WHERE hostName() IN ($host) AND $timeFilter
 def tile_storage() -> dict:
     a = f"""SELECT
     (SELECT count() FROM system.clusters WHERE cluster = '$cluster') - uniqExact(host) AS "Hosts not reporting",
-    countIf(lifecycle != 'live') AS "Disks not live"
-FROM (SELECT hostName() AS host, disk, any(lifecycle) AS lifecycle
-      FROM clusterAllReplicas('$cluster', system.cas_mounts)
-      WHERE disk IN ($disk)
-      GROUP BY host, disk)
+    countIf(state != 'Live') AS "Disks not live"
+FROM (SELECT hostName() AS host, disk_name, state
+      FROM clusterAllReplicas('$cluster', system.cas_disks)
+      WHERE disk_name IN ($disk))
 {SETTINGS}"""
     b = _metric_sql(f"""{guarded(c(_m('CASMountLeaseLost')))} AS "Lease lost",
     dateDiff('second', max(event_time), now()) AS "Metrics age (s)\"""")
@@ -37,7 +36,7 @@ FROM (SELECT hostName() AS host, disk, any(lifecycle) AS lifecycle
         "Metrics age: seconds since the last metrics row; when the storage is down the server stops writing its own logs, "
         "so a growing age is itself a warning. What to do: check the host and its object storage endpoint; "
         "see Drilldown → Writes: lease and Writes: mounts now.",
-        [P.target(a, fmt="table", table="cas_mounts", ref="A"), P.target(b, fmt="table", ref="B")],
+        [P.target(a, fmt="table", table="cas_disks", ref="A"), P.target(b, fmt="table", ref="B")],
         {"Hosts not reporting": {"steps": [("green", None), ("red", 1)]},
          "Disks not live": {"steps": [("green", None), ("red", 1)]},
          "Lease lost": {"steps": [("green", None), ("red", 1)]},

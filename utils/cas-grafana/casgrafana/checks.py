@@ -31,7 +31,7 @@ def iter_panels(dashboard: dict):
             yield p, None
 
 
-DATETIME_COL_RE = re.compile(r"\b(event_time|event_time_microseconds|expires_at|started_at|lifecycle_since|max\(event_time\)|min\(event_time\))\s+AS\s+\"")
+DATETIME_COL_RE = re.compile(r"\b(event_time|event_time_microseconds|lease_expiration_time|lease_renewal_time|non_live_start_time|max\(event_time\)|min\(event_time\))\s+AS\s+\"")
 
 
 def iter_queries(dashboard: dict):
@@ -55,8 +55,8 @@ def _check_query(where: str, sql: str, known, async_prefixes, out: list):
         if b in sql:
             out.append(f"{where}: banned metric {b}")
     is_now = "/* now */" in sql
-    is_mounts = "system.cas_mounts" in sql
-    if "$timeFilter" not in sql and not is_now and not is_mounts:
+    is_live_view = any(t in sql for t in ("system.cas_mounts", "system.cas_disks", "system.cas_gc "))
+    if "$timeFilter" not in sql and not is_now and not is_live_view:
         out.append(f"{where}: query lacks $timeFilter")
     if "clusterAllReplicas('$cluster'" not in sql and "system.clusters" not in sql:
         out.append(f"{where}: query does not read through clusterAllReplicas('$cluster', ...)")

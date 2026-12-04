@@ -347,14 +347,26 @@ ORDER BY event_time DESC LIMIT 200
 def writes_rows() -> list:
     mounts = P.table(
         "Mounts now",
-        "Live view from `system.cas_mounts` (one backend `listMounts` per query, hence the 5-minute refresh). `state` is the slot as the backend sees it; `lifecycle` is this host's own view of the disk. `is_leader` is NULL on rows describing other hosts' mounts.",
-        f"""SELECT hostName() AS "Host", disk AS "Disk", hostname AS "Slot owner", state AS "State", lifecycle AS "Lifecycle",
-       lifecycle_detail AS "Lifecycle detail", dateDiff('second', now(), expires_at) AS "Expires in (s)", writer_epoch AS "Epoch",
-       renewal_sequence AS "Renewals", is_leader AS "GC leader", gc_fenced AS "Fenced", wedged_namespace_count AS "Wedged lanes"
+        "Live view from `system.cas_mounts`: one row per mount slot of the pool, including other hosts' slots (one store listing per query, hence the 5-minute refresh). `State` is the slot as the store holds it.",
+        f"""SELECT hostName() AS "Host", disk_name AS "Disk", hostname AS "Slot owner", state AS "State",
+       dateDiff('second', now(), lease_expiration_time) AS "Expires in (s)", writer_epoch AS "Epoch",
+       renewal_sequence_number AS "Renewals", is_fenced AS "Fenced"
 FROM clusterAllReplicas('$cluster', system.cas_mounts)
-WHERE disk IN ($disk)
+WHERE disk_name IN ($disk)
 ORDER BY "Host", "Disk", "Slot owner"
 {SETTINGS}""", table="cas_mounts", interval="5m")
+    disks = P.table(
+        "Disks now",
+        "Live view from `system.cas_disks` and `system.cas_gc`: this host's own state of each disk, with no store request. `State` and `Reason` say whether the disk serves requests and why not. `GC leader` is 1 if the host held the GC lease at its last round.",
+        f"""SELECT hostName() AS "Host", disk_name AS "Disk", state AS "State", reason_code AS "Reason", state_detail AS "Detail",
+       writer_epoch AS "Epoch", namespaces_wedged AS "Wedged lanes", is_leader AS "GC leader"
+FROM clusterAllReplicas('$cluster', view(
+    SELECT d.disk_name AS disk_name, d.state AS state, d.reason_code AS reason_code, d.state_detail AS state_detail,
+           d.writer_epoch AS writer_epoch, d.namespaces_wedged AS namespaces_wedged, g.is_leader AS is_leader
+    FROM system.cas_disks AS d LEFT JOIN system.cas_gc AS g ON d.disk_name = g.disk_name))
+WHERE disk_name IN ($disk)
+ORDER BY "Host", "Disk"
+{SETTINGS}""", table="cas_disks", interval="5m")
     renewals = P.metric_ts("Lease renewals per second",
                            "`CASMountRenewal*`: physical attempts, retries after the first PUT, resolved by an exact GET, recovered after retry, stopped by the external deadline.",
                            {"Attempts": r("CASMountRenewalAttempts"), "Retries": r("CASMountRenewalRetries"), "Resolved": r("CASMountRenewalResolved"),
@@ -433,7 +445,7 @@ ORDER BY event_time DESC LIMIT 200
                           "Lane broken": c("CASRelinkConfirmRefusedLaneBroken"), "State lock busy": c("CASRelinkConfirmRefusedStateLockBusy"),
                           "Mount cannot speak": c("CASRelinkConfirmRefusedMountCannotSpeak")})
     return [
-        P.row("Writes: mounts now", [mounts]),
+        P.row("Writes: mounts now", [mounts, disks]),
         P.row("Writes: lease", [renewals, remounts, lease_events]),
         P.row("Writes: conditional writes", [cond, requests, conflicts]),
         P.row("Writes: ref lane", [lane_wait, batching, lane_health, checkpoints, hotkey]),

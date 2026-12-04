@@ -113,7 +113,15 @@ class WritesRows(unittest.TestCase):
         sql = p["targets"][0]["query"]
         self.assertIn("system.cas_mounts", sql)
         self.assertNotIn("$timeFilter", sql)
-        self.assertIn("dateDiff('second', now(), expires_at)", sql)
+        self.assertIn("dateDiff('second', now(), lease_expiration_time)", sql)
+
+    def test_disks_now_reads_the_disk_and_gc_tables_without_a_time_filter(self):
+        p = panel(drilldown.writes_rows(), "Disks now")
+        self.assertEqual(p["interval"], "5m")
+        sql = p["targets"][0]["query"]
+        for needle in ("system.cas_disks", "system.cas_gc ", "reason_code", "namespaces_wedged", "is_leader"):
+            self.assertIn(needle, sql)
+        self.assertNotIn("$timeFilter", sql)
 
     def test_dedup_ratio(self):
         sql = panel(drilldown.writes_rows(), "Dedup ratio (%)")["targets"][0]["query"]

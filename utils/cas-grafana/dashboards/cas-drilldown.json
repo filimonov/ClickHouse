@@ -3740,7 +3740,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Live view from `system.cas_mounts` (one backend `listMounts` per query, hence the 5-minute refresh). `state` is the slot as the backend sees it; `lifecycle` is this host's own view of the disk. `is_leader` is NULL on rows describing other hosts' mounts.",
+          "description": "Live view from `system.cas_mounts`: one row per mount slot of the pool, including other hosts' slots (one store listing per query, hence the 5-minute refresh). `State` is the slot as the store holds it.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -3804,7 +3804,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT hostName() AS \"Host\", disk AS \"Disk\", hostname AS \"Slot owner\", state AS \"State\", lifecycle AS \"Lifecycle\",\n       lifecycle_detail AS \"Lifecycle detail\", dateDiff('second', now(), expires_at) AS \"Expires in (s)\", writer_epoch AS \"Epoch\",\n       renewal_sequence AS \"Renewals\", is_leader AS \"GC leader\", gc_fenced AS \"Fenced\", wedged_namespace_count AS \"Wedged lanes\"\nFROM clusterAllReplicas('$cluster', system.cas_mounts)\nWHERE disk IN ($disk)\nORDER BY \"Host\", \"Disk\", \"Slot owner\"\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT hostName() AS \"Host\", disk_name AS \"Disk\", hostname AS \"Slot owner\", state AS \"State\",\n       dateDiff('second', now(), lease_expiration_time) AS \"Expires in (s)\", writer_epoch AS \"Epoch\",\n       renewal_sequence_number AS \"Renewals\", is_fenced AS \"Fenced\"\nFROM clusterAllReplicas('$cluster', system.cas_mounts)\nWHERE disk_name IN ($disk)\nORDER BY \"Host\", \"Disk\", \"Slot owner\"\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -3813,6 +3813,86 @@
             }
           ],
           "title": "Mounts now",
+          "type": "table"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "Live view from `system.cas_disks` and `system.cas_gc`: this host's own state of each disk, with no store request. `State` and `Reason` say whether the disk serves requests and why not. `GC leader` is 1 if the host held the GC lease at its last round.",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "align": "auto",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeAsIso"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Last"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeAsIso"
+                  }
+                ]
+              }
+            ]
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 188
+          },
+          "id": 61,
+          "interval": "5m",
+          "options": {
+            "cellHeight": "sm",
+            "showHeader": true,
+            "sortBy": []
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "table",
+              "intervalFactor": 1,
+              "query": "SELECT hostName() AS \"Host\", disk_name AS \"Disk\", state AS \"State\", reason_code AS \"Reason\", state_detail AS \"Detail\",\n       writer_epoch AS \"Epoch\", namespaces_wedged AS \"Wedged lanes\", is_leader AS \"GC leader\"\nFROM clusterAllReplicas('$cluster', view(\n    SELECT d.disk_name AS disk_name, d.state AS state, d.reason_code AS reason_code, d.state_detail AS state_detail,\n           d.writer_epoch AS writer_epoch, d.namespaces_wedged AS namespaces_wedged, g.is_leader AS is_leader\n    FROM system.cas_disks AS d LEFT JOIN system.cas_gc AS g ON d.disk_name = g.disk_name))\nWHERE disk_name IN ($disk)\nORDER BY \"Host\", \"Disk\"\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "cas_disks"
+            }
+          ],
+          "title": "Disks now",
           "type": "table"
         }
       ],
@@ -3825,9 +3905,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 188
+        "y": 196
       },
-      "id": 61,
+      "id": 62,
       "panels": [
         {
           "datasource": {
@@ -3861,9 +3941,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 189
+            "y": 197
           },
-          "id": 62,
+          "id": 63,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3932,9 +4012,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 189
+            "y": 197
           },
-          "id": 63,
+          "id": 64,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4018,9 +4098,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 197
+            "y": 205
           },
-          "id": 64,
+          "id": 65,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -4060,9 +4140,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 205
+        "y": 213
       },
-      "id": 65,
+      "id": 66,
       "panels": [
         {
           "datasource": {
@@ -4096,9 +4176,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 206
+            "y": 214
           },
-          "id": 66,
+          "id": 67,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4167,9 +4247,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 206
+            "y": 214
           },
-          "id": 67,
+          "id": 68,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4238,9 +4318,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 206
+            "y": 214
           },
-          "id": 68,
+          "id": 69,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4287,9 +4367,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 214
+        "y": 222
       },
-      "id": 69,
+      "id": 70,
       "panels": [
         {
           "datasource": {
@@ -4323,9 +4403,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 215
+            "y": 223
           },
-          "id": 70,
+          "id": 71,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4394,9 +4474,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 215
+            "y": 223
           },
-          "id": 71,
+          "id": 72,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4465,9 +4545,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 215
+            "y": 223
           },
-          "id": 72,
+          "id": 73,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4536,9 +4616,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 223
+            "y": 231
           },
-          "id": 73,
+          "id": 74,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4607,9 +4687,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 223
+            "y": 231
           },
-          "id": 74,
+          "id": 75,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4656,9 +4736,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 231
+        "y": 239
       },
-      "id": 75,
+      "id": 76,
       "panels": [
         {
           "datasource": {
@@ -4692,9 +4772,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 232
+            "y": 240
           },
-          "id": 76,
+          "id": 77,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4763,9 +4843,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 232
+            "y": 240
           },
-          "id": 77,
+          "id": 78,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4834,9 +4914,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 232
+            "y": 240
           },
-          "id": 78,
+          "id": 79,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4905,9 +4985,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 240
+            "y": 248
           },
-          "id": 79,
+          "id": 80,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4954,9 +5034,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 248
+        "y": 256
       },
-      "id": 80,
+      "id": 81,
       "panels": [
         {
           "datasource": {
@@ -4990,9 +5070,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 249
+            "y": 257
           },
-          "id": 81,
+          "id": 82,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5061,9 +5141,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 249
+            "y": 257
           },
-          "id": 82,
+          "id": 83,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5132,9 +5212,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 249
+            "y": 257
           },
-          "id": 83,
+          "id": 84,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5203,9 +5283,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 257
+            "y": 265
           },
-          "id": 84,
+          "id": 85,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5274,9 +5354,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 257
+            "y": 265
           },
-          "id": 85,
+          "id": 86,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5345,9 +5425,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 257
+            "y": 265
           },
-          "id": 86,
+          "id": 87,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5394,9 +5474,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 265
+        "y": 273
       },
-      "id": 87,
+      "id": 88,
       "panels": [
         {
           "datasource": {
@@ -5430,9 +5510,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 266
+            "y": 274
           },
-          "id": 88,
+          "id": 89,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5479,9 +5559,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 274
+        "y": 282
       },
-      "id": 89,
+      "id": 90,
       "panels": [
         {
           "datasource": {
@@ -5515,9 +5595,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 275
+            "y": 283
           },
-          "id": 90,
+          "id": 91,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5586,9 +5666,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 275
+            "y": 283
           },
-          "id": 91,
+          "id": 92,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5635,9 +5715,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 283
+        "y": 291
       },
-      "id": 92,
+      "id": 93,
       "panels": [
         {
           "datasource": {
@@ -5671,9 +5751,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 284
+            "y": 292
           },
-          "id": 93,
+          "id": 94,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5742,9 +5822,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 284
+            "y": 292
           },
-          "id": 94,
+          "id": 95,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5813,9 +5893,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 284
+            "y": 292
           },
-          "id": 95,
+          "id": 96,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5884,9 +5964,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 292
+            "y": 300
           },
-          "id": 96,
+          "id": 97,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5955,9 +6035,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 292
+            "y": 300
           },
-          "id": 97,
+          "id": 98,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6026,9 +6106,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 292
+            "y": 300
           },
-          "id": 98,
+          "id": 99,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6075,9 +6155,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 300
+        "y": 308
       },
-      "id": 99,
+      "id": 100,
       "panels": [
         {
           "datasource": {
@@ -6111,9 +6191,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 301
+            "y": 309
           },
-          "id": 100,
+          "id": 101,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6160,9 +6240,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 309
+        "y": 317
       },
-      "id": 101,
+      "id": 102,
       "panels": [
         {
           "datasource": {
@@ -6196,9 +6276,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 310
+            "y": 318
           },
-          "id": 102,
+          "id": 103,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6267,9 +6347,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 310
+            "y": 318
           },
-          "id": 103,
+          "id": 104,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6353,9 +6433,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 318
+            "y": 326
           },
-          "id": 104,
+          "id": 105,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6395,9 +6475,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 326
+        "y": 334
       },
-      "id": 105,
+      "id": 106,
       "panels": [
         {
           "datasource": {
@@ -6446,9 +6526,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 327
+            "y": 335
           },
-          "id": 106,
+          "id": 107,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6525,9 +6605,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 327
+            "y": 335
           },
-          "id": 107,
+          "id": 108,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6604,9 +6684,9 @@
             "h": 4,
             "w": 24,
             "x": 0,
-            "y": 335
+            "y": 343
           },
-          "id": 108,
+          "id": 109,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6646,9 +6726,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 339
+        "y": 347
       },
-      "id": 109,
+      "id": 110,
       "panels": [
         {
           "datasource": {
@@ -6682,9 +6762,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 340
+            "y": 348
           },
-          "id": 110,
+          "id": 111,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6753,9 +6833,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 340
+            "y": 348
           },
-          "id": 111,
+          "id": 112,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6802,9 +6882,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 348
+        "y": 356
       },
-      "id": 112,
+      "id": 113,
       "panels": [
         {
           "datasource": {
@@ -6853,9 +6933,9 @@
             "h": 16,
             "w": 24,
             "x": 0,
-            "y": 349
+            "y": 357
           },
-          "id": 113,
+          "id": 114,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,

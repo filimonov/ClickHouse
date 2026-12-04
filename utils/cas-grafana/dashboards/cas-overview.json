@@ -274,12 +274,12 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT\n    (SELECT count() FROM system.clusters WHERE cluster = '$cluster') - uniqExact(host) AS \"Hosts not reporting\",\n    countIf(lifecycle != 'live') AS \"Disks not live\"\nFROM (SELECT hostName() AS host, disk, any(lifecycle) AS lifecycle\n      FROM clusterAllReplicas('$cluster', system.cas_mounts)\n      WHERE disk IN ($disk)\n      GROUP BY host, disk)\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT\n    (SELECT count() FROM system.clusters WHERE cluster = '$cluster') - uniqExact(host) AS \"Hosts not reporting\",\n    countIf(state != 'Live') AS \"Disks not live\"\nFROM (SELECT hostName() AS host, disk_name, state\n      FROM clusterAllReplicas('$cluster', system.cas_disks)\n      WHERE disk_name IN ($disk))\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
           "skip_comments": false,
-          "table": "cas_mounts"
+          "table": "cas_disks"
         },
         {
           "database": "system",

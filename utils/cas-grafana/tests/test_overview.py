@@ -20,7 +20,7 @@ class Tiles(unittest.TestCase):
         sql = sql_of(tile("Storage online"), "A")
         self.assertIn("FROM system.clusters WHERE cluster = '$cluster'", sql)
         self.assertIn("uniqExact(host)", sql)
-        self.assertIn("system.cas_mounts", sql)
+        self.assertIn("system.cas_disks", sql)
         self.assertEqual(tile("Storage online")["interval"], "5m")
 
     def test_storage_tile_metrics_age_is_red_without_rows(self):

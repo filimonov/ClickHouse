@@ -42,7 +42,7 @@ Edits made in the Grafana UI are experiments: port them into `casgrafana/overvie
 
 - Every `ProfileEvent_*` / `CurrentMetric_*` name exists in `src/Common/ProfileEvents.cpp` or `src/Common/CurrentMetrics.cpp`.
 - Never used: `S3ReadRequestsErrors` (equals `CASBlobHeadMiss` on a CAS disk), `CASGCPendingReclaim_*` (goes negative after a restart), `CASGCLastSuccessAgeSeconds_*` (0 means both "just now" and "never").
-- Every query reads through `clusterAllReplicas('$cluster', …)`, uses `$timeFilter` (except `/* now */` queries and `system.cas_mounts`) and ends with `SETTINGS skip_unavailable_shards = 1`.
+- Every query reads through `clusterAllReplicas('$cluster', …)`, uses `$timeFilter` (except `/* now */` queries and the live views `system.cas_mounts`, `system.cas_disks` and `system.cas_gc`) and ends with `SETTINGS skip_unavailable_shards = 1`.
 - Every panel has a description; Overview descriptions use no CAS-internal terms; every Overview tile links to the Drilldown.
 - Tile sums are NULL-guarded so an empty range shows grey "no data", not green.
 - Table-format queries carry time as `toUInt64(event_time) * 1000` (rendered with the `dateTimeAsIso` unit): the plugin backend pivots any `DateTime` column into a time series and returns nothing for a table of strings.
