@@ -160,7 +160,7 @@ class RunOneTest(unittest.TestCase):
             self.assertEqual((get['value'], get['unit_count'], get['repeat']), (GET_PER_CALL, 4, 1))
         [median] = self.rows(rows, phase='cold', metric='median_op_ms')
         self.assertEqual(median['value'], 25.0)
-        self.assertEqual(self.rows(rows, metric='CASBlobHeadRequests'), [])  # CAS diagnostics on CAS policies only
+        self.assertEqual(self.rows(rows, metric='CASBlobsWritten'), [])  # CAS diagnostics on CAS policies only
         self.assertEqual(self.rows(rows, metric='cas_requests'), [])
 
     def test_cas_request_rows_are_the_cell_delta(self):
@@ -260,7 +260,7 @@ class SmokeTest(unittest.TestCase):
             return dict(policy=policy, card='cycle', phase=phase, repeat=1, metric=metric, value=value, unit_count=16)
         rows = [row('cas', 'cold', 'status', 'FAILED'), row('cas', 'hot', 'status', 'FAILED'),
                 row('s3', 'cold', 'GET', R.UNAVAILABLE), row('s3', 'cold', 'PUT', 31), row('s3', 'hot', 'GET', 6),
-                row('s3plain', 'cold', 'status', 'UNSUPPORTED (write-once)'), row('s3', 'cold', 'CASBlobHeadRequests', R.UNAVAILABLE)]
+                row('s3plain', 'cold', 'status', 'UNSUPPORTED (write-once)'), row('s3', 'cold', 'CASBlobsWritten', R.UNAVAILABLE)]
         failures = runner._smoke_failures(R.build_summary(rows), ['cas', 's3', 's3plain'], [FakeCard('cycle')])
         self.assertEqual(failures, ['cas cycle cold: FAILED', 'cas cycle hot: FAILED', f's3 cycle cold GET: {R.UNAVAILABLE}'])
 

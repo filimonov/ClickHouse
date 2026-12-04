@@ -46,8 +46,8 @@ class ClientTest(unittest.TestCase):
         self.assertEqual(len(body), 500)
 
     def test_events(self):
-        _, c = self.serve(lambda sql: (200, 'DiskS3GetObject\t83\nCASBlobHeadRequests\t0\n'))
-        self.assertEqual(c.events(), {'DiskS3GetObject': 83, 'CASBlobHeadRequests': 0})
+        _, c = self.serve(lambda sql: (200, 'DiskS3GetObject\t83\nCASBlobsWritten\t0\n'))
+        self.assertEqual(c.events(), {'DiskS3GetObject': 83, 'CASBlobsWritten': 0})
 
     def test_request_cells(self):
         server, c = self.serve(lambda sql: (200, 'ref\tget\tok\t12\nblob\thead\tmiss\t3\n'))

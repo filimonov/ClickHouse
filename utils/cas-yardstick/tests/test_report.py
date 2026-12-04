@@ -56,10 +56,10 @@ class Files(unittest.TestCase):
             self.assertIn('cycle', table); self.assertIn('cas/s3', table); self.assertIn('6.92', table)   # 83/12
             self.assertIn('median_op_ms', table)              # per-operation latency columns next to wall
     def test_diagnostics(self):
-        rows = [dict(policy='cas', card='cycle', phase='cold', repeat=1, metric='CASBlobHeadRequests', value=5, unit_count=1),
-                dict(policy='s3', card='cycle', phase='cold', repeat=1, metric='CASBlobHeadRequests', value=0, unit_count=1)]
+        rows = [dict(policy='cas', card='cycle', phase='cold', repeat=1, metric='CASBlobsWritten', value=5, unit_count=1),
+                dict(policy='s3', card='cycle', phase='cold', repeat=1, metric='CASBlobsWritten', value=0, unit_count=1)]
         out = R.render_diagnostics(R.build_summary(rows))
-        self.assertIn('CASBlobHeadRequests', out); self.assertNotIn('\ns3', out)   # CAS policies only
+        self.assertIn('CASBlobsWritten', out); self.assertNotIn('\ns3', out)   # CAS policies only
     def test_cell_delta_and_rollups(self):
         before = {('ref', 'get', 'ok'): 4}
         after = {('ref', 'get', 'ok'): 9, ('blob', 'head', 'miss'): 3, ('blob', 'head', 'ok'): 2, ('blob', 'put', 'exists'): 1}

@@ -30,7 +30,7 @@ CAS_REQUEST_ROLLUPS = {
     'cas_manifest_get': ('manifest', 'get', None),
     'cas_other_get': ('other', 'get', None),
 }
-CAS_EVENT_DIAGNOSTICS = ['CASBlobHeadRequests', 'CASBlobPutRequests', 'CASIntentGetRequests',
+CAS_EVENT_DIAGNOSTICS = ['CASBlobsWritten', 'CASBlobsReused',
                          'CASHotKeyQueueWaitMicroseconds', 'CASRefQueueWaitMicroseconds']
 CAS_DIAGNOSTICS = list(CAS_REQUEST_ROLLUPS) + CAS_EVENT_DIAGNOSTICS
 S3_ERROR_COUNTERS = ['S3ReadRequestsErrors', 'S3WriteRequestsErrors',
