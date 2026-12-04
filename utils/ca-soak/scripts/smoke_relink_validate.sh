@@ -3,7 +3,7 @@
 # Inserts a part on ch1, syncs to ch2, then validates:
 #   1. Data parity (ch1 and ch2 have same rows/parts)
 #   2. Relink path was taken (part_manifest_v1 cookie in ch2 log)
-#   3. Blobs NOT re-uploaded on ch2 (CASBlobPutRequests stays flat during fetch)
+#   3. Blobs NOT re-uploaded on ch2 (blob put calls stay flat during fetch)
 #   4. Distinct ManifestId on ch2 vs ch1 (own local manifest)
 #   5. Fallback works (confirmed code path analysis)
 # Exits nonzero on any assertion failure.
@@ -53,9 +53,9 @@ echo "Table created on both nodes."
 
 echo ""
 echo "--- Step 2: Capture blob-upload baseline on ch2 ---"
-# Capture CASBlobPutRequests BEFORE fetch so we can check they stay flat.
+# Capture the blob put calls (cas_requests_total) BEFORE fetch so we can check they stay flat.
 # system.events counts are cumulative per-server-start so a snapshot delta works.
-blob_put_before=$(Q2 "SELECT value FROM system.events WHERE event = 'CASBlobPutRequests' FORMAT TabSeparated" 2>/dev/null || echo "0")
+blob_put_before=$(Q2 "SELECT sum(value) FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' AND labels['object'] = 'blob' AND labels['request'] = 'put' FORMAT TabSeparated" 2>/dev/null || echo "0")
 echo "ch2 blob puts before: $blob_put_before"
 
 # Mark ch2 log position right before the fetch
@@ -125,10 +125,10 @@ else
 fi
 
 echo ""
-echo "--- Step 7: Assertion 3 - Blobs NOT re-uploaded (flat CASBlobPutRequests counter) ---"
+echo "--- Step 7: Assertion 3 - Blobs NOT re-uploaded (flat blob put call count) ---"
 # Sleep briefly to let any async operations complete
 sleep 2
-blob_put_after=$(Q2 "SELECT value FROM system.events WHERE event = 'CASBlobPutRequests' FORMAT TabSeparated" 2>/dev/null || echo "0")
+blob_put_after=$(Q2 "SELECT sum(value) FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' AND labels['object'] = 'blob' AND labels['request'] = 'put' FORMAT TabSeparated" 2>/dev/null || echo "0")
 echo "ch2 blob puts before: $blob_put_before"
 echo "ch2 blob puts after: $blob_put_after"
 

@@ -19,10 +19,9 @@ small blobs expose the latency of the mandatory blob `HEAD`. Each workload runs 
 an identical second insert on both plain S3 and CAS. The CAS pair therefore separates fresh body
 publication from duplicate adoption while the plain pair controls for ordinary second-run warmth.
 
-The report records wall and query duration, per-leg peak resident memory, exact logical blob-body
-and deletion-intent request classes, physical S3 operations, and per-part/per-GiB request rates. Protocol
-verdicts fail if a fresh blob does not issue exactly one `HEAD`, if a common-path fresh blob reads
-an intent before publication, or if an identical duplicate republishes its body.
+The report records wall and query duration, per-leg peak resident memory, blobs written and reused,
+physical S3 operations, and per-part/per-GiB rates. Protocol verdicts fail if a fresh insert reuses
+a body, or if an identical duplicate republishes one.
 
 ISOLATION: this card runs on the isolated single-node `ca-s41` compose project (compose_variant
 "s41"). On a host where the shared `ca-soak` soak stack is running, it MUST be driven with
@@ -165,9 +164,6 @@ BUCKETS = [
 
 # Upload-relevant ProfileEvents to pull from system.query_log for each measured insert.
 CA_EVENT_KEYS = [
-    "CASBlobHeadRequests",
-    "CASBlobPutRequests",
-    "CASIntentGetRequests",
     "CASBlobsWritten",
     "CASBlobsReused",
     "CASBlobReuseTokenRejected",
@@ -342,11 +338,9 @@ def _write_path_metrics(leg: dict) -> dict:
     """Return non-overlapping logical request classes and raw physical S3 counters for one insert.
 
     A blob use is either a body the part write published (`CASBlobsWritten`) or a present body it used
-    instead (`CASBlobsReused`). Each use costs one `HEAD` of the body (`CASBlobHeadRequests`); a reuse
-    also reads the body's deletion intent once (`CASIntentGetRequests`). The per-query events do not
-    split `HEAD` answers into found and not found, and do not count intent writes or lists; those
-    exist only in the server-wide `cas_requests_total`. `S3CopyObject` counts physical attempts,
-    including retries, and is reported separately.
+    instead (`CASBlobsReused`). The per-query events do not count `HEAD` or intent calls; those exist
+    only in the server-wide `cas_requests_total`. `S3CopyObject` counts physical attempts, including
+    retries, and is reported separately.
     """
     qlog = leg.get("query_log") or {}
     pe = qlog.get("profile_events") or {}
@@ -359,18 +353,14 @@ def _write_path_metrics(leg: dict) -> dict:
     written_bytes = int(qlog.get("written_bytes") or 0)
     written_gib = written_bytes / GIB if written_bytes else 0.0
 
-    head_total = event("CASBlobHeadRequests")
     body_publications = event("CASBlobsWritten")
     body_reused = event("CASBlobsReused")
     blob_uses = body_publications + body_reused
-    intent_gets = event("CASIntentGetRequests")
     token_rejected = event("CASBlobReuseTokenRejected")
 
     logical_counts = {
-        "head_total": head_total,
         "body_publications": body_publications,
         "body_reused": body_reused,
-        "intent_gets": intent_gets,
         "reuse_token_rejected": token_rejected,
     }
     per_part = {name: _rate(value, n_parts, 3) for name, value in logical_counts.items()}
@@ -382,7 +372,6 @@ def _write_path_metrics(leg: dict) -> dict:
         "written_bytes": written_bytes,
         "written_gib": round(written_gib, 6),
         "blob_uses": blob_uses,
-        "blob_head": {"total": head_total},
         "blob_body": {
             "publications": body_publications,
             "reused": body_reused,
@@ -394,7 +383,6 @@ def _write_path_metrics(leg: dict) -> dict:
             "physical_s3_copy_attempts": event("S3CopyObject"),
         },
         "intent": {
-            "gets": intent_gets,
             "token_rejected": token_rejected,
         },
         "logical_counts": logical_counts,
@@ -404,9 +392,7 @@ def _write_path_metrics(leg: dict) -> dict:
         # Kept as a schema-compatible alias for older report consumers.
         "per_gib": per_input_gib,
         "request_ratios": {
-            "heads_per_blob_use": _rate(head_total, blob_uses, 6),
             "body_publications_per_blob_use": _rate(body_publications, blob_uses, 6),
-            "intent_gets_per_blob_use": _rate(intent_gets, blob_uses, 6),
             "body_reused_fraction": _rate(body_reused, blob_uses, 6),
         },
         "physical_s3": {name: event(name) for name in S3_EVENT_KEYS},
@@ -416,18 +402,15 @@ def _write_path_metrics(leg: dict) -> dict:
 def _protocol_errors(metrics: dict, path_kind: str) -> list[str]:
     """Check the request shape that distinguishes fresh publication from duplicate adoption.
 
-    Per blob use: one `HEAD`. A fresh blob publishes its body and reads no intent; a present body is
-    reused after one read of its deletion intent."""
+    A fresh blob publishes its body; a present body is reused. The per-query events cannot show the
+    `HEAD` or intent calls behind either."""
     uses = metrics["blob_uses"]
-    heads = metrics["blob_head"]
     body = metrics["blob_body"]
     intent = metrics["intent"]
     errors = []
 
     if uses <= 0:
         return ["no CAS blob uses were observed"]
-    if heads["total"] != uses:
-        errors.append(f"observed {heads['total']} blob HEAD requests for {uses} blob uses")
     if intent["token_rejected"] != 0:
         errors.append(f"{intent['token_rejected']} blob(s) had a token that names no incarnation")
 
@@ -436,18 +419,12 @@ def _protocol_errors(metrics: dict, path_kind: str) -> list[str]:
             errors.append(f"fresh path published {body['publications']} blob body/bodies for {uses} blob uses")
         if body["reused"] != 0:
             errors.append(f"fresh path reused {body['reused']} body/bodies")
-        if intent["gets"] != 0:
-            errors.append(f"fresh path issued {intent['gets']} intent GET request(s); a missing body needs none")
     elif path_kind == "cold_mixed":
         if body["publications"] <= 0:
             errors.append("cold mixed path did not contain any genuinely fresh blob")
         if body["reused"] <= 0:
             errors.append("cold mixed path did not reuse any present blob")
-        if intent["gets"] != body["reused"]:
-            errors.append(f"cold mixed path issued {intent['gets']} intent GETs for {body['reused']} reused blobs")
     elif path_kind == "duplicate_adopt":
-        if intent["gets"] != uses:
-            errors.append(f"duplicate path issued {intent['gets']} intent GET request(s) for {uses} blob uses")
         if body["publications"] != 0:
             errors.append(f"duplicate path republished {body['publications']} blob body/bodies")
         if body["reused"] != uses:
@@ -979,21 +956,17 @@ class S41(Scenario):
             metrics = leg["write_path_metrics"]
             errors = _protocol_errors(metrics, leg["path_kind"])
             protocol_checks[name] = {"accepted": not errors, "errors": errors}
-            head = metrics["blob_head"]
             body = metrics["blob_body"]
-            intent = metrics["intent"]
             transport = metrics["publication_transport"]
             observed = (
-                f"HEAD={head['total']}, "
                 f"body published/reused={body['publications']}/{body['reused']}, "
                 f"logical transport split=unavailable, physical S3 CopyObject attempts="
-                f"{transport['physical_s3_copy_attempts']}, "
-                f"intent GET={intent['gets']}"
+                f"{transport['physical_s3_copy_attempts']}"
             )
             result.add(
                 Verdict.check(
                     f"{name}: blob publication protocol",
-                    "one HEAD per blob; fresh has body publication and no intent GET; duplicate reads one intent per blob and adopts",
+                    "fresh publishes every body and reuses none; duplicate publishes none and reuses every blob",
                     observed,
                     not errors,
                     "; ".join(errors),

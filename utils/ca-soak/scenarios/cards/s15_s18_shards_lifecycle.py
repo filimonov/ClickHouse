@@ -360,7 +360,7 @@ class S16(Scenario):
             "blob_head_ok": observe.request_count(delta, "blob", "head", "ok"),
             "blob_head_miss": observe.request_count(delta, "blob", "head", "miss"),
             "gc_state_delete_calls": observe.request_count(delta, "gc_state", "delete"),
-            "CASIntentGetRequests": int(delta.get("CASIntentGetRequests", 0))}
+            "intent_get_calls": observe.request_count(delta, "intent", "get")}
 
         # CA event audit for this run window (BlobIntentObserve, BlobReuse, BlobWrite, BlobDelete, etc).
         ca_events = _ca_events_since(ctx)
