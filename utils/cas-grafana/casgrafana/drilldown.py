@@ -9,15 +9,6 @@ MANIFEST_EVENTS = ("ManifestWrite", "ManifestRead", "ManifestActivate", "Manifes
                    "RefPublish", "RefRepoint", "RefMove", "RefDrop")
 REF_EVENTS = ("PrecommitAdd", "PrecommitRemove", "PrecommitSkip", "NamespaceFoldHold", "GCStateRebuild")
 COUNTERS_ROW = "All CAS counters, nonzero in range"
-S3_CLASSES = ("Blob", "Manifest", "Root", "GC", "Other")
-VERBS = ("Put", "Get", "Head", "List", "Delete")
-
-
-def cas_verb_sum(verb: str) -> str:
-    """Sum of the CAS<Class><Verb> keys of a ProfileEvents map: the raw S3* keys miss requests made on pool threads."""
-    keys = ", ".join(f"'CAS{cls}{verb}'" for cls in S3_CLASSES)
-    return f"arraySum(x -> ProfileEvents[x], [{keys}])"
-
 
 def gc_finish_ts(title, desc, cols: dict, *, status="Ok", unit="short", w=8, h=8, draw="line") -> dict:
     sel = ", ".join(f'{expr} AS "{label}"' for label, expr in cols.items())
@@ -51,8 +42,20 @@ FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE {PHASE_WHERE} AND event_date >= today() - 7
 {SETTINGS}"""
 
+# Requests a GC round issues, as the phases count them (`phase_metrics` keys, each written by one phase).
+ROUND_REQUESTS_GET = " + ".join(pm_round(k) for k in ("ref_log_reads_issued", "checkpoint_reads_issued", "manifest_reads_issued"))
+ROUND_REQUESTS_HEAD = " + ".join(pm_round(k) for k in ("candidate_head_requests_issued", "pending_head_requests_issued"))
+ROUND_REQUESTS_DELETE = pm_round("delete_requests")
+ROUND_REQUESTS = {"GET": ROUND_REQUESTS_GET, "HEAD": ROUND_REQUESTS_HEAD, "DELETE requests": ROUND_REQUESTS_DELETE}
+
+
 def per_round_total_sql(expr: str, label: str) -> str:
-    return f"""SELECT toUInt64(max(event_time)) * 1000 AS t, {expr} AS "{label}"
+    return per_round_cols_sql({label: expr})
+
+
+def per_round_cols_sql(cols: dict) -> str:
+    sel = ", ".join(f'{expr} AS "{label}"' for label, expr in cols.items())
+    return f"""SELECT toUInt64(max(event_time)) * 1000 AS t, {sel}
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE {PHASE_WHERE} AND $timeFilter
 GROUP BY round_attempt_id ORDER BY t
@@ -69,18 +72,6 @@ FROM (SELECT toUInt64(max(event_time)) * 1000 AS t, {pm_round('namespaces_with_r
       GROUP BY round_attempt_id)
 ORDER BY t
 {SETTINGS}"""
-
-NET_CHANGE_SQL = f"""SELECT t, sum(b) OVER (ORDER BY t) AS "Blobs", sum(m) OVER (ORDER BY t) AS "Manifests", sum(r) OVER (ORDER BY t) AS "Ref keys (logs + snapshots)"
-FROM (SELECT $timeSeries AS t,
-             sum(ProfileEvent_CASBlobHeadMiss) - sum(ProfileEvent_CASBlobDelete) AS b,
-             sum(ProfileEvent_CASManifestPut) - sum(ProfileEvent_CASManifestDelete) AS m,
-             sum(ProfileEvent_CASRootPut) - sum(ProfileEvent_CASRootDelete) AS r
-      FROM clusterAllReplicas('$cluster', system.metric_log)
-      WHERE hostName() IN ($host) AND $timeFilter
-      GROUP BY t)
-ORDER BY t
-{SETTINGS}"""
-
 
 UPLOAD_CLASS = ("multiIf(p2 = 'blobs', 'blobs', p2 = 'cas' AND p3 = 'manifests', 'manifests', p2 = 'cas' AND p3 = 'ns', 'refs (cas/ns)', "
                 "p2 = 'gc', 'gc', 'other')")
@@ -150,30 +141,28 @@ def object_rows() -> list:
                     {"Namespaces": {"fixed": "blue"}, "Namespaces in seal": {"fixed": "blue"},
                      "Ref-log keys": {"fixed": "blue"}, "Snapshots + checkpoints": {"fixed": "blue"}}, w=8, h=8)
     # blobs
-    blob_counters = P.metric_ts("Blobs per 5 minutes: new, deduplicated, body put avoided, adopted, deleted",
-                                "`CASBlobHeadMiss` (new content hash uploaded), `CASBlobPutDeduplicated` (hash already present), `CASBlobBodyPutAvoided` (body upload skipped), `CASBlobAdoptTrusted` (the `delete_tmp` repoint re-adopting a part's own blobs, not dedup), `CASBlobDelete` (keys deleted by GC).",
-                                {"New": c("CASBlobHeadMiss"), "Deduplicated": c("CASBlobPutDeduplicated"), "Body put avoided": c("CASBlobBodyPutAvoided"),
-                                 "Adopted": c("CASBlobAdoptTrusted"), "Deleted": c("CASBlobDelete")})
+    blob_counters = P.metric_ts("Blobs per 5 minutes: written, reused, deleted",
+                                "`CASBlobsWritten` (bodies published), `CASBlobsReused` (a body already present was used; includes a part re-adopting its own blobs), `CASBlobsDeleted` (bodies deleted by GC).",
+                                {"Written": c("CASBlobsWritten"), "Reused": c("CASBlobsReused"), "Deleted": c("CASBlobsDeleted")})
     blob_events = cas_log_events_ts("Blob events per 5 minutes (cas_log)",
                                     "Blob rows of `cas_log`, by `event_type`: `BlobWrite`, `BlobReuse`, `BlobIntentObserve`, `BlobCondemn`, `BlobDeleteSchedule`, `BlobSpare`, `BlobDelete`, `BlobIntentAdopt`, `BlobIntentDelete`, `BlobHeaderValidate`. The GC's decisions per garbage blob show here as separate rows.", BLOB_EVENTS)
     blob_bytes = P.raw_ts("Blob bytes per 5 minutes: published vs reused",
                           "From `cas_log`: `payload_bytes` of `BlobWrite` rows (uploaded) and of `BlobReuse` rows (reused); a reuse row without a known size adds nothing, so bytes saved by deduplication can be understated.",
                           BLOB_BYTES_SQL, table="cas_log", unit="bytes", interval="5m")
     blob_uploaded = bytes_under_prefix_ts("Bytes uploaded under blobs/ per 5 minutes", "`blob_storage_log` uploads whose key starts with `blobs/`.", "p2 = 'blobs'")
-    blob_net = net_ts("Net blobs over the period", "Running sum of `CASBlobHeadMiss − CASBlobDelete` since the start of the range: change, not population (CAS-289.6).",
-                      "CASBlobHeadMiss", "CASBlobDelete", "Net blobs")
-    blob_dedup = P.metric_ts("Dedup ratio by count (%)", "`CASBlobPutDeduplicated / (CASBlobPutDeduplicated + CASBlobHeadMiss)`; 0.27% on the otel.demo workload.",
-                             {"Dedup %": "100 * sum(ProfileEvent_CASBlobPutDeduplicated) / greatest(sum(ProfileEvent_CASBlobPutDeduplicated) + sum(ProfileEvent_CASBlobHeadMiss), 1)"}, unit="percent")
+    blob_net = net_ts("Net blobs over the period", "Running sum of `CASBlobsWritten − CASBlobsDeleted` since the start of the range: change, not population (CAS-289.6).",
+                      "CASBlobsWritten", "CASBlobsDeleted", "Net blobs")
+    blob_dedup = P.metric_ts("Dedup ratio by count (%)", "`CASBlobsReused / (CASBlobsReused + CASBlobsWritten)`.",
+                             {"Dedup %": "100 * sum(ProfileEvent_CASBlobsReused) / greatest(sum(ProfileEvent_CASBlobsReused) + sum(ProfileEvent_CASBlobsWritten), 1)"}, unit="percent")
     # manifests
-    manifest_counters = P.metric_ts("Manifests per 5 minutes: put, deduplicated, overwritten, deleted, read",
-                                    "`CASManifestPut`, `CASManifestPutDeduplicated`, `CASManifestOverwrite`, `CASManifestDelete`, `CASManifestGet` (body reads; part-folder view misses and GC folds read manifests).",
-                                    {"Put": c("CASManifestPut"), "Deduplicated": c("CASManifestPutDeduplicated"), "Overwritten": c("CASManifestOverwrite"),
-                                     "Deleted": c("CASManifestDelete"), "Read (GET)": c("CASManifestGet")})
+    manifest_counters = P.metric_ts("Manifests per 5 minutes: written, deleted, read for part-folder views",
+                                    "`CASManifestsWritten`, `CASManifestsDeleted` (keys in successful GC delete calls) and `CASPartFolderManifestGets` (body reads to build or validate part-folder views).",
+                                    {"Written": c("CASManifestsWritten"), "Deleted": c("CASManifestsDeleted"), "Read for part-folder views": c("CASPartFolderManifestGets")})
     manifest_events = cas_log_events_ts("Manifest events per 5 minutes (cas_log)",
                                         "Manifest and part-ref rows of `cas_log`: `ManifestWrite`, `ManifestRead`, `ManifestActivate`, `ManifestRelease`, `ManifestDelete`, `RefPublish`, `RefRepoint`, `RefMove`, `RefDrop`.", MANIFEST_EVENTS)
     manifest_uploaded = bytes_under_prefix_ts("Bytes uploaded under cas/manifests per 5 minutes", "`blob_storage_log` uploads whose key starts with `cas/manifests`.", "p2 = 'cas' AND p3 = 'manifests'")
-    manifest_net = net_ts("Net manifests over the period", "Running sum of `CASManifestPut − CASManifestDelete` since the start of the range: change, not population (CAS-289.6).",
-                          "CASManifestPut", "CASManifestDelete", "Net manifests")
+    manifest_net = net_ts("Net manifests over the period", "Running sum of `CASManifestsWritten − CASManifestsDeleted` since the start of the range: change, not population (CAS-289.6).",
+                          "CASManifestsWritten", "CASManifestsDeleted", "Net manifests")
     manifest_per_round = gc_finish_ts("Manifests deleted per round", "`manifests_deleted` from the `RoundFinish` row: owner-removed manifest bodies deleted or found absent.",
                                       {"Manifests deleted": "manifests_deleted"})
     # refs
@@ -183,42 +172,37 @@ def object_rows() -> list:
                            per_round_total_sql(f"{pm_round('ref_keys_listed')} - {pm_round('ref_log_keys_listed')}", "Snapshots + checkpoints"), w=8)
     lives_total = P.raw_ts("Namespaces in seal per round (total)", "`seal_namespaces`: namespaces recorded in the round's fold seal.",
                            per_round_total_sql(pm_round("seal_namespaces"), "Namespaces in seal"), w=8)
-    ref_counters = P.metric_ts("Ref objects per 5 minutes: log keys written, snapshots, checkpoints, deleted",
-                               "`CASRootPut` (ref-log keys), `CASRefSnapshotPublishDispatched`, `CASRefCheckpointPublished`, `CASRefCheckpointIdenticalSkip`; `CASRootDelete` counts every root-class key deleted (logs, snapshots and checkpoints together), `CASRefCleanupObjectsDeleted` the ref cleanup's own deletions.",
-                               {"Log keys written": c("CASRootPut"), "Snapshots published": c("CASRefSnapshotPublishDispatched"),
-                                "Checkpoints published": c("CASRefCheckpointPublished"), "Checkpoint identical skip": c("CASRefCheckpointIdenticalSkip"),
-                                "Keys deleted (CASRootDelete)": c("CASRootDelete"), "Ref cleanup deletions": c("CASRefCleanupObjectsDeleted")})
+    ref_counters = P.metric_ts("Ref commits per 5 minutes: batches, mutations, snapshots",
+                               "`CASRefBatchFlushes` (committed ref-log batches), `CASRefBatchedMutations` (ref mutations committed through them) and `CASRefSnapshotPublishDispatched` (background snapshot publications started).",
+                               {"Batches committed": c("CASRefBatchFlushes"), "Mutations committed": c("CASRefBatchedMutations"),
+                                "Snapshots published": c("CASRefSnapshotPublishDispatched")})
     ref_events = cas_log_events_ts("Ref events per 5 minutes (cas_log)",
                                    "Ref-plane rows of `cas_log`: `PrecommitAdd`, `PrecommitRemove`, `PrecommitSkip`, `NamespaceFoldHold`, `GCStateRebuild`.", REF_EVENTS)
     snapshot_bytes = P.metric_ts("Snapshot bytes per 5 minutes", "`CASRefSnapshotPutBytes`: bytes of ref snapshots written (a byte volume exposed as an event counter).",
                                  {"Snapshot bytes": c("CASRefSnapshotPutBytes")}, unit="bytes")
     ref_uploaded = bytes_under_prefix_ts("Bytes uploaded under cas/ns per 5 minutes", "`blob_storage_log` uploads whose key starts with `cas/ns` (ref logs, snapshots, checkpoints).", "p2 = 'cas' AND p3 = 'ns'")
-    ref_net = net_ts("Net ref keys over the period", "Running sum of `CASRootPut − CASRootDelete` since the start of the range.", "CASRootPut", "CASRootDelete", "Net ref keys")
     # namespaces
     ns_total = P.raw_ts("Namespaces per round (total)", "`namespaces_with_ref_objects` in each round: live namespaces that have listed ref objects.",
                         per_round_total_sql(pm_round("namespaces_with_ref_objects"), "Namespaces"), w=8)
     ns_changes = P.raw_ts("Namespaces per round: added, removed, changed",
                           "Added = `namespaces_with_ref_objects` minus the previous round's plus `namespace_removals_folded`; Removed = `namespace_removals_folded`; Changed = `namespaces_with_folded_logs` (namespaces with at least one ref log folded).",
                           NAMESPACES_PER_ROUND_SQL, draw="bars")
-    ns_cleanup = P.metric_ts("Namespace cleanup per 5 minutes", "`CASGCNamespaceCleanupLeaks` (must stay at zero) and `CASRefSweepDeferred` / `CASRefSweepRearmed`.",
-                             {"Cleanup leaks": c("CASGCNamespaceCleanupLeaks"), "Sweep deferred": c("CASRefSweepDeferred"), "Sweep re-armed": c("CASRefSweepRearmed")})
+    ns_cleanup = P.metric_ts("Namespace cleanup leaks per 5 minutes", "`CASGCNamespaceCleanupLeaks`: dead-life namespace objects the janitor could not reclaim; must stay at zero.",
+                             {"Cleanup leaks": c("CASGCNamespaceCleanupLeaks")})
     # gc state
     seal_bytes = P.raw_ts("GC state: seal bytes per round", "`seal_bytes` written by `WriteFoldSeal`: the size of the round's fold seal, the GC's durable state.",
                           per_round_total_sql(pm_round("seal_bytes"), "Seal bytes"), unit="bytes", w=8)
     gc_state_bytes = P.raw_ts("GC state bytes uploaded per 5 minutes, by sub-prefix",
                               "`blob_storage_log` uploads under `gc/`: `gen` (per-generation fold output), `state`, `hb` (heartbeats), `server-roots`, `maintenance_state`.",
                               GC_STATE_BYTES_SQL, table="blob_storage_log", unit="bytes", stack=True, interval="5m", w=8)
-    gc_state_counters = P.metric_ts("GC state objects per 5 minutes: put, retired, deleted",
-                                    "`CASGCPut`, `CASGCRetireReplaced`, `CASGCDelete`, `CASGCList`: requests on objects under `gc/`.",
-                                    {"Put": c("CASGCPut"), "Retire replaced": c("CASGCRetireReplaced"), "Deleted": c("CASGCDelete"), "Listed": c("CASGCList")})
     uploads_table = P.table("Uploads in range, by object class", "Count, bytes and average object size per class over the selected range, from `blob_storage_log`.",
                             UPLOADS_TABLE_SQL, table="blob_storage_log", w=8)
     return [
         P.row("Objects: blobs", [blob_counters, blob_events, blob_bytes, blob_uploaded, blob_net, blob_dedup]),
         P.row("Objects: manifests", [manifest_counters, manifest_events, manifest_uploaded, manifest_net, manifest_per_round]),
-        P.row("Objects: refs", [logs_total, snaps_total, lives_total, ref_counters, ref_events, snapshot_bytes, ref_uploaded, ref_net]),
+        P.row("Objects: refs", [logs_total, snaps_total, lives_total, ref_counters, ref_events, snapshot_bytes, ref_uploaded]),
         P.row("Objects: namespaces", [latest, ns_total, ns_changes, ns_cleanup]),
-        P.row("Objects: GC state", [seal_bytes, gc_state_bytes, gc_state_counters, uploads_table]),
+        P.row("Objects: GC state", [seal_bytes, gc_state_bytes, uploads_table]),
     ]
 
 
@@ -284,44 +268,50 @@ WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFini
 GROUP BY t, phase ORDER BY t
 {SETTINGS}""", unit="s", stack=True, draw="bars", interval="30m", w=12)
     phases_table = P.table(
-        "Phases: duration and S3 requests per phase",
-        "Per phase over the selected range, from the CAS-semantic counters in each `PhaseFinish` row (`CAS<Class><Verb>`; the raw `S3*` keys miss requests made on pool threads). Requests issued on GC worker pools are still attributed to the phase only partially.",
+        "Phases: duration and requests per phase",
+        "Per phase over the selected range. Requests are the ones the phase counts itself in `phase_metrics`: ref-log, checkpoint and manifest reads (`*_reads_issued`), blob HEADs (`candidate_head_requests_issued`, `pending_head_requests_issued`) and batch DELETE requests (`delete_requests`). PUT and LIST requests are not counted per phase; see S3: who makes requests for the totals.",
         f"""SELECT toString(phase) AS "Phase", count() AS "Rounds",
        round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS "p50 s", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS "p99 s",
-       sum({cas_verb_sum('List')}) AS "LIST", sum({cas_verb_sum('Get')}) AS "GET", sum({cas_verb_sum('Head')}) AS "HEAD",
-       sum({cas_verb_sum('Put')}) AS "PUT", sum(ProfileEvents['CASBulkDeleteRequests']) AS "DELETE requests", sum({cas_verb_sum('Delete')}) AS "Keys deleted"
+       sum(phase_metrics['ref_log_reads_issued'] + phase_metrics['checkpoint_reads_issued'] + phase_metrics['manifest_reads_issued']) AS "GET issued",
+       sum(phase_metrics['candidate_head_requests_issued'] + phase_metrics['pending_head_requests_issued']) AS "HEAD issued",
+       sum(phase_metrics['delete_requests']) AS "DELETE requests"
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter
 GROUP BY phase ORDER BY "p99 s" DESC
 {SETTINGS}""", table="cas_gc_log", w=12)
-    cost = gc_finish_ts("S3 requests per round, by verb",
-                        "CAS-semantic counters from the `RoundFinish` row's `ProfileEvents` (`CAS<Class><Verb>` summed per verb; the raw `S3*` keys miss requests made on pool threads). A GC round is ~55–100x the S3 cost of one insert on otel.demo, driven by GET and HEAD verification, not PUT.",
-                        {"PUT": cas_verb_sum("Put"), "GET": cas_verb_sum("Get"), "HEAD": cas_verb_sum("Head"),
-                         "LIST": cas_verb_sum("List"), "DELETE requests": "ProfileEvents['CASBulkDeleteRequests']"}, unit="short")
-    per_object = gc_finish_ts("S3 requests per deleted object",
-                              "PUT + GET + HEAD + LIST + DELETE requests of a round divided by blobs condemned + scheduled + deleted.",
-                              {"Requests per item": f"({cas_verb_sum('Put')} + {cas_verb_sum('Get')} + {cas_verb_sum('Head')} + {cas_verb_sum('List')} + ProfileEvents['CASBulkDeleteRequests']) / greatest(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, 1)"})
-    enumeration = P.metric_ts("Enumeration pages and bulk deletes per second",
-                              "`CASGCEnumerationPages` (LIST pages the fold walked) and `CASBulkDeleteRequests`.",
-                              {"Enumeration pages": r("CASGCEnumerationPages"), "Bulk delete requests": r("CASBulkDeleteRequests")}, unit="reqps")
-    readahead = P.metric_ts("Fold read-ahead: hit, miss, wasted per second",
-                            "`CASGCReadAhead*`: read-ahead efficiency of the fold. Wasted above miss means the prefetch window is too wide.",
-                            {"Hit": r("CASGCReadAheadHit"), "Miss": r("CASGCReadAheadMiss"), "Wasted": r("CASGCReadAheadWasted")}, unit="reqps", stack=True)
+    cost = P.raw_ts("Requests issued per round, by verb",
+                    "Requests each round issued, summed from the `phase_metrics` counters of its phases: GET = ref-log, checkpoint and manifest reads; HEAD = candidate and pending blob HEADs; DELETE requests = batch deletes of part manifests. PUT and LIST requests are not counted per round. A round is far more expensive than one insert, driven by GET and HEAD verification, not PUT.",
+                    per_round_cols_sql(ROUND_REQUESTS), unit="short")
+    per_object = P.raw_ts("Requests issued per deleted object",
+                          "GET + HEAD + DELETE requests the phases counted for a round, divided by blobs condemned + scheduled + deleted of the same round.",
+                          f"""SELECT t, req / greatest(items, 1) AS "Requests per item"
+FROM (SELECT toUInt64(max(event_time)) * 1000 AS t,
+             {" + ".join(f"({e})" for e in ROUND_REQUESTS.values())} AS req,
+             maxIf(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, event_type = 'RoundFinish') AS items
+      FROM clusterAllReplicas('$cluster', system.cas_gc_log)
+      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('PhaseFinish', 'RoundFinish') AND $timeFilter
+      GROUP BY round_attempt_id)
+ORDER BY t
+{SETTINGS}""")
     memory = P.metric_ts("Memory tracking per host",
                          "`CurrentMetric_MemoryTracking`. The ~1.2 GiB saw-tooth per round on otel.demo is the fold's working set (audit F19).",
                          {"Memory": g("MemoryTracking")}, unit="bytes", by_host=True)
-    reflog = P.metric_ts("Ref-log keys written vs cleaned per second",
-                         "`CASRootPut` against `CASRefCleanupObjectsDeleted`: the audit F14 balance. Written staying above cleaned means the `_log` population grows.",
-                         {"Written (CASRootPut)": r("CASRootPut"), "Cleaned (CASRefCleanupObjectsDeleted)": r("CASRefCleanupObjectsDeleted")}, unit="reqps")
-    sweeps = P.metric_ts("Ref sweeps deferred / re-armed, stale precommits reclaimed",
-                         "`CASRefSweepDeferred`, `CASRefSweepRearmed`, `CASRefStalePrecommitsReclaimed` per 5-minute bucket.",
-                         {"Sweep deferred": c("CASRefSweepDeferred"), "Sweep re-armed": c("CASRefSweepRearmed"), "Stale precommits reclaimed": c("CASRefStalePrecommitsReclaimed")})
+    reflog = P.raw_ts("Ref objects planned and deleted per round",
+                      "`ref_objects_planned` and `ref_objects_deleted` of the ref-cleanup phase (`DeleteFoldedRefObjects`). Deleted staying below planned means cleanup stopped early.",
+                      per_round_cols_sql({"Planned": pm_round("ref_objects_planned"), "Deleted": pm_round("ref_objects_deleted")}), w=8)
+    sweeps = P.raw_ts("Stale precommits reclaimed per 5 minutes",
+                      "`cas_log` `PrecommitRemove` rows with status `Ok` and reason code `WriterSuperseded`: one row per ref reclaimed from a superseded writer.",
+                      f"""SELECT $timeSeries AS t, count() AS "Stale precommits reclaimed"
+FROM clusterAllReplicas('$cluster', system.cas_log)
+WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PrecommitRemove' AND status = 'Ok' AND reason_code = 'WriterSuperseded' AND $timeFilter
+GROUP BY t ORDER BY t
+{SETTINGS}""", table="cas_log", interval="5m", draw="bars", w=8)
     anomalies = gc_finish_ts("Anomalies per round", "`anomalies`: fold clamps surfaced and survived. Steady > 0 across rounds warrants reading the round log.",
                              {"Anomalies": "anomalies"}, status=None, draw="bars")
     counters = P.metric_ts("GC anomaly counters per 5 minutes",
-                           "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCIntentUnconfirmedCarry`, `CASGCHeartbeatFenceOuts`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero, except that the intent carry rises under object storage errors.",
-                           {"Unmatched remove deltas": c("CASGCUnmatchedRemoveDeltas"), "Intent unconfirmed carry": c("CASGCIntentUnconfirmedCarry"),
-                            "Heartbeat fence-outs": c("CASGCHeartbeatFenceOuts"),
+                           "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCIntentCreatesUnconfirmed`, `CASMountsFencedByGC`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero, except that the intent carry rises under object storage errors.",
+                           {"Unmatched remove deltas": c("CASGCUnmatchedRemoveDeltas"), "Intent creates unconfirmed": c("CASGCIntentCreatesUnconfirmed"),
+                            "Mounts fenced by GC": c("CASMountsFencedByGC"),
                             "Stuck removals": c("CASGCStuckRemovals"), "Namespace cleanup leaks": c("CASGCNamespaceCleanupLeaks")})
     anomaly_table = P.table("Fold holds and fence-outs from cas_log",
                             "`NamespaceFoldHold` and `MountFence` rows with their reason and error.",
@@ -334,7 +324,7 @@ ORDER BY event_time DESC LIMIT 200
         P.row("GC: rounds", [rounds, leader, duration, last_rounds]),
         P.row("GC: stage flow", [stages, outcomes, manifests, cumulative]),
         P.row("GC: phases", [phases_stack, phases_table]),
-        P.row("GC: round cost", [cost, per_object, enumeration, readahead, memory]),
+        P.row("GC: round cost", [cost, per_object, memory]),
         P.row("GC: ref-log cleanup", [reflog, sweeps]),
         P.row("GC: anomalies", [anomalies, counters, anomaly_table]),
     ]
@@ -363,13 +353,12 @@ FROM clusterAllReplicas('$cluster', view(
 WHERE disk_name IN ($disk)
 ORDER BY "Host", "Disk"
 {SETTINGS}""", table="cas_disks", interval="5m")
-    renewals = P.metric_ts("Lease renewals per second",
-                           "`CASMountRenewal*`: physical attempts, retries after the first PUT, resolved by an exact GET, recovered after retry, stopped by the external deadline.",
-                           {"Attempts": r("CASMountRenewalAttempts"), "Retries": r("CASMountRenewalRetries"), "Resolved": r("CASMountRenewalResolved"),
-                            "Recovered": r("CASMountRenewalRecovered"), "Deadline exceeded": r("CASMountRenewalDeadlineExceeded")}, unit="ops")
-    remounts = P.metric_ts("Lease lost and remounts per 5 minutes",
-                           "`CASMountLeaseLost` (once per Live → TransientNotLive generation) and whole-chain remount attempts / successes / failures.",
-                           {"Lease lost": c("CASMountLeaseLost"), "Remount attempts": c("CASRemountAttempts"), "Remount succeeded": c("CASRemountSucceeded"), "Remount failed": c("CASRemountFailed")})
+    renewals = P.metric_ts("Lease renewal deadlines exceeded per second",
+                           "`CASMountRenewalDeadlineExceeded`: bounded renewals (startup and remount re-anchors, background renewal) that ran out of time. Attempts and retries per renewal are in the `attempts` column of the renewal rows below.",
+                           {"Deadline exceeded": r("CASMountRenewalDeadlineExceeded")}, unit="ops")
+    remounts = P.metric_ts("Lease losses and failed remounts per 5 minutes",
+                           "`CASMountLeasesLost` (once per Live → TransientNotLive generation), `CASMountRemountsFailed` (whole-chain remounts that did not restore Live) and `CASRemountHeldTransient` (remounts held because the pool's identity could not be decided). Every remount attempt has a `MountRemount` row in the table.",
+                           {"Lease lost": c("CASMountLeasesLost"), "Remount failed": c("CASMountRemountsFailed"), "Remount held transient": c("CASRemountHeldTransient")})
     lease_events = P.table("Renewal and remount events",
                            "`MountLeaseRenew` (only renewals that needed a retry or ended without the lease) and `MountRemount` rows from `cas_log`, with `reason_code`, `attempts` and `duration_microseconds`.",
                            f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", toString(event_type) AS "Event", toString(status) AS "Status",
@@ -379,54 +368,43 @@ FROM clusterAllReplicas('$cluster', system.cas_log)
 WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('MountLeaseRenew', 'MountRemount') AND $timeFilter
 ORDER BY event_time DESC LIMIT 200
 {SETTINGS}""")
-    cond = P.metric_ts("Conditional writes per second",
-                       "`CASConditionalWrite*`. Unresolved = response lost, resolved by a read; DefiniteFailure = the backend said no; Fence lost post-write (`CASRequestFenceLostPostWrite`) = the write landed after the lease was gone.",
-                       {"Attempts": r("CASConditionalWriteAttempts"), "Committed": r("CASConditionalWriteCommitted"), "Unresolved": r("CASConditionalWriteUnresolved"),
-                        "Definite failure": r("CASConditionalWriteDefiniteFailure"), "Fence lost post-write": r("CASRequestFenceLostPostWrite")}, unit="ops")
     requests = P.metric_ts("Request outcomes per second",
-                           "`CASRequest*`: reissues (retries), conflict pauses (409 on one key), resolve reads, gave up, refused, first-attempt fuse.",
-                           {"Reissue": r("CASRequestReissue"), "Conflict pause": r("CASRequestConflictPause"), "Resolve read": r("CASRequestResolveRead"),
-                            "Gave up": r("CASRequestGaveUp"), "Refused": r("CASRequestRefused"), "First-attempt fuse": r("CASRequestFirstAttemptFuse")}, unit="ops")
-    conflicts = P.metric_ts("Compare-and-swap conflicts per second, by object class",
-                            "`CAS<Class>CompareSwapConflict`. Root conflicts equal `CASRequestConflictPause` on otel.demo: replicas racing on `_ckpt`.",
-                            {"Blob": r("CASBlobCompareSwapConflict"), "Manifest": r("CASManifestCompareSwapConflict"), "Root": r("CASRootCompareSwapConflict"),
-                             "GC": r("CASGCCompareSwapConflict"), "Other": r("CASOtherCompareSwapConflict")}, unit="ops")
+                           "`CASRequest*`: reissues (retries), writes that gave up without a proven outcome, writes the store refused (proving no apply) and write attempts whose transport error named a failed connection. Per-cell request counts, including compare-and-swap conflicts, are in the live table under S3: who makes requests.",
+                           {"Reissue": r("CASRequestReissue"), "Gave up": r("CASRequestGaveUp"), "Refused": r("CASRequestRefused"),
+                            "Connect failure hint": r("CASRequestConnectFailureHint")}, unit="ops")
     lane_wait = P.metric_ts("Ref-lane wait per mutation (ms)",
                             "`CASRefQueueWaitMicroseconds / CASRefBatchedMutations` per 5-minute bucket. Read as a rate over minutes: a single second can sum hundreds of mutations finishing together (audit F25).",
                             {"Wait per mutation": "sum(ProfileEvent_CASRefQueueWaitMicroseconds) / greatest(sum(ProfileEvent_CASRefBatchedMutations), 1) / 1000"}, unit="ms")
     batching = P.metric_ts("Mutations per flush and flushes per second",
-                           "`CASRefBatchedMutations / CASRefBatchFlushes` (3.1 in steady state, up to 34 in a removal burst) and `CASRefBatchFlushes` per second (≤ 5, the lane's bound).",
+                           "`CASRefBatchedMutations / CASRefBatchFlushes` and `CASRefBatchFlushes` per second (≤ 5, the lane's bound).",
                            {"Mutations per flush": "sum(ProfileEvent_CASRefBatchedMutations) / greatest(sum(ProfileEvent_CASRefBatchFlushes), 1)",
-                            "Flushes per second": r("CASRefBatchFlushes"), "Scope cuts per second": r("CASRefBatchScopeCuts")})
+                            "Flushes per second": r("CASRefBatchFlushes")})
     lane_health = P.metric_ts("Ref-lane health counters per 5 minutes",
-                              "`CASRefAppendWedged`, `CASRefNeedsRecovery` (must be zero), `CASRefAppendSealRejected` (occasional is the protocol working), `CASRefAppendUnwedged`, `CASRefAppendDefiniteFailure`.",
-                              {"Wedged": c("CASRefAppendWedged"), "Needs recovery": c("CASRefNeedsRecovery"), "Seal rejected": c("CASRefAppendSealRejected"),
-                               "Unwedged": c("CASRefAppendUnwedged"), "Definite failure": c("CASRefAppendDefiniteFailure")})
-    checkpoints = P.metric_ts("Checkpoints and snapshots per 5 minutes",
-                              "`CASRefCheckpoint*` and `CASRefSnapshotPublish*`. `IdenticalSkip` means the `_ckpt` overwrite was avoided (audit F5).",
-                              {"Checkpoint published": c("CASRefCheckpointPublished"), "Checkpoint identical skip": c("CASRefCheckpointIdenticalSkip"),
-                               "Checkpoint not advanced": c("CASRefCheckpointNotAdvanced"), "Snapshot publish dispatched": c("CASRefSnapshotPublishDispatched"),
-                               "Snapshot publish backoff": c("CASRefSnapshotPublishBackoff")})
-    hotkey = P.metric_ts("Hot-key lane",
-                         "`CASHotKey*`: never engaged on otel.demo in a week. Wait per start in ms, plus cache starts, read starts and verdicts re-read.",
-                         {"Wait per start (ms)": "sum(ProfileEvent_CASHotKeyQueueWaitMicroseconds) / greatest(sum(ProfileEvent_CASHotKeyCacheStarts) + sum(ProfileEvent_CASHotKeyReadStarts), 1) / 1000",
-                          "Cache starts": c("CASHotKeyCacheStarts"), "Read starts": c("CASHotKeyReadStarts"), "Verdicts re-read": c("CASHotKeyCacheVerdictsReread")})
+                              "`CASRefAppendWedged`, `CASRefNeedsRecovery` (must be zero), `CASRefAppendUnwedged` and `CASRefAppendTombstoneWritten`.",
+                              {"Wedged": c("CASRefAppendWedged"), "Needs recovery": c("CASRefNeedsRecovery"),
+                               "Unwedged": c("CASRefAppendUnwedged"), "Tombstone written": c("CASRefAppendTombstoneWritten")})
+    checkpoints = P.metric_ts("Checkpoints not advanced and snapshots per 5 minutes",
+                              "`CASRefCheckpointNotAdvanced` (a snapshot's `_ckpt` checkpoint could not be advanced) and `CASRefSnapshotPublishDispatched`.",
+                              {"Checkpoint not advanced": c("CASRefCheckpointNotAdvanced"), "Snapshot publish dispatched": c("CASRefSnapshotPublishDispatched")})
+    hotkey = P.metric_ts("Hot-key lane queue wait (ms per second)",
+                         "`CASHotKeyQueueWaitMicroseconds`: time writers of a shared key spent queued in the hot-key lane, in milliseconds per second.",
+                         {"Queue wait": "sum(ProfileEvent_CASHotKeyQueueWaitMicroseconds) / $interval / 1000"}, unit="ms")
     blobs = P.metric_ts("Blob publications per second",
-                        "`CASBlobHeadMiss` = new blobs; `CASBlobPutDeduplicated` = content already present; `CASBlobBodyPutAvoided` = body upload skipped; `CASBlobAdoptTrusted` counts the `delete_tmp` repoint re-adopting a part's own blobs, not dedup (audit F2).",
-                        {"New (HeadMiss)": r("CASBlobHeadMiss"), "Deduplicated": r("CASBlobPutDeduplicated"), "Body put avoided": r("CASBlobBodyPutAvoided"), "Adopt trusted": r("CASBlobAdoptTrusted")}, unit="ops")
-    dedup = P.metric_ts("Dedup ratio (%)", "`PutDeduplicated / (PutDeduplicated + HeadMiss)`. 0.27% on the otel.demo workload.",
-                        {"Dedup %": "100 * sum(ProfileEvent_CASBlobPutDeduplicated) / greatest(sum(ProfileEvent_CASBlobPutDeduplicated) + sum(ProfileEvent_CASBlobHeadMiss), 1)"}, unit="percent")
+                        "`CASBlobsWritten` = bodies published; `CASBlobsReused` = a body already present was used, including a part re-adopting its own blobs.",
+                        {"Written": r("CASBlobsWritten"), "Reused": r("CASBlobsReused")}, unit="ops")
+    dedup = P.metric_ts("Dedup ratio (%)", "`CASBlobsReused / (CASBlobsReused + CASBlobsWritten)`.",
+                        {"Dedup %": "100 * sum(ProfileEvent_CASBlobsReused) / greatest(sum(ProfileEvent_CASBlobsReused) + sum(ProfileEvent_CASBlobsWritten), 1)"}, unit="percent")
     upload_pool = P.metric_ts("Blob upload pool: threads active and scheduled",
                               "`CurrentMetric_CASBlobUploadPoolThreadsActive` / `Scheduled` (max per bucket). Scheduled far above active means uploads queue behind the pool.",
                               {"Active": g("CASBlobUploadPoolThreadsActive"), "Scheduled": g("CASBlobUploadPoolThreadsScheduled"), "Threads": g("CASBlobUploadPoolThreads")})
-    fanout = P.metric_ts("Upload fan-out per second", "`CASBlobUploadFanoutBatches` and `CASBlobUploadFanoutTasks`.",
-                         {"Batches": r("CASBlobUploadFanoutBatches"), "Tasks": r("CASBlobUploadFanoutTasks")}, unit="ops")
+    fanout = P.metric_ts("Blob HEAD and PUT calls and intent reads per second",
+                         "`CASBlobHeadRequests` and `CASBlobPutRequests` (calls CAS makes on blob keys, any answer) and `CASIntentGetRequests` (reads of blob deletion intents).",
+                         {"Blob HEAD": r("CASBlobHeadRequests"), "Blob PUT": r("CASBlobPutRequests"), "Intent GET": r("CASIntentGetRequests")}, unit="ops")
     pfv = P.metric_ts("Part-folder view cache per second",
-                      "`CASPartFolderView*`: hits, misses (rebuild from manifests), invalidations, validation mismatches, oversized bypasses. Misses cost ~3 manifest GETs per merge (audit F9).",
-                      {"Hits": r("CASPartFolderViewHits"), "Misses": r("CASPartFolderViewMisses"), "Invalidations": r("CASPartFolderViewInvalidations"),
-                       "Validation mismatches": r("CASPartFolderViewValidationMismatches"), "Oversized bypasses": r("CASPartFolderViewOversizedBypasses")}, unit="ops")
+                      "`CASPartFolderCacheHits` and `CASPartFolderCacheMisses` (a build from manifests with no retained entry).",
+                      {"Hits": r("CASPartFolderCacheHits"), "Misses": r("CASPartFolderCacheMisses")}, unit="ops")
     pfv_ratio = P.metric_ts("Part-folder view hit ratio (%)", "`Hits / (Hits + Misses)` per 5-minute bucket.",
-                            {"Hit %": "100 * sum(ProfileEvent_CASPartFolderViewHits) / greatest(sum(ProfileEvent_CASPartFolderViewHits) + sum(ProfileEvent_CASPartFolderViewMisses), 1)"}, unit="percent")
+                            {"Hit %": "100 * sum(ProfileEvent_CASPartFolderCacheHits) / greatest(sum(ProfileEvent_CASPartFolderCacheHits) + sum(ProfileEvent_CASPartFolderCacheMisses), 1)"}, unit="percent")
     pfv_size = P.metric_ts("Part-folder view cache size", "`CASPartFolderCacheBytes` (max per bucket).", {"Bytes": g("CASPartFolderCacheBytes")}, unit="bytes")
     decode = P.metric_ts("Manifest decode cache bytes vs 128 MiB default cap",
                          "`CASManifestDecodeCacheBytes` sat at its cap all week on otel.demo with 1.9–3.3k entries; part-folder rebuilds partly come from decode-cache eviction (audit F25).",
@@ -443,7 +421,7 @@ ORDER BY event_time DESC LIMIT 200
     return [
         P.row("Writes: mounts now", [mounts, disks]),
         P.row("Writes: lease", [renewals, remounts, lease_events]),
-        P.row("Writes: conditional writes", [cond, requests, conflicts]),
+        P.row("Writes: conditional writes", [requests]),
         P.row("Writes: ref lane", [lane_wait, batching, lane_health, checkpoints, hotkey]),
         P.row("Writes: blobs and dedup", [blobs, dedup, upload_pool, fanout]),
         P.row("Writes: caches", [pfv, pfv_ratio, pfv_size, decode, cache_entries, evictions]),
@@ -456,10 +434,6 @@ PRICE_VARIABLES = [
     P.constant("price_get_per_1000", "0.0004", "GET/HEAD price per 1000 (USD)"),
 ]
 
-def _class_verb_series(verb: str) -> dict:
-    return {cls: r(f"CAS{cls}{verb}") for cls in S3_CLASSES}
-
-
 def s3_rows() -> list:
     verbs = P.metric_ts("S3 requests per second, by verb",
                         "`S3PutObject`, `S3GetObject`, `S3HeadObject`, `S3ListObjects`, `S3DeleteObjects` (one DELETE request may carry many keys).",
@@ -467,18 +441,14 @@ def s3_rows() -> list:
     per_host = P.metric_ts("S3 requests per second, per host", "Sum of the five verbs per host.",
                            {"Requests": "(sum(ProfileEvent_S3PutObject) + sum(ProfileEvent_S3GetObject) + sum(ProfileEvent_S3HeadObject) + sum(ProfileEvent_S3ListObjects) + sum(ProfileEvent_S3DeleteObjects)) / $interval"},
                            unit="reqps", by_host=True, w=12)
-    put_by_class = P.metric_ts("PUT per second by object class",
-                               "`CAS<Class>Put`: which subsystem writes. Blob = data, Manifest = part descriptions, Root = ref-log keys, GC = collector state, Other = everything else.",
-                               _class_verb_series("Put"), unit="reqps", stack=True)
-    get_by_class = P.metric_ts("GET per second by object class", "`CAS<Class>Get` (bodies); streams are counted separately in `CAS<Class>GetStream`.", _class_verb_series("Get"), unit="reqps", stack=True)
-    head_by_class = P.metric_ts("HEAD per second by object class", "`CAS<Class>Head`. Blob HEAD is the writer's HEAD-before-PUT; its misses are new blobs, not errors.", _class_verb_series("Head"), unit="reqps", stack=True)
-    list_by_class = P.metric_ts("LIST per second by object class", "`CAS<Class>List`. `CASRootList` at a constant 155 per 10 minutes on otel.demo is `clearOldTemporaryDirectories` (audit F16).", _class_verb_series("List"), unit="reqps", stack=True)
-    delete_by_class = P.metric_ts("DELETE per second by object class", "`CAS<Class>Delete`.", _class_verb_series("Delete"), unit="reqps", stack=True)
-    gc_total = " + ".join(f"sum(ProfileEvent_CASGC{v})" for v in VERBS)
-    all_total = " + ".join(f"sum(ProfileEvent_CAS{cls}{v})" for cls in S3_CLASSES for v in VERBS)
-    gc_share = P.metric_ts("GC-state objects' share of CAS requests (%)",
-                           "`CASGC*` verbs (objects under `gc/`) over all `CAS<Class>*` verbs, per 5-minute bucket. This is not the collector's share of traffic: its blob HEADs, manifest GETs and ref-log reads are counted under their object class; see GC: round cost for the collector's own requests.",
-                           {"GC %": f"100 * ({gc_total}) / greatest({all_total}, 1)"}, unit="percent")
+    by_cell = P.table(
+        "CAS requests by object, request and outcome, since server start",
+        "Live view of `cas_requests_total` in `system.dimensional_metrics` (Prometheus: `ClickHouseDimensionalMetrics_cas_requests_total`), one row per host and combination, cumulative since the host started. The metric log does not record it, so there is no history or rate here; for rates use S3 requests per second above. A call is one storage operation, not one HTTP request; staging uploads, part data reads and mount probes are not counted.",
+        f"""SELECT hostName() AS "Host", labels['object'] AS "Object", labels['request'] AS "Request", labels['outcome'] AS "Outcome", value AS "Calls" /* now */
+FROM clusterAllReplicas('$cluster', system.dimensional_metrics)
+WHERE metric = 'cas_requests_total' AND value > 0 AND hostName() IN ($host)
+ORDER BY "Host", "Calls" DESC
+{SETTINGS}""", table="dimensional_metrics", interval="5m", w=24, h=12)
     cost = P.metric_ts("Estimated cost per day (USD)",
                        "Requests × price per 1000, scaled to a day. Prices are the dashboard variables (AWS S3 Standard us-east-1 defaults); DELETE is free.",
                        {"PUT + LIST": "(sum(ProfileEvent_S3PutObject) + sum(ProfileEvent_S3ListObjects)) / 1000 * $price_put_per_1000 * 86400 / $interval",
@@ -488,7 +458,7 @@ def s3_rows() -> list:
                              "`S3ReadRequestsThrottling`, `S3WriteRequestsThrottling`: 429/503 answers. 537 in a week on otel.demo, mostly at restarts; the rest coincides with GC LIST bursts (audit F26).",
                              {"Read": r("S3ReadRequestsThrottling"), "Write": r("S3WriteRequestsThrottling")}, unit="reqps", w=12)
     write_errors = P.metric_ts("S3 write request errors per second (see description)",
-                               "`S3WriteRequestsErrors` mixes HTTP 412 (conditional-write collisions, benign), 409 (concurrent conditional PUTs on one key, benign), 503 (throttling) and 500. Only the last two are errors; there is no counter for them alone (CAS-299). `S3ReadRequestsErrors` is not shown: on a CAS disk it equals `CASBlobHeadMiss`.",
+                               "`S3WriteRequestsErrors` mixes HTTP 412 (conditional-write collisions, benign), 409 (concurrent conditional PUTs on one key, benign), 503 (throttling) and 500. Only the last two are errors; there is no counter for them alone (CAS-299). `S3ReadRequestsErrors` is not shown: on a CAS disk it counts blob HEADs that found no object.",
                                {"Write errors (all statuses)": r("S3WriteRequestsErrors"), "Connect failure hints": r("CASRequestConnectFailureHint")}, unit="reqps", w=12)
     blob_errors = P.table("Errors from blob_storage_log",
                           "`error` text per event type, grouped, over the selected range. `PreconditionFailed` (412) and `ConditionalRequestConflict` (409) are the storage's expected answers to concurrent writes of one object, not failures.",
@@ -515,12 +485,12 @@ FROM clusterAllReplicas('$cluster', system.part_log)
 WHERE hostName() IN ($host) AND event_type != 'NewPart' AND $timeFilter
 GROUP BY event_type ORDER BY "Parts" DESC
 {SETTINGS}""", table="part_log", w=12)
-    per_round = P.table("S3 requests per GC round", "From `cas_gc_log` `RoundFinish` rows with status `Ok`: averages per round over the range, from the CAS-semantic counters (`CAS<Class><Verb>`).",
-                        f"""SELECT count() AS "Rounds", round(avg({cas_verb_sum('Put')})) AS "PUT/round", round(avg({cas_verb_sum('Get')})) AS "GET/round",
-       round(avg({cas_verb_sum('Head')})) AS "HEAD/round", round(avg({cas_verb_sum('List')})) AS "LIST/round", round(avg(ProfileEvents['CASBulkDeleteRequests'])) AS "DELETE requests/round",
-       round(avg(duration_microseconds) / 1000) AS "avg ms"
-FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE {GC_WHERE} AND status = 'Ok'
+    per_round = P.table("Requests issued per GC round", "From `cas_gc_log` `PhaseFinish` rows of rounds in the range: average per round of the requests the phases count in `phase_metrics` (GET = ref-log, checkpoint and manifest reads; HEAD = candidate and pending blob HEADs; DELETE requests = batch deletes of part manifests). PUT and LIST requests are not counted per round.",
+                        f"""SELECT count() AS "Rounds", round(avg(get_n)) AS "GET/round", round(avg(head_n)) AS "HEAD/round", round(avg(del_n)) AS "DELETE requests/round"
+FROM (SELECT {ROUND_REQUESTS_GET} AS get_n, {ROUND_REQUESTS_HEAD} AS head_n, {ROUND_REQUESTS_DELETE} AS del_n
+      FROM clusterAllReplicas('$cluster', system.cas_gc_log)
+      WHERE {PHASE_WHERE} AND $timeFilter
+      GROUP BY hostName(), round_attempt_id)
 {SETTINGS}""", table="cas_gc_log", w=24, h=4)
     latency = P.metric_ts("Average S3 request time (ms)", "`S3ReadMicroseconds / S3ReadRequestsCount` and the write pair, per 5-minute bucket.",
                           {"Read": "sum(ProfileEvent_S3ReadMicroseconds) / greatest(sum(ProfileEvent_S3ReadRequestsCount), 1) / 1000",
@@ -529,7 +499,7 @@ WHERE {GC_WHERE} AND status = 'Ok'
                               {"Connections created": r("DiskConnectionsCreated")}, unit="ops", w=12)
     return [
         P.row("S3: by verb", [verbs, per_host]),
-        P.row("S3: who makes requests", [put_by_class, get_by_class, head_by_class, list_by_class, delete_by_class, gc_share]),
+        P.row("S3: who makes requests", [by_cell]),
         P.row("S3: cost estimate", [cost]),
         P.row("S3: errors and throttling", [throttling, write_errors, blob_errors]),
         P.row("S3: cost per unit", [per_query, per_part, per_round]),
@@ -563,7 +533,7 @@ ORDER BY "Events in range" DESC, "Gauge max in range" DESC
 def counters_row() -> dict:
     return P.row(COUNTERS_ROW, [P.table(
         COUNTERS_ROW,
-        "Every `ProfileEvent_CAS*` (summed) and `CurrentMetric_CAS*` (max) column of `metric_log` that was above zero in the range, largest first. New counters appear here without a panel. 99 of 184 never moved in a week on otel.demo.",
+        "Every `ProfileEvent_CAS*` (summed) and `CurrentMetric_CAS*` (max) column of `metric_log` that was above zero in the range, largest first. New counters appear here without a panel.",
         COUNTERS_SQL, table="metric_log", h=16)])
 
 

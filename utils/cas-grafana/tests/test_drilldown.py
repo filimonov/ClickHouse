@@ -31,17 +31,16 @@ class GcRows(unittest.TestCase):
         self.assertIn("replaceOne(metric, 'CASGCIsLeader_', '') IN ($disk)", sql)
 
     def test_phase_table_reads_profile_events_map(self):
-        sql = panel(drilldown.gc_rows(), "Phases: duration and S3 requests per phase")["targets"][0]["query"]
-        for k in ("'CASRootList'", "'CASGCGet'", "quantile(0.99)(duration_microseconds)"):
+        sql = panel(drilldown.gc_rows(), "Phases: duration and requests per phase")["targets"][0]["query"]
+        for k in ("phase_metrics['delete_requests']", "phase_metrics['candidate_head_requests_issued']", "quantile(0.99)(duration_microseconds)"):
             self.assertIn(k, sql)
         self.assertNotIn("ProfileEvents['S3ListObjects']", sql)
 
-    def test_round_cost_uses_cas_semantic_counters(self):
-        self.assertEqual(drilldown.cas_verb_sum("List"),
-                         "arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList'])")
-        sql = panel(drilldown.gc_rows(), "S3 requests per round, by verb")["targets"][0]["query"]
-        self.assertIn("'CASGCPut'", sql)
-        self.assertIn("ProfileEvents['CASBulkDeleteRequests'] AS \"DELETE requests\"", sql)
+    def test_round_cost_uses_phase_metrics_counters(self):
+        sql = panel(drilldown.gc_rows(), "Requests issued per round, by verb")["targets"][0]["query"]
+        self.assertIn("phase_metrics['ref_log_reads_issued']", sql)
+        self.assertIn("phase_metrics['delete_requests']", sql)
+        self.assertIn("event_type = 'PhaseFinish'", sql)
         self.assertNotIn("ProfileEvents['S3PutObject']", sql)
 
     def test_build_passes_checks_with_repo_names(self):
@@ -64,7 +63,7 @@ class ObjectRows(unittest.TestCase):
 
     def test_blobs_row(self):
         titles = [p["title"] for p in next(r for r in drilldown.object_rows() if r["title"] == "Objects: blobs")["panels"]]
-        for t in ("Blobs per 5 minutes: new, deduplicated, body put avoided, adopted, deleted", "Blob events per 5 minutes (cas_log)",
+        for t in ("Blobs per 5 minutes: written, reused, deleted", "Blob events per 5 minutes (cas_log)",
                   "Blob bytes per 5 minutes: published vs reused", "Bytes uploaded under blobs/ per 5 minutes", "Net blobs over the period"):
             self.assertIn(t, titles)
         sql = panel(drilldown.object_rows(), "Blob events per 5 minutes (cas_log)")["targets"][0]["query"]
@@ -73,7 +72,7 @@ class ObjectRows(unittest.TestCase):
     def test_refs_row_has_totals_and_snapshot_bytes(self):
         titles = [p["title"] for p in next(r for r in drilldown.object_rows() if r["title"] == "Objects: refs")["panels"]]
         for t in ("Ref-log keys per round (total)", "Snapshots and checkpoints per round (total)", "Namespaces in seal per round (total)",
-                  "Ref objects per 5 minutes: log keys written, snapshots, checkpoints, deleted", "Snapshot bytes per 5 minutes"):
+                  "Ref commits per 5 minutes: batches, mutations, snapshots", "Snapshot bytes per 5 minutes"):
             self.assertIn(t, titles)
         sql = panel(drilldown.object_rows(), "Snapshot bytes per 5 minutes")["targets"][0]["query"]
         self.assertIn("CASRefSnapshotPutBytes", sql)
@@ -129,7 +128,7 @@ class WritesRows(unittest.TestCase):
 
     def test_dedup_ratio(self):
         sql = panel(drilldown.writes_rows(), "Dedup ratio (%)")["targets"][0]["query"]
-        self.assertIn("100 * sum(ProfileEvent_CASBlobPutDeduplicated) / greatest(sum(ProfileEvent_CASBlobPutDeduplicated) + sum(ProfileEvent_CASBlobHeadMiss), 1)", sql)
+        self.assertIn("100 * sum(ProfileEvent_CASBlobsReused) / greatest(sum(ProfileEvent_CASBlobsReused) + sum(ProfileEvent_CASBlobsWritten), 1)", sql)
 
     def test_decode_cache_vs_cap(self):
         sql = panel(drilldown.writes_rows(), "Manifest decode cache bytes vs 128 MiB default cap")["targets"][0]["query"]
@@ -138,9 +137,11 @@ class WritesRows(unittest.TestCase):
 
 
 class S3Rows(unittest.TestCase):
-    def test_gc_state_share_panel_is_named_for_what_it_measures(self):
-        p = panel(drilldown.s3_rows(), "GC-state objects' share of CAS requests (%)")
-        self.assertIn("object class", p["description"])
+    def test_request_family_is_a_live_view(self):
+        sql = panel(drilldown.s3_rows(), "CAS requests by object, request and outcome, since server start")["targets"][0]["query"]
+        self.assertIn("system.dimensional_metrics", sql)
+        self.assertIn("metric = 'cas_requests_total'", sql)
+        self.assertIn("/* now */", sql)
 
     def test_row_titles(self):
         self.assertEqual([r["title"] for r in drilldown.s3_rows()],

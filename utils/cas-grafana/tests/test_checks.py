@@ -3,13 +3,13 @@ import unittest
 
 from casgrafana import checks, panels as P
 
-KNOWN = {"S3PutObject", "CASBlobPut", "CASMountLeaseLost", "MemoryTracking", "CASConditionalWriteAttempts"}
+KNOWN = {"S3PutObject", "CASBlobPutRequests", "CASMountLeasesLost", "MemoryTracking", "CASRequestGaveUp"}
 ASYNC = {"CASGCIsLeader_", "CASGCWedgedNamespaces_", "CASGCPendingReclaim_", "CASGCLastSuccessAgeSeconds_"}
 
 
 def good_overview():
     tile = P.stat("Writes safe", "Plain words. What to do: nothing.",
-                  [P.target("SELECT if(count() = 0, NULL, sum(ProfileEvent_CASMountLeaseLost)) AS \"Lease lost\" "
+                  [P.target("SELECT if(count() = 0, NULL, sum(ProfileEvent_CASMountLeasesLost)) AS \"Lease lost\" "
                             "FROM clusterAllReplicas('$cluster', system.metric_log) WHERE hostName() IN ($host) AND $timeFilter "
                             + P.SETTINGS, fmt="table")],
                   {"Lease lost": {"steps": [("green", None), ("red", 1)]}}, links=[P.DRILLDOWN_LINK])
@@ -86,7 +86,7 @@ class Problems(unittest.TestCase):
         self.assertTrue(any("variables" in p for p in probs), probs)
 
     def test_tile_sum_must_be_null_guarded(self):
-        probs = self.one(lambda o, d: o["panels"][0]["targets"][0].__setitem__("query", "SELECT sum(ProfileEvent_CASMountLeaseLost) AS \"Lease lost\" FROM clusterAllReplicas('$cluster', system.metric_log) WHERE hostName() IN ($host) AND $timeFilter " + P.SETTINGS))
+        probs = self.one(lambda o, d: o["panels"][0]["targets"][0].__setitem__("query", "SELECT sum(ProfileEvent_CASMountLeasesLost) AS \"Lease lost\" FROM clusterAllReplicas('$cluster', system.metric_log) WHERE hostName() IN ($host) AND $timeFilter " + P.SETTINGS))
         self.assertTrue(any("NULL" in p for p in probs), probs)
 
     def test_overview_internal_words(self):
@@ -116,8 +116,8 @@ class ExtraVariables(unittest.TestCase):
 class KnownNames(unittest.TestCase):
     def test_loads_from_repo(self):
         root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-        known, async_prefixes = checks.load_known_names(root)
-        self.assertIn("CASBlobPut", known)
+        known, async_prefixes = checks.load_known_names(checks.source_root(root))
+        self.assertIn("CASBlobPutRequests", known)
         self.assertIn("MemoryTracking", known)
         self.assertIn("CASGCIsLeader_", async_prefixes)
 

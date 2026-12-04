@@ -64,7 +64,7 @@ def _check_query(where: str, sql: str, known, async_prefixes, out: list):
         if b in sql:
             out.append(f"{where}: banned metric {b}")
     is_now = "/* now */" in sql
-    is_live_view = any(t in sql for t in ("system.cas_mounts", "system.cas_disks", "system.cas_gc "))
+    is_live_view = any(t in sql for t in ("system.cas_mounts", "system.cas_disks", "system.cas_gc ", "system.dimensional_metrics"))
     if "$timeFilter" not in sql and not is_now and not is_live_view:
         out.append(f"{where}: query lacks $timeFilter")
     if "clusterAllReplicas('$cluster'" not in sql and "system.clusters" not in sql:

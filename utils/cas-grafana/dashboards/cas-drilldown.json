@@ -53,7 +53,7 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT toUInt64(event_time) * 1000 AS time, concat('Lease lost: ', hostName()) AS text, 'lease' AS tags\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE ProfileEvent_CASMountLeaseLost > 0 AND hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT toUInt64(event_time) * 1000 AS time, concat('Lease lost: ', hostName()) AS text, 'lease' AS tags\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE ProfileEvent_CASMountLeasesLost > 0 AND hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -824,7 +824,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Per phase over the selected range, from the CAS-semantic counters in each `PhaseFinish` row (`CAS<Class><Verb>`; the raw `S3*` keys miss requests made on pool threads). Requests issued on GC worker pools are still attributed to the phase only partially.",
+          "description": "Per phase over the selected range. Requests are the ones the phase counts itself in `phase_metrics`: ref-log, checkpoint and manifest reads (`*_reads_issued`), blob HEADs (`candidate_head_requests_issued`, `pending_head_requests_issued`) and batch DELETE requests (`delete_requests`). PUT and LIST requests are not counted per phase; see S3: who makes requests for the totals.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -887,7 +887,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT toString(phase) AS \"Phase\", count() AS \"Rounds\",\n       round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS \"p50 s\", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS \"p99 s\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList'])) AS \"LIST\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet'])) AS \"GET\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead'])) AS \"HEAD\",\n       sum(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut'])) AS \"PUT\", sum(ProfileEvents['CASBulkDeleteRequests']) AS \"DELETE requests\", sum(arraySum(x -> ProfileEvents[x], ['CASBlobDelete', 'CASManifestDelete', 'CASRootDelete', 'CASGCDelete', 'CASOtherDelete'])) AS \"Keys deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY phase ORDER BY \"p99 s\" DESC\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toString(phase) AS \"Phase\", count() AS \"Rounds\",\n       round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS \"p50 s\", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS \"p99 s\",\n       sum(phase_metrics['ref_log_reads_issued'] + phase_metrics['checkpoint_reads_issued'] + phase_metrics['manifest_reads_issued']) AS \"GET issued\",\n       sum(phase_metrics['candidate_head_requests_issued'] + phase_metrics['pending_head_requests_issued']) AS \"HEAD issued\",\n       sum(phase_metrics['delete_requests']) AS \"DELETE requests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY phase ORDER BY \"p99 s\" DESC\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -895,7 +895,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "Phases: duration and S3 requests per phase",
+          "title": "Phases: duration and requests per phase",
           "type": "table"
         }
       ],
@@ -917,7 +917,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "CAS-semantic counters from the `RoundFinish` row's `ProfileEvents` (`CAS<Class><Verb>` summed per verb; the raw `S3*` keys miss requests made on pool threads). A GC round is ~55\u2013100x the S3 cost of one insert on otel.demo, driven by GET and HEAD verification, not PUT.",
+          "description": "Requests each round issued, summed from the `phase_metrics` counters of its phases: GET = ref-log, checkpoint and manifest reads; HEAD = candidate and pending blob HEADs; DELETE requests = batch deletes of part manifests. PUT and LIST requests are not counted per round. A round is far more expensive than one insert, driven by GET and HEAD verification, not PUT.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -971,7 +971,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut']) AS \"PUT\", arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) AS \"GET\", arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) AS \"HEAD\", arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) AS \"LIST\", ProfileEvents['CASBulkDeleteRequests'] AS \"DELETE requests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['ref_log_reads_issued'], mapContains(phase_metrics, 'ref_log_reads_issued')) + maxIf(phase_metrics['checkpoint_reads_issued'], mapContains(phase_metrics, 'checkpoint_reads_issued')) + maxIf(phase_metrics['manifest_reads_issued'], mapContains(phase_metrics, 'manifest_reads_issued')) AS \"GET\", maxIf(phase_metrics['candidate_head_requests_issued'], mapContains(phase_metrics, 'candidate_head_requests_issued')) + maxIf(phase_metrics['pending_head_requests_issued'], mapContains(phase_metrics, 'pending_head_requests_issued')) AS \"HEAD\", maxIf(phase_metrics['delete_requests'], mapContains(phase_metrics, 'delete_requests')) AS \"DELETE requests\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY round_attempt_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -979,7 +979,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "S3 requests per round, by verb",
+          "title": "Requests issued per round, by verb",
           "type": "timeseries"
         },
         {
@@ -987,7 +987,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "PUT + GET + HEAD + LIST + DELETE requests of a round divided by blobs condemned + scheduled + deleted.",
+          "description": "GET + HEAD + DELETE requests the phases counted for a round, divided by blobs condemned + scheduled + deleted of the same round.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1041,7 +1041,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS t, (arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut']) + arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']) + arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']) + arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']) + ProfileEvents['CASBulkDeleteRequests']) / greatest(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, 1) AS \"Requests per item\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT t, req / greatest(items, 1) AS \"Requests per item\"\nFROM (SELECT toUInt64(max(event_time)) * 1000 AS t,\n             (maxIf(phase_metrics['ref_log_reads_issued'], mapContains(phase_metrics, 'ref_log_reads_issued')) + maxIf(phase_metrics['checkpoint_reads_issued'], mapContains(phase_metrics, 'checkpoint_reads_issued')) + maxIf(phase_metrics['manifest_reads_issued'], mapContains(phase_metrics, 'manifest_reads_issued'))) + (maxIf(phase_metrics['candidate_head_requests_issued'], mapContains(phase_metrics, 'candidate_head_requests_issued')) + maxIf(phase_metrics['pending_head_requests_issued'], mapContains(phase_metrics, 'pending_head_requests_issued'))) + (maxIf(phase_metrics['delete_requests'], mapContains(phase_metrics, 'delete_requests'))) AS req,\n             maxIf(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, event_type = 'RoundFinish') AS items\n      FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('PhaseFinish', 'RoundFinish') AND $timeFilter\n      GROUP BY round_attempt_id)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1049,149 +1049,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "S3 requests per deleted object",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASGCEnumerationPages` (LIST pages the fold walked) and `CASBulkDeleteRequests`.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 44
-          },
-          "id": 17,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCEnumerationPages) / $interval AS \"Enumeration pages\", sum(ProfileEvent_CASBulkDeleteRequests) / $interval AS \"Bulk delete requests\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Enumeration pages and bulk deletes per second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASGCReadAhead*`: read-ahead efficiency of the fold. Wasted above miss means the prefetch window is too wide.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 25,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 0,
-            "y": 52
-          },
-          "id": 18,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCReadAheadHit) / $interval AS \"Hit\", sum(ProfileEvent_CASGCReadAheadMiss) / $interval AS \"Miss\", sum(ProfileEvent_CASGCReadAheadWasted) / $interval AS \"Wasted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Fold read-ahead: hit, miss, wasted per second",
+          "title": "Requests issued per deleted object",
           "type": "timeseries"
         },
         {
@@ -1225,10 +1083,10 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 8,
-            "y": 52
+            "x": 16,
+            "y": 44
           },
-          "id": 19,
+          "id": 17,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1275,87 +1133,16 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 60
+        "y": 52
       },
-      "id": 20,
+      "id": 18,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASRootPut` against `CASRefCleanupObjectsDeleted`: the audit F14 balance. Written staying above cleaned means the `_log` population grows.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 0,
-            "y": 61
-          },
-          "id": 21,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRootPut) / $interval AS \"Written (CASRootPut)\", sum(ProfileEvent_CASRefCleanupObjectsDeleted) / $interval AS \"Cleaned (CASRefCleanupObjectsDeleted)\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Ref-log keys written vs cleaned per second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASRefSweepDeferred`, `CASRefSweepRearmed`, `CASRefStalePrecommitsReclaimed` per 5-minute bucket.",
+          "description": "`ref_objects_planned` and `ref_objects_deleted` of the ref-cleanup phase (`DeleteFoldedRefObjects`). Deleted staying below planned means cleanup stopped early.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1381,10 +1168,80 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 8,
-            "y": 61
+            "x": 0,
+            "y": 53
           },
-          "id": 22,
+          "id": 19,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT toUInt64(max(event_time)) * 1000 AS t, maxIf(phase_metrics['ref_objects_planned'], mapContains(phase_metrics, 'ref_objects_planned')) AS \"Planned\", maxIf(phase_metrics['ref_objects_deleted'], mapContains(phase_metrics, 'ref_objects_deleted')) AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\nGROUP BY round_attempt_id ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "cas_gc_log"
+            }
+          ],
+          "title": "Ref objects planned and deleted per round",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`cas_log` `PrecommitRemove` rows with status `Ok` and reason code `WriterSuperseded`: one row per ref reclaimed from a superseded writer.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "bars",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "always",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 53
+          },
+          "id": 20,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1410,15 +1267,15 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefSweepDeferred) AS \"Sweep deferred\", sum(ProfileEvent_CASRefSweepRearmed) AS \"Sweep re-armed\", sum(ProfileEvent_CASRefStalePrecommitsReclaimed) AS \"Stale precommits reclaimed\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, count() AS \"Stale precommits reclaimed\"\nFROM clusterAllReplicas('$cluster', system.cas_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PrecommitRemove' AND status = 'Ok' AND reason_code = 'WriterSuperseded' AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
               "skip_comments": false,
-              "table": "metric_log"
+              "table": "cas_log"
             }
           ],
-          "title": "Ref sweeps deferred / re-armed, stale precommits reclaimed",
+          "title": "Stale precommits reclaimed per 5 minutes",
           "type": "timeseries"
         }
       ],
@@ -1431,9 +1288,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 69
+        "y": 61
       },
-      "id": 23,
+      "id": 21,
       "panels": [
         {
           "datasource": {
@@ -1467,9 +1324,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 70
+            "y": 62
           },
-          "id": 24,
+          "id": 22,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -1510,7 +1367,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCIntentUnconfirmedCarry`, `CASGCHeartbeatFenceOuts`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero, except that the intent carry rises under object storage errors.",
+          "description": "`CASGCUnmatchedRemoveDeltas` (benign per-key no-op when occasional), `CASGCIntentCreatesUnconfirmed`, `CASMountsFencedByGC`, `CASGCStuckRemovals`, `CASGCNamespaceCleanupLeaks`. All but the first must stay at zero, except that the intent carry rises under object storage errors.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1537,9 +1394,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 70
+            "y": 62
           },
-          "id": 25,
+          "id": 23,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1565,7 +1422,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCUnmatchedRemoveDeltas) AS \"Unmatched remove deltas\", sum(ProfileEvent_CASGCIntentUnconfirmedCarry) AS \"Intent unconfirmed carry\", sum(ProfileEvent_CASGCHeartbeatFenceOuts) AS \"Heartbeat fence-outs\", sum(ProfileEvent_CASGCStuckRemovals) AS \"Stuck removals\", sum(ProfileEvent_CASGCNamespaceCleanupLeaks) AS \"Namespace cleanup leaks\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCUnmatchedRemoveDeltas) AS \"Unmatched remove deltas\", sum(ProfileEvent_CASGCIntentCreatesUnconfirmed) AS \"Intent creates unconfirmed\", sum(ProfileEvent_CASMountsFencedByGC) AS \"Mounts fenced by GC\", sum(ProfileEvent_CASGCStuckRemovals) AS \"Stuck removals\", sum(ProfileEvent_CASGCNamespaceCleanupLeaks) AS \"Namespace cleanup leaks\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1623,9 +1480,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 78
+            "y": 70
           },
-          "id": 26,
+          "id": 24,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -1665,16 +1522,16 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 86
+        "y": 78
       },
-      "id": 27,
+      "id": 25,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASBlobHeadMiss` (new content hash uploaded), `CASBlobPutDeduplicated` (hash already present), `CASBlobBodyPutAvoided` (body upload skipped), `CASBlobAdoptTrusted` (the `delete_tmp` repoint re-adopting a part's own blobs, not dedup), `CASBlobDelete` (keys deleted by GC).",
+          "description": "`CASBlobsWritten` (bodies published), `CASBlobsReused` (a body already present was used; includes a part re-adopting its own blobs), `CASBlobsDeleted` (bodies deleted by GC).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1701,9 +1558,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 87
+            "y": 79
           },
-          "id": 28,
+          "id": 26,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1729,7 +1586,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobHeadMiss) AS \"New\", sum(ProfileEvent_CASBlobPutDeduplicated) AS \"Deduplicated\", sum(ProfileEvent_CASBlobBodyPutAvoided) AS \"Body put avoided\", sum(ProfileEvent_CASBlobAdoptTrusted) AS \"Adopted\", sum(ProfileEvent_CASBlobDelete) AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobsWritten) AS \"Written\", sum(ProfileEvent_CASBlobsReused) AS \"Reused\", sum(ProfileEvent_CASBlobsDeleted) AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1737,7 +1594,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Blobs per 5 minutes: new, deduplicated, body put avoided, adopted, deleted",
+          "title": "Blobs per 5 minutes: written, reused, deleted",
           "type": "timeseries"
         },
         {
@@ -1772,9 +1629,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 87
+            "y": 79
           },
-          "id": 29,
+          "id": 27,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1843,9 +1700,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 87
+            "y": 79
           },
-          "id": 30,
+          "id": 28,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1914,9 +1771,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 95
+            "y": 87
           },
-          "id": 31,
+          "id": 29,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1958,7 +1815,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Running sum of `CASBlobHeadMiss \u2212 CASBlobDelete` since the start of the range: change, not population (CAS-289.6).",
+          "description": "Running sum of `CASBlobsWritten \u2212 CASBlobsDeleted` since the start of the range: change, not population (CAS-289.6).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1985,9 +1842,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 95
+            "y": 87
           },
-          "id": 32,
+          "id": 30,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2013,7 +1870,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT t, sum(d) OVER (ORDER BY t) AS \"Net blobs\"\nFROM (SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobHeadMiss) - sum(ProfileEvent_CASBlobDelete) AS d\n      FROM clusterAllReplicas('$cluster', system.metric_log)\n      WHERE hostName() IN ($host) AND $timeFilter\n      GROUP BY t)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT t, sum(d) OVER (ORDER BY t) AS \"Net blobs\"\nFROM (SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobsWritten) - sum(ProfileEvent_CASBlobsDeleted) AS d\n      FROM clusterAllReplicas('$cluster', system.metric_log)\n      WHERE hostName() IN ($host) AND $timeFilter\n      GROUP BY t)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2029,7 +1886,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASBlobPutDeduplicated / (CASBlobPutDeduplicated + CASBlobHeadMiss)`; 0.27% on the otel.demo workload.",
+          "description": "`CASBlobsReused / (CASBlobsReused + CASBlobsWritten)`.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2056,7 +1913,92 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 95
+            "y": 87
+          },
+          "id": 31,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, 100 * sum(ProfileEvent_CASBlobsReused) / greatest(sum(ProfileEvent_CASBlobsReused) + sum(ProfileEvent_CASBlobsWritten), 1) AS \"Dedup %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "metric_log"
+            }
+          ],
+          "title": "Dedup ratio by count (%)",
+          "type": "timeseries"
+        }
+      ],
+      "title": "Objects: blobs",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 95
+      },
+      "id": 32,
+      "panels": [
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASManifestsWritten`, `CASManifestsDeleted` (keys in successful GC delete calls) and `CASPartFolderManifestGets` (body reads to build or validate part-folder views).",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 96
           },
           "id": 33,
           "interval": "5m",
@@ -2084,7 +2026,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, 100 * sum(ProfileEvent_CASBlobPutDeduplicated) / greatest(sum(ProfileEvent_CASBlobPutDeduplicated) + sum(ProfileEvent_CASBlobHeadMiss), 1) AS \"Dedup %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASManifestsWritten) AS \"Written\", sum(ProfileEvent_CASManifestsDeleted) AS \"Deleted\", sum(ProfileEvent_CASPartFolderManifestGets) AS \"Read for part-folder views\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2092,92 +2034,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Dedup ratio by count (%)",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Objects: blobs",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 103
-      },
-      "id": 34,
-      "panels": [
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASManifestPut`, `CASManifestPutDeduplicated`, `CASManifestOverwrite`, `CASManifestDelete`, `CASManifestGet` (body reads; part-folder view misses and GC folds read manifests).",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 0,
-            "y": 104
-          },
-          "id": 35,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASManifestPut) AS \"Put\", sum(ProfileEvent_CASManifestPutDeduplicated) AS \"Deduplicated\", sum(ProfileEvent_CASManifestOverwrite) AS \"Overwritten\", sum(ProfileEvent_CASManifestDelete) AS \"Deleted\", sum(ProfileEvent_CASManifestGet) AS \"Read (GET)\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Manifests per 5 minutes: put, deduplicated, overwritten, deleted, read",
+          "title": "Manifests per 5 minutes: written, deleted, read for part-folder views",
           "type": "timeseries"
         },
         {
@@ -2212,9 +2069,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 104
+            "y": 96
           },
-          "id": 36,
+          "id": 34,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2283,9 +2140,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 104
+            "y": 96
           },
-          "id": 37,
+          "id": 35,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2327,7 +2184,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Running sum of `CASManifestPut \u2212 CASManifestDelete` since the start of the range: change, not population (CAS-289.6).",
+          "description": "Running sum of `CASManifestsWritten \u2212 CASManifestsDeleted` since the start of the range: change, not population (CAS-289.6).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2354,9 +2211,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 112
+            "y": 104
           },
-          "id": 38,
+          "id": 36,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2382,7 +2239,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT t, sum(d) OVER (ORDER BY t) AS \"Net manifests\"\nFROM (SELECT $timeSeries AS t, sum(ProfileEvent_CASManifestPut) - sum(ProfileEvent_CASManifestDelete) AS d\n      FROM clusterAllReplicas('$cluster', system.metric_log)\n      WHERE hostName() IN ($host) AND $timeFilter\n      GROUP BY t)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT t, sum(d) OVER (ORDER BY t) AS \"Net manifests\"\nFROM (SELECT $timeSeries AS t, sum(ProfileEvent_CASManifestsWritten) - sum(ProfileEvent_CASManifestsDeleted) AS d\n      FROM clusterAllReplicas('$cluster', system.metric_log)\n      WHERE hostName() IN ($host) AND $timeFilter\n      GROUP BY t)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2425,9 +2282,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 112
+            "y": 104
           },
-          "id": 39,
+          "id": 37,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2473,9 +2330,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 120
+        "y": 112
       },
-      "id": 40,
+      "id": 38,
       "panels": [
         {
           "datasource": {
@@ -2509,9 +2366,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 121
+            "y": 113
           },
-          "id": 41,
+          "id": 39,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2579,9 +2436,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 121
+            "y": 113
           },
-          "id": 42,
+          "id": 40,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2649,9 +2506,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 121
+            "y": 113
           },
-          "id": 43,
+          "id": 41,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2692,7 +2549,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASRootPut` (ref-log keys), `CASRefSnapshotPublishDispatched`, `CASRefCheckpointPublished`, `CASRefCheckpointIdenticalSkip`; `CASRootDelete` counts every root-class key deleted (logs, snapshots and checkpoints together), `CASRefCleanupObjectsDeleted` the ref cleanup's own deletions.",
+          "description": "`CASRefBatchFlushes` (committed ref-log batches), `CASRefBatchedMutations` (ref mutations committed through them) and `CASRefSnapshotPublishDispatched` (background snapshot publications started).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2719,9 +2576,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 129
+            "y": 121
           },
-          "id": 44,
+          "id": 42,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2747,7 +2604,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRootPut) AS \"Log keys written\", sum(ProfileEvent_CASRefSnapshotPublishDispatched) AS \"Snapshots published\", sum(ProfileEvent_CASRefCheckpointPublished) AS \"Checkpoints published\", sum(ProfileEvent_CASRefCheckpointIdenticalSkip) AS \"Checkpoint identical skip\", sum(ProfileEvent_CASRootDelete) AS \"Keys deleted (CASRootDelete)\", sum(ProfileEvent_CASRefCleanupObjectsDeleted) AS \"Ref cleanup deletions\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefBatchFlushes) AS \"Batches committed\", sum(ProfileEvent_CASRefBatchedMutations) AS \"Mutations committed\", sum(ProfileEvent_CASRefSnapshotPublishDispatched) AS \"Snapshots published\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2755,7 +2612,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Ref objects per 5 minutes: log keys written, snapshots, checkpoints, deleted",
+          "title": "Ref commits per 5 minutes: batches, mutations, snapshots",
           "type": "timeseries"
         },
         {
@@ -2790,9 +2647,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 129
+            "y": 121
           },
-          "id": 45,
+          "id": 43,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2861,9 +2718,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 129
+            "y": 121
           },
-          "id": 46,
+          "id": 44,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2932,9 +2789,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 137
+            "y": 129
           },
-          "id": 47,
+          "id": 45,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2970,77 +2827,6 @@
           ],
           "title": "Bytes uploaded under cas/ns per 5 minutes",
           "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "Running sum of `CASRootPut \u2212 CASRootDelete` since the start of the range.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 8,
-            "y": 137
-          },
-          "id": 48,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT t, sum(d) OVER (ORDER BY t) AS \"Net ref keys\"\nFROM (SELECT $timeSeries AS t, sum(ProfileEvent_CASRootPut) - sum(ProfileEvent_CASRootDelete) AS d\n      FROM clusterAllReplicas('$cluster', system.metric_log)\n      WHERE hostName() IN ($host) AND $timeFilter\n      GROUP BY t)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Net ref keys over the period",
-          "type": "timeseries"
         }
       ],
       "title": "Objects: refs",
@@ -3052,9 +2838,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 145
+        "y": 137
       },
-      "id": 49,
+      "id": 46,
       "panels": [
         {
           "datasource": {
@@ -3158,9 +2944,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 146
+            "y": 138
           },
-          "id": 50,
+          "id": 47,
           "options": {
             "colorMode": "background",
             "graphMode": "none",
@@ -3237,9 +3023,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 146
+            "y": 138
           },
-          "id": 51,
+          "id": 48,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3307,9 +3093,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 146
+            "y": 138
           },
-          "id": 52,
+          "id": 49,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3350,7 +3136,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASGCNamespaceCleanupLeaks` (must stay at zero) and `CASRefSweepDeferred` / `CASRefSweepRearmed`.",
+          "description": "`CASGCNamespaceCleanupLeaks`: dead-life namespace objects the janitor could not reclaim; must stay at zero.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3377,9 +3163,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 154
+            "y": 146
           },
-          "id": 53,
+          "id": 50,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3405,7 +3191,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCNamespaceCleanupLeaks) AS \"Cleanup leaks\", sum(ProfileEvent_CASRefSweepDeferred) AS \"Sweep deferred\", sum(ProfileEvent_CASRefSweepRearmed) AS \"Sweep re-armed\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCNamespaceCleanupLeaks) AS \"Cleanup leaks\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -3413,7 +3199,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Namespace cleanup per 5 minutes",
+          "title": "Namespace cleanup leaks per 5 minutes",
           "type": "timeseries"
         }
       ],
@@ -3426,9 +3212,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 162
+        "y": 154
       },
-      "id": 54,
+      "id": 51,
       "panels": [
         {
           "datasource": {
@@ -3462,9 +3248,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 163
+            "y": 155
           },
-          "id": 55,
+          "id": 52,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3532,9 +3318,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 163
+            "y": 155
           },
-          "id": 56,
+          "id": 53,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3569,77 +3355,6 @@
             }
           ],
           "title": "GC state bytes uploaded per 5 minutes, by sub-prefix",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASGCPut`, `CASGCRetireReplaced`, `CASGCDelete`, `CASGCList`: requests on objects under `gc/`.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 163
-          },
-          "id": 57,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASGCPut) AS \"Put\", sum(ProfileEvent_CASGCRetireReplaced) AS \"Retire replaced\", sum(ProfileEvent_CASGCDelete) AS \"Deleted\", sum(ProfileEvent_CASGCList) AS \"Listed\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "GC state objects per 5 minutes: put, retired, deleted",
           "type": "timeseries"
         },
         {
@@ -3688,10 +3403,10 @@
           "gridPos": {
             "h": 8,
             "w": 8,
-            "x": 0,
-            "y": 171
+            "x": 16,
+            "y": 155
           },
-          "id": 58,
+          "id": 54,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -3731,9 +3446,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 179
+        "y": 163
       },
-      "id": 59,
+      "id": 55,
       "panels": [
         {
           "datasource": {
@@ -3782,9 +3497,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 180
+            "y": 164
           },
-          "id": 60,
+          "id": 56,
           "interval": "5m",
           "options": {
             "cellHeight": "sm",
@@ -3862,9 +3577,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 188
+            "y": 172
           },
-          "id": 61,
+          "id": 57,
           "interval": "5m",
           "options": {
             "cellHeight": "sm",
@@ -3905,16 +3620,16 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 196
+        "y": 180
       },
-      "id": 62,
+      "id": 58,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASMountRenewal*`: physical attempts, retries after the first PUT, resolved by an exact GET, recovered after retry, stopped by the external deadline.",
+          "description": "`CASMountRenewalDeadlineExceeded`: bounded renewals (startup and remount re-anchors, background renewal) that ran out of time. Attempts and retries per renewal are in the `attempts` column of the renewal rows below.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -3941,9 +3656,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 197
+            "y": 181
           },
-          "id": 63,
+          "id": 59,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3969,7 +3684,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASMountRenewalAttempts) / $interval AS \"Attempts\", sum(ProfileEvent_CASMountRenewalRetries) / $interval AS \"Retries\", sum(ProfileEvent_CASMountRenewalResolved) / $interval AS \"Resolved\", sum(ProfileEvent_CASMountRenewalRecovered) / $interval AS \"Recovered\", sum(ProfileEvent_CASMountRenewalDeadlineExceeded) / $interval AS \"Deadline exceeded\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASMountRenewalDeadlineExceeded) / $interval AS \"Deadline exceeded\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -3977,7 +3692,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Lease renewals per second",
+          "title": "Lease renewal deadlines exceeded per second",
           "type": "timeseries"
         },
         {
@@ -3985,7 +3700,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASMountLeaseLost` (once per Live \u2192 TransientNotLive generation) and whole-chain remount attempts / successes / failures.",
+          "description": "`CASMountLeasesLost` (once per Live \u2192 TransientNotLive generation), `CASMountRemountsFailed` (whole-chain remounts that did not restore Live) and `CASRemountHeldTransient` (remounts held because the pool's identity could not be decided). Every remount attempt has a `MountRemount` row in the table.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4012,9 +3727,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 197
+            "y": 181
           },
-          "id": 64,
+          "id": 60,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4040,7 +3755,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASMountLeaseLost) AS \"Lease lost\", sum(ProfileEvent_CASRemountAttempts) AS \"Remount attempts\", sum(ProfileEvent_CASRemountSucceeded) AS \"Remount succeeded\", sum(ProfileEvent_CASRemountFailed) AS \"Remount failed\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASMountLeasesLost) AS \"Lease lost\", sum(ProfileEvent_CASMountRemountsFailed) AS \"Remount failed\", sum(ProfileEvent_CASRemountHeldTransient) AS \"Remount held transient\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -4048,7 +3763,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Lease lost and remounts per 5 minutes",
+          "title": "Lease losses and failed remounts per 5 minutes",
           "type": "timeseries"
         },
         {
@@ -4098,9 +3813,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 205
+            "y": 189
           },
-          "id": 65,
+          "id": 61,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -4140,16 +3855,16 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 213
+        "y": 197
       },
-      "id": 66,
+      "id": 62,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASConditionalWrite*`. Unresolved = response lost, resolved by a read; DefiniteFailure = the backend said no; Fence lost post-write (`CASRequestFenceLostPostWrite`) = the write landed after the lease was gone.",
+          "description": "`CASRequest*`: reissues (retries), writes that gave up without a proven outcome, writes the store refused (proving no apply) and write attempts whose transport error named a failed connection. Per-cell request counts, including compare-and-swap conflicts, are in the live table under S3: who makes requests.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4176,9 +3891,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 214
+            "y": 198
           },
-          "id": 67,
+          "id": 63,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4204,78 +3919,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASConditionalWriteAttempts) / $interval AS \"Attempts\", sum(ProfileEvent_CASConditionalWriteCommitted) / $interval AS \"Committed\", sum(ProfileEvent_CASConditionalWriteUnresolved) / $interval AS \"Unresolved\", sum(ProfileEvent_CASConditionalWriteDefiniteFailure) / $interval AS \"Definite failure\", sum(ProfileEvent_CASRequestFenceLostPostWrite) / $interval AS \"Fence lost post-write\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Conditional writes per second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASRequest*`: reissues (retries), conflict pauses (409 on one key), resolve reads, gave up, refused, first-attempt fuse.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 8,
-            "y": 214
-          },
-          "id": 68,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRequestReissue) / $interval AS \"Reissue\", sum(ProfileEvent_CASRequestConflictPause) / $interval AS \"Conflict pause\", sum(ProfileEvent_CASRequestResolveRead) / $interval AS \"Resolve read\", sum(ProfileEvent_CASRequestGaveUp) / $interval AS \"Gave up\", sum(ProfileEvent_CASRequestRefused) / $interval AS \"Refused\", sum(ProfileEvent_CASRequestFirstAttemptFuse) / $interval AS \"First-attempt fuse\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRequestReissue) / $interval AS \"Reissue\", sum(ProfileEvent_CASRequestGaveUp) / $interval AS \"Gave up\", sum(ProfileEvent_CASRequestRefused) / $interval AS \"Refused\", sum(ProfileEvent_CASRequestConnectFailureHint) / $interval AS \"Connect failure hint\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -4284,77 +3928,6 @@
             }
           ],
           "title": "Request outcomes per second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CAS<Class>CompareSwapConflict`. Root conflicts equal `CASRequestConflictPause` on otel.demo: replicas racing on `_ckpt`.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 214
-          },
-          "id": 69,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobCompareSwapConflict) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestCompareSwapConflict) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootCompareSwapConflict) / $interval AS \"Root\", sum(ProfileEvent_CASGCCompareSwapConflict) / $interval AS \"GC\", sum(ProfileEvent_CASOtherCompareSwapConflict) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Compare-and-swap conflicts per second, by object class",
           "type": "timeseries"
         }
       ],
@@ -4367,9 +3940,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 222
+        "y": 206
       },
-      "id": 70,
+      "id": 64,
       "panels": [
         {
           "datasource": {
@@ -4403,9 +3976,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 223
+            "y": 207
           },
-          "id": 71,
+          "id": 65,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4447,7 +4020,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASRefBatchedMutations / CASRefBatchFlushes` (3.1 in steady state, up to 34 in a removal burst) and `CASRefBatchFlushes` per second (\u2264 5, the lane's bound).",
+          "description": "`CASRefBatchedMutations / CASRefBatchFlushes` and `CASRefBatchFlushes` per second (\u2264 5, the lane's bound).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4474,7 +4047,376 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 223
+            "y": 207
+          },
+          "id": 66,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefBatchedMutations) / greatest(sum(ProfileEvent_CASRefBatchFlushes), 1) AS \"Mutations per flush\", sum(ProfileEvent_CASRefBatchFlushes) / $interval AS \"Flushes per second\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "metric_log"
+            }
+          ],
+          "title": "Mutations per flush and flushes per second",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASRefAppendWedged`, `CASRefNeedsRecovery` (must be zero), `CASRefAppendUnwedged` and `CASRefAppendTombstoneWritten`.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 207
+          },
+          "id": 67,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefAppendWedged) AS \"Wedged\", sum(ProfileEvent_CASRefNeedsRecovery) AS \"Needs recovery\", sum(ProfileEvent_CASRefAppendUnwedged) AS \"Unwedged\", sum(ProfileEvent_CASRefAppendTombstoneWritten) AS \"Tombstone written\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "metric_log"
+            }
+          ],
+          "title": "Ref-lane health counters per 5 minutes",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASRefCheckpointNotAdvanced` (a snapshot's `_ckpt` checkpoint could not be advanced) and `CASRefSnapshotPublishDispatched`.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 215
+          },
+          "id": 68,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefCheckpointNotAdvanced) AS \"Checkpoint not advanced\", sum(ProfileEvent_CASRefSnapshotPublishDispatched) AS \"Snapshot publish dispatched\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "metric_log"
+            }
+          ],
+          "title": "Checkpoints not advanced and snapshots per 5 minutes",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASHotKeyQueueWaitMicroseconds`: time writers of a shared key spent queued in the hot-key lane, in milliseconds per second.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "ms"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 215
+          },
+          "id": 69,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASHotKeyQueueWaitMicroseconds) / $interval / 1000 AS \"Queue wait\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "metric_log"
+            }
+          ],
+          "title": "Hot-key lane queue wait (ms per second)",
+          "type": "timeseries"
+        }
+      ],
+      "title": "Writes: ref lane",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 223
+      },
+      "id": 70,
+      "panels": [
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASBlobsWritten` = bodies published; `CASBlobsReused` = a body already present was used, including a part re-adopting its own blobs.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "ops"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 224
+          },
+          "id": 71,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobsWritten) / $interval AS \"Written\", sum(ProfileEvent_CASBlobsReused) / $interval AS \"Reused\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "metric_log"
+            }
+          ],
+          "title": "Blob publications per second",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASBlobsReused / (CASBlobsReused + CASBlobsWritten)`.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "percent"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 224
           },
           "id": 72,
           "interval": "5m",
@@ -4502,376 +4444,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefBatchedMutations) / greatest(sum(ProfileEvent_CASRefBatchFlushes), 1) AS \"Mutations per flush\", sum(ProfileEvent_CASRefBatchFlushes) / $interval AS \"Flushes per second\", sum(ProfileEvent_CASRefBatchScopeCuts) / $interval AS \"Scope cuts per second\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Mutations per flush and flushes per second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASRefAppendWedged`, `CASRefNeedsRecovery` (must be zero), `CASRefAppendSealRejected` (occasional is the protocol working), `CASRefAppendUnwedged`, `CASRefAppendDefiniteFailure`.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 223
-          },
-          "id": 73,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefAppendWedged) AS \"Wedged\", sum(ProfileEvent_CASRefNeedsRecovery) AS \"Needs recovery\", sum(ProfileEvent_CASRefAppendSealRejected) AS \"Seal rejected\", sum(ProfileEvent_CASRefAppendUnwedged) AS \"Unwedged\", sum(ProfileEvent_CASRefAppendDefiniteFailure) AS \"Definite failure\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Ref-lane health counters per 5 minutes",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASRefCheckpoint*` and `CASRefSnapshotPublish*`. `IdenticalSkip` means the `_ckpt` overwrite was avoided (audit F5).",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 0,
-            "y": 231
-          },
-          "id": 74,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefCheckpointPublished) AS \"Checkpoint published\", sum(ProfileEvent_CASRefCheckpointIdenticalSkip) AS \"Checkpoint identical skip\", sum(ProfileEvent_CASRefCheckpointNotAdvanced) AS \"Checkpoint not advanced\", sum(ProfileEvent_CASRefSnapshotPublishDispatched) AS \"Snapshot publish dispatched\", sum(ProfileEvent_CASRefSnapshotPublishBackoff) AS \"Snapshot publish backoff\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Checkpoints and snapshots per 5 minutes",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASHotKey*`: never engaged on otel.demo in a week. Wait per start in ms, plus cache starts, read starts and verdicts re-read.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 8,
-            "y": 231
-          },
-          "id": 75,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASHotKeyQueueWaitMicroseconds) / greatest(sum(ProfileEvent_CASHotKeyCacheStarts) + sum(ProfileEvent_CASHotKeyReadStarts), 1) / 1000 AS \"Wait per start (ms)\", sum(ProfileEvent_CASHotKeyCacheStarts) AS \"Cache starts\", sum(ProfileEvent_CASHotKeyReadStarts) AS \"Read starts\", sum(ProfileEvent_CASHotKeyCacheVerdictsReread) AS \"Verdicts re-read\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Hot-key lane",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Writes: ref lane",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 239
-      },
-      "id": 76,
-      "panels": [
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASBlobHeadMiss` = new blobs; `CASBlobPutDeduplicated` = content already present; `CASBlobBodyPutAvoided` = body upload skipped; `CASBlobAdoptTrusted` counts the `delete_tmp` repoint re-adopting a part's own blobs, not dedup (audit F2).",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "ops"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 0,
-            "y": 240
-          },
-          "id": 77,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobHeadMiss) / $interval AS \"New (HeadMiss)\", sum(ProfileEvent_CASBlobPutDeduplicated) / $interval AS \"Deduplicated\", sum(ProfileEvent_CASBlobBodyPutAvoided) / $interval AS \"Body put avoided\", sum(ProfileEvent_CASBlobAdoptTrusted) / $interval AS \"Adopt trusted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "Blob publications per second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`PutDeduplicated / (PutDeduplicated + HeadMiss)`. 0.27% on the otel.demo workload.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "percent"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 8,
-            "y": 240
-          },
-          "id": 78,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, 100 * sum(ProfileEvent_CASBlobPutDeduplicated) / greatest(sum(ProfileEvent_CASBlobPutDeduplicated) + sum(ProfileEvent_CASBlobHeadMiss), 1) AS \"Dedup %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, 100 * sum(ProfileEvent_CASBlobsReused) / greatest(sum(ProfileEvent_CASBlobsReused) + sum(ProfileEvent_CASBlobsWritten), 1) AS \"Dedup %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -4914,9 +4487,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 240
+            "y": 224
           },
-          "id": 79,
+          "id": 73,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4958,7 +4531,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASBlobUploadFanoutBatches` and `CASBlobUploadFanoutTasks`.",
+          "description": "`CASBlobHeadRequests` and `CASBlobPutRequests` (calls CAS makes on blob keys, any answer) and `CASIntentGetRequests` (reads of blob deletion intents).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -4985,9 +4558,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 248
+            "y": 232
           },
-          "id": 80,
+          "id": 74,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5013,7 +4586,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobUploadFanoutBatches) / $interval AS \"Batches\", sum(ProfileEvent_CASBlobUploadFanoutTasks) / $interval AS \"Tasks\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobHeadRequests) / $interval AS \"Blob HEAD\", sum(ProfileEvent_CASBlobPutRequests) / $interval AS \"Blob PUT\", sum(ProfileEvent_CASIntentGetRequests) / $interval AS \"Intent GET\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -5021,7 +4594,7 @@
               "table": "metric_log"
             }
           ],
-          "title": "Upload fan-out per second",
+          "title": "Blob HEAD and PUT calls and intent reads per second",
           "type": "timeseries"
         }
       ],
@@ -5034,16 +4607,16 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 256
+        "y": 240
       },
-      "id": 81,
+      "id": 75,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASPartFolderView*`: hits, misses (rebuild from manifests), invalidations, validation mismatches, oversized bypasses. Misses cost ~3 manifest GETs per merge (audit F9).",
+          "description": "`CASPartFolderCacheHits` and `CASPartFolderCacheMisses` (a build from manifests with no retained entry).",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -5070,9 +4643,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 257
+            "y": 241
           },
-          "id": 82,
+          "id": 76,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5098,7 +4671,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASPartFolderViewHits) / $interval AS \"Hits\", sum(ProfileEvent_CASPartFolderViewMisses) / $interval AS \"Misses\", sum(ProfileEvent_CASPartFolderViewInvalidations) / $interval AS \"Invalidations\", sum(ProfileEvent_CASPartFolderViewValidationMismatches) / $interval AS \"Validation mismatches\", sum(ProfileEvent_CASPartFolderViewOversizedBypasses) / $interval AS \"Oversized bypasses\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASPartFolderCacheHits) / $interval AS \"Hits\", sum(ProfileEvent_CASPartFolderCacheMisses) / $interval AS \"Misses\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -5141,9 +4714,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 257
+            "y": 241
           },
-          "id": 83,
+          "id": 77,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5169,7 +4742,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, 100 * sum(ProfileEvent_CASPartFolderViewHits) / greatest(sum(ProfileEvent_CASPartFolderViewHits) + sum(ProfileEvent_CASPartFolderViewMisses), 1) AS \"Hit %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, 100 * sum(ProfileEvent_CASPartFolderCacheHits) / greatest(sum(ProfileEvent_CASPartFolderCacheHits) + sum(ProfileEvent_CASPartFolderCacheMisses), 1) AS \"Hit %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -5212,9 +4785,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 257
+            "y": 241
           },
-          "id": 84,
+          "id": 78,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5283,9 +4856,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 265
+            "y": 249
           },
-          "id": 85,
+          "id": 79,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5354,9 +4927,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 265
+            "y": 249
           },
-          "id": 86,
+          "id": 80,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5425,9 +4998,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 265
+            "y": 249
           },
-          "id": 87,
+          "id": 81,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5474,9 +5047,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 273
+        "y": 257
       },
-      "id": 88,
+      "id": 82,
       "panels": [
         {
           "datasource": {
@@ -5510,9 +5083,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 274
+            "y": 258
           },
-          "id": 89,
+          "id": 83,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5559,9 +5132,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 282
+        "y": 266
       },
-      "id": 90,
+      "id": 84,
       "panels": [
         {
           "datasource": {
@@ -5595,9 +5168,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 283
+            "y": 267
           },
-          "id": 91,
+          "id": 85,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5666,9 +5239,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 283
+            "y": 267
           },
-          "id": 92,
+          "id": 86,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5715,56 +5288,65 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 291
+        "y": 275
       },
-      "id": 93,
+      "id": 87,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CAS<Class>Put`: which subsystem writes. Blob = data, Manifest = part descriptions, Root = ref-log keys, GC = collector state, Other = everything else.",
+          "description": "Live view of `cas_requests_total` in `system.dimensional_metrics` (Prometheus: `ClickHouseDimensionalMetrics_cas_requests_total`), one row per host and combination, cumulative since the host started. The metric log does not record it, so there is no history or rate here; for rates use S3 requests per second above. A call is one storage operation, not one HTTP request; staging uploads, part data reads and mount probes are not counted.",
           "fieldConfig": {
             "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
               "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 25,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "unit": "reqps"
+                "align": "auto",
+                "cellOptions": {
+                  "type": "auto"
+                },
+                "filterable": true
+              }
             },
-            "overrides": []
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Time"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeAsIso"
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "Last"
+                },
+                "properties": [
+                  {
+                    "id": "unit",
+                    "value": "dateTimeAsIso"
+                  }
+                ]
+              }
+            ]
           },
           "gridPos": {
-            "h": 8,
-            "w": 8,
+            "h": 12,
+            "w": 24,
             "x": 0,
-            "y": 292
+            "y": 276
           },
-          "id": 94,
+          "id": 88,
           "interval": "5m",
           "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
+            "cellHeight": "sm",
+            "showHeader": true,
+            "sortBy": []
           },
           "targets": [
             {
@@ -5777,373 +5359,18 @@
               "dateTimeColDataType": "event_time",
               "dateTimeType": "DATETIME",
               "extrapolate": false,
-              "format": "time_series",
+              "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobPut) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestPut) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootPut) / $interval AS \"Root\", sum(ProfileEvent_CASGCPut) / $interval AS \"GC\", sum(ProfileEvent_CASOtherPut) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT hostName() AS \"Host\", labels['object'] AS \"Object\", labels['request'] AS \"Request\", labels['outcome'] AS \"Outcome\", value AS \"Calls\" /* now */\nFROM clusterAllReplicas('$cluster', system.dimensional_metrics)\nWHERE metric = 'cas_requests_total' AND value > 0 AND hostName() IN ($host)\nORDER BY \"Host\", \"Calls\" DESC\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
               "skip_comments": false,
-              "table": "metric_log"
+              "table": "dimensional_metrics"
             }
           ],
-          "title": "PUT per second by object class",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CAS<Class>Get` (bodies); streams are counted separately in `CAS<Class>GetStream`.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 25,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 8,
-            "y": 292
-          },
-          "id": 95,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobGet) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestGet) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootGet) / $interval AS \"Root\", sum(ProfileEvent_CASGCGet) / $interval AS \"GC\", sum(ProfileEvent_CASOtherGet) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "GET per second by object class",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CAS<Class>Head`. Blob HEAD is the writer's HEAD-before-PUT; its misses are new blobs, not errors.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 25,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 292
-          },
-          "id": 96,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobHead) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestHead) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootHead) / $interval AS \"Root\", sum(ProfileEvent_CASGCHead) / $interval AS \"GC\", sum(ProfileEvent_CASOtherHead) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "HEAD per second by object class",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CAS<Class>List`. `CASRootList` at a constant 155 per 10 minutes on otel.demo is `clearOldTemporaryDirectories` (audit F16).",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 25,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 0,
-            "y": 300
-          },
-          "id": 97,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobList) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestList) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootList) / $interval AS \"Root\", sum(ProfileEvent_CASGCList) / $interval AS \"GC\", sum(ProfileEvent_CASOtherList) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "LIST per second by object class",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CAS<Class>Delete`.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 25,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "unit": "reqps"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 8,
-            "y": 300
-          },
-          "id": 98,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobDelete) / $interval AS \"Blob\", sum(ProfileEvent_CASManifestDelete) / $interval AS \"Manifest\", sum(ProfileEvent_CASRootDelete) / $interval AS \"Root\", sum(ProfileEvent_CASGCDelete) / $interval AS \"GC\", sum(ProfileEvent_CASOtherDelete) / $interval AS \"Other\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "DELETE per second by object class",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "vertamedia-clickhouse-datasource",
-            "uid": "${datasource}"
-          },
-          "description": "`CASGC*` verbs (objects under `gc/`) over all `CAS<Class>*` verbs, per 5-minute bucket. This is not the collector's share of traffic: its blob HEADs, manifest GETs and ref-log reads are counted under their object class; see GC: round cost for the collector's own requests.",
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisPlacement": "auto",
-                "drawStyle": "line",
-                "fillOpacity": 8,
-                "lineWidth": 1,
-                "pointSize": 4,
-                "showPoints": "auto",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "unit": "percent"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 8,
-            "x": 16,
-            "y": 300
-          },
-          "id": 99,
-          "interval": "5m",
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "targets": [
-            {
-              "database": "system",
-              "datasource": {
-                "type": "vertamedia-clickhouse-datasource",
-                "uid": "${datasource}"
-              },
-              "dateColDataType": "event_date",
-              "dateTimeColDataType": "event_time",
-              "dateTimeType": "DATETIME",
-              "extrapolate": false,
-              "format": "time_series",
-              "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, 100 * (sum(ProfileEvent_CASGCPut) + sum(ProfileEvent_CASGCGet) + sum(ProfileEvent_CASGCHead) + sum(ProfileEvent_CASGCList) + sum(ProfileEvent_CASGCDelete)) / greatest(sum(ProfileEvent_CASBlobPut) + sum(ProfileEvent_CASBlobGet) + sum(ProfileEvent_CASBlobHead) + sum(ProfileEvent_CASBlobList) + sum(ProfileEvent_CASBlobDelete) + sum(ProfileEvent_CASManifestPut) + sum(ProfileEvent_CASManifestGet) + sum(ProfileEvent_CASManifestHead) + sum(ProfileEvent_CASManifestList) + sum(ProfileEvent_CASManifestDelete) + sum(ProfileEvent_CASRootPut) + sum(ProfileEvent_CASRootGet) + sum(ProfileEvent_CASRootHead) + sum(ProfileEvent_CASRootList) + sum(ProfileEvent_CASRootDelete) + sum(ProfileEvent_CASGCPut) + sum(ProfileEvent_CASGCGet) + sum(ProfileEvent_CASGCHead) + sum(ProfileEvent_CASGCList) + sum(ProfileEvent_CASGCDelete) + sum(ProfileEvent_CASOtherPut) + sum(ProfileEvent_CASOtherGet) + sum(ProfileEvent_CASOtherHead) + sum(ProfileEvent_CASOtherList) + sum(ProfileEvent_CASOtherDelete), 1) AS \"GC %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
-              "rawQuery": "",
-              "refId": "A",
-              "round": "0s",
-              "skip_comments": false,
-              "table": "metric_log"
-            }
-          ],
-          "title": "GC-state objects' share of CAS requests (%)",
-          "type": "timeseries"
+          "title": "CAS requests by object, request and outcome, since server start",
+          "type": "table"
         }
       ],
       "title": "S3: who makes requests",
@@ -6155,9 +5382,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 308
+        "y": 288
       },
-      "id": 100,
+      "id": 89,
       "panels": [
         {
           "datasource": {
@@ -6191,9 +5418,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 309
+            "y": 289
           },
-          "id": 101,
+          "id": 90,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6240,9 +5467,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 317
+        "y": 297
       },
-      "id": 102,
+      "id": 91,
       "panels": [
         {
           "datasource": {
@@ -6276,9 +5503,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 318
+            "y": 298
           },
-          "id": 103,
+          "id": 92,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6320,7 +5547,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`S3WriteRequestsErrors` mixes HTTP 412 (conditional-write collisions, benign), 409 (concurrent conditional PUTs on one key, benign), 503 (throttling) and 500. Only the last two are errors; there is no counter for them alone (CAS-299). `S3ReadRequestsErrors` is not shown: on a CAS disk it equals `CASBlobHeadMiss`.",
+          "description": "`S3WriteRequestsErrors` mixes HTTP 412 (conditional-write collisions, benign), 409 (concurrent conditional PUTs on one key, benign), 503 (throttling) and 500. Only the last two are errors; there is no counter for them alone (CAS-299). `S3ReadRequestsErrors` is not shown: on a CAS disk it counts blob HEADs that found no object.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -6347,9 +5574,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 318
+            "y": 298
           },
-          "id": 104,
+          "id": 93,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6433,9 +5660,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 326
+            "y": 306
           },
-          "id": 105,
+          "id": 94,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6475,9 +5702,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 334
+        "y": 314
       },
-      "id": 106,
+      "id": 95,
       "panels": [
         {
           "datasource": {
@@ -6526,9 +5753,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 335
+            "y": 315
           },
-          "id": 107,
+          "id": 96,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6605,9 +5832,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 335
+            "y": 315
           },
-          "id": 108,
+          "id": 97,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6642,7 +5869,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "From `cas_gc_log` `RoundFinish` rows with status `Ok`: averages per round over the range, from the CAS-semantic counters (`CAS<Class><Verb>`).",
+          "description": "From `cas_gc_log` `PhaseFinish` rows of rounds in the range: average per round of the requests the phases count in `phase_metrics` (GET = ref-log, checkpoint and manifest reads; HEAD = candidate and pending blob HEADs; DELETE requests = batch deletes of part manifests). PUT and LIST requests are not counted per round.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -6684,9 +5911,9 @@
             "h": 4,
             "w": 24,
             "x": 0,
-            "y": 343
+            "y": 323
           },
-          "id": 109,
+          "id": 98,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -6705,7 +5932,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT count() AS \"Rounds\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobPut', 'CASManifestPut', 'CASRootPut', 'CASGCPut', 'CASOtherPut']))) AS \"PUT/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobGet', 'CASManifestGet', 'CASRootGet', 'CASGCGet', 'CASOtherGet']))) AS \"GET/round\",\n       round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobHead', 'CASManifestHead', 'CASRootHead', 'CASGCHead', 'CASOtherHead']))) AS \"HEAD/round\", round(avg(arraySum(x -> ProfileEvents[x], ['CASBlobList', 'CASManifestList', 'CASRootList', 'CASGCList', 'CASOtherList']))) AS \"LIST/round\", round(avg(ProfileEvents['CASBulkDeleteRequests'])) AS \"DELETE requests/round\",\n       round(avg(duration_microseconds) / 1000) AS \"avg ms\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter AND status = 'Ok'\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT count() AS \"Rounds\", round(avg(get_n)) AS \"GET/round\", round(avg(head_n)) AS \"HEAD/round\", round(avg(del_n)) AS \"DELETE requests/round\"\nFROM (SELECT maxIf(phase_metrics['ref_log_reads_issued'], mapContains(phase_metrics, 'ref_log_reads_issued')) + maxIf(phase_metrics['checkpoint_reads_issued'], mapContains(phase_metrics, 'checkpoint_reads_issued')) + maxIf(phase_metrics['manifest_reads_issued'], mapContains(phase_metrics, 'manifest_reads_issued')) AS get_n, maxIf(phase_metrics['candidate_head_requests_issued'], mapContains(phase_metrics, 'candidate_head_requests_issued')) + maxIf(phase_metrics['pending_head_requests_issued'], mapContains(phase_metrics, 'pending_head_requests_issued')) AS head_n, maxIf(phase_metrics['delete_requests'], mapContains(phase_metrics, 'delete_requests')) AS del_n\n      FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n      WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter\n      GROUP BY hostName(), round_attempt_id)\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -6713,7 +5940,7 @@
               "table": "cas_gc_log"
             }
           ],
-          "title": "S3 requests per GC round",
+          "title": "Requests issued per GC round",
           "type": "table"
         }
       ],
@@ -6726,9 +5953,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 347
+        "y": 327
       },
-      "id": 110,
+      "id": 99,
       "panels": [
         {
           "datasource": {
@@ -6762,9 +5989,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 348
+            "y": 328
           },
-          "id": 111,
+          "id": 100,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6833,9 +6060,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 348
+            "y": 328
           },
-          "id": 112,
+          "id": 101,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6882,16 +6109,16 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 356
+        "y": 336
       },
-      "id": 113,
+      "id": 102,
       "panels": [
         {
           "datasource": {
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Every `ProfileEvent_CAS*` (summed) and `CurrentMetric_CAS*` (max) column of `metric_log` that was above zero in the range, largest first. New counters appear here without a panel. 99 of 184 never moved in a week on otel.demo.",
+          "description": "Every `ProfileEvent_CAS*` (summed) and `CurrentMetric_CAS*` (max) column of `metric_log` that was above zero in the range, largest first. New counters appear here without a panel.",
           "fieldConfig": {
             "defaults": {
               "custom": {
@@ -6933,9 +6160,9 @@
             "h": 16,
             "w": 24,
             "x": 0,
-            "y": 357
+            "y": 337
           },
-          "id": 114,
+          "id": 103,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,

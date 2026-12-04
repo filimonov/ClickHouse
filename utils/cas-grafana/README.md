@@ -41,7 +41,7 @@ Edits made in the Grafana UI are experiments: port them into `casgrafana/overvie
 ## Rules the checks enforce {#rules}
 
 - Every `ProfileEvent_*` / `CurrentMetric_*` name exists in `src/Common/ProfileEvents.cpp` or `src/Common/CurrentMetrics.cpp`.
-- Never used: `S3ReadRequestsErrors` (equals `CASBlobHeadMiss` on a CAS disk), `CASGCPendingReclaim_*` (goes negative after a restart), `CASGCLastSuccessAgeSeconds_*` (0 means both "just now" and "never").
+- Never used: `S3ReadRequestsErrors` (counts blob HEADs that found no object on a CAS disk), `CASGCPendingReclaim_*` (goes negative after a restart), `CASGCLastSuccessAgeSeconds_*` (0 means both "just now" and "never").
 - Every query reads through `clusterAllReplicas('$cluster', …)`, uses `$timeFilter` (except `/* now */` queries and the live views `system.cas_mounts`, `system.cas_disks` and `system.cas_gc`) and ends with `SETTINGS skip_unavailable_shards = 1`.
 - Every panel has a description; Overview descriptions use no CAS-internal terms; every Overview tile links to the Drilldown.
 - Tile sums are NULL-guarded so an empty range shows grey "no data", not green.
@@ -50,4 +50,4 @@ Edits made in the Grafana UI are experiments: port them into `casgrafana/overvie
 ## Plugin behavior worth knowing {#plugin-behavior}
 
 - `/api/ds/query` drops rows outside the request's `from`/`to` when the result has a `DateTime` column; `verify_on_grafana.py` sets the range to its window.
-- GC round and phase rows in `system.cas_gc_log` carry `CAS<Class><Verb>` counters for every verb, but their raw `S3ListObjects` / `S3PutObject` keys stay 0 (writes run on pool threads). The per-round panels sum the CAS-semantic keys.
+- Per-object request counts are the labelled family `cas_requests_total` in `system.dimensional_metrics` (Prometheus: `ClickHouseDimensionalMetrics_cas_requests_total`). It is cumulative per server process and absent from `metric_log`, `query_log` and `cas_gc_log`, so the boards show it as a live table (`S3: who makes requests`) and take rates from the generic `S3*` events. Per-round request counts come from the `phase_metrics` keys of `PhaseFinish` rows (`*_reads_issued`, `*_head_requests_issued`, `delete_requests`); PUT and LIST requests are not counted per round.

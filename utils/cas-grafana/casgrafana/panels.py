@@ -187,7 +187,7 @@ WHERE prev > value
 
 LEASE_LOST_ANNOTATION_SQL = f"""SELECT toUInt64(event_time) * 1000 AS time, concat('Lease lost: ', hostName()) AS text, 'lease' AS tags
 FROM clusterAllReplicas('$cluster', system.metric_log)
-WHERE ProfileEvent_CASMountLeaseLost > 0 AND hostName() IN ($host) AND $timeFilter
+WHERE ProfileEvent_CASMountLeasesLost > 0 AND hostName() IN ($host) AND $timeFilter
 {SETTINGS}"""
 
 

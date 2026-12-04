@@ -53,7 +53,7 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT toUInt64(event_time) * 1000 AS time, concat('Lease lost: ', hostName()) AS text, 'lease' AS tags\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE ProfileEvent_CASMountLeaseLost > 0 AND hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT toUInt64(event_time) * 1000 AS time, concat('Lease lost: ', hostName()) AS text, 'lease' AS tags\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE ProfileEvent_CASMountLeasesLost > 0 AND hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -293,7 +293,7 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT if(count() = 0, NULL, sum(ProfileEvent_CASMountLeaseLost)) AS \"Lease lost\",\n    dateDiff('second', max(event_time), now()) AS \"Metrics age (s)\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT if(count() = 0, NULL, sum(ProfileEvent_CASMountLeasesLost)) AS \"Lease lost\",\n    dateDiff('second', max(event_time), now()) AS \"Metrics age (s)\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "B",
           "round": "0s",
@@ -309,7 +309,7 @@
         "type": "vertamedia-clickhouse-datasource",
         "uid": "${datasource}"
       },
-      "description": "Writes to the shared storage are confirmed. Gave up: writes abandoned after all retries (any value needs a look). Unresolved %: share of writes whose answer from the storage was lost and had to be re-checked by reading back; 0.03% is normal on a healthy backend, a rise means storage timeouts. What to do: check object-storage latency and errors; see Drilldown \u2192 Writes: conditional writes and S3: errors and throttling.",
+      "description": "Writes to the shared storage are confirmed. Gave up: writes that ended without a proven outcome (any value needs a look). Refused: writes the storage itself refused, proving they were not applied. What to do: check object-storage latency and errors; see Drilldown \u2192 Writes: conditional writes and S3: errors and throttling.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -367,7 +367,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Unresolved %"
+              "options": "Refused"
             },
             "properties": [
               {
@@ -381,14 +381,10 @@
                     },
                     {
                       "color": "yellow",
-                      "value": 0.1
+                      "value": 1
                     }
                   ]
                 }
-              },
-              {
-                "id": "unit",
-                "value": "percent"
               }
             ]
           }
@@ -441,7 +437,7 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT if(count() = 0, NULL, sum(ProfileEvent_CASRequestGaveUp)) AS \"Gave up\",\n    if(sum(ProfileEvent_CASConditionalWriteAttempts) = 0, NULL,\n       round(100 * sum(ProfileEvent_CASConditionalWriteUnresolved) / sum(ProfileEvent_CASConditionalWriteAttempts), 3)) AS \"Unresolved %\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT if(count() = 0, NULL, sum(ProfileEvent_CASRequestGaveUp)) AS \"Gave up\",\n    if(count() = 0, NULL, sum(ProfileEvent_CASRequestRefused)) AS \"Refused\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -1296,7 +1292,7 @@
         "type": "vertamedia-clickhouse-datasource",
         "uid": "${datasource}"
       },
-      "description": "Each host renews its write permission every 10 s. Retries and recoveries mean the storage answered slowly; Lost means a host was cut off and had to reconnect.",
+      "description": "Each host renews its write permission every 10 s. Deadline exceeded means a renewal ran out of time because the storage answered slowly; Lost means a host was cut off and had to reconnect.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1351,7 +1347,7 @@
           "extrapolate": false,
           "format": "time_series",
           "intervalFactor": 1,
-          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASMountRenewalAttempts) / $interval AS \"Attempts\", sum(ProfileEvent_CASMountRenewalRetries) / $interval AS \"Retries\", sum(ProfileEvent_CASMountRenewalRecovered) / $interval AS \"Recovered\", sum(ProfileEvent_CASMountLeaseLost) / $interval AS \"Lost\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASMountRenewalDeadlineExceeded) / $interval AS \"Deadline exceeded\", sum(ProfileEvent_CASMountLeasesLost) / $interval AS \"Lost\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -1367,7 +1363,7 @@
         "type": "vertamedia-clickhouse-datasource",
         "uid": "${datasource}"
       },
-      "description": "Committed: writes the storage confirmed. Unresolved: writes whose confirmation was lost and had to be re-checked by reading back; normally a tiny fraction of committed.",
+      "description": "Data write calls: writes of table data objects. Reissued: writes retried after an unclear answer. Gave up: writes that ended without a proven outcome; normally zero.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1422,7 +1418,7 @@
           "extrapolate": false,
           "format": "time_series",
           "intervalFactor": 1,
-          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASConditionalWriteCommitted) / $interval AS \"Committed\", sum(ProfileEvent_CASConditionalWriteUnresolved) / $interval AS \"Unresolved\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobPutRequests) / $interval AS \"Data write calls\", sum(ProfileEvent_CASRequestReissue) / $interval AS \"Reissued\", sum(ProfileEvent_CASRequestGaveUp) / $interval AS \"Gave up\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -1430,7 +1426,7 @@
           "table": "metric_log"
         }
       ],
-      "title": "Writes: committed vs unresolved per second",
+      "title": "Writes: calls, reissues and gave up per second",
       "type": "timeseries"
     },
     {
@@ -2058,7 +2054,7 @@
           "extrapolate": false,
           "format": "time_series",
           "intervalFactor": 1,
-          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobHeadMiss) / $interval AS \"New\", sum(ProfileEvent_CASBlobDelete) / $interval AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASBlobsWritten) / $interval AS \"New\", sum(ProfileEvent_CASBlobsDeleted) / $interval AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -2129,7 +2125,7 @@
           "extrapolate": false,
           "format": "time_series",
           "intervalFactor": 1,
-          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASManifestPut) / $interval AS \"New\", sum(ProfileEvent_CASManifestDelete) / $interval AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASManifestsWritten) / $interval AS \"New\", sum(ProfileEvent_CASManifestsDeleted) / $interval AS \"Deleted\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -2145,7 +2141,7 @@
         "type": "vertamedia-clickhouse-datasource",
         "uid": "${datasource}"
       },
-      "description": "Each insert or delete appends an entry to the table's write log in the shared storage; garbage collection compacts old entries away. Written staying above cleaned for a long time means the logs keep growing.",
+      "description": "Each insert or delete appends an entry to the table's write log in the shared storage. Commits: write-log batches committed. Changes: inserts and deletes committed through those batches; several share one commit under load.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2200,7 +2196,7 @@
           "extrapolate": false,
           "format": "time_series",
           "intervalFactor": 1,
-          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRootPut) / $interval AS \"Written\", sum(ProfileEvent_CASRootDelete) / $interval AS \"Cleaned\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT $timeSeries AS t, sum(ProfileEvent_CASRefBatchFlushes) / $interval AS \"Commits\", sum(ProfileEvent_CASRefBatchedMutations) / $interval AS \"Changes\"\nFROM clusterAllReplicas('$cluster', system.metric_log)\nWHERE hostName() IN ($host) AND $timeFilter\nGROUP BY t ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -2208,7 +2204,7 @@
           "table": "metric_log"
         }
       ],
-      "title": "Write-log entries: written vs cleaned per second",
+      "title": "Write-log commits per second",
       "type": "timeseries"
     },
     {

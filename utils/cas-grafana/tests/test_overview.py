@@ -63,7 +63,7 @@ class Tiles(unittest.TestCase):
 
     def test_every_tile_links_to_drilldown_and_passes_checks(self):
         d = overview.build()
-        known = {"CASMountLeaseLost", "CASRequestGaveUp", "CASConditionalWriteAttempts", "CASConditionalWriteUnresolved",
+        known = {"CASMountLeasesLost", "CASRequestGaveUp", "CASRequestRefused",
                  "CASRefNeedsRecovery", "S3ReadRequestsThrottling", "S3WriteRequestsThrottling"} | overview.METRICS_USED
         self.assertEqual([p for p in checks.check_dashboards([d], known, {"CASGCWedgedNamespaces_", "CASGCIsLeader_"}) if "variables" not in p], [])
 
@@ -84,7 +84,7 @@ class Rows(unittest.TestCase):
         row = next(r for r in overview.rows() if r["title"] == "Objects")
         titles = [p["title"] for p in row["panels"]]
         self.assertEqual(titles, ["Tables and write logs", "Data objects: new vs deleted per second",
-                                  "Part descriptions: new vs deleted per second", "Write-log entries: written vs cleaned per second",
+                                  "Part descriptions: new vs deleted per second", "Write-log commits per second",
                                   "Data uploaded per second, by kind"])
         stat = row["panels"][0]
         self.assertEqual(stat["type"], "stat")

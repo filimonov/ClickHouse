@@ -26,7 +26,7 @@ FROM (SELECT hostName() AS host, disk_name, state
       FROM clusterAllReplicas('$cluster', system.cas_disks)
       WHERE disk_name IN ($disk))
 {SETTINGS}"""
-    b = _metric_sql(f"""{guarded(c(_m('CASMountLeaseLost')))} AS "Lease lost",
+    b = _metric_sql(f"""{guarded(c(_m('CASMountLeasesLost')))} AS "Lease lost",
     dateDiff('second', max(event_time), now()) AS "Metrics age (s)\"""")
     return P.stat(
         "Storage online",
@@ -46,17 +46,15 @@ FROM (SELECT hostName() AS host, disk_name, state
 
 def tile_writes() -> dict:
     sql = _metric_sql(f"""{guarded(c(_m('CASRequestGaveUp')))} AS "Gave up",
-    if(sum(ProfileEvent_{_m('CASConditionalWriteAttempts')}) = 0, NULL,
-       round(100 * sum(ProfileEvent_{_m('CASConditionalWriteUnresolved')}) / sum(ProfileEvent_CASConditionalWriteAttempts), 3)) AS "Unresolved %\"""")
+    {guarded(c(_m('CASRequestRefused')))} AS "Refused\"""")
     return P.stat(
         "Writes safe",
-        "Writes to the shared storage are confirmed. Gave up: writes abandoned after all retries (any value needs a look). "
-        "Unresolved %: share of writes whose answer from the storage was lost and had to be re-checked by reading back; "
-        "0.03% is normal on a healthy backend, a rise means storage timeouts. What to do: check object-storage latency and "
-        "errors; see Drilldown → Writes: conditional writes and S3: errors and throttling.",
+        "Writes to the shared storage are confirmed. Gave up: writes that ended without a proven outcome (any value needs a look). "
+        "Refused: writes the storage itself refused, proving they were not applied. "
+        "What to do: check object-storage latency and errors; see Drilldown → Writes: conditional writes and S3: errors and throttling.",
         [P.target(sql, fmt="table")],
         {"Gave up": {"steps": [("green", None), ("red", 1)]},
-         "Unresolved %": {"steps": [("green", None), ("yellow", 0.1)], "unit": "percent"}},
+         "Refused": {"steps": [("green", None), ("yellow", 1)]}},
         links=[DRILLDOWN_LINK], h=7)
 
 
@@ -196,15 +194,15 @@ def rows() -> list:
         NEEDS_ATTENTION_SQL, h=8)
     lease = P.metric_ts(
         "Storage lease renewals per second",
-        "Each host renews its write permission every 10 s. Retries and recoveries mean the storage answered slowly; "
-        "Lost means a host was cut off and had to reconnect.",
-        {"Attempts": P.r(_m("CASMountRenewalAttempts")), "Retries": P.r(_m("CASMountRenewalRetries")),
-         "Recovered": P.r(_m("CASMountRenewalRecovered")), "Lost": P.r(_m("CASMountLeaseLost"))}, unit="ops")
+        "Each host renews its write permission every 10 s. Deadline exceeded means a renewal ran out of time because the storage "
+        "answered slowly; Lost means a host was cut off and had to reconnect.",
+        {"Deadline exceeded": P.r(_m("CASMountRenewalDeadlineExceeded")), "Lost": P.r(_m("CASMountLeasesLost"))}, unit="ops")
     writes = P.metric_ts(
-        "Writes: committed vs unresolved per second",
-        "Committed: writes the storage confirmed. Unresolved: writes whose confirmation was lost and had to be re-checked "
-        "by reading back; normally a tiny fraction of committed.",
-        {"Committed": P.r(_m("CASConditionalWriteCommitted")), "Unresolved": P.r(_m("CASConditionalWriteUnresolved"))}, unit="ops")
+        "Writes: calls, reissues and gave up per second",
+        "Data write calls: writes of table data objects. Reissued: writes retried after an unclear answer. Gave up: writes "
+        "that ended without a proven outcome; normally zero.",
+        {"Data write calls": P.r(_m("CASBlobPutRequests")), "Reissued": P.r(_m("CASRequestReissue")),
+         "Gave up": P.r(_m("CASRequestGaveUp"))}, unit="ops")
     delay = P.metric_ts(
         "Insert delay caused by storage (ms per operation)",
         "Average time an INSERT, merge or delete waited for the shared storage's write queue. About 200 ms is normal on "
@@ -266,17 +264,17 @@ WHERE {PHASE_WHERE} AND event_date >= today() - 7
         "Data objects are the pieces of table data in the shared storage. New: objects uploaded; Deleted: objects removed by "
         "garbage collection. Over days the two should balance; deleted staying at zero while new grows means garbage "
         "collection is not removing anything.",
-        {"New": P.r(_m("CASBlobHeadMiss")), "Deleted": P.r(_m("CASBlobDelete"))}, unit="ops", w=6)
+        {"New": P.r(_m("CASBlobsWritten")), "Deleted": P.r(_m("CASBlobsDeleted"))}, unit="ops", w=6)
     part_descriptions = P.metric_ts(
         "Part descriptions: new vs deleted per second",
         "Every data part has one description object in the shared storage. New ones appear on insert and merge, deleted "
         "ones follow part removal.",
-        {"New": P.r(_m("CASManifestPut")), "Deleted": P.r(_m("CASManifestDelete"))}, unit="ops", w=6)
+        {"New": P.r(_m("CASManifestsWritten")), "Deleted": P.r(_m("CASManifestsDeleted"))}, unit="ops", w=6)
     write_log = P.metric_ts(
-        "Write-log entries: written vs cleaned per second",
-        "Each insert or delete appends an entry to the table's write log in the shared storage; garbage collection compacts "
-        "old entries away. Written staying above cleaned for a long time means the logs keep growing.",
-        {"Written": P.r(_m("CASRootPut")), "Cleaned": P.r(_m("CASRootDelete"))}, unit="ops", w=6)
+        "Write-log commits per second",
+        "Each insert or delete appends an entry to the table's write log in the shared storage. Commits: write-log "
+        "batches committed. Changes: inserts and deletes committed through those batches; several share one commit under load.",
+        {"Commits": P.r(_m("CASRefBatchFlushes")), "Changes": P.r(_m("CASRefBatchedMutations"))}, unit="ops", w=6)
     uploaded = P.raw_ts(
         "Data uploaded per second, by kind",
         "Bytes written to the shared storage: table data, part descriptions, write logs and GC state. This is "
