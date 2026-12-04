@@ -165,34 +165,15 @@ BUCKETS = [
 
 # Upload-relevant ProfileEvents to pull from system.query_log for each measured insert.
 CA_EVENT_KEYS = [
-    "CASBlobPut",
-    "CASBlobPutDeduplicated",
-    "CASBlobHead",
-    "CASBlobHeadMiss",
-    "CASBlobGet",
-    "CASBlobGetStream",
-    "CASBlobBodyPutAvoided",
-    "CASBlobUploadFanoutBatches",
-    "CASBlobUploadFanoutTasks",
-    "CASBlobDelete",
-    "CASBlobList",
-    "CASBlobIntentGet",
-    "CASBlobIntentPut",
-    "CASBlobIntentDelete",
-    "CASBlobIntentList",
-    "CASBlobReuseIntentPresent",
+    "CASBlobHeadRequests",
+    "CASBlobPutRequests",
+    "CASIntentGetRequests",
+    "CASBlobsWritten",
+    "CASBlobsReused",
     "CASBlobReuseTokenRejected",
-    "CASRootGet",
-    "CASRootHead",
-    "CASRootCompareSwap",
-    "CASRootCompareSwapConflict",
-    "CASRootList",
     "CASRefBatchFlushes",
     "CASRefBatchedMutations",
     "CASRefQueueWaitMicroseconds",
-    "CASRefLogBodyGets",
-    "CASRefGlobalListPages",
-    "CASManifestPut",
 ]
 S3_EVENT_KEYS = [
     "S3PutObject",
@@ -360,13 +341,12 @@ def _measurement_envelope(*, node, metrics_path, cluster, phase_fn, log_fn):
 def _write_path_metrics(leg: dict) -> dict:
     """Return non-overlapping logical request classes and raw physical S3 counters for one insert.
 
-    Generation 4 writes no per-blob marker, so `CASBlobPut` counts blob-body publications only. A blob
-    reuse costs one `HEAD` of the body and, when the body is present, one `GET` of its deletion intent
-    (`CASBlobIntentGet`, counted apart from `CASBlobGet`): an absent intent adopts the body
-    (`CASBlobBodyPutAvoided`), a present one republishes it (`CASBlobReuseIntentPresent`). Writers never
-    create or delete intents, so the intent PUT, DELETE and LIST counters must stay 0 on an insert.
-    `S3CopyObject` counts physical attempts, including retries, and is reported separately.
-    `CASBlobGet` is 0 here because S41 never reads blob bodies during an INSERT.
+    A blob use is either a body the part write published (`CASBlobsWritten`) or a present body it used
+    instead (`CASBlobsReused`). Each use costs one `HEAD` of the body (`CASBlobHeadRequests`); a reuse
+    also reads the body's deletion intent once (`CASIntentGetRequests`). The per-query events do not
+    split `HEAD` answers into found and not found, and do not count intent writes or lists; those
+    exist only in the server-wide `cas_requests_total`. `S3CopyObject` counts physical attempts,
+    including retries, and is reported separately.
     """
     qlog = leg.get("query_log") or {}
     pe = qlog.get("profile_events") or {}
@@ -379,46 +359,33 @@ def _write_path_metrics(leg: dict) -> dict:
     written_bytes = int(qlog.get("written_bytes") or 0)
     written_gib = written_bytes / GIB if written_bytes else 0.0
 
-    head_hits = event("CASBlobHead")
-    head_misses = event("CASBlobHeadMiss")
-    body_publications = event("CASBlobPut")
-    body_avoided = event("CASBlobBodyPutAvoided")
-    fanout_tasks = event("CASBlobUploadFanoutTasks")
-    blob_gets = event("CASBlobGet")
-    intent_gets = event("CASBlobIntentGet")
-    intent_puts = event("CASBlobIntentPut")
-    intent_deletes = event("CASBlobIntentDelete")
-    intent_lists = event("CASBlobIntentList")
-    intent_present = event("CASBlobReuseIntentPresent")
+    head_total = event("CASBlobHeadRequests")
+    body_publications = event("CASBlobsWritten")
+    body_reused = event("CASBlobsReused")
+    blob_uses = body_publications + body_reused
+    intent_gets = event("CASIntentGetRequests")
     token_rejected = event("CASBlobReuseTokenRejected")
 
     logical_counts = {
-        "head_hits": head_hits,
-        "head_misses": head_misses,
-        "head_total": head_hits + head_misses,
+        "head_total": head_total,
         "body_publications": body_publications,
-        "body_publications_avoided": body_avoided,
-        "blob_gets": blob_gets,
+        "body_reused": body_reused,
         "intent_gets": intent_gets,
-        "intent_puts": intent_puts,
-        "intent_deletes": intent_deletes,
-        "intent_lists": intent_lists,
-        "reuse_intent_present": intent_present,
         "reuse_token_rejected": token_rejected,
     }
     per_part = {name: _rate(value, n_parts, 3) for name, value in logical_counts.items()}
     per_input_gib = {name: _rate(value, written_gib, 3) for name, value in logical_counts.items()}
-    per_fanout_task = {name: _rate(value, fanout_tasks, 6) for name, value in logical_counts.items()}
+    per_blob_use = {name: _rate(value, blob_uses, 6) for name, value in logical_counts.items()}
 
     return {
         "n_parts": n_parts,
         "written_bytes": written_bytes,
         "written_gib": round(written_gib, 6),
-        "fanout_tasks": fanout_tasks,
-        "blob_head": {"hits": head_hits, "misses": head_misses, "total": logical_counts["head_total"]},
+        "blob_uses": blob_uses,
+        "blob_head": {"total": head_total},
         "blob_body": {
             "publications": body_publications,
-            "avoided": body_avoided,
+            "reused": body_reused,
         },
         "publication_transport": {
             "logical_split_available": False,
@@ -428,24 +395,19 @@ def _write_path_metrics(leg: dict) -> dict:
         },
         "intent": {
             "gets": intent_gets,
-            "puts": intent_puts,
-            "deletes": intent_deletes,
-            "lists": intent_lists,
-            "present": intent_present,
             "token_rejected": token_rejected,
-            "blob_gets": blob_gets,
         },
         "logical_counts": logical_counts,
         "per_part": per_part,
         "per_input_gib": per_input_gib,
-        "per_fanout_task": per_fanout_task,
+        "per_blob_use": per_blob_use,
         # Kept as a schema-compatible alias for older report consumers.
         "per_gib": per_input_gib,
         "request_ratios": {
-            "heads_per_fanout_task": _rate(logical_counts["head_total"], fanout_tasks, 6),
-            "body_publications_per_fanout_task": _rate(body_publications, fanout_tasks, 6),
-            "intent_gets_per_fanout_task": _rate(intent_gets, fanout_tasks, 6),
-            "body_avoided_fraction": _rate(body_avoided, fanout_tasks, 6),
+            "heads_per_blob_use": _rate(head_total, blob_uses, 6),
+            "body_publications_per_blob_use": _rate(body_publications, blob_uses, 6),
+            "intent_gets_per_blob_use": _rate(intent_gets, blob_uses, 6),
+            "body_reused_fraction": _rate(body_reused, blob_uses, 6),
         },
         "physical_s3": {name: event(name) for name in S3_EVENT_KEYS},
     }
@@ -454,58 +416,42 @@ def _write_path_metrics(leg: dict) -> dict:
 def _protocol_errors(metrics: dict, path_kind: str) -> list[str]:
     """Check the request shape that distinguishes fresh publication from duplicate adoption.
 
-    Per blob: one `HEAD`; a miss publishes the body and reads nothing else; a hit reads the body's
-    deletion intent once, and an absent intent adopts the body without a PUT. Writers never touch
-    intents otherwise, and no blob body is read."""
-    tasks = metrics["fanout_tasks"]
+    Per blob use: one `HEAD`. A fresh blob publishes its body and reads no intent; a present body is
+    reused after one read of its deletion intent."""
+    uses = metrics["blob_uses"]
     heads = metrics["blob_head"]
     body = metrics["blob_body"]
     intent = metrics["intent"]
     errors = []
 
-    if tasks <= 0:
-        return ["no CAS blob fan-out tasks were observed"]
-    if heads["total"] != tasks:
-        errors.append(f"observed {heads['total']} blob HEAD requests for {tasks} fan-out tasks")
-    for name in ("puts", "deletes", "lists"):
-        if intent[name] != 0:
-            errors.append(f"an insert issued {intent[name]} intent {name[:-1].upper()} request(s); only GC does")
-    if intent["blob_gets"] != 0:
-        errors.append(f"an insert issued {intent['blob_gets']} blob GET request(s); none expected")
-    if intent["present"] != 0:
-        errors.append(f"{intent['present']} blob(s) were republished because a deletion intent existed")
+    if uses <= 0:
+        return ["no CAS blob uses were observed"]
+    if heads["total"] != uses:
+        errors.append(f"observed {heads['total']} blob HEAD requests for {uses} blob uses")
     if intent["token_rejected"] != 0:
         errors.append(f"{intent['token_rejected']} blob(s) had a token that names no incarnation")
 
     if path_kind == "fresh":
-        if heads["hits"] != 0 or heads["misses"] != tasks:
-            errors.append(f"fresh path had {heads['hits']} HEAD hit(s) and {heads['misses']} miss(es) for {tasks} tasks")
-        if body["publications"] != tasks:
-            errors.append(f"fresh path published {body['publications']} blob body/bodies for {tasks} tasks")
-        if body["avoided"] != 0:
-            errors.append(f"fresh path avoided {body['avoided']} body publication(s)")
+        if body["publications"] != uses:
+            errors.append(f"fresh path published {body['publications']} blob body/bodies for {uses} blob uses")
+        if body["reused"] != 0:
+            errors.append(f"fresh path reused {body['reused']} body/bodies")
         if intent["gets"] != 0:
-            errors.append(f"fresh path issued {intent['gets']} intent GET request(s); a HEAD miss needs none")
+            errors.append(f"fresh path issued {intent['gets']} intent GET request(s); a missing body needs none")
     elif path_kind == "cold_mixed":
-        if heads["misses"] <= 0:
+        if body["publications"] <= 0:
             errors.append("cold mixed path did not contain any genuinely fresh blob")
-        if body["publications"] != heads["misses"]:
-            errors.append(f"cold mixed path published {body['publications']} bodies for {heads['misses']} HEAD misses")
-        if body["avoided"] != heads["hits"]:
-            errors.append(f"cold mixed path avoided {body['avoided']} bodies for {heads['hits']} HEAD hits")
-        if intent["gets"] != heads["hits"]:
-            errors.append(f"cold mixed path issued {intent['gets']} intent GETs for {heads['hits']} adopted blobs")
-        if body["publications"] + body["avoided"] != tasks:
-            errors.append(f"cold mixed path resolved {body['publications'] + body['avoided']} bodies for {tasks} tasks")
+        if body["reused"] <= 0:
+            errors.append("cold mixed path did not reuse any present blob")
+        if intent["gets"] != body["reused"]:
+            errors.append(f"cold mixed path issued {intent['gets']} intent GETs for {body['reused']} reused blobs")
     elif path_kind == "duplicate_adopt":
-        if heads["hits"] != tasks or heads["misses"] != 0:
-            errors.append(f"duplicate path had {heads['hits']} HEAD hit(s) and {heads['misses']} miss(es) for {tasks} tasks")
-        if intent["gets"] != tasks:
-            errors.append(f"duplicate path issued {intent['gets']} intent GET request(s) for {tasks} tasks")
+        if intent["gets"] != uses:
+            errors.append(f"duplicate path issued {intent['gets']} intent GET request(s) for {uses} blob uses")
         if body["publications"] != 0:
             errors.append(f"duplicate path republished {body['publications']} blob body/bodies")
-        if body["avoided"] != tasks:
-            errors.append(f"duplicate path avoided {body['avoided']} body publication(s) for {tasks} tasks")
+        if body["reused"] != uses:
+            errors.append(f"duplicate path reused {body['reused']} body/bodies for {uses} blob uses")
     else:
         raise ValueError(f"unknown CAS path kind: {path_kind}")
 
@@ -1038,11 +984,11 @@ class S41(Scenario):
             intent = metrics["intent"]
             transport = metrics["publication_transport"]
             observed = (
-                f"HEAD={head['total']} ({head['hits']} hit/{head['misses']} miss), "
-                f"body published/avoided={body['publications']}/{body['avoided']}, "
+                f"HEAD={head['total']}, "
+                f"body published/reused={body['publications']}/{body['reused']}, "
                 f"logical transport split=unavailable, physical S3 CopyObject attempts="
                 f"{transport['physical_s3_copy_attempts']}, "
-                f"intent GET/PUT/DELETE={intent['gets']}/{intent['puts']}/{intent['deletes']}"
+                f"intent GET={intent['gets']}"
             )
             result.add(
                 Verdict.check(
@@ -1056,8 +1002,8 @@ class S41(Scenario):
             result.add(
                 Verdict.reported(
                     f"{name}: request budget",
-                    "every logical request class normalized per part, input GiB, and fan-out task",
-                    f"per-part={metrics['per_part']}; per-input-GiB={metrics['per_input_gib']}; per-task={metrics['per_fanout_task']}",
+                    "every logical request class normalized per part, input GiB, and blob use",
+                    f"per-part={metrics['per_part']}; per-input-GiB={metrics['per_input_gib']}; per-blob-use={metrics['per_blob_use']}",
                 )
             )
         result.observations["protocol_checks"] = protocol_checks

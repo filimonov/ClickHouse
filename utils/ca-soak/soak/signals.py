@@ -44,18 +44,13 @@ CAS_SIGNAL_EVENT_NOTES = (
      "GC in-degree removal deltas that matched no source edge. Per-key no-op by design, so it cannot "
      "cause a false delete — but a persistent rate means removals reach the reducer without their "
      "activation, which is the retention-leak signal that stayed silent for months (2026-07-25)."),
-    ("CASRefAppendPreAttemptRefused",
-     "Ref-log append chunks refused BEFORE any request was sent (mount fence / deadline, zero attempts "
-     "made, nothing can be durable). EXPECTED to be nonzero under chaos — this is the availability fix "
-     "working, and it is counted apart from CASRefAppendWedged so a falling wedge count cannot be "
-     "misread as nothing happening."),
     ("CASRefAppendWedged",
      "Ref-log append lanes that exhausted retries after an UNCERTAIN put. Ref-log progress may be "
      "stalled on that lane."),
-    ("CASGCClampSuppressedPasses",
-     "GC passes that deferred row decisions and deletion because reachability was uncertain — GC held "
+    ("CASGCFoldsSuppressed",
+     "GC folds that deferred row decisions and deletion because reachability was uncertain — GC held "
      "back. Fail-closed behaviour, but a steady rate means GC is not converging."),
-    ("CASGCIntentUnconfirmedCarry",
+    ("CASGCIntentCreatesUnconfirmed",
      "Deletion-intent creates GC could not confirm: the blob stays a candidate and the create is retried "
      "next round. Safe (deletion is postponed) but points at `blob-intents/` write/read failures."),
 )
@@ -68,23 +63,16 @@ CAS_SIGNAL_EVENT_NOTES = (
 # A dying writer epoch can have a PUT in flight for the id its successor's recovery is about to seal.
 # Recovery closes the dead epoch by writing an EpochSeal at that exact id as a CONDITIONAL CREATE, so
 # the two possible orders both end well: the seal lands first and the straggler's create is refused
-# (`CASRefAppendSealRejected` — the late PUT LOSES, and it was never acknowledged), or the straggler
-# lands first and recovery adopts it and reseals at the new T+1 (`CASRefRecoveryStragglerAdopted` —
-# the write was real, so it is kept). What must NEVER happen is a late transaction materializing
-# BELOW coverage the successor has already declared: that is a durable write the fold has walked past.
+# (the late PUT LOSES, and it was never acknowledged), or the straggler lands first and recovery
+# adopts it and reseals at the new T+1 (the write was real, so it is kept). Neither order has a
+# counter of its own any more; `CASRefRecoveryEpochSealed` shows that recovery sealed an epoch at all.
+# What must NEVER happen is a late transaction materializing BELOW coverage the successor has
+# already declared: that is a durable write the fold has walked past.
 LATE_PUT_EVIDENCE_NOTES = (
     ("CASRefRecoveryEpochSealed",
      "Epoch seals MINTED by a recovery CAS-walk, one per dead writer epoch closed. This is the "
      "fencing mechanism itself: zero over a whole chaos run means no epoch ever changed hands under "
      "recovery, so the run did not exercise the invariant at all and its silence proves nothing."),
-    ("CASRefAppendSealRejected",
-     "Ref-log transactions conclusively rejected by a successor's epoch seal occupying the id they "
-     "derived. THE late PUT losing, counted: the deposed writer's operation was never acknowledged. "
-     "Expected to be nonzero under chaos and never a failure on its own."),
-    ("CASRefRecoveryStragglerAdopted",
-     "Stragglers a recovery CAS-walk met at the slot it tried to seal, adopted and resealed at the "
-     "new T+1. The other legal order of the same race — the write won the slot fairly, so it is kept "
-     "rather than fenced. Also never a failure on its own."),
 )
 
 # The violation half. Each one is a counter whose OWN registry description says it must be zero, and

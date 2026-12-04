@@ -352,8 +352,6 @@ class S38(Scenario):
         # wherever the kill landed — which is what gives the successor a dead epoch to close.
         # =====================================================================================
         since_kill = cl.node1.scalar("SELECT toString(now())")
-        _spare_events = ("CASGCRetiredSparedByReref", "CASGCIntentLeftOnSpare")
-        ch2_spare_before = observe.events_snapshot(cl.node2)
         stop = threading.Event()
         wl_stats = {"inserts_ok": 0, "inserts_failed": 0}
 
@@ -391,16 +389,13 @@ class S38(Scenario):
         # stale-looking lease's write-token rather than assuming its holder is dead.
         obs_n = _text_log_count(cl.node1, since_kill, "stale-looking mount lease")
         # VACUOUS since the intent protocol: no build emits this text-log line any more, so the count is
-        # always 0. The intent-era equivalent is `CASGCRetiredSparedByReref` + `CASGCIntentLeftOnSpare`
-        # == 0 over the window (open question in the campaign plan); not wired in until the owner agrees.
+        # always 0. The intent-era equivalent is `blobs_spared == 0` over the window (open question in the
+        # campaign plan); not wired in until the owner agrees.
         # Intent-era successor of the retired text-log check: a writer may legitimately re-reference a
-        # condemned blob, so the two sparing counters are RECORDED over the kill window, not gated.
-        ch1_spare = observe.events_snapshot(cl.node1)
-        ch2_spare = observe.events_snapshot(cl.node2)
+        # condemned blob, so the blobs the GC spared are RECORDED over the kill window, not gated.
         sparing = {
-            "ch1_since_restart": {e: int(ch1_spare.get(e, 0)) for e in _spare_events},
-            "ch2_kill_window_delta": {e: int(ch2_spare.get(e, 0)) - int(ch2_spare_before.get(e, 0))
-                                      for e in _spare_events}}
+            node_name: sum(int(r["blobs_spared"]) for r in observe.gc_log_rows(node, since_kill, poll_tries=1))
+            for node_name, node in (("ch1_blobs_spared_since_kill", cl.node1), ("ch2_blobs_spared_since_kill", cl.node2))}
         result.observations["unclean_restart_log_counts"] = {"observation_wait": obs_n}
         result.observations["sparing_counters_kill_window"] = sparing
         result.add(Verdict.check(
@@ -410,7 +405,7 @@ class S38(Scenario):
             "" if obs_n > 0 else "ch1's restart did not log the mount-claim observation wait — "
                                  "either the predecessor's death looked clean, or the log is missing"))
         result.add(Verdict("in-degree sparing counters over the kill window (recorded, not gated)",
-                           "recorded: CASGCRetiredSparedByReref, CASGCIntentLeftOnSpare", str(sparing), "pass",
+                           "recorded: blobs_spared of the cas_gc_log RoundFinish rows", str(sparing), "pass",
                            "a writer re-referencing a condemned blob is the designed path"))
 
         # =====================================================================================

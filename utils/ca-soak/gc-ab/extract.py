@@ -17,18 +17,20 @@ from collections import defaultdict
 csv.field_size_limit(10**9)
 
 ROUND_EVENTS = [
-    "CASRefEmittedEdges", "CASRefManifestBodyFoldGets", "CASRefManifestBodyMemoHits",
-    "CASGCReadAheadHit", "CASGCReadAheadMiss", "CASGCReadAheadWasted",
-    "CASGCList", "CASGCDelete", "CASBulkDeleteRequests", "CASRefCleanupObjectsDeleted",
     "DiskS3ListObjects", "DiskS3HeadObject", "DiskS3GetObject", "DiskS3DeleteObjects",
-    "CASGCIntentUnconfirmedCarry",
+    "CASBlobsDeleted", "CASManifestsDeleted",
 ]
+# Per-round counts the server no longer exports as ProfileEvents: sums of `phase_metrics` keys over the
+# round's `PhaseFinish` rows. Reads and deltas are issued counts, not decoded bodies or edges.
+ROUND_PHASE_METRICS = [
+    "ref_log_reads_issued", "checkpoint_reads_issued", "manifest_reads_issued", "deltas_emitted",
+    "candidate_head_requests_issued", "pending_head_requests_issued", "delete_requests",
+    "ref_objects_planned", "ref_objects_deleted",
+]
+READ_AHEAD_SUFFIXES = ("_takes", "_unhinted", "_discarded")
 RUN_WIDE_EVENTS = [
     "DiskS3ListObjects", "DiskS3HeadObject", "DiskS3GetObject", "DiskS3DeleteObjects",
-    "CASBulkDeleteRequests", "CASRefCleanupObjectsDeleted", "CASRefEmittedEdges",
-    "CASRefManifestBodyFoldGets", "CASRefManifestBodyMemoHits", "CASGCReadAheadHit",
-    "CASGCReadAheadMiss", "CASGCReadAheadWasted", "CASGCIntentUnconfirmedCarry",
-    "CASGCRetiredCondemned", "CASGCRetiredIntentConfirmed", "CASGCRetiredBodyDeleted",
+    "CASBlobsDeleted", "CASManifestsDeleted",
 ]
 JANITOR_METRICS = ["removed_namespace_objects_listed", "removed_namespace_pages",
                    "removed_namespace_objects_deleted", "removed_namespace_objects_leaked"]
@@ -42,6 +44,20 @@ def read_tsv(path):
 
 def pe(s):
     return {k: int(v) for k, v in PE_RE.findall(s or "")}
+
+
+def round_metrics(phases):
+    """Sum every `phase_metrics` key over one round's `PhaseFinish` rows."""
+    out = defaultdict(int)
+    for ph in phases:
+        for k, v in pe(ph["phase_metrics"]).items():
+            out[k] += v
+    return out
+
+
+def read_ahead_totals(m):
+    """(takes, unhinted, discarded) of the read-ahead families in a round's summed `phase_metrics`."""
+    return tuple(sum(v for k, v in m.items() if k.endswith(sfx)) for sfx in READ_AHEAD_SUFFIXES)
 
 
 def ts(s):
@@ -124,19 +140,28 @@ def main():
     rounds = load_rounds(run)
     print(f"gc rounds: {len(rounds)}\n")
 
-    hdr = ["node", "rnd", "trigger", "class", "dur_ms", "objs_del", "mf_del", "edges", "gets", "hits",
-           "ra_hit", "ra_miss", "ra_wst", "list", "delobj", "jan_del", "carry"]
-    print("== per round (round-total ProfileEvents from the RoundFinish row)")
+    hdr = ["node", "rnd", "trigger", "class", "dur_ms", "objs_del", "mf_del", "deltas", "ref_log_reads",
+           "mf_reads", "ra_takes", "ra_unhinted", "ra_discarded", "delobj", "jan_del"]
+    print("== per round (round-total ProfileEvents from the RoundFinish row; reads and deltas from PhaseFinish phase_metrics)")
     print("\t".join(hdr))
     tot = defaultdict(lambda: defaultdict(int))     # class -> event -> sum
     phase_ms = defaultdict(lambda: defaultdict(float))   # class -> phase -> ms
     phase_max = defaultdict(lambda: defaultdict(float))
     jan = defaultdict(lambda: defaultdict(int))
+    pm_tot = defaultdict(lambda: defaultdict(int))   # class -> phase_metrics key -> sum
     for d in rounds:
         f = d["finish"]
         cls = classify(d, lo, hi)
         p = pe(f["ProfileEvents"])
         jd = 0
+        rm = round_metrics(d["phases"])
+        ra_takes, ra_unhinted, ra_discarded = read_ahead_totals(rm)
+        for k in ROUND_PHASE_METRICS:
+            pm_tot[cls][k] += rm.get(k, 0)
+            pm_tot["ALL"][k] += rm.get(k, 0)
+        for key, v in zip(("ra_takes", "ra_unhinted", "ra_discarded"), (ra_takes, ra_unhinted, ra_discarded)):
+            pm_tot[cls][key] += v
+            pm_tot["ALL"][key] += v
         for ph in d["phases"]:
             ms = int(ph["duration_microseconds"] or 0) / 1000.0
             phase_ms[cls][ph["phase"]] += ms
@@ -158,11 +183,9 @@ def main():
         tot["ALL"]["rounds"] += 1
         print("\t".join(str(x) for x in [
             d["node"].replace("ca-soak-", ""), f["round_number"], f["trigger"], cls, int(f["duration_microseconds"] or 0) // 1000,
-            f["blobs_deleted"], f["manifests_deleted"], p.get("CASRefEmittedEdges", 0),
-            p.get("CASRefManifestBodyFoldGets", 0), p.get("CASRefManifestBodyMemoHits", 0),
-            p.get("CASGCReadAheadHit", 0), p.get("CASGCReadAheadMiss", 0),
-            p.get("CASGCReadAheadWasted", 0), p.get("CASGCList", 0), p.get("DiskS3DeleteObjects", 0),
-            jd, p.get("CASGCIntentUnconfirmedCarry", 0)]))
+            f["blobs_deleted"], f["manifests_deleted"], rm.get("deltas_emitted", 0),
+            rm.get("ref_log_reads_issued", 0), rm.get("manifest_reads_issued", 0),
+            ra_takes, ra_unhinted, ra_discarded, p.get("DiskS3DeleteObjects", 0), jd]))
 
     win = defaultdict(lambda: [0, 0, 0, 0])   # class -> head, list, get, delete over the round windows
     ml = {}
@@ -192,6 +215,10 @@ def main():
     print("\t".join(["event"] + classes))
     for ev in ["rounds"] + ROUND_EVENTS:
         print("\t".join([ev] + [str(tot[c][ev]) for c in classes]))
+    print("\n== phase_metrics summed over rounds, by round class (PhaseFinish rows)")
+    print("\t".join(["metric"] + classes))
+    for k in ROUND_PHASE_METRICS + ["ra_takes", "ra_unhinted", "ra_discarded"]:
+        print("\t".join([k] + [str(pm_tot[c][k]) for c in classes]))
     if ml and any(ml.values()):
         print("\n== process-wide DiskS3 calls during GC round windows (metric_log, 1 s buckets, +-1 s; includes any insert/merge traffic in the window)")
         print("\t".join(["event"] + classes))
@@ -218,8 +245,8 @@ def main():
     if os.path.exists(lu):
         print("\n== LIST requests by prefix (text_log 'listUnder' trace lines; node, prefix, lines, s3_list_requests)")
         print(open(lu).read().rstrip())
-    print("\nnot exposed by any artefact: distinct ManifestIds per round. Bound: distinct <= gets "
-          "(after binary; gets + hits = edges' body reads before the memo).")
+    print("\nnot exposed by any artefact: distinct ManifestIds per round, decoded bodies and edges per round, "
+          "and the `gc/` LIST count per round (`cas_requests_total` has it only server-wide).")
     return 0
 
 

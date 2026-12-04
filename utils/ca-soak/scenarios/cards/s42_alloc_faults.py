@@ -75,9 +75,8 @@ _TABLE = "s42_alloc"
 _EVENTS_OF_INTEREST = (
     "CASRefNeedsRecovery",            # TARGETED: transitions into `RefLaneState::NeedsRecovery`
     "QueryMemoryLimitExceeded",       # generic: every injected allocation fault that threw
-    "CASRefAppendWedged", "CASRefAppendUnwedged", "CASRefAppendDefiniteFailure",
+    "CASRefAppendWedged", "CASRefAppendUnwedged", "CASRequestRefused",
     "CASRefBatchFlushes", "CASRefBatchedMutations",
-    "CASRefSnapshotPublishDispatched", "CASRefSnapshotPublishBackoff",
     "CASRefRecoveryEpochSealed",
     "CASGCUnmatchedRemoveDeltas",     # reported only, never gating (benign rate uncharacterised)
 )
@@ -628,6 +627,6 @@ class S42(Scenario):
             "ref-lane wedge counters (reported)", "(recorded)",
             f"wedged={armed_delta.get('CASRefAppendWedged', 0)} "
             f"unwedged={armed_delta.get('CASRefAppendUnwedged', 0)} "
-            f"definite_failure={armed_delta.get('CASRefAppendDefiniteFailure', 0)}"))
+            f"requests_refused={armed_delta.get('CASRequestRefused', 0)}"))
 
         _common.standard_end(ctx, result, [_TABLE], expect_exception=True)

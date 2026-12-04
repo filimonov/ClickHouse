@@ -206,12 +206,12 @@ class S09(Scenario):
 
         # Identity-update body-avoidance: dedup must have avoided the large body PUT.
         idelta = result.observations.get("counters_identity_update", {})
-        avoided = _counter(idelta, "CASBlobBodyPutAvoided")
-        dedup = _counter(idelta, "CASBlobPutDeduplicated")
-        body_puts = _counter(idelta, "CASBlobPut")
+        avoided = _counter(idelta, "CASBlobsReused")
+        dedup = observe.request_count(idelta, "blob", "put", "exists")
+        body_puts = observe.request_count(idelta, "blob", "put", "ok")
         result.add(Verdict.check(
             "identity update avoids large body re-upload",
-            "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
+            "CASBlobsReused>0 or cas_requests_total blob put exists>0",
             f"avoided={avoided} dedup={dedup} body_put={body_puts}",
             avoided > 0 or dedup > 0))
 
@@ -391,8 +391,8 @@ class S10(Scenario):
                     max_patch_parts = max(max_patch_parts, pc)
 
             delta = counters().get("_total", {})
-            cas_conflicts += _counter(delta, "CASRootCompareSwapConflict")
-            total_blob_puts += _counter(delta, "CASBlobPut")
+            cas_conflicts += observe.request_count(delta, "ref", "compare_and_swap", "conflict")
+            total_blob_puts += observe.request_count(delta, "blob", "put", "ok")
 
             # mid-burst forced GC round (drains obsolete patch content as refs drop) — best-effort.
             try:

@@ -27,6 +27,11 @@ def metrics(run):
                 p = X.pe(d["finish"]["ProfileEvents"])
                 for k, v in p.items():
                     m[(cc, "pe_" + k)] += v
+                rm = X.round_metrics(d["phases"])
+                for k, v in rm.items():
+                    m[(cc, "pm_" + k)] += v
+                for key, v in zip(("ra_takes", "ra_unhinted", "ra_discarded"), X.read_ahead_totals(rm)):
+                    m[(cc, "pm_" + key)] += v
                 for k in ("blobs_deleted", "manifests_deleted", "blobs_condemned", "blobs_scheduled_for_deletion"):
                     m[(cc, k)] += int(d["finish"][k] or 0)
                 if d["node"] not in ml:
@@ -53,27 +58,25 @@ def derived(m, c):
     for ph in ("ReadRefChanges", "ReduceBlobReferences", "PlanFold", "DeleteRemovedPartManifests", "DeleteRemovedNamespaceObjects", "DeleteFoldedRefObjects"):
         out[f"{ph} ms, total"] = g("ph_" + ph)
         out[f"{ph} ms / working round"] = g("ph_" + ph) / r if r else 0
-    for k, n in (("pe_CASRefManifestBodyFoldGets", "manifest body GETs (FoldGets)"), ("pe_CASRefManifestBodyMemoHits", "memo hits"),
-                 ("pe_CASRefEmittedEdges", "emitted edges"), ("pe_CASGCReadAheadHit", "read-ahead hit"),
-                 ("pe_CASGCReadAheadMiss", "read-ahead miss"), ("pe_CASGCReadAheadWasted", "read-ahead wasted"),
-                 ("pe_CASBulkDeleteRequests", "bulk delete requests"), ("pe_CASRefCleanupObjectsDeleted", "objects deleted (RefCleanup)"),
-                 ("pe_CASGCGet", "CASGCGet"), ("pe_CASGCList", "CASGCList"), ("pe_CASGCDelete", "CASGCDelete"),
+    for k, n in (("pm_manifest_reads_issued", "manifest reads issued"), ("pm_ref_log_reads_issued", "ref-log reads issued"),
+                 ("pm_deltas_emitted", "deltas emitted"), ("pm_ra_takes", "read-ahead takes"),
+                 ("pm_ra_unhinted", "read-ahead unhinted"), ("pm_ra_discarded", "read-ahead discarded"),
+                 ("pm_delete_requests", "delete requests"), ("pm_ref_objects_deleted", "ref objects deleted (DeleteFoldedRefObjects)"),
                  ("pe_DiskS3GetObject", "DiskS3GetObject [round row]"), ("pe_DiskS3DeleteObjects", "DiskS3DeleteObjects [round row]"),
                  ("win_Head", "DiskS3HeadObject [metric_log window]"), ("win_List", "DiskS3ListObjects [metric_log window]"),
                  ("win_Get", "DiskS3GetObject [metric_log window]"), ("win_Delete", "DiskS3DeleteObjects [metric_log window]")):
         out[n] = g(k)
     out["GC-attributed S3 requests [round row: GetObject+DeleteObjects]"] = g("pe_DiskS3GetObject") + g("pe_DiskS3DeleteObjects")
-    out["body reads (FoldGets+hits) = edges"] = g("pe_CASRefManifestBodyFoldGets") + g("pe_CASRefManifestBodyMemoHits")
-    e = g("pe_CASRefEmittedEdges")
+    e = g("pm_deltas_emitted")
     if e:
-        out["FoldGets per 1000 edges"] = 1000 * g("pe_CASRefManifestBodyFoldGets") / e
-        out["round-row S3 requests per 1000 edges"] = 1000 * (g("pe_DiskS3GetObject") + g("pe_DiskS3DeleteObjects")) / e
-        out["round ms per 1000 edges"] = 1000 * g("round_ms") / e
-    o = g("pe_CASRefCleanupObjectsDeleted")
+        out["manifest reads issued per 1000 deltas"] = 1000 * g("pm_manifest_reads_issued") / e
+        out["round-row S3 requests per 1000 deltas"] = 1000 * (g("pe_DiskS3GetObject") + g("pe_DiskS3DeleteObjects")) / e
+        out["round ms per 1000 deltas"] = 1000 * g("round_ms") / e
+    o = g("pm_ref_objects_deleted")
     if o:
-        out["bulk delete requests per 1000 objects deleted"] = 1000 * g("pe_CASBulkDeleteRequests") / o
-        out["round-row DeleteObjects per 1000 objects deleted"] = 1000 * g("pe_DiskS3DeleteObjects") / o
-        out["DeleteFoldedRefObjects ms per 1000 objects deleted"] = 1000 * g("ph_DeleteFoldedRefObjects") / o
+        out["delete requests per 1000 ref objects deleted"] = 1000 * g("pm_delete_requests") / o
+        out["round-row DeleteObjects per 1000 ref objects deleted"] = 1000 * g("pe_DiskS3DeleteObjects") / o
+        out["DeleteFoldedRefObjects ms per 1000 ref objects deleted"] = 1000 * g("ph_DeleteFoldedRefObjects") / o
     return out
 
 def main():

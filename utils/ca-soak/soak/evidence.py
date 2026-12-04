@@ -64,7 +64,7 @@ def fault_summary(run_dir, nodes, journal_path):
                           "toString(trigger) AS trigger, round_number, round_attempt_id, error_code, substring(error, 1, 200) AS error, "
                           "blobs_deleted, blob_deletes_answered, blobs_pending_delete, mounts_fenced, "
                           "intDiv(duration_microseconds, 1000) AS duration_ms, "
-                          "ProfileEvents['CASGCClampSuppressedPasses'] AS suppressed "
+                          "toUInt64(is_deletion_suppressed) AS suppressed "
                           "FROM system.cas_gc_log WHERE event_type = 'RoundFinish' ORDER BY event_time_microseconds", out)
         ph = _rows(node, "SELECT round_attempt_id, phase, phase_metrics FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' "
                          "AND phase = 'ReduceBlobReferences'", out)
@@ -93,7 +93,7 @@ def fault_summary(run_dir, nodes, journal_path):
         out.append("  led round followed by a Skipped round (leadership lost): %d; Failed/TransientError rounds whose error names the lease, "
                    "a leader or a moved gc/state: %d" % (lost, len(lease_aborts)))
         pu = [m for m in ph if int(m["phase_metrics"].get("is_parent_unconfirmed", 0)) == 1]
-        out.append("  rounds suppressed with is_parent_unconfirmed=1 (ReduceBlobReferences row): %d; CASGCClampSuppressedPasses summed over rounds: %d" % (
+        out.append("  rounds suppressed with is_parent_unconfirmed=1 (ReduceBlobReferences row): %d; rounds with is_deletion_suppressed: %d" % (
             len(pu), sum(int(r["suppressed"]) for r in fin)))
         out.append("  mount fences by this server's rounds: %d" % sum(int(r["mounts_fenced"]) for r in fin))
         failed = Counter((_outcome(r), r["error_code"]) for r in fin if r["status"] == "Failed")
@@ -183,10 +183,12 @@ def fault_summary(run_dir, nodes, journal_path):
     return "\n".join(out) + "\n"
 
 
-OVERLAP_EVENTS = ["CASBlobReuseIntentPresent", "CASBlobBodyPutAvoided", "CASBlobReuseTokenRejected", "CASGCRetiredSparedByReref",
-                  "CASGCIntentLeftOnSpare", "CASGCIntentCreated", "CASGCIntentConfirmedExisting", "CASGCRetiredIntentConfirmed",
-                  "CASGCRetiredBodyDeleted", "CASGCIntentDeleted", "CASGCIntentAdopted", "CASGCRetireReplaced", "CASGCIntentStandingAnomaly",
-                  "CASGCRetiredBodyDeleteFailed", "CASGCIntentUnconfirmedCarry"]
+OVERLAP_EVENTS = ["CASBlobsReused", "CASBlobReuseTokenRejected", "CASGCIntentStandingAnomaly",
+                  "CASGCRetiredBodyDeleteFailed", "CASGCIntentCreatesUnconfirmed"]
+
+
+# Totals taken from `cas_log` Ok rows and `cas_gc_log` RoundFinish sums, not from `metric_log`.
+SHORT_TOTALS = ["BlobIntentObserve", "CASBlobsReused", "spared", "blob_deletes_answered", "BlobIntentDelete", "BlobIntentAdopt"]
 
 
 def overlap_summary(nodes, counts):
@@ -210,20 +212,25 @@ def overlap_summary(nodes, counts):
                              "('BlobWrite','BlobReuse','BlobIntentObserve','BlobCondemn','BlobDelete','BlobIntentAdopt',"
                              "'BlobIntentDelete') GROUP BY ALL ORDER BY 1, 2, 3", out) or []:
             out.append("  %s %s %s %s" % (x["event_type"], x["status"], x["reason_code"], x["n"]))
+            if x["status"] == "Ok" and x["event_type"] in ("BlobIntentObserve", "BlobIntentDelete", "BlobIntentAdopt"):
+                total[x["event_type"]] += int(x["n"])
         out.append("  -- cas_gc_log: rounds by status --")
         for x in _rows(node, "SELECT toString(trigger) AS trigger, toString(status) AS status, toString(reason_code) AS reason_code, "
                              "count() AS n FROM system.cas_gc_log WHERE event_type = 'RoundFinish' GROUP BY ALL ORDER BY 1, 2, 3", out) or []:
             out.append("  %s %s %s %s" % (x["trigger"], x["status"], x["reason_code"], x["n"]))
         for x in _rows(node, "SELECT sum(blob_deletes_answered) AS blob_deletes_answered, sum(blobs_scheduled_for_deletion) AS scheduled_for_deletion, "
-                             "sum(blobs_condemned) AS condemned, sum(blobs_spared) AS spared FROM system.cas_gc_log "
+                             "sum(blobs_condemned) AS condemned, sum(blobs_spared) AS spared, sum(blobs_replaced) AS replaced "
+                             "FROM system.cas_gc_log "
                              "WHERE event_type = 'RoundFinish' AND status = 'Ok'", out) or []:
             out.append("  cas_gc_log RoundFinish sums (Ok rounds only): %s" % x)
+            total["spared"] += int(x["spared"])
+            total["blob_deletes_answered"] += int(x["blob_deletes_answered"])
         events += _rows(node, "SELECT toUnixTimestamp64Micro(event_time_microseconds) AS ts, toString(event_type) AS ev, blob_hash AS h "
                               "FROM system.cas_log WHERE event_type IN ('BlobReuse','BlobIntentObserve','BlobCondemn',"
                               "'BlobIntentAdopt','BlobDelete') AND blob_hash != ''", out) or []
     out.append("")
     out.append("== TOTAL over both servers")
-    for e in OVERLAP_EVENTS:
+    for e in OVERLAP_EVENTS + SHORT_TOTALS:
         out.append("  %-34s %s" % (e, total[e]))
     out.append("")
     out.append("== writer adoptions by the last lifecycle event of the blob before the adoption")
@@ -249,8 +256,7 @@ def overlap_summary(nodes, counts):
               "inserts_of_unreferenced_content_gap_lt_10s", "drops", "truncates", "drop_partitions", "attach_from", "attach_from_refused",
               "move_partition", "move_partition_refused", "clone_as", "clone_as_refused", "copy_gave_up", "copy_uncertain", "copy_dst_reads"):
         out.append("  %-48s %s" % (k, counts.get(k)))
-    short = " ".join("%s=%s" % (e, total[e]) for e in ("CASBlobReuseIntentPresent", "CASBlobBodyPutAvoided", "CASGCRetiredSparedByReref",
-                                                       "CASGCRetiredBodyDeleted", "CASGCIntentDeleted", "CASGCIntentAdopted"))
+    short = " ".join("%s=%s" % (e, total[e]) for e in SHORT_TOTALS)
     return "\n".join(out) + "\n", short
 
 

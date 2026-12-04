@@ -176,10 +176,11 @@ class S01(Scenario):
         # --- multipart / blob upload counters --------------------------------------------
         mp = {k: total.get(k, 0) for k in (
             "DiskS3CreateMultipartUpload", "DiskS3UploadPart", "DiskS3CompleteMultipartUpload",
-            "DiskS3AbortMultipartUpload", "DiskS3PutObject", "CASBlobPut")}
+            "DiskS3AbortMultipartUpload", "DiskS3PutObject")}
+        mp["blob_put_ok"] = observe.request_count(total, "blob", "put", "ok")
         result.observations["multipart_counters"] = mp
-        result.add(Verdict.check("blob uploaded", "CASBlobPut > 0", mp.get("CASBlobPut", 0),
-                                 mp.get("CASBlobPut", 0) > 0))
+        result.add(Verdict.check("blob uploaded", "cas_requests_total blob put ok > 0", mp["blob_put_ok"],
+                                 mp["blob_put_ok"] > 0))
         if actual_bytes >= 64 * MIB:
             used_mp = mp.get("DiskS3CreateMultipartUpload", 0) > 0
             result.add(Verdict("multipart upload used", "> 0 for large blobs",
@@ -258,11 +259,11 @@ class S02(Scenario):
         result.observations["pool_after_second"] = bytes_after_second.get("_total")
 
         # Dedup verdict: the second insert must avoid re-uploading existing large blob bodies.
-        avoided = delta.get("CASBlobBodyPutAvoided", 0)
-        dedup_hits = delta.get("CASBlobPutDeduplicated", 0)
-        body_puts = delta.get("CASBlobPut", 0)
+        avoided = delta.get("CASBlobsReused", 0)
+        dedup_hits = observe.request_count(delta, "blob", "put", "exists")
+        body_puts = observe.request_count(delta, "blob", "put", "ok")
         result.add(Verdict.check("dedup avoided body upload",
-                                 "CASBlobBodyPutAvoided>0 or CASBlobPutDeduplicated>0",
+                                 "CASBlobsReused>0 or cas_requests_total blob put exists>0",
                                  f"avoided={avoided} dedup={dedup_hits} put={body_puts}",
                                  avoided > 0 or dedup_hits > 0))
 

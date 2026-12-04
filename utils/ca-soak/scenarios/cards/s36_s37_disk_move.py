@@ -244,14 +244,13 @@ class S36(Scenario):
                                  _parts_by_disk(cl.node1, table, partition=str(move_pk)),
                                  moved_partition_ok))
 
-        blob_puts = int(to_ca_delta.get("CASBlobPut", 0)) + int(to_ca_delta.get("CASBlobPutDeduplicated", 0))
-        result.observations["to_ca_counters"] = {
-            k: int(to_ca_delta.get(k, 0)) for k in (
-                "CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut", "CASRootCompareSwap")}
+        blob_puts = observe.call_count(to_ca_delta, "blob_put") + observe.call_count(to_ca_delta, "blob_put_exists")
+        result.observations["to_ca_counters"] = observe.call_counts(
+            to_ca_delta, ("blob_put", "blob_put_exists", "manifest_put", "ref_cas"))
         result.add(Verdict.check(
             "TO-CA move publishes via the normal build path",
-            "blobs/manifest/refs written (CASBlobPut/CASBlobPutDeduplicated > 0)",
-            f"CASBlobPut+Dedup={blob_puts}", blob_puts > 0,
+            "blobs/manifest/refs written (blob put calls, ok or exists, > 0)",
+            f"blob_put+exists={blob_puts}", blob_puts > 0,
             "" if blob_puts > 0 else "no blob/manifest writes observed during the TO-CA move"))
 
         fsck_to_ca = lifecycle.fsck_summary()
@@ -346,34 +345,34 @@ class S36(Scenario):
         cl.node1.command(f"SYSTEM SYNC REPLICA {dedup_table_a}", timeout=120)
         cl.node1.command(f"SYSTEM SYNC REPLICA {dedup_table_b}", timeout=120)
 
-        # A/B differential: table A's move pays the real upload cost (CASBlobPut > 0 in ITS OWN
+        # A/B differential: table A's move pays the real upload cost (blob put ok calls > 0 in ITS OWN
         # window); table B's byte-identical move must then dedup-resolve those same blobs instead
-        # of re-uploading them (CASBlobPut == 0 in ITS OWN window). CASBlobPutDeduplicated is recorded as
-        # an observation only, not a pass-condition: when the dedup resolves above the per-blob
-        # path (identical whole-part manifest), that counter never increments even though B
-        # correctly performed zero uploads -- the real requirement is "did not re-upload", which
-        # CASBlobPut captures directly.
+        # of re-uploading them (blob put ok calls == 0 in ITS OWN window). Blob put calls that found the
+        # key present (`exists`) are recorded as an observation only, not a pass-condition: when the
+        # dedup resolves above the per-blob path (identical whole-part manifest), that cell never
+        # increments even though B correctly performed zero uploads -- the real requirement is "did not
+        # re-upload", which the `ok` cell captures directly.
         counters_dedup_a = _common.counters_window(ctx)
         cl.node1.command(f"ALTER TABLE {dedup_table_a} MOVE PARTITION ID 'all' TO DISK 'ca'", timeout=300)
         delta_a = counters_dedup_a().get("_total", {})
-        a_puts = int(delta_a.get("CASBlobPut", 0))
-        a_dedup_puts = int(delta_a.get("CASBlobPutDeduplicated", 0))
+        a_puts = observe.call_count(delta_a, "blob_put")
+        a_dedup_puts = observe.call_count(delta_a, "blob_put_exists")
 
         counters_dedup_b = _common.counters_window(ctx)
         cl.node1.command(f"ALTER TABLE {dedup_table_b} MOVE PARTITION ID 'all' TO DISK 'ca'", timeout=300)
         delta_b = counters_dedup_b().get("_total", {})
-        b_puts = int(delta_b.get("CASBlobPut", 0))
-        b_dedup_puts = int(delta_b.get("CASBlobPutDeduplicated", 0))
+        b_puts = observe.call_count(delta_b, "blob_put")
+        b_dedup_puts = observe.call_count(delta_b, "blob_put_exists")
 
         result.observations["dedup_on_to_ca_counters"] = {
-            "table_a_CasBlobPut": a_puts, "table_a_CasBlobPutDeduplicated": a_dedup_puts,
-            "table_b_CasBlobPut": b_puts, "table_b_CasBlobPutDeduplicated": b_dedup_puts,
+            "table_a_blob_put": a_puts, "table_a_blob_put_exists": a_dedup_puts,
+            "table_b_blob_put": b_puts, "table_b_blob_put_exists": b_dedup_puts,
         }
         dedup_ok = a_puts > 0 and b_puts == 0
         result.add(Verdict.check(
             "MOVE TO-CA of byte-identical content dedups instead of re-uploading",
-            "table A uploads (CASBlobPut>0) and table B's byte-identical move does not (CASBlobPut==0)",
-            f"table_a CASBlobPut={a_puts} / table_b CASBlobPut={b_puts}", dedup_ok,
+            "table A uploads (blob put ok>0) and table B's byte-identical move does not (blob put ok==0)",
+            f"table_a blob_put={a_puts} / table_b blob_put={b_puts}", dedup_ok,
             "" if dedup_ok else
             "table A's real upload or table B's dedup-skip did not happen as expected"))
 
@@ -568,8 +567,8 @@ class S37(Scenario):
             "disk_name=ca for every part after MATERIALIZE TTL", placement_ttl_post, ttl_moved_ok,
             "" if ttl_moved_ok else
             "TTL MOVE TO VOLUME 'cas' did not relocate the part within the poll budget"))
-        result.observations["ttl_move_counters"] = {
-            k: int(ttl_delta.get(k, 0)) for k in ("CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut")}
+        result.observations["ttl_move_counters"] = observe.call_counts(
+            ttl_delta, ("blob_put", "blob_put_exists", "manifest_put"))
 
         # Neutralize the (permanently-expired) TTL rule now that the TTL-driven TO-CA move is
         # verified, BEFORE the explicit move-back and the downstream legs. The rule
@@ -659,8 +658,8 @@ class S37(Scenario):
         merge_delta = counters_merge().get("_total", {})
         placement_mixed_post = _parts_by_disk(cl.node1, mixed_table)
         result.observations["mixed_placement_after_merge"] = placement_mixed_post
-        result.observations["mixed_merge_counters"] = {
-            k: int(merge_delta.get(k, 0)) for k in ("CASBlobPut", "CASBlobPutDeduplicated", "CASManifestPut")}
+        result.observations["mixed_merge_counters"] = observe.call_counts(
+            merge_delta, ("blob_put", "blob_put_exists", "manifest_put"))
         merged_ok = len(placement_mixed_post) == 1 and next(iter(placement_mixed_post.values())) in (
             "local1", "local2", "ca")
         result.add(Verdict.check(

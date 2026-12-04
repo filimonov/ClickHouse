@@ -9,7 +9,7 @@ ref-shard objects are reclaimed via an in-band tombstone + token-guarded delete,
   (a) `reclaimable == 0` (blobs/_manifests drained — the D1 win);
   (b) the "other" residual (empty ref-shard objects + old registry bookkeeping) is BOUNDED: it must
       not grow proportionally with the total-tables-ever-created count (the pre-D1 S30 monotone-fanout
-      regression); per-round GC work (`CASRootList`, `CASRootGet`) must also stay bounded;
+      regression); per-round GC work (`ref_list`, `ref_get`) must also stay bounded;
   (c) `fsck dangling == 0`; no bad CA-log events; no `Failed` GC finish rows.
 
 - **S35 — rapid same-name rotation.** A tight loop of `CREATE TABLE t ... ; INSERT ; DROP TABLE t`
@@ -56,11 +56,11 @@ class S34(Scenario):
 
     Pre-D1 (S30): `dropNamespace` cleared refs but did not deregister the namespace, leaving a
     permanent per-table fanout in `GC discoverUniverse` — every round paid O(ever_created * root_shards)
-    in CASRootList/Get even after all tables were dropped.  D1 removes the GC namespace registry and
+    in ref_list/Get even after all tables were dropped.  D1 removes the GC namespace registry and
     reclaims dropped ref-shard objects via an in-band tombstone + token-guarded delete.
 
     This card runs the same churn pattern as S30 but adds:
-      (a) a bounded-fanout assertion: per-round `CASRootList+CASRootGet` must not grow linearly
+      (a) a bounded-fanout assertion: per-round `ref_list+ref_get` must not grow linearly
           with `iterations` (the D1 win; pre-D1 this grew monotonically);
       (b) a zero-reclaimable-residual assertion at the converged end checkpoint (blobs/_manifests
           must drain; "other" bookkeeping may remain and is only recorded, not failed on).
@@ -69,7 +69,7 @@ class S34(Scenario):
     title = "create/drop churn — D1 bounded GC fanout"
     priority = "P1"
     param_table = {
-        # dev: enough iterations to show bounded-vs-growing CASRootList; quick.
+        # dev: enough iterations to show bounded-vs-growing ref_list; quick.
         "dev": {"iterations": 40, "rows": 80, "payload_bytes": 256, "gc_every": 5},
         "ci": {"iterations": 200, "rows": 300, "payload_bytes": 256, "gc_every": 20},
         "full": {"iterations": 1000, "rows": 600, "payload_bytes": 256, "gc_every": 50},
@@ -105,28 +105,26 @@ class S34(Scenario):
                 per_batch.append(batch)
                 ctx.log(
                     f"S34: batch@{i+1}: gc_wall={batch.get('gc_wall_s')}s "
-                    f"CASRootList={batch.get('CASRootList')} "
-                    f"CASRootGet={batch.get('CASRootGet')} "
-                    f"CASBlobIntentList={batch.get('CASBlobIntentList')} "
+                    f"ref_list={batch.get('ref_list')} "
+                    f"ref_get={batch.get('ref_get')} "
+                    f"intent_list={batch.get('intent_list')} "
                     f"root_dirs={batch.get('root_dirs')}")
 
         result.observations["per_batch"] = per_batch
 
         delta = counters().get("_total", {})
-        result.observations["churn_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASRootList", "CASRootGet", "CASGCGet", "CASGCList",
-            "CASBlobDelete", "CASGCDelete")}
+        result.observations["churn_counters"] = observe.call_counts(delta, ("ref_list", "ref_get", "gc_get", "gc_list", "blob_delete", "gc_delete"))
 
         # --- D1 win: per-round GC fanout must NOT grow linearly with ever-created tables -------
-        # Pre-D1 (S30): CASRootList/Get and root_dirs grew proportionally. Post-D1 they should
+        # Pre-D1 (S30): ref_list/Get and root_dirs grew proportionally. Post-D1 they should
         # stay flat (or grow only by gc_shards * bounded bookkeeping, not per dropped namespace).
         if len(per_batch) >= 2:
             first = per_batch[0]
             last = per_batch[-1]
             # Each observation is from a single GC round; compare them as proxy for per-round cost.
-            grew_get = (isinstance(first.get("CASRootGet"), int)
-                        and isinstance(last.get("CASRootGet"), int)
-                        and last["CASRootGet"] > first["CASRootGet"] * 1.5)
+            grew_get = (isinstance(first.get("ref_get"), int)
+                        and isinstance(last.get("ref_get"), int)
+                        and last["ref_get"] > first["ref_get"] * 1.5)
             grew_dirs = (isinstance(first.get("root_dirs"), int)
                          and isinstance(last.get("root_dirs"), int)
                          and last["root_dirs"] > first["root_dirs"] + 2)
@@ -137,36 +135,36 @@ class S34(Scenario):
             result.observations["fanout_first_vs_last"] = {"first": first, "last": last}
             result.add(Verdict.check(
                 "per-round GC fanout bounded (D1 win)",
-                "CASRootGet and root_dirs must NOT grow proportionally with ever-created tables",
-                f"CASRootGet first={first.get('CASRootGet')} last={last.get('CASRootGet')}; "
+                "ref_get and root_dirs must NOT grow proportionally with ever-created tables",
+                f"ref_get first={first.get('ref_get')} last={last.get('ref_get')}; "
                 f"root_dirs first={first.get('root_dirs')} last={last.get('root_dirs')}",
                 fanout_bounded,
                 "" if fanout_bounded else
-                "per-round CASRootGet or root_dirs grew significantly with iteration count — "
+                "per-round ref_get or root_dirs grew significantly with iteration count — "
                 "D1 namespace registry reclaim may be incomplete; monotone-fanout regression "
                 "(checklist #6 / S30 pre-D1 finding) observed"))
             if not fanout_bounded:
                 result.note_anomaly(
                     f"S34 D1 regression: per-round GC fanout grew across create/drop iterations "
-                    f"(CASRootGet first={first.get('CASRootGet')} -> last={last.get('CASRootGet')}, "
+                    f"(ref_get first={first.get('ref_get')} -> last={last.get('ref_get')}, "
                     f"root_dirs {first.get('root_dirs')} -> {last.get('root_dirs')}) — D1 should "
                     "have eliminated the monotone namespace registry; investigate dropNamespace / "
                     "tombstone GC reclaim path")
         else:
             result.add(Verdict.inconclusive(
                 "per-round GC fanout bounded (D1 win)",
-                "CASRootGet and root_dirs stable across batches",
+                "ref_get and root_dirs stable across batches",
                 f"only {len(per_batch)} GC batch(es) measured — need >=2 to compare growth "
                 "(increase iterations / lower gc_every)"))
 
         # An idle round defers; a deferred round suppresses destruction, so phase 9 (`intent_sweep_list`)
         # does not run (docs/en/antalya/cas/architecture/garbage-collection.md#phase-9-intent-sweep-list).
-        # Measured on this binary: 0 `CASBlobIntentList` per idle round (1 on the first sampled round).
+        # Measured on this binary: 0 `intent_list` per idle round (1 on the first sampled round).
         if per_batch:
-            idle_lists = per_batch[-1].get("CASBlobIntentList")
+            idle_lists = per_batch[-1].get("intent_list")
             result.add(Verdict.check(
                 "idle deferred round lists no blob-intents",
-                "CASBlobIntentList == 0 in the last idle round",
+                "intent_list == 0 in the last idle round",
                 idle_lists, idle_lists == 0,
                 "" if idle_lists == 0 else
                 "an idle (deferred) round enumerated blob-intents: the intent sweep is not suppressed on DEFER"))
@@ -183,17 +181,17 @@ class S34(Scenario):
     @staticmethod
     def _measure_gc_batch(ctx, cl, after_iter):
         """Measure the STEADY-STATE per-round DISCOVERY cost — the cost of a round that reclaims
-        NOTHING (`CASGCDelete==0`).
+        NOTHING (`gc_delete==0`).
 
-        A round's `CASRootGet` conflates THREE regimes: (a) reclaim-phase GETs, O(pending
+        A round's `ref_get` conflates THREE regimes: (a) reclaim-phase GETs, O(pending
         intent/body-delete backlog); (b) a fold round that re-reads the current generation
         (deletes nothing but still GETs); and (c) an IDLE round that finds nothing new and
         DEFERS (Phase-4 skip-unchanged) — O(1) LISTs, zero GETs. The D1 win is that the
         fixed per-round FLOOR — the idle deferred round (c) — must NOT grow with
         tables-ever-created. Sampling a single mid-churn round captured (a)/(b) and grew with
-        the drop burst, NOT the universe (verified: `CASRootGet` tracked `CASGCDelete>0`; a
+        the drop burst, NOT the universe (verified: `ref_get` tracked `gc_delete>0`; a
         drained round on a stale generation defers to 0). So drive rounds until an IDLE
-        deferred round (`CASGCDelete==0 AND CASRootGet==0`) and report it: that floor is the
+        deferred round (`gc_delete==0 AND ref_get==0`) and report it: that floor is the
         real per-round steady-state cost. If it can't reach idle, the last round is returned
         and a genuine monotone fanout would surface as a non-zero, growing floor."""
         last = {}
@@ -208,15 +206,15 @@ class S34(Scenario):
                 "after_iter": after_iter,
                 "drain_rounds": attempt + 1,
                 "gc_wall_s": round(wall, 3),
-                "CASRootList": int(delta.get("CASRootList", 0)),
-                "CASRootGet": int(delta.get("CASRootGet", 0)),
-                "CASGCGet": int(delta.get("CASGCGet", 0)),
-                "CASGCDelete": int(delta.get("CASGCDelete", 0)),
-                "CASBlobIntentList": int(delta.get("CASBlobIntentList", 0)),
+                "ref_list": observe.call_count(delta, "ref_list"),
+                "ref_get": observe.call_count(delta, "ref_get"),
+                "gc_get": observe.call_count(delta, "gc_get"),
+                "gc_delete": observe.call_count(delta, "gc_delete"),
+                "intent_list": observe.call_count(delta, "intent_list"),
                 "root_dirs": S34._count_root_dirs(),
             }
             # Idle deferred round: nothing reclaimed AND no discovery GETs → the per-round floor.
-            if last["CASGCDelete"] == 0 and last["CASRootGet"] == 0:
+            if last["gc_delete"] == 0 and last["ref_get"] == 0:
                 break
         return last
 
@@ -322,22 +320,20 @@ class S35(Scenario):
                 gc_batches.append({
                     "after_cycle": c + 1,
                     "gc_wall_s": round(wall, 3),
-                    "CASRootList": int(bdelta.get("CASRootList", 0)),
-                    "CASRootGet": int(bdelta.get("CASRootGet", 0)),
-                    "CASGCDelete": int(bdelta.get("CASGCDelete", 0)),
+                    "ref_list": observe.call_count(bdelta, "ref_list"),
+                    "ref_get": observe.call_count(bdelta, "ref_get"),
+                    "gc_delete": observe.call_count(bdelta, "gc_delete"),
                 })
                 ctx.log(f"S35: cycle {c+1}/{cycles}: "
                         f"gc_wall={wall:.2f}s "
-                        f"CASRootList={bdelta.get('CASRootList')} "
-                        f"CASGCDelete={bdelta.get('CASGCDelete')}")
+                        f"ref_list={bdelta.get('ref_list')} "
+                        f"gc_delete={bdelta.get('gc_delete')}")
 
         result.observations["gc_batches"] = gc_batches
         result.observations["cycle_errors"] = errors[:32]
 
         delta = counters().get("_total", {})
-        result.observations["rotation_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "CASBlobDelete", "CASRootCompareSwap", "CASRootCompareSwapConflict",
-            "CASGCDelete", "CASGCGet")}
+        result.observations["rotation_counters"] = observe.call_counts(delta, ("blob_put", "blob_delete", "ref_cas", "ref_cas_conflict", "gc_delete", "gc_get"))
 
         # --- incarnation-monotonicity proxy: no bad CA-log events during the churn loop --------
         # The incarnation invariant cannot be directly queried from SQL alone; we use the CA-log

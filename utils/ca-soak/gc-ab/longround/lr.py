@@ -28,28 +28,26 @@ def figs(label):
     m = C.metrics("runs/" + label)
     a = C.derived(m, "ALL")
     g = lambda k: m.get(("ALL", k), 0.0)
-    e = g("pe_CASRefEmittedEdges")
+    e = g("pm_deltas_emitted")
     f = {}
     f["working rounds"] = a["working rounds (>=20 ms)"]
-    f["edges"] = e
-    f["edges / working round"] = e / f["working rounds"] if f["working rounds"] else 0
-    f["max edges in one round"] = None
-    f["body GETs"] = g("pe_CASRefManifestBodyFoldGets")
-    f["memo hits"] = g("pe_CASRefManifestBodyMemoHits")
-    f["hits / edges"] = f["memo hits"] / e if e else 0
-    f["GETs / 1000 edges"] = 1000 * f["body GETs"] / e if e else 0
+    f["deltas"] = e
+    f["deltas / working round"] = e / f["working rounds"] if f["working rounds"] else 0
+    f["max deltas in one round"] = None
+    f["manifest reads issued"] = g("pm_manifest_reads_issued")
+    f["manifest reads issued / 1000 deltas"] = 1000 * f["manifest reads issued"] / e if e else 0
     for ph in ("ReadRefChanges", "ReduceBlobReferences", "PlanFold", "DeleteFoldedRefObjects", "DeleteRemovedPartManifests", "DeleteRemovedNamespaceObjects"):
         f[ph + " ms"] = g("ph_" + ph)
-    f["ReadRefChanges ms / 1000 edges"] = 1000 * g("ph_ReadRefChanges") / e if e else 0
+    f["ReadRefChanges ms / 1000 deltas"] = 1000 * g("ph_ReadRefChanges") / e if e else 0
     f["round ms total"] = g("round_ms")
-    f["round ms / 1000 edges"] = 1000 * g("round_ms") / e if e else 0
-    f["read-ahead hit"] = g("pe_CASGCReadAheadHit"); f["read-ahead miss"] = g("pe_CASGCReadAheadMiss"); f["read-ahead wasted"] = g("pe_CASGCReadAheadWasted")
-    f["objects deleted (RefCleanup)"] = g("pe_CASRefCleanupObjectsDeleted")
+    f["round ms / 1000 deltas"] = 1000 * g("round_ms") / e if e else 0
+    f["read-ahead takes"] = g("pm_ra_takes"); f["read-ahead unhinted"] = g("pm_ra_unhinted"); f["read-ahead discarded"] = g("pm_ra_discarded")
+    f["ref objects deleted"] = g("pm_ref_objects_deleted")
     # largest single round
     mx = 0
     for d in C.X.load_rounds("runs/" + label):
-        mx = max(mx, C.X.pe(d["finish"]["ProfileEvents"]).get("CASRefEmittedEdges", 0))
-    f["max edges in one round"] = mx
+        mx = max(mx, C.X.round_metrics(d["phases"]).get("deltas_emitted", 0))
+    f["max deltas in one round"] = mx
     f.update({k: v for k, v in checkpoint(label).items()})
     return f
 

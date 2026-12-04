@@ -14,9 +14,9 @@ distributed DDL timeout; no server log line says "did not converge"; the servers
 at the end; the common end checkpoint (fsck, GC fixpoint) is clean.
 
 Measured and reported, no threshold: catalog size at the start, maximum and end; p50/p99/max statement time
-per statement kind; lost conditional writes: `CASOtherCompareSwapConflict` counts writes the store refused for a key that is
-neither a blob nor a manifest, so it bounds the lost catalog races from above; the server totals give the
-mean per DDL statement and the `query_log` rows of the plain statements give a distribution.
+per statement kind; lost conditional writes: the `cas_requests_total` cell `other`/`compare_and_swap`/`conflict` counts writes the
+store refused for a key that is neither a blob, a manifest nor a ref, so it bounds the lost catalog races from
+above; the server totals give the mean per DDL statement. `query_log` has no per-statement counts of it.
 
 Needs three servers on one pool and a cluster named `scn` over them: the `scn3` stand of
 `stands/upload_stop/scn.py`. With fewer servers the card ends inconclusive.
@@ -36,8 +36,13 @@ from . import _common
 _PREFIX = "s53"
 _CLUSTER = "scn"
 _RUSTFS_CATALOG_DIR = "/data/test/soak_pool/cas/ref_catalog"
-_EVENTS = ("CASRequestConflictPause", "CASOtherCompareSwapConflict", "CASHotKeyCacheVerdictsReread",
-           "CASConditionalWriteAttempts", "CASConditionalWriteCommitted", "CASConditionalWriteUnresolved")
+# Cells of `cas_requests_total` (see `observe.request_count`) summed per server.
+_COUNTS = {
+    "other_cas_conflict": ("other", "compare_and_swap", "conflict"),
+    "ref_cas_conflict": ("ref", "compare_and_swap", "conflict"),
+    "conditional_write_calls": (None, "compare_and_swap", None),
+    "conditional_write_errors": (None, "compare_and_swap", "error"),
+}
 _LEASE_WORDS = ("fence", "lease")
 _TABLE_DDL = "(id UInt64) ENGINE = MergeTree ORDER BY id SETTINGS storage_policy = 'ca'"
 
@@ -132,13 +137,10 @@ def _worker(node, server_idx, thread_idx, deadline, rec, ddl_timeout_s):
 def _events_total(nodes):
     out = {}
     for n in nodes:
-        rows = n.query("SELECT event, value FROM system.events WHERE event IN ({})".format(
-            ",".join(f"'{e}'" for e in _EVENTS)))
-        vals = {e: 0 for e in _EVENTS}
-        for line in rows.splitlines():
-            e, v = line.split("\t")
-            vals[e] = int(v)
-        out[n.container] = vals
+        snapshot = observe.events_snapshot(n)
+        out[n.container] = {name: observe.request_count(snapshot, *cell) for name, cell in _COUNTS.items()}
+        out[n.container]["conditional_write_calls"] += observe.request_count(snapshot, None, "put")
+        out[n.container]["conditional_write_errors"] += observe.request_count(snapshot, None, "put", "error")
     return out
 
 
@@ -245,7 +247,6 @@ class S53DdlStormSharedCatalog(Scenario):
 
         # (2) The storm.
         events_before = _events_total(nodes)
-        since = nodes[0].scalar("SELECT toString(now())")
         sizes = []
         sampler_stop = threading.Event()
 
@@ -326,35 +327,20 @@ class S53DdlStormSharedCatalog(Scenario):
                                  not any(lease_err.values())))
 
         # Conflict counters.
-        deltas = {c: {e: events_after[c][e] - events_before[c][e] for e in _EVENTS} for c in events_after}
-        total = {e: sum(d[e] for d in deltas.values()) for e in _EVENTS}
+        deltas = {c: {e: events_after[c][e] - events_before[c][e] for e in _COUNTS} for c in events_after}
+        total = {e: sum(d[e] for d in deltas.values()) for e in _COUNTS}
         result.observations["conflict_event_deltas"] = deltas
         ddl_count = sum(len(v) for k, v in rec.durations.items() if k != "insert")
-        lost = total["CASOtherCompareSwapConflict"]
+        lost = total["other_cas_conflict"]
         per_stmt = lost / ddl_count if ddl_count else None
-        plain_lost = []
-        for n in nodes:
-            n.command("SYSTEM FLUSH LOGS")
-            rows = n.query(
-                "SELECT ProfileEvents['CASOtherCompareSwapConflict'] FROM system.query_log "
-                f"WHERE type = 'QueryFinish' AND event_time >= '{since}' AND is_initial_query "
-                f"AND (query LIKE 'CREATE TABLE IF NOT EXISTS {_PREFIX}_p_%' "
-                f"OR query LIKE 'DROP TABLE IF EXISTS {_PREFIX}_p_%')")
-            plain_lost += [int(x) for x in rows.split()]
-        plain_lost.sort()
-        result.observations["lost_races_per_plain_statement"] = {
-            "n": len(plain_lost), "p50": _percentile(plain_lost, 0.5), "p99": _percentile(plain_lost, 0.99),
-            "max": _percentile(plain_lost, 1.0)}
         result.add(Verdict.reported(
-            "lost conditional writes of non-blob, non-manifest keys (CASOtherCompareSwapConflict)", "recorded",
-            f"total {lost} over {ddl_count} create/drop statements"
-            f" ({per_stmt:.2f} per statement); plain create/drop statements: "
-            f"n={len(plain_lost)} p50={_percentile(plain_lost, 0.5)} p99={_percentile(plain_lost, 0.99)}"
-            f" max={_percentile(plain_lost, 1.0)}",
-            "source: server counters, and ProfileEvents of the plain statements in system.query_log; the "
-            "counter covers the catalog and any other such key, so it bounds the lost catalog races from "
-            "above. The distributed statements run in the DDL workers, which have no query_log row of "
-            "their own. CASRequestConflictPause is in the counters table but did not move on this build"))
+            "lost conditional writes of non-blob, non-manifest, non-ref keys (other/compare_and_swap/conflict)",
+            "recorded",
+            f"total {lost} over {ddl_count} create/drop statements ({per_stmt:.2f} per statement)"
+            if per_stmt is not None else f"total {lost}, no create/drop statements",
+            "source: `cas_requests_total` cells of the three servers; the cell covers the catalog and any "
+            "other such key, so it bounds the lost catalog races from above. The per-statement distribution "
+            "is not available: `system.query_log` carries no per-query count of these writes"))
         result.add(Verdict.reported(
             "catalog size", "recorded",
             f"start {start_size} B, max {result.observations['catalog_bytes_max']} B, end {end_size} B"))

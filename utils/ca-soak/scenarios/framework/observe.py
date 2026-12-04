@@ -190,16 +190,86 @@ def classify_pool_path(key: str) -> str:
 # ProfileEvents / system.events
 # ---------------------------------------------------------------------------
 
+REQUEST_FAMILY = "cas_requests_total"
+
+
+def request_cell_key(obj: str, request: str, outcome: str) -> str:
+    """The snapshot key of one cell of the `cas_requests_total` family."""
+    return f"{REQUEST_FAMILY}/{obj}/{request}/{outcome}"
+
+
+def request_count(counters: dict, obj=None, request=None, outcome=None) -> int:
+    """Sum of the family cells of a snapshot or delta that match; `None` matches any value of that label.
+    The family counts the calls CAS makes to its object store, by object (`blob`, `manifest`, `ref`, `intent`,
+    `server_root`, `gc_state`, `other`), request (`put`, `compare_and_swap`, `head`, `get`, `delete`,
+    `delete_batch`, `list`) and outcome (`ok`, `exists`, `conflict`, `miss`, `error`). A batch delete is one call."""
+    want = (obj, request, outcome)
+    total = 0
+    for key, value in counters.items():
+        parts = key.split("/")
+        if len(parts) == 4 and parts[0] == REQUEST_FAMILY and all(w is None or w == p for w, p in zip(want, parts[1:])):
+            total += value
+    return total
+
+
+# Named sums of family cells, for cards that read the same totals in several places. A tuple of (object, request,
+# outcome) selectors per name; `gc_*` spans the two objects under `gc/`, `*_delete` includes batch deletes (one call
+# per request, not per key).
+_GC_DIR = ("gc_state", "server_root")
+CALL_COUNTERS = {
+    "blob_put": (("blob", "put", "ok"),),
+    "blob_put_exists": (("blob", "put", "exists"),),
+    "blob_head": (("blob", "head", None),),
+    "blob_head_miss": (("blob", "head", "miss"),),
+    "blob_get": (("blob", "get", None),),
+    "blob_list": (("blob", "list", None),),
+    "blob_delete": (("blob", "delete", None), ("blob", "delete_batch", None)),
+    "manifest_put": (("manifest", "put", "ok"),),
+    "manifest_get": (("manifest", "get", None),),
+    "manifest_head": (("manifest", "head", None),),
+    "ref_put": (("ref", "put", "ok"),),
+    "ref_get": (("ref", "get", None),),
+    "ref_head": (("ref", "head", None),),
+    "ref_list": (("ref", "list", None),),
+    "ref_delete": (("ref", "delete", None), ("ref", "delete_batch", None)),
+    "ref_cas_conflict": (("ref", "compare_and_swap", "conflict"),),
+    "ref_cas": (("ref", "compare_and_swap", None),),
+    "intent_list": (("intent", "list", None),),
+    "other_get": (("other", "get", None),),
+    "other_cas_conflict": (("other", "compare_and_swap", "conflict"),),
+    "gc_get": tuple((o, "get", None) for o in _GC_DIR),
+    "gc_put": tuple((o, "put", None) for o in _GC_DIR),
+    "gc_list": tuple((o, "list", None) for o in _GC_DIR),
+    "gc_head": tuple((o, "head", None) for o in _GC_DIR),
+    "gc_cas": tuple((o, "compare_and_swap", None) for o in _GC_DIR),
+    "gc_cas_conflict": tuple((o, "compare_and_swap", "conflict") for o in _GC_DIR),
+    "gc_delete": tuple((o, r, None) for o in _GC_DIR for r in ("delete", "delete_batch")),
+}
+
+
+def call_counts(counters: dict, names) -> dict:
+    """`{name: sum of its cells}` for names of `CALL_COUNTERS`, read from a snapshot or delta."""
+    return {n: sum(request_count(counters, *cell) for cell in CALL_COUNTERS[n]) for n in names}
+
+
+def call_count(counters: dict, name: str) -> int:
+    return call_counts(counters, (name,))[name]
+
+
 def events_snapshot(node) -> dict:
-    """Snapshot the cumulative `Cas*`/`DiskS3*`/`S3*` counters from `system.events` on one node.
-    Returns {event_name: value}. Empty dict on a legitimate probe gap (node unreachable); any other
+    """Snapshot the cumulative `Cas*`/`DiskS3*`/`S3*` counters from `system.events` on one node, plus every cell
+    of `cas_requests_total` from `system.dimensional_metrics` under `request_cell_key`.
+    Returns {name: value}. Empty dict on a legitimate probe gap (node unreachable); any other
     query failure RAISES rather than returning an empty snapshot (`_is_benign_probe_gap`) —
-    `system.events` is a built-in table that always exists, so anything else here is a harness bug."""
+    both tables are built in and always exist, so anything else here is a harness bug."""
     try:
         txt = node.query(
             "SELECT event, value FROM system.events "
             "WHERE event LIKE 'CAS%' OR event LIKE 'DiskS3%' OR event LIKE 'S3%' "
             "FORMAT TabSeparated")
+        cells = node.query(
+            "SELECT labels['object'], labels['request'], labels['outcome'], value FROM system.dimensional_metrics "
+            f"WHERE metric = '{REQUEST_FAMILY}' FORMAT TabSeparated")
     except Exception as e:
         if not _is_benign_probe_gap(e):
             raise
@@ -212,6 +282,9 @@ def events_snapshot(node) -> dict:
                 out[k] = int(v)
             except ValueError:
                 pass
+    for line in cells.splitlines():
+        obj, request, outcome, v = line.split("\t")
+        out[request_cell_key(obj, request, outcome)] = int(v)
     return out
 
 
@@ -606,6 +679,31 @@ def ca_event_counts(node, since_event_time: str | None = None) -> dict:
         if key:
             out["bad"][key] = out["bad"].get(key, 0) + c
     return out
+
+
+def ca_event_total(cluster, event_type: str, since_event_time: str | None = None) -> int:
+    """Rows of one `event_type` in `system.cas_log` summed over the cluster since `since_event_time`."""
+    return sum(c["by_event_type"].get(event_type, 0) for c in ca_event_counts_all(cluster, since_event_time)["per_node"].values())
+
+
+def gc_phase_metric_total(cluster, key: str, since_event_time: str | None = None) -> int:
+    """Sum of one `phase_metrics` key over the `PhaseFinish` rows of `system.cas_gc_log` on every node since
+    `since_event_time` (a phase that does not write the key adds zero). A broken query raises; only a node
+    that is down or has no log table yet contributes nothing."""
+    where = "event_type = 'PhaseFinish'"
+    if since_event_time:
+        where += f" AND event_time >= '{since_event_time}'"
+    total = 0
+    for node in cluster.nodes():
+        try:
+            node.command("SYSTEM FLUSH LOGS")
+            txt = node.query(f"SELECT sum(phase_metrics['{key}']) FROM {GC_LOG} WHERE {where} FORMAT TabSeparated")
+        except Exception as e:
+            if not _is_benign_probe_gap(e):
+                raise
+            continue
+        total += int(txt.strip() or 0)
+    return total
 
 
 def ca_event_counts_all(cluster, since_event_time: str | None = None) -> dict:

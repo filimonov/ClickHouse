@@ -46,17 +46,22 @@ _FINAL_CHECKS_CLEANUP_BUDGET_S = 60
 _ELAPSED_TOLERANCE_S = 15
 _POST_CLEAR_PROBE_INTERVAL_S = 15
 
-_EVENTS = (
-    "CASMountRenewalAttempts",
-    "CASMountRenewalRetries",
-    "CASMountRenewalResolved",
-    "CASMountRenewalRecovered",
+# Server ProfileEvents the verdicts read; the other keys of `_profile_events` are aggregates over
+# `system.cas_log` rows of the disk's own server root.
+_PROFILE_EVENTS = (
     "CASMountRenewalDeadlineExceeded",
-    "CASMountLeaseLost",
-    "CASRemountAttempts",
-    "CASRemountSucceeded",
-    "CASRemountFailed",
+    "CASMountLeasesLost",
+    "CASMountRemountsFailed",
 )
+_LOG_DERIVED = (
+    "renewal_attempts",
+    "renewal_retries",
+    "renewals_resolved",
+    "renewals_recovered",
+    "remount_attempts",
+    "remounts_succeeded",
+)
+_EVENTS = _PROFILE_EVENTS + _LOG_DERIVED
 
 
 def _duration_budget(requested_s, configured_long_fault_s, settle_s):
@@ -121,15 +126,31 @@ def _ctl(path, body=None, timeout=10):
 
 
 def _profile_events(node):
+    """Renewal and remount counts: three server events plus aggregates over `system.cas_log` rows."""
+    server_names = ", ".join("'{}'".format(name) for name in _PROFILE_EVENTS)
     rows = node.query(
-        "SELECT event, value FROM system.events WHERE event IN ({}) FORMAT TabSeparated".format(
-            ", ".join("'{}'".format(event) for event in _EVENTS)
-        )
+        f"SELECT event, value FROM system.events WHERE event IN ({server_names}) FORMAT TabSeparated"
     )
-    values = {event: 0 for event in _EVENTS}
+    values = {name: 0 for name in _PROFILE_EVENTS}
     for row in rows.splitlines():
         event, value = row.split("\t")
         values[event] = int(value)
+
+    node.command("SYSTEM FLUSH LOGS")
+    log_row = node.query(
+        "SELECT "
+        "sumIf(ifNull(attempts, 0), event_type = 'MountLeaseRenew'), "
+        "sumIf(greatest(ifNull(attempts, 0), 1) - 1, event_type = 'MountLeaseRenew'), "
+        "countIf(event_type = 'MountLeaseRenew' AND reason_code = 'OutcomeReadBack'), "
+        "countIf(event_type = 'MountLeaseRenew' AND status = 'Ok' "
+        "AND reason_code IN ('AttemptRetried', 'OutcomeReadBack')), "
+        "countIf(event_type = 'MountRemount'), "
+        "countIf(event_type = 'MountRemount' AND status = 'Ok') "
+        f"FROM system.cas_log WHERE disk_name = '{_DISK}' AND server_root_id = '{_SERVER_ROOT_ID}' "
+        "FORMAT TabSeparated"
+    ).strip()
+    for key, value in zip(_LOG_DERIVED, log_row.split("\t")):
+        values[key] = int(value)
     return values
 
 
@@ -280,7 +301,7 @@ class S39(Scenario):
                 )
 
             _ctl("/config", {"reset": True})
-            recovered_before = _profile_events(node)["CASMountRenewalRecovered"]
+            recovered_before = _profile_events(node)["renewals_recovered"]
             mount_before = _mount_lifecycle(node)
             _ctl(
                 "/config",
@@ -302,7 +323,7 @@ class S39(Scenario):
                 stats = _ctl("/stats")
                 if (
                     stats["faults"] == 1
-                    and events["CASMountRenewalRecovered"] > recovered_before
+                    and events["renewals_recovered"] > recovered_before
                     and sequence > mount_before[2]
                     and lifecycle == "Live"
                 ):
@@ -421,9 +442,9 @@ class S39(Scenario):
             )
         )
         counters_ok = (
-            short_delta["CASMountRenewalAttempts"] > pulse_count
-            and short_delta["CASMountRenewalRetries"] >= pulse_count
-            and short_delta["CASMountRenewalRecovered"] >= pulse_count
+            short_delta["renewal_attempts"] > pulse_count
+            and short_delta["renewal_retries"] >= pulse_count
+            and short_delta["renewals_recovered"] >= pulse_count
             and short_outcomes.get("Ok", 0) >= pulse_count
         )
         result.add(
@@ -439,11 +460,11 @@ class S39(Scenario):
             )
         )
         stayed_live_ok = (
-            short_delta["CASMountLeaseLost"] == 0
+            short_delta["CASMountLeasesLost"] == 0
             and short_delta["CASMountRenewalDeadlineExceeded"] == 0
-            and short_delta["CASRemountAttempts"] == 0
-            and short_delta["CASRemountSucceeded"] == 0
-            and short_delta["CASRemountFailed"] == 0
+            and short_delta["remount_attempts"] == 0
+            and short_delta["remounts_succeeded"] == 0
+            and short_delta["CASMountRemountsFailed"] == 0
             and not observed_non_live
             and short_lifecycle[0] == "Live"
             and short_lifecycle[1] == "Live"
@@ -527,7 +548,7 @@ class S39(Scenario):
             events = _profile_events(node)
             lifecycle = _mount_lifecycle(node)
             if (
-                events["CASMountRenewalRecovered"] > long_before["CASMountRenewalRecovered"]
+                events["renewals_recovered"] > long_before["renewals_recovered"]
                 and lifecycle[0] == "Live"
             ):
                 return events, lifecycle
@@ -624,9 +645,9 @@ class S39(Scenario):
             saw_paused
             and saw_reason == "InsufficientLeaseBudget"
             and long_fault_stats["faults"] > 0
-            and long_delta["CASMountLeaseLost"] == 0
+            and long_delta["CASMountLeasesLost"] == 0
             and long_delta["CASMountRenewalDeadlineExceeded"] == 0
-            and long_delta["CASRemountAttempts"] == 0
+            and long_delta["remount_attempts"] == 0
         )
         result.add(
             Verdict.check(
@@ -644,7 +665,7 @@ class S39(Scenario):
         )
         resume_ok = (
             recovered_state is not None
-            and long_delta["CASMountRenewalRecovered"] >= 1
+            and long_delta["renewals_recovered"] >= 1
             and long_outcomes.get("Ok", 0) >= 1
             and final_lifecycle[0] == "Live"
             and final_lifecycle[1] == "Live"

@@ -146,9 +146,9 @@ class S06(Scenario):
 
         delta = counters().get("_total", {})
         result.observations["s06_counters"] = delta
-        result.observations["s06_CasBlobPut"] = delta.get("CASBlobPut", 0)
-        result.observations["s06_CasRootCas"] = delta.get("CASRootCompareSwap", 0)
-        result.observations["s06_CasRootCasConflict"] = delta.get("CASRootCompareSwapConflict", 0)
+        result.observations["s06_CasBlobPut"] = observe.request_count(delta, "blob", "put", "ok")
+        result.observations["s06_CasRootCas"] = observe.request_count(delta, "ref", "compare_and_swap")
+        result.observations["s06_CasRootCasConflict"] = observe.request_count(delta, "ref", "compare_and_swap", "conflict")
 
         # Encoded manifest size + inline-entry total, observed from the physical pool (_manifests).
         mshape = _manifests_shape()
@@ -192,7 +192,7 @@ class S06(Scenario):
 
         # --- Verdict: column-subset read does not fetch every blob -----------------------
         if committed:
-            # Scan a small subset of columns, then all columns; CASBlobGet for the subset must be far
+            # Scan a small subset of columns, then all columns; the subset's `DiskS3GetObject` must be far
             # below the all-column scan (a Wide part has one blob body per column .bin).
             cl.node1.command("SYSTEM DROP MARK CACHE")
             cl.node1.command("SYSTEM DROP UNCOMPRESSED CACHE")
@@ -205,20 +205,20 @@ class S06(Scenario):
             except Exception as e:
                 ctx.log(f"S06: subset scan raised: {e}")
             sub_delta = cw().get("_total", {})
-            # `DiskS3GetObject`, not `CASBlobGet`: column `.bin` data is read by the object-storage
-            # disk through `ReadBufferFromFileView` over `object_storage->readObject`, with the
-            # envelope skipped by a start offset the manifest supplies. The instrumented CAS backend
-            # is not on that path, so `CASBlobGet` and `CASBlobGetStream` both stay flat on a column
-            # read and cannot express this verdict. Measured 2026-08-31 on 300 columns: subset of 8
-            # moved `DiskS3GetObject` by 17 and the all-column scan by 602 (ratio 0.028 against a
-            # column ratio of 0.027), while both CAS counters stayed at zero.
+            # `DiskS3GetObject`, not `cas_requests_total` blob gets: column `.bin` data is read by the
+            # object-storage disk through `ReadBufferFromFileView` over `object_storage->readObject`, with
+            # the envelope skipped by a start offset the manifest supplies. The instrumented CAS backend
+            # is not on that path, so the family's blob `get` cells stay flat on a column read and cannot
+            # express this verdict. Measured 2026-08-31 on 300 columns: subset of 8 moved
+            # `DiskS3GetObject` by 17 and the all-column scan by 602 (ratio 0.028 against a column
+            # ratio of 0.027).
             subset_gets = sub_delta.get("DiskS3GetObject", 0)
 
             # The write phase already warmed ch1's retained part-folder view cache, and any `getView`
             # call inside a query re-warms it for the rest of that SAME query too — the retained-hit
             # counter cannot tell "warm from the write phase" from "warm from earlier in this scan".
             # Measured directly: a bare `docker restart` of ch1 (data preserved, in-process state
-            # cleared) still left the tagged scan's own `CASPartFolderViewHits` nonzero, because the
+            # cleared) still left the tagged scan's own `CASPartFolderCacheHits` nonzero, because the
             # scan's own first column access re-populates the cache for the following 999. Retention
             # is gated by `cas_part_folder_cache_bytes`, a disk construction-time setting
             # (`CachedPartFolderAccess::CacheParams`) that `SYSTEM RELOAD CONFIG` does not apply to a
@@ -228,18 +228,19 @@ class S06(Scenario):
             # config (gitignored, not the tracked `storage_conf_ch1.xml`) and `docker compose -f
             # docker-compose-tuned.yml up -d ch1` recreates ONLY ch1 with it — never `down`/`down -v`,
             # so RustFS, ch2 and the pool are untouched and the wide part written above survives.
-            # `CASPartFolderViewHits == 0` on the scan's own query_log row is then a real fence: no
+            # `CASPartFolderCacheHits == 0` on the scan's own query_log row is then a real fence: no
             # `getView` call, first column or last, can be served from a retained view. The manifest
             # reads this forces still pay no HEAD (the decode cache is keyed by id and a hit is served
             # without a request) — that is the verdict this swap makes meaningful. Measured this swap
             # does not perturb `DiskS3GetObject` (2002 for 1000 columns both with and without
             # retention): disabling view retention changes how a column's layout is resolved, not how
             # its blob is read. ch1 swaps back to the untuned config right after the scan so the
-            # fsck/GC checks below run under the same configuration as the rest of the suite. Both
-            # counters are attributed to the scan through its own query_log row rather than a
-            # wall-clock counter window, because the orphan sweep and fsck legitimately HEAD manifest
-            # keys and a background GC round may overlap the window. A missing row is a harness
-            # failure, not a pass.
+            # fsck/GC checks below run under the same configuration as the rest of the suite. The cache
+            # hits are attributed to the scan through its own query_log row. Manifest HEADs are read from
+            # the server-wide `cas_requests_total` delta of the scan's window, because the family is not in
+            # `query_log`: the orphan sweep and fsck legitimately HEAD manifest keys, so a background round
+            # overlapping the window fails the verdict visibly. A missing row is a harness failure, not a
+            # pass.
             ctx.log("S06: swapping ch1 to cas_part_folder_cache_bytes=0 (RustFS/ch2 untouched) so no "
                     "getView call in the tagged scan can be served from a retained view")
             cluster_boot.render_tuned_config({"cas_part_folder_cache_bytes": "0"})
@@ -263,15 +264,14 @@ class S06(Scenario):
 
             cl.node1.command("SYSTEM FLUSH LOGS")
             scan_row = cl.node1.query(
-                "SELECT ProfileEvents['CASManifestHead'], ProfileEvents['CASPartFolderViewHits'] "
+                "SELECT ProfileEvents['CASPartFolderCacheHits'] "
                 "FROM system.query_log "
                 f"WHERE log_comment = '{scan_comment}' AND type = 'QueryFinish' "
                 "ORDER BY event_time_microseconds DESC LIMIT 1 FORMAT TabSeparated").strip()
             if scan_row == "":
                 raise RuntimeError(f"S06: no QueryFinish row for log_comment={scan_comment!r} in system.query_log")
-            scan_heads_txt, scan_view_hits_txt = scan_row.split("\t")
-            scan_manifest_heads = int(scan_heads_txt)
-            scan_view_hits = int(scan_view_hits_txt)
+            scan_manifest_heads = observe.request_count(all_delta, "manifest", "head")
+            scan_view_hits = int(scan_row)
 
             ctx.log("S06: swapping ch1 back to the untuned config")
             revert_rc = cluster_boot.compose_run(self.compose_variant, "up", "-d", "ch1", log_fn=ctx.log)
@@ -280,20 +280,20 @@ class S06(Scenario):
                 raise RuntimeError(
                     f"S06: ch1 did not come back healthy after reverting the tuned config (rc={revert_rc})")
 
-            result.observations["s06_allcol_CASManifestHead"] = scan_manifest_heads
-            result.observations["s06_allcol_CASPartFolderViewHits"] = scan_view_hits
+            result.observations["s06_allcol_manifest_head_calls"] = scan_manifest_heads
+            result.observations["s06_allcol_CASPartFolderCacheHits"] = scan_view_hits
             result.add(Verdict.check(
                 "scan rebuilds views (path fence)",
-                "CASPartFolderViewHits == 0 for the all-column scan (no warm view served)",
-                f"CASPartFolderViewHits={scan_view_hits}", scan_view_hits == 0,
+                "CASPartFolderCacheHits == 0 for the all-column scan (no warm view served)",
+                f"CASPartFolderCacheHits={scan_view_hits}", scan_view_hits == 0,
                 "" if scan_view_hits == 0
                 else "the tagged scan served a warm retained view — it never reached readManifestShared, "
                      "so the manifest-HEAD verdict below cannot distinguish the id-keyed reader from the "
                      "old one"))
             result.add(Verdict.check(
                 "scan issues no manifest HEAD",
-                "CASManifestHead == 0 for the all-column scan",
-                f"CASManifestHead={scan_manifest_heads}", scan_manifest_heads == 0,
+                "cas_requests_total manifest head calls == 0 in the all-column scan window",
+                f"manifest_head_calls={scan_manifest_heads}", scan_manifest_heads == 0,
                 "" if scan_manifest_heads == 0
                 else "a read-only scan issued manifest HEADs: a decode-cache hit is not being served without a request"))
 
@@ -542,13 +542,16 @@ class S08(Scenario):
 
         delta = counters().get("_total", {})
         result.observations["s08_create_counters"] = delta
-        # `CASRootCompareSwap*` are declared but never incremented (the backend wrapper counts every
-        # conditional write as `CASRootPut`); the attempt/outcome counters are the live ones.
-        cas_total = delta.get("CASConditionalWriteAttempts", 0)
-        cas_conflict = max(0, cas_total - delta.get("CASConditionalWriteCommitted", 0))
+        # Conditional writes are the family's `put` and `compare_and_swap` calls over every object. A
+        # conflict is a lost race: a replace that found another version, or a create of a non-blob key
+        # that found the key present (on a blob key `exists` is dedup, not contention).
+        cas_total = observe.request_count(delta, None, "put") + observe.request_count(delta, None, "compare_and_swap")
+        cas_conflict = observe.request_count(delta, None, "compare_and_swap", "conflict") + sum(
+            observe.request_count(delta, o, "put", "exists")
+            for o in ("manifest", "ref", "intent", "server_root", "gc_state", "other"))
         result.observations["s08_CasRootCas"] = cas_total
         result.observations["s08_CasRootCasConflict"] = cas_conflict
-        result.observations["s08_CasRootGet"] = delta.get("CASRootGet", 0)
+        result.observations["s08_CasRootGet"] = observe.request_count(delta, "ref", "get")
 
         # Inserts must fail only for expected MergeTree part-count pressure, never CA-metadata errors.
         result.add(Verdict.check(
@@ -622,7 +625,7 @@ class S08(Scenario):
         else:
             result.add(Verdict.inconclusive(
                 "CAS contention bounded", "conflict ratio bounded",
-                "no CASConditionalWriteAttempts observed in the creation window"))
+                "no cas_requests_total put or compare_and_swap call observed in the creation window"))
 
         # --- Convergence phase: re-enable merges and force convergence -------------------
         ctx.log("S08: re-enabling merges and forcing convergence")

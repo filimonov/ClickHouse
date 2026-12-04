@@ -372,14 +372,13 @@ def test_a_probe_gap_is_not_a_passing_invariant():
 
 
 def test_the_late_put_losing_is_evidence_not_a_violation():
-    """`CASRefAppendSealRejected` is a deposed writer being told so — the mechanism working. A run that
-    fenced a hundred stragglers is a run that tested the invariant, not one that broke it."""
+    """A recovery that sealed epochs is the mechanism working. A run that sealed four of them is a run
+    that tested the invariant, not one that broke it."""
     f = LatePutFencing()
-    assert f.observe("n1", {"CASRefRecoveryEpochSealed": 4, "CASRefAppendSealRejected": 100,
-                            "CASRefRecoveryStragglerAdopted": 2, "CASRefNeedsRecovery": 0,
+    assert f.observe("n1", {"CASRefRecoveryEpochSealed": 4, "CASRefNeedsRecovery": 0,
                             "CASGCUnappliedFoldedTransactions": 0, "CASRefRecoveryStreamHole": 0}) == []
     assert f.exercised
-    assert f.evidence_peak["CASRefAppendSealRejected"] == 100
+    assert f.evidence_peak["CASRefRecoveryEpochSealed"] == 4
     text = "\n".join(f.report_lines())
     assert "VIOLATION" not in text and "WARNING" not in text
 

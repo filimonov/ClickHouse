@@ -20,24 +20,24 @@ def test_parse_duration():
 
 
 def test_events_delta_basic_and_reset():
-    before = {"CASBlobPut": 10, "CASBlobHead": 5}
-    after = {"CASBlobPut": 17, "CASBlobHead": 5, "CASGCDelete": 3}
+    before = {"CASBlobsWritten": 10, "CASBlobsReused": 5}
+    after = {"CASBlobsWritten": 17, "CASBlobsReused": 5, "CASRefBatchFlushes": 3}
     d = observe.events_delta(before, after)
-    assert d["CASBlobPut"] == 7
-    assert "CASBlobHead" not in d  # zero delta dropped
-    assert d["CASGCDelete"] == 3
+    assert d["CASBlobsWritten"] == 7
+    assert "CASBlobsReused" not in d  # zero delta dropped
+    assert d["CASRefBatchFlushes"] == 3
     # counter reset (after < before) -> report post-reset absolute value
-    d2 = observe.events_delta({"CASBlobPut": 100}, {"CASBlobPut": 4})
-    assert d2["CASBlobPut"] == 4
+    d2 = observe.events_delta({"CASBlobsWritten": 100}, {"CASBlobsWritten": 4})
+    assert d2["CASBlobsWritten"] == 4
 
 
 def test_cluster_events_delta_total():
-    before = {"ch1": {"CASBlobPut": 1}, "ch2": {"CASBlobPut": 2}}
-    after = {"ch1": {"CASBlobPut": 5}, "ch2": {"CASBlobPut": 10}}
+    before = {"ch1": {"CASBlobsWritten": 1}, "ch2": {"CASBlobsWritten": 2}}
+    after = {"ch1": {"CASBlobsWritten": 5}, "ch2": {"CASBlobsWritten": 10}}
     out = observe.cluster_events_delta(before, after)
-    assert out["ch1"]["CASBlobPut"] == 4
-    assert out["ch2"]["CASBlobPut"] == 8
-    assert out["_total"]["CASBlobPut"] == 12
+    assert out["ch1"]["CASBlobsWritten"] == 4
+    assert out["ch2"]["CASBlobsWritten"] == 8
+    assert out["_total"]["CASBlobsWritten"] == 12
 
 
 def test_worst_status_ordering():

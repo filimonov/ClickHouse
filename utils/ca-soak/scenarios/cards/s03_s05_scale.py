@@ -3,8 +3,8 @@
 These three cards target the scale risks called out in the README §"Code-review surprise checklist"
 for the ref snapshot-log protocol. Ref state for a table lives as one `_log` object per ref-publish
 CAS plus an occasional full-state `_snap`; regular `GC` discovers the whole ref population with a
-single global `LIST` per round (`CASRefGlobalListPages`) and each table's fold reads only the logs
-newer than its own persisted cursor (`CASRefLogBodyGets`). The cards prove that GC cost (duration,
+single global `LIST` per round and each table's fold reads only the logs newer than its own persisted
+cursor (`ref_log_reads_issued` in the `ReadRefChanges` phase metrics). The cards prove that GC cost (duration,
 memory, S3 GET/LIST counts) tracks *new logs since the per-table fold cursor* rather than the total
 number of live blob objects, idle namespaces, or the removed `namespaces * root_shards` RootShard
 discovery baseline.
@@ -23,6 +23,17 @@ from ..framework.report import Verdict
 from . import _common
 
 MIB = 1024 * 1024
+
+
+def _gc_dir_calls(counters, request, outcome=None):
+    """Calls on everything under `gc/`: the family splits it into `gc_state` and `server_root`."""
+    return (observe.request_count(counters, "gc_state", request, outcome)
+            + observe.request_count(counters, "server_root", request, outcome))
+
+
+def _repoints(ctx):
+    """`RefRepoint` rows of `cas_log` for this run: every replacing publish, a superset of standalone repoints."""
+    return observe.ca_event_total(ctx.cluster, "RefRepoint", ctx.extra.get("since_event_time") or None)
 
 
 def _make_table(node, name, *, columns="id UInt64, payload String", order_by="id",
@@ -167,25 +178,26 @@ class S03(Scenario):
                 "GC p95 duration recorded", "scales with changed transitions",
                 "no GC finish rows captured from the GC log for this run window"))
 
-        # --- CASBlobList == 0 for journal-driven rounds -------------------------------------
-        blob_list = int(delta.get("CASBlobList", 0))
+        # --- blob list calls == 0 for journal-driven rounds -------------------------------------
+        blob_list = observe.request_count(delta, "blob", "list")
         result.add(Verdict.check(
-            "CASBlobList == 0 for journal-driven GC",
+            "blob list calls == 0 for journal-driven GC",
             "0 (no full blob enumeration in regular GC rounds)",
             blob_list, blob_list == 0,
             "" if blob_list == 0 else "regular idle GC listed blob objects — it should be ref-log "
                                       "driven, not an orphan sweep; investigate"))
 
-        # --- CASRefRepoint == 0: this card is pure INSERT + background merge + GC, no
+        # --- RefRepoint rows == 0: this card is pure INSERT + background merge + GC, no
         # FREEZE/ATTACH/DETACH/MOVE/REPLACE PARTITION anywhere — no standalone (non-transactional)
         # write/remove on an already-committed part should ever occur, so repointRef
-        # (CachedPartFolderAccess.cpp) has nothing to repoint. A nonzero count here means some op in
+        # (CachedPartFolderAccess.cpp) has nothing to repoint. The `cas_log` row is written for every
+        # replacing publish, so it also covers the standalone route. A nonzero count here means some op in
         # this "green path" workload took the standalone-repoint route unexpectedly (all-tree Tasks
         # 4/8/9's designed trigger set is freeze/ATTACH/DETACH/MOVE/REPLACE PARTITION-shaped, none of
         # which this card exercises).
-        repoints = int(delta.get("CASRefRepoint", 0))
+        repoints = _repoints(ctx)
         result.add(Verdict.check(
-            "CASRefRepoint == 0 on the non-transactional profile",
+            "RefRepoint rows == 0 on the non-transactional profile",
             "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
             repoints, repoints == 0,
             "" if repoints == 0 else "unexpected standalone repoint of a committed ref during idle "
@@ -201,31 +213,36 @@ class S03(Scenario):
                 f"{live_blobs if live_blobs is not None else '?'} blob objects", "pass"))
 
         # --- ref LIST and GET counters (record; bounded by changed/new logs) ----------------
-        list_counters = {k: int(delta.get(k, 0)) for k in (
-            "CASRefGlobalListPages", "CASRefLogBodyGets", "CASGCGet", "CASGCPut", "CASBlobHead",
-            "CASBlobDelete")}
+        list_counters = {
+            "ref_list_calls": observe.request_count(delta, "ref", "list"),
+            "ref_log_reads_issued": observe.gc_phase_metric_total(cl, "ref_log_reads_issued",
+                                                                    ctx.extra.get("since_event_time") or None),
+            "gc_dir_get_calls": _gc_dir_calls(delta, "get"), "gc_dir_put_calls": _gc_dir_calls(delta, "put"),
+            "blob_head_calls": observe.request_count(delta, "blob", "head"),
+            "blob_delete_calls": observe.request_count(delta, "blob", "delete")}
         result.observations["idle_list_get_counters"] = list_counters
         result.add(Verdict(
             "ref LIST/GET driven by changed logs",
-            "per-round CASRefLogBodyGets driven by NEW logs since the per-table fold cursor; "
-            "CASRefGlobalListPages scales with total ref-object population, not per-round work",
+            "per-round ref-log reads issued driven by NEW logs since the per-table fold cursor; "
+            "ref list calls (server-wide, not only GC) scale with total ref-object population, not per-round work",
             list_counters, "pass",
             "recorded; the S05 card below asserts the non-vacuous per-round bound on "
-            "CASRefLogBodyGets"))
+            "ref-log reads issued"))
 
         # --- ops-budget: an IDLE round (no touch) does near-zero generation-run I/O -----------
         # Phase 4 Lever A (GC round skip-unchanged; docs/en/antalya/cas/roadmap.md): a round that
         # makes no destructive decision DEFERs and re-adopts the sealed in-degree generation instead
         # of rebuilding it from a full snapshot read. Pre-fix, BACKLOG "S3-BUDGET — idle GC has a high
-        # fixed per-round cost on a large static pool" measured ~1362 `CASGCGet` PER ROUND on a static
+        # fixed per-round cost on a large static pool" measured ~1362 `gc/` GETs PER ROUND on a static
         # pool; post-fix an isolated idle round (no touch immediately before it) should read near-zero.
+        # Measured as the `gc_state` plus `server_root` GET cells of `cas_requests_total` (together the old `Gc` class).
         idle_round_counters = _common.counters_window(ctx)
         gc_mod.gc_drive_round(cl, log_fn=ctx.log)
         idle_round_delta = idle_round_counters().get("_total", {})
-        idle_round_cas_gc_get = int(idle_round_delta.get("CASGCGet", 0))
+        idle_round_cas_gc_get = _gc_dir_calls(idle_round_delta, "get")
         result.observations["idle_round_ops_budget"] = {
-            k: int(idle_round_delta.get(k, 0))
-            for k in ("CASGCGet", "CASRefLogBodyGets", "CASRefGlobalListPages")}
+            "gc_dir_get_calls": idle_round_cas_gc_get,
+            "ref_list_calls": observe.request_count(idle_round_delta, "ref", "list")}
 
         _common.assert_replicas_agree(result, cl, sql.table_checksum_query(table),
                                       name="S03 replica agreement")
@@ -235,15 +252,15 @@ class S03(Scenario):
                                  "fsck dangling==0 (live blobs not deleted by idle GC)",
                                  dangling, dangling == 0))
 
-        # Combine the isolated idle-round CASGCGet reading above with this checkpoint's fsck
+        # Combine the isolated idle-round `gc/` GET calls above with this checkpoint's fsck
         # dangling==0 into the Phase 4 Lever A ops-budget acceptance check (spec §9).
         ok_idle_budget = idle_round_cas_gc_get < 50 and dangling == 0
         result.add(Verdict.check(
             "idle GC round ops budget (Phase 4 Lever A skip-unchanged)",
-            "CASGCGet < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
-            f"CASGCGet={idle_round_cas_gc_get} dangling={dangling}", ok_idle_budget,
+            "gc/ GET calls < 50 for an idle round (pre-fix ~1362; BACKLOG S3-BUDGET) and fsck dangling == 0",
+            f"gc_dir_get_calls={idle_round_cas_gc_get} dangling={dangling}", ok_idle_budget,
             "" if ok_idle_budget else
-            "idle round re-read the generation in full (CASGCGet not near-zero) or left dangling refs "
+            "idle round re-read the generation in full (gc/ GETs not near-zero) or left dangling refs "
             "— the DEFER short-circuit may have regressed (see BACKLOG S3-BUDGET — idle GC)"))
 
 
@@ -348,9 +365,15 @@ class S04(Scenario):
         result.observations["drain_residual_unreachable"] = residual
 
         delta = counters().get("_total", {})
-        result.observations["drain_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobHead", "CASBlobDelete", "CASGCPut", "CASGCDelete", "CASGCGet",
-            "CASBlobList", "CASRefGlobalListPages", "CASRefLogBodyGets", "CASRefRepoint")}
+        result.observations["drain_counters"] = {
+            "blob_head_calls": observe.request_count(delta, "blob", "head"),
+            "blob_delete_calls": observe.request_count(delta, "blob", "delete"),
+            "gc_dir_put_calls": _gc_dir_calls(delta, "put"), "gc_dir_delete_calls": _gc_dir_calls(delta, "delete"),
+            "gc_dir_get_calls": _gc_dir_calls(delta, "get"), "blob_list_calls": observe.request_count(delta, "blob", "list"),
+            "ref_list_calls": observe.request_count(delta, "ref", "list"),
+            "ref_log_reads_issued": observe.gc_phase_metric_total(cl, "ref_log_reads_issued",
+                                                                    ctx.extra.get("since_event_time") or None),
+            "ref_repoint_rows": _repoints(ctx)}
 
         # --- deleted/round, durations, replaced/spared from the GC log --------------------
         gc_all = _gc_log_since(ctx)
@@ -393,11 +416,11 @@ class S04(Scenario):
             "" if (replaced == 0 and spared == 0) else
             "exact-token mismatch deletes happened with no live writers — investigate"))
 
-        # --- CASRefRepoint == 0: this card's drain window is DROP TABLE + forced GC, no
+        # --- RefRepoint rows == 0: this card's drain window is DROP TABLE + forced GC, no
         # FREEZE/ATTACH/DETACH/MOVE/REPLACE PARTITION — see S03's identical check for the rationale.
-        repoints = int(delta.get("CASRefRepoint", 0))
+        repoints = _repoints(ctx)
         result.add(Verdict.check(
-            "CASRefRepoint == 0 on the non-transactional profile",
+            "RefRepoint rows == 0 on the non-transactional profile",
             "0 (no standalone write/remove on a committed part during a DROP+GC-drain workload)",
             repoints, repoints == 0,
             "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "
@@ -520,22 +543,22 @@ class S05(Scenario):
         result.observations["per_minute_gc"] = per_minute
 
         delta = counters().get("_total", {})
-        result.observations["sparse_phase_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASRefGlobalListPages", "CASRefLogBodyGets", "CASGCGet", "CASGCPut", "CASBlobList",
-            "CASBlobHead", "CASBlobDelete")}
+        log_body_gets = observe.gc_phase_metric_total(cl, "ref_log_reads_issued", ctx.extra.get("since_event_time") or None)
+        result.observations["sparse_phase_counters"] = {
+            "ref_list_calls": observe.request_count(delta, "ref", "list"), "ref_log_reads_issued": log_body_gets,
+            "gc_dir_get_calls": _gc_dir_calls(delta, "get"), "gc_dir_put_calls": _gc_dir_calls(delta, "put"),
+            "blob_list_calls": observe.request_count(delta, "blob", "list"),
+            "blob_head_calls": observe.request_count(delta, "blob", "head"),
+            "blob_delete_calls": observe.request_count(delta, "blob", "delete")}
 
         # --- idle tables don't dominate GC CPU / GET counts ---------------------------------
         gc_all = _gc_log_since(ctx)
         durs = _finish_durations(gc_all)
         rounds = max(1, len([d for d in durs if d is not None]))
-        # CASRefLogBodyGets (src/Common/ProfileEvents.cpp:762): ref-log transaction-body GETs decoded
-        # during the GC fold. CORRECTION (2026-07-13, live-run verification): the old `CASRootGet`
-        # this oracle used to read is NOT dead — it survives as a backend-level counter of GETs on
-        # the roots/ prefix (ProfileEvents.cpp:795), which today counts ref-log/snapshot object
-        # reads by EVERY consumer (writer recovery, sweeps, folds). It was replaced here not because
-        # it is vacuous but because it CONFLATES consumers: this check asserts a property of the GC
-        # FOLD specifically, and CASRefLogBodyGets isolates exactly the fold's body reads.
-        log_body_gets = int(delta.get("CASRefLogBodyGets", 0))
+        # `ref_log_reads_issued` of the `ReadRefChanges` phase: ref-log reads the GC fold issued. The
+        # family's `ref` get cell counts ref-log and snapshot reads by EVERY consumer (writer recovery,
+        # sweeps, folds), so it would conflate consumers: this check asserts a property of the GC FOLD
+        # specifically. Reads issued, not bodies decoded, so the bound is the stricter of the two.
         get_per_round = log_body_gets / rounds
         result.observations["log_body_gets_per_round_avg"] = round(get_per_round, 1)
         # Each table's fold reads only the logs newer than its own persisted cursor, so an idle table
@@ -546,31 +569,31 @@ class S05(Scenario):
             ok_get = get_per_round < ntables  # not O(tables) body GETs per round
             result.add(Verdict.check(
                 "idle tables don't dominate GC GETs",
-                f"CASRefLogBodyGets/round << {ntables} (per-table fold cursors skip already-folded logs)",
-                f"{get_per_round:.0f} CASRefLogBodyGets/round over {rounds} rounds",
+                f"ref_log_reads_issued/round << {ntables} (per-table fold cursors skip already-folded logs)",
+                f"{get_per_round:.0f} ref_log_reads_issued/round over {rounds} rounds",
                 ok_get,
-                "" if ok_get else f"GC did ~O(tables) ref-log body GETs/round ({get_per_round:.0f} >= "
+                "" if ok_get else f"GC did ~O(tables) ref-log reads/round ({get_per_round:.0f} >= "
                                   f"{ntables}) — the per-table fold cursor is NOT skipping idle "
                                   f"tables' already-folded logs (cursor regression); flag per README "
                                   f"S05 'GC re-reads bodies it has already folded' warning"))
         else:
             result.add(Verdict.inconclusive(
                 "idle tables don't dominate GC GETs",
-                "CASRefLogBodyGets/round bounded by new logs since the per-table fold cursor",
+                "ref_log_reads_issued/round bounded by new logs since the per-table fold cursor",
                 "no GC finish rows captured to compute per-round GET cost"))
 
-        blob_list = int(delta.get("CASBlobList", 0))
+        blob_list = observe.request_count(delta, "blob", "list")
         result.add(Verdict.check(
-            "CASBlobList == 0 for sparse-write GC",
+            "blob list calls == 0 for sparse-write GC",
             "0 (no full blob enumeration in regular rounds)",
             blob_list, blob_list == 0,
             "" if blob_list == 0 else "GC enumerated blob objects on a sparse-write round"))
 
-        # --- CASRefRepoint == 0: sparse INSERT + background merge + GC only, no
+        # --- RefRepoint rows == 0: sparse INSERT + background merge + GC only, no
         # FREEZE/ATTACH/DETACH/MOVE/REPLACE PARTITION — see S03's identical check for the rationale.
-        repoints = int(delta.get("CASRefRepoint", 0))
+        repoints = _repoints(ctx)
         result.add(Verdict.check(
-            "CASRefRepoint == 0 on the non-transactional profile",
+            "RefRepoint rows == 0 on the non-transactional profile",
             "0 (no standalone write/remove on a committed part in a pure insert/merge/GC workload)",
             repoints, repoints == 0,
             "" if repoints == 0 else "unexpected standalone repoint of a committed ref during "

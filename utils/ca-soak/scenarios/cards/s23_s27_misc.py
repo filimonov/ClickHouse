@@ -137,24 +137,10 @@ class S23(Scenario):
                 wall = time.monotonic() - t0
                 after = observe.cluster_events_snapshot(cl)
                 round_delta = observe.cluster_events_delta(before, after).get("_total", {})
-                # Count only Cas* object-store operation counters issued during this round.
-                # We use Cas* (not S3* / DiskS3*) because:
-                #   (a) S3* and DiskS3* are the same physical HTTP requests counted twice
-                #       (DiskS3* wraps S3*), so summing both would double-count every request;
-                #   (b) Cas* counters are the CA-domain level counts that map 1:1 to logical
-                #       object-store operations from GC's perspective (CASGCGet, CASGCPut, etc.)
-                #       and do not double-count.
-                # Exclude timing / retry / error variants: Cas*Microseconds / *Errors are not
-                # operation counts. Accept all Cas* that are plain integer operation counters
-                # (i.e. not ending in Microseconds, Errors, Attempts, Bytes, Latency).
-                def _is_cas_op_count(k):
-                    if not k.startswith("Cas"):
-                        return False
-                    for suffix in ("Microseconds", "Errors", "Attempts", "Bytes", "Latency"):
-                        if k.endswith(suffix):
-                            return False
-                    return True
-                s3_ops = sum(v for k, v in round_delta.items() if _is_cas_op_count(k))
+                # Object-store calls CAS made during this round: the sum of every `cas_requests_total` cell. It
+                # is one count per logical storage call, so S3* and DiskS3* (the same HTTP requests counted
+                # twice) stay out of it.
+                s3_ops = observe.request_count(round_delta)
                 per_minute.append({"minute": minute, "wall_s": round(wall, 2),
                                    "s3_ops": int(s3_ops), "delta": round_delta})
                 rest = minute_s - wall
@@ -172,10 +158,9 @@ class S23(Scenario):
 
         delta = counters().get("_total", {})
         result.observations["idle_window_counters"] = delta
-        # The README §"Common observations" highlights CASRootList/CASGCGet etc. as the idle-GC cost.
-        result.observations["idle_gc_op_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASRootList", "CASRootGet", "CASGCGet", "CASGCPut", "CASGCList", "CASGCHead",
-            "CASBlobList", "CASBlobHead", "CASBlobDelete")}
+        # The README §"Common observations" highlights ref list and `gc/` get calls as the idle-GC cost.
+        result.observations["idle_gc_op_counters"] = observe.call_counts(delta, (
+            "ref_list", "ref_get", "gc_get", "gc_put", "gc_list", "blob_list", "blob_head", "blob_delete"))
 
         # --- idle GC S3 ops per round below a small budget ---------------------------------
         per_round_ops = [m["s3_ops"] for m in per_minute]
@@ -515,12 +500,11 @@ class S26(Scenario):
 
         delta = counters().get("_total", {})
         result.observations["s26_churn_counters"] = delta
-        # CasRoot* (ref/metadata) vs CasBlob* (content body) — verbatim file churn should drive Root
+        # ref (metadata) vs blob (content body) calls — verbatim file churn should drive ref
         # and _files activity, while identical inserts must NOT keep uploading new blob bodies.
-        cas_root = {k: int(delta.get(k, 0)) for k in (
-            "CASRootCompareSwap", "CASRootGet", "CASRootList", "CASRootCompareSwapConflict")}
-        cas_blob = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASBlobDelete")}
+        cas_root = observe.call_counts(delta, ("ref_cas", "ref_get", "ref_list", "ref_cas_conflict"))
+        cas_blob = observe.call_counts(delta, ("blob_put", "blob_put_exists", "blob_delete"))
+        cas_blob["CASBlobsReused"] = int(delta.get("CASBlobsReused", 0))
         result.observations["s26_cas_root_counters"] = cas_root
         result.observations["s26_cas_blob_counters"] = cas_blob
 
@@ -536,12 +520,12 @@ class S26(Scenario):
                                "as content blobs"))
 
         # Identical inserts must dedup (no unbounded new blob bodies for repeated content).
-        body_puts = cas_blob["CASBlobPut"]
-        avoided = cas_blob["CASBlobBodyPutAvoided"] + cas_blob["CASBlobPutDeduplicated"]
+        body_puts = cas_blob["blob_put"]
+        avoided = cas_blob["CASBlobsReused"] + cas_blob["blob_put_exists"]
         result.add(Verdict.check(
             "identical inserts dedup (no blob churn)",
             "repeated identical inserts avoid re-uploading the same blob body",
-            f"CASBlobPut={body_puts} avoided/dedup={avoided} over {dedup_inserts} identical inserts",
+            f"blob_put={body_puts} reused/exists={avoided} over {dedup_inserts} identical inserts",
             avoided > 0 or body_puts <= 4,
             "" if (avoided > 0 or body_puts <= 4) else
             "identical inserts kept uploading new blob bodies — block-dedup not engaging, or content "
@@ -582,16 +566,16 @@ class S26(Scenario):
                 "" if drained else "dropping the table did not drain its table-level _files objects — "
                                    "verbatim files leaked beyond the owner-path cleanup"))
 
-        # CASBlobDelete must NOT be the mechanism that removed the verbatim _files (they are removed
+        # Blob deletes must NOT be the mechanism that removed the verbatim _files (they are removed
         # verbatim by their owner path, not content-addressed and deleted as blobs).
-        blob_deletes_on_drop = int(drop_delta.get("CASBlobDelete", 0))
+        blob_deletes_on_drop = observe.call_count(drop_delta, "blob_delete")
         result.observations["s26_blob_deletes_on_drop"] = blob_deletes_on_drop
         result.add(Verdict("regular GC not implicated for _files",
-                           "_files removed verbatim by owner path, not via CASBlobDelete blob path",
-                           f"CASBlobDelete during drop+GC = {blob_deletes_on_drop} "
+                           "_files removed verbatim by owner path, not via the blob delete path",
+                           f"blob delete calls during drop+GC = {blob_deletes_on_drop} "
                            f"(these reclaim content blobs of the dropped data, not the _files entries)",
                            "pass",
-                           "informational: CASBlobDelete on drop reclaims the data blobs; the "
+                           "informational: blob deletes on drop reclaim the data blobs; the "
                            "table-level _files are removed by the namespace drop, not as blobs"))
 
         # standard_end with no surviving tables: fixpoint reclaim + clean fsck.
@@ -675,7 +659,7 @@ class S27(Scenario):
         base_before = _common.counters_window(ctx)
         gc_mod.gc_drive_round(cl, log_fn=ctx.log)
         base_delta = base_before().get("_total", {})
-        result.observations["baseline_CasRootGet"] = int(base_delta.get("CASRootGet", 0))
+        result.observations["baseline_CasRootGet"] = observe.call_count(base_delta, "ref_get")
 
         # ARM LIST anomalies on the cas/ns/stream/ prefix, then churn + GC so discovery keeps re-listing.
         self._ctl("/config", {"list_anomaly": "duplicate", "list_prefix": "cas/ns/stream/"})
@@ -698,7 +682,7 @@ class S27(Scenario):
             except Exception as e:
                 gc_errors.append({"op": f"gc round {r}", "err": str(e)[:150]})
         anomaly_delta = anomaly_before().get("_total", {})
-        result.observations["anomaly_CasRootGet"] = int(anomaly_delta.get("CASRootGet", 0))
+        result.observations["anomaly_CasRootGet"] = observe.call_count(anomaly_delta, "ref_get")
 
         # DISARM before the checkpoint (fsck/GC must see ground truth).
         self._ctl("/config", {"list_anomaly": None, "rate": 0.0})
@@ -721,7 +705,7 @@ class S27(Scenario):
         # 3. Cost-of-conservatism (informational): reread cost under anomalies vs the stable baseline.
         result.add(Verdict(
             "conservative-reread cost under unstable listings (info)",
-            "recorded", f"CASRootGet baseline={result.observations['baseline_CasRootGet']} "
+            "recorded", f"ref get calls baseline={result.observations['baseline_CasRootGet']} "
             f"anomaly-window={result.observations['anomaly_CasRootGet']}", "pass"))
 
         # 4. Surviving tables' replicas still agree despite the anomaly window.

@@ -4,7 +4,7 @@ import json, sys, os, collections
 
 HERE = os.path.join(os.environ["GCB_WORK"], "profiles")
 PE_SHOW = ["S3HeadObject", "S3GetObject", "S3ListObjects", "S3PutObject", "S3DeleteObjects", "S3ReadMicroseconds", "S3WriteMicroseconds",
-           "S3HeadObjectMicroseconds", "CASGCReadAheadHit", "CASGCReadAheadMiss", "LocalThreadPoolJobs"]
+           "S3HeadObjectMicroseconds", "LocalThreadPoolJobs"]
 
 
 def addpe(a, b):
@@ -44,12 +44,12 @@ for name in sys.argv[1:]:
         tot = sum(v["s"] for (oo, _), v in P.items() if oo == o)
         if not tot:
             continue
-        print(f"phases of {o} rounds, total {f(tot)} s: phase s share max_s | round-thread HEAD GET LIST PUT DelObj  read_s write_s  io_share | RA hit/miss poolJobs")
+        print(f"phases of {o} rounds, total {f(tot)} s: phase s share max_s | round-thread HEAD GET LIST PUT DelObj  read_s write_s  io_share | poolJobs")
         for (oo, ph), v in sorted(P.items(), key=lambda kv: -kv[1]["s"]):
             if oo != o or v["s"] < 0.005 * tot:
                 continue
             pe = v["pe"]; rs = pe["S3ReadMicroseconds"] / 1e6; ws = pe["S3WriteMicroseconds"] / 1e6
-            print(f"  {ph:20s} {f(v['s']):>8} {100*v['s']/tot:5.1f}% {f(v['max']):>6} | {f(pe['S3HeadObject']):>9} {f(pe['S3GetObject']):>8} {f(pe['S3ListObjects']):>7} {f(pe['S3PutObject']):>7} {f(pe['S3DeleteObjects']):>6} {f(rs):>7} {f(ws):>7} {100*(rs+ws)/max(v['s'],1e-9):5.0f}% | {f(pe['CASGCReadAheadHit'])}/{f(pe['CASGCReadAheadMiss'])} {f(pe['LocalThreadPoolJobs'])}")
+            print(f"  {ph:20s} {f(v['s']):>8} {100*v['s']/tot:5.1f}% {f(v['max']):>6} | {f(pe['S3HeadObject']):>9} {f(pe['S3GetObject']):>8} {f(pe['S3ListObjects']):>7} {f(pe['S3PutObject']):>7} {f(pe['S3DeleteObjects']):>6} {f(rs):>7} {f(ws):>7} {100*(rs+ws)/max(v['s'],1e-9):5.0f}% | {f(pe['LocalThreadPoolJobs'])}")
     # round-thread CAS counters over Success rounds
     pe = collections.Counter()
     for s in S:

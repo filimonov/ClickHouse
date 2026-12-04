@@ -176,11 +176,11 @@ class S50TimeoutInsertMidUpload(Scenario):
                         "FROM system.query_log WHERE query_id = 's50_repeat' AND type = 'QueryFinish'").strip()
         result.observations["repeat_cas_blob_events"] = pe
         events = json.loads(pe) if pe else {}
-        reused = events.get("CASBlobBodyPutAvoided", 0)
+        reused = events.get("CASBlobsReused", 0)
         result.observations["repeat_blobs_reused"] = reused
         result.add(Verdict.reported(
-            "blobs the repeat reused (CASBlobBodyPutAvoided)", "recorded", str(reused),
-            f"events of the repeat: {pe}; CASBlobReuseIntentPresent counts bodies that were found under a "
+            "blobs the repeat reused (CASBlobsReused)", "recorded", str(reused),
+            f"events of the repeat: {pe}; `system.cas_log` BlobIntentObserve rows show bodies that were found under a "
             f"deletion intent and sent again"))
 
         got = _checksum(node, _TABLE)

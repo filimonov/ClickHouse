@@ -352,10 +352,15 @@ class S16(Scenario):
         final_chk = cl.node1.query(sql.table_checksum_query(table)).strip()
 
         delta = counters().get("_total", {})
-        result.observations["cycle_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "CASBlobPutDeduplicated", "CASBlobBodyPutAvoided", "CASBlobDelete",
-            "CASBlobHead", "CASBlobHeadMiss", "CASGCDelete", "CASBlobIntentGet",
-            "CASBlobReuseIntentPresent", "CASGCIntentLeftOnSpare", "CASGCIntentDeleted")}
+        result.observations["cycle_counters"] = {
+            "blob_put_ok": observe.request_count(delta, "blob", "put", "ok"),
+            "blob_put_exists": observe.request_count(delta, "blob", "put", "exists"),
+            "CASBlobsReused": int(delta.get("CASBlobsReused", 0)),
+            "blob_delete_calls": observe.request_count(delta, "blob", "delete"),
+            "blob_head_ok": observe.request_count(delta, "blob", "head", "ok"),
+            "blob_head_miss": observe.request_count(delta, "blob", "head", "miss"),
+            "gc_state_delete_calls": observe.request_count(delta, "gc_state", "delete"),
+            "CASIntentGetRequests": int(delta.get("CASIntentGetRequests", 0))}
 
         # CA event audit for this run window (BlobIntentObserve, BlobReuse, BlobWrite, BlobDelete, etc).
         ca_events = _ca_events_since(ctx)
@@ -363,7 +368,7 @@ class S16(Scenario):
         result.observations["reuse_events"] = {
             et: _event_total(ca_events, et) for et in (
                 "BlobIntentObserve", "BlobReuse", "BlobWrite", "BlobDelete",
-                "BlobSpare")}
+                "BlobSpare", "BlobIntentDelete")}
         gc_all = _gc_log_since(ctx)
         result.observations["gc_summary"] = gc_all.get("summary", {})
 
@@ -374,7 +379,7 @@ class S16(Scenario):
         # A writer HEADs the body, then reads the deletion intent of the incarnation it found. No
         # intent: it adopts the body (`BlobReuse`). An intent: it republishes from its own source
         # bytes under a fresh token (`BlobIntentObserve`, counter
-        # `CASBlobReuseIntentPresent`). Either event proves the identical content was recognised. A
+        # a `cas_log` `BlobIntentObserve` row). Either event proves the identical content was recognised. A
         # drain to a fixpoint that completes all three rounds deletes the body and the intent, and the
         # next insert then publishes a fresh body (`BlobWrite`) with no reuse event at all, so on a fast
         # drain this verdict can legitimately see zero reuse events.
@@ -532,8 +537,12 @@ class S17(Scenario):
             attached_rows == attach_back * rows))
 
         delta = counters().get("_total", {})
-        result.observations["lifecycle_counters"] = {k: int(delta.get(k, 0)) for k in (
-            "CASBlobPut", "CASBlobDelete", "CASBlobHead", "CASGCDelete", "CASRootCompareSwap")}
+        result.observations["lifecycle_counters"] = {
+            "blob_put_ok": observe.request_count(delta, "blob", "put", "ok"),
+            "blob_delete_calls": observe.request_count(delta, "blob", "delete"),
+            "blob_head_calls": observe.request_count(delta, "blob", "head"),
+            "gc_state_delete_calls": observe.request_count(delta, "gc_state", "delete"),
+            "ref_compare_and_swap_calls": observe.request_count(delta, "ref", "compare_and_swap")}
         ca_events = _ca_events_since(ctx)
         result.observations["ref_events"] = {
             et: _event_total(ca_events, et) for et in ("RefPublish", "RefDrop")}
