@@ -60,17 +60,23 @@ CH_CONTAINERS = tuple(
 GC_LOG = "system.cas_gc_log"
 CA_LOG = "system.cas_log"
 
-# `Failed` rows of `system.cas_log` that mean the pool is damaged: a ref names a missing or undecodable
-# object, a blob body cannot be decoded, or GC stopped reading a namespace for corruption. Key: (`event_type`,
-# `reason_code`); value: the condition name. Every other `Failed` row (lease renewal, remount, pool member
-# removal) is an ordinary operational failure and is not a violation.
-VIOLATION_ROWS = {
+# `Failed` rows of `system.cas_log` that mean the pool is damaged. Key: (`event_type`, `reason_code`); value: the
+# condition. Every other `Failed` row (lease renewal, remount, pool member removal) is an ordinary operational
+# failure and is not a violation.
+#
+# Conditions the pre-typed log had events for: a ref names a manifest that is missing or undecodable, or a blob
+# body is shorter than the blob header.
+PRODUCED_VIOLATION_ROWS = {
     ("ManifestRead", "ObjectAbsent"): "a ref names a manifest that is missing",
     ("ManifestRead", "ManifestInvalid"): "a manifest a ref names cannot be decoded",
     ("ManifestRead", "ManifestIdMismatch"): "a manifest body names another manifest than its ref",
     ("ManifestRead", "ManifestNamespaceMismatch"): "a manifest body belongs to another namespace",
     ("BlobHeaderValidate", "None"): "a blob body is shorter than the blob header",
     ("BlobHeaderValidate", "BlobReferencedAgain"): "a blob body is shorter than the blob header, blob referenced again",
+}
+# Conditions the pre-typed log named but never emitted (dangling access, journal incoherence), plus corruption it
+# had no event for. Mapped by meaning, not by a producer that existed.
+MAPPED_VIOLATION_ROWS = {
     ("ManifestDelete", "None"): "a manifest body changed after it was written",
     ("NamespaceFoldHold", "CheckpointInvalid"): "GC cannot decode a namespace checkpoint",
     ("NamespaceFoldHold", "RefLogInvalid"): "GC cannot decode a ref-log record",
@@ -78,6 +84,7 @@ VIOLATION_ROWS = {
     ("NamespaceFoldHold", "ManifestMissing"): "GC found a manifest a part uses missing",
     ("NamespaceFoldHold", "ReleasedManifestMissing"): "GC found the manifest of a removed part missing",
 }
+VIOLATION_ROWS = {**PRODUCED_VIOLATION_ROWS, **MAPPED_VIOLATION_ROWS}
 
 
 def violation(event_type: str, status: str, reason_code: str) -> str | None:

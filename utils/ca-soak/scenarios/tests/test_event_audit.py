@@ -34,6 +34,11 @@ def test_the_gated_conditions_are_exactly_the_listed_ones():
     assert sorted(observe.VIOLATION_ROWS) == sorted(CONDITIONS)
 
 
+def test_the_two_groups_do_not_overlap():
+    assert not set(observe.PRODUCED_VIOLATION_ROWS) & set(observe.MAPPED_VIOLATION_ROWS)
+    assert {e for e, _ in observe.PRODUCED_VIOLATION_ROWS} == {"ManifestRead", "BlobHeaderValidate"}
+
+
 @pytest.mark.parametrize("event_type,status,reason", [
     # Ordinary operational failures: the mount is fenced, retried or the removal is rerun.
     ("MountLeaseRenew", "Failed", "FenceLost"),
