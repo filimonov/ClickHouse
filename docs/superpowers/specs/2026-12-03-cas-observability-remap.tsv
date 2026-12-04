@@ -1,0 +1,812 @@
+surface	old	new	new_location	step	note
+event	CASBlobPut	CASBlobPutRequests	system.events	5	the cell counts every write request sent, with or without a condition, whatever the answer; the new name exists from step 3; family: cas_requests_total {blob / put / ok} (object / request / outcome)
+event	CASBlobPutDeduplicated	CASBlobPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {blob / put / exists} (object / request / outcome)
+event	CASBlobOverwrite	CASBlobPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {blob / compare_and_swap / ok} (object / request / outcome)
+event	CASBlobCompareSwap			5	removed: never counts: no call site passes the operation (CasInstrumentedBackend.h:50-52)
+event	CASBlobCompareSwapConflict	CASBlobPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {blob / compare_and_swap / conflict} (object / request / outcome)
+event	CASBlobHead	CASBlobHeadRequests	system.events	5	the cell counts every HEAD sent, found or not; the new name exists from step 3; family: cas_requests_total {blob / head / ok} (object / request / outcome)
+event	CASBlobHeadMiss	CASBlobHeadRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {blob / head / miss} (object / request / outcome)
+event	CASBlobPublishAttemptFailed	CASBlobUploadsRetried	system.events	5	R2.3 (retry): explains a slow INSERT that did not fail. Semantic change: counted when an upload is sent again. Today the last failed attempt counts too (CAS/Pool/CasPartWriteTxn.cpp:116); the new name exists from step 3
+event	CASBlobPublishGaveUp	CASBlobUploadsFailed	system.events	5	a part write failed after retries; the new name exists from step 3
+event	CASBlobBodyPutAvoided	CASBlobsReused	system.events	5	also counts the trusted adoptions of CASBlobAdoptTrusted; the new name exists from step 3
+event	CASBlobUploadFanoutBatches			5	removed from the product; tests read CASManifestsWritten (parts published)
+event	CASBlobUploadFanoutTasks			5	removed from the product; tests read CASBlobHeadRequests: one HEAD per distinct blob of a part (test_cas_s3/test.py:105-111)
+event	CASRefBatchFlushes	CASRefLogRecordsWritten	system.events	5	one committed flush writes one ref-log record; the new name exists from step 3
+event	CASRefBatchedMutations	CASRefMutationsWritten	system.events	5	with CASRefLogRecordsWritten gives the batch size, which explains ref write latency; the new name exists from step 3
+event	CASRefBatchScopeCuts			5	removed from the product; gtest counts ref-log PUTs of its counting backend
+event	CASHotKeyQueueWaitMicroseconds	CASNamespaceCatalogQueueWaitMicroseconds	system.events	5	explains slow DDL when many tables change the catalog. The only user of the queue is the catalog (CAS/Pool/CasRefCatalog.cpp:218); the new name exists from step 3
+event	CASHotKeyCacheStarts			5	removed from the product; gtest counts reads of the key in its counting backend
+event	CASHotKeyReadStarts			5	removed from the product; gtest counts reads of the key in its counting backend
+event	CASHotKeyCacheVerdictsReread			5	removed from the product; gtest: counting backend; soak s53: CASOtherGetRequests of the query
+event	CASRefRecoveryRestarts			5	removed from the product; gtest: recovery hook; the terminal case stays in CASRefLogStreamHoles
+event	CASRefRecoveryRetries	CASRefTableRecoveriesRetried	system.events	5	R2.3: explains slow table startup during store errors; no log row; the new name exists from step 3
+event	CASRefAppendWedged	CASRefLogWritesBlocked	system.events	5	writes to the namespace fail until the uncertain append is settled; the new name exists from step 3
+event	CASRefAppendPreAttemptRefused			5	removed from the product; soak reads CASRetryLaterErrors, which counts the error this refusal becomes
+event	CASRefAppendUnwedged	CASRefLogWritesResumed	system.events	5	the only record that a block ended: no cas_log row exists for it; the new name exists from step 3
+event	CASRefAppendDefiniteFailure		system.dimensional_metrics: cas_requests_total {ref / put / refused} (object / request / outcome)	5	the family exists from step 3
+event	CASRefAppendTombstoneWritten			5	removed from the product; gtest: counting backend; soak s38: cas-inspect of the tombstone key (inference)
+event	CASRefAppendSealRejected			5	removed from the product; gtest: lane hook; soak signals read CASMountLeasesLost
+event	CASRefAppendOccupantUnreadable	CASRefLogConflictingObjectsUnreadable	system.events	5	sustained growth can hide a breach of write exclusivity; nothing else records it; the new name exists from step 3
+event	CASRelinkConfirmRefusedRefMutationInFlight	CASRelinkConfirmationsUnknown	system.events	5	R2.3: alert on fetches that fall back to a copy; the new name exists from step 3; family: cas_relink_confirmations_total {unknown / ref_mutation_in_flight} (answer / reason)
+event	CASRelinkConfirmRefusedLaneWedged	CASRelinkConfirmationsUnknown	system.events	5	merged; the new name exists from step 3; family: cas_relink_confirmations_total {unknown / ref_log_writes_blocked} (answer / reason)
+event	CASRelinkConfirmRefusedLaneBroken	CASRelinkConfirmationsUnknown	system.events	5	merged; the new name exists from step 3; family: cas_relink_confirmations_total {unknown / ref_log_unavailable} (answer / reason)
+event	CASRelinkConfirmRefusedStateLockBusy	CASRelinkConfirmationsUnknown	system.events	5	merged; the new name exists from step 3; family: cas_relink_confirmations_total {unknown / table_busy} (answer / reason)
+event	CASRelinkConfirmRefusedMountCannotSpeak	CASRelinkConfirmationsUnknown	system.events	5	merged; the new name exists from step 3; family: cas_relink_confirmations_total {unknown / mount_not_ready} (answer / reason)
+event	CASRelinkConfirmRefusedSlotMoved	CASRelinkConfirmationsUnknown	system.events	5	merged; the new name exists from step 3; family: cas_relink_confirmations_total {unknown / mount_lease_moved} (answer / reason)
+event	CASRelinkConfirmRefusedSlotUnreadable	CASRelinkConfirmationsUnknown	system.events	5	merged; the new name exists from step 3; family: cas_relink_confirmations_total {unknown / mount_lease_unreadable} (answer / reason)
+event	CASRefNeedsRecovery	CASRefLogRecoveriesRequired	system.events	5	the ref log refuses writes until a replay from the store completes; the new name exists from step 3
+event	CASRefSweepDeferred			5	removed from the product; gtest: sweep hook
+event	CASRefSweepRearmed			5	removed from the product; gtest: sweep hook
+event	CASRefStalePrecommitsReclaimed		system.cas_log: PrecommitRemove, reason_code = StaleWriter	5	the row type exists from step 4
+event	CASRefRollbackBestEffortDropFailed	CASRefRollbackRemovalsFailed	system.events	5	refs left live after a failed rollback delay GC; no log row exists; the new name exists from step 3
+event	CASRefTableEvictions	CASRefTableCacheEvictions	system.events	5	cache sizing signal: growth means repeated recovery reads; the new name exists from step 3
+event	CASRefGlobalListPages			5	removed: duplicate of ProfileEvents['CASRefListRequests'] on the PlanFold phase row
+event	CASRefLogBodyGets		system.cas_gc_log: ReadRefChanges / ref_log_reads_used	5	the key or column exists from step 4
+event	CASRefManifestBodyFoldGets		system.cas_gc_log: ReadRefChanges / manifest_reads_used	5	the key or column exists from step 4
+event	CASRefEmittedEdges		system.cas_gc_log: ReadRefChanges / blob_reference_changes_emitted	5	the key or column exists from step 4
+event	CASRefCleanupObjectsDeleted		system.cas_gc_log: DeleteFoldedRefObjects / ref_objects_deleted	5	the key or column exists from step 4
+event	CASRefCleanupObjectsPlanned		system.cas_gc_log: DeleteFoldedRefObjects / ref_objects_planned	5	the key or column exists from step 4
+event	CASRefCleanupNamespacesSkipped		system.cas_gc_log: DeleteFoldedRefObjects / namespaces_skipped	5	the key or column exists from step 4
+event	CASRefCleanupStoppedLeaseMoved		system.cas_gc_log: DeleteFoldedRefObjects / is_stopped_lease_lost	5	the key or column exists from step 4
+event	CASRefCleanupStoppedAuthorityUnverified	CASRefCleanupAuthorityUnverified	system.events	5	kept for alerts (R2.6): it can grow while the round succeeds; the new name exists from step 3
+event	CASRefCleanupChunksUnderCatalogChange		system.cas_gc_log: DeleteFoldedRefObjects / chunks_under_catalog_change	5	the key or column exists from step 4
+event	CASRefSnapshotPutBytes	CASRefSnapshotsWrittenBytes	system.events	5	snapshot write volume; name by R2.1; the new name exists from step 3
+event	CASRefSnapshotTailLogs			5	removed from the product; gtest: counting backend
+event	CASRefSnapshotPublishDispatched			5	removed from the product; gtest: counting backend counts snapshot PUTs; soak s42: CASRefPutRequests
+event	CASRefMaterializeInPlace			5	removed from the product; no test reads it; a CPU profile shows the slow path
+event	CASRefMaterializeCopy			5	removed from the product; no test reads it; a CPU profile shows the slow path
+event	CASRefSnapshotPublishBackoff			5	removed from the product; gtest: publish hook; soak s42: cas_requests_total{object="ref",outcome="unknown"}
+event	CASRefCheckpointStamped			5	removed from the product; gtest: counting backend
+event	CASRefCheckpointPublished			5	removed from the product; gtest: counting backend
+event	CASRefCheckpointIdenticalSkip			5	removed from the product; no test reads it
+event	CASRefCheckpointNotAdvanced	CASRefCheckpointsNotAdvanced	system.events	5	explains recoveries that replay from an old base and ref cleanup that trims nothing; the new name exists from step 3
+event	CASGCClampSuppressedPasses	CASGCRoundsSuppressed	system.events	5	GC reclaims nothing while rounds are suppressed; the new name exists from step 3
+event	CASGCDeadPrecommitSkipped		system.cas_gc_log: ReadRefChanges / dead_precommits_skipped; row DeadPrecommitSkip in cas_log	5	the key or column exists from step 4
+event	CASBlobGet			5	removed: no cell: no server code reads a blob key through the CAS backend. Blob data is read by the object-storage disk (S3GetObject, ReadBufferFromS3Bytes)
+event	CASBlobGetStream			5	removed: no cell: no server code reads a blob key through the CAS backend. Blob data is read by the object-storage disk (S3GetObject, ReadBufferFromS3Bytes)
+event	CASBlobDelete	CASBlobDeleteRequests	system.events	5	the cell counts requests, not keys: a batch of 1000 keys adds 1, not 1000; the new name exists from step 3; family: cas_requests_total {blob / delete, delete_batch / ok, miss, conflict} (object / request / outcome)
+event	CASBlobList	CASBlobListRequests	system.events	5	one LIST page, as today; the new name exists from step 3; family: cas_requests_total {blob / list / ok} (object / request / outcome)
+event	CASBlobIntentGet	CASIntentGetRequests	system.events	5	the cell counts buffered and streamed reads, found or not; the new name exists from step 3; family: cas_requests_total {intent / get / ok, miss} (object / request / outcome)
+event	CASBlobIntentPut	CASIntentPutRequests	system.events	5	the cell counts every write request sent, with or without a condition, whatever the answer; the new name exists from step 3; family: cas_requests_total {intent / put / ok, exists} (object / request / outcome)
+event	CASBlobIntentDelete	CASIntentDeleteRequests	system.events	5	the cell counts requests, not keys: a batch of 1000 keys adds 1, not 1000; the new name exists from step 3; family: cas_requests_total {intent / delete_batch / ok} (object / request / outcome)
+event	CASBlobIntentList	CASIntentListRequests	system.events	5	the new name exists from step 3; family: cas_requests_total {intent / list / ok} (object / request / outcome)
+event	CASGCIntentCreated		system.cas_gc_log: ReduceBlobReferences / intents_created (new key)	5	the key or column exists from step 4
+event	CASGCIntentConfirmedExisting		system.cas_gc_log: ReduceBlobReferences / intents_found_existing (new key)	5	the key or column exists from step 4
+event	CASGCIntentUnconfirmedCarry		system.cas_gc_log: ReduceBlobReferences / intents_unconfirmed (new key)	5	the key or column exists from step 4
+event	CASGCIntentDeleted		system.cas_gc_log: DeleteScheduledBlobs / intents_deleted	5	the key or column exists from step 4
+event	CASGCIntentLeftOnSpare		system.cas_gc_log: ReduceBlobReferences / intents_retained_for_referenced_blobs (new key)	5	the key or column exists from step 4
+event	CASGCIntentDeletedOnSpare		system.cas_log: BlobIntentDelete, reason_code = BlobReferencedAgain	5	the row type exists from step 4
+event	CASGCIntentAdopted		system.cas_gc_log: ReduceBlobReferences / intents_adopted	5	the key or column exists from step 4
+event	CASGCIntentStandingAnomaly	CASBlobsPresentAfterDelete	system.events	5	kept for alerts (R2.6): it can grow while the round succeeds; the new name exists from step 3
+event	CASGCUndecodableBlobBody	CASBlobsHeaderInvalid	system.events	5	a blob body shorter than the blob header of the pool; cas_log row BlobHeaderInvalid names it; the new name exists from step 3
+event	CASGCIntentTokenRejected	CASBlobVersionsUnrecognized	system.events	5	kept for alerts (R2.6): it can grow while the round succeeds; the new name exists from step 3
+event	CASBlobReuseIntentPresent		system.cas_log: BlobWrite, reason_code = IntentPresent	5	the row type exists from step 4
+event	CASBlobReuseTokenRejected		system.cas_log: BlobWrite, reason_code = VersionUnrecognized	5	refusal variant (R2.3); the row type exists from step 4
+event	CASRefRepoint		system.cas_log: RefRepoint	5	the row type exists from step 4
+event	CASRefMove		system.cas_log: RefMove	5	the row type exists from step 4
+event	CASOwnershipConflict			5	removed: duplicate of the CAS_OWNERSHIP_CONFLICT row of system.errors
+event	CASManifestInlineEntriesSelectedForBlob		system.cas_log: ManifestWrite: inline_files, inline_payload_bytes, length(blob_hashes)	5	the row type exists from step 4
+event	CASManifestPut	CASManifestPutRequests	system.events	5	the cell counts every write request sent, with or without a condition, whatever the answer; the new name exists from step 3; family: cas_requests_total {manifest / put / ok} (object / request / outcome)
+event	CASManifestPutDeduplicated	CASManifestPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {manifest / put / exists} (object / request / outcome)
+event	CASManifestOverwrite	CASManifestPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {manifest / compare_and_swap / ok} (object / request / outcome)
+event	CASManifestCompareSwap			5	removed: never counts: no call site passes the operation (CasInstrumentedBackend.h:50-52)
+event	CASManifestCompareSwapConflict	CASManifestPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {manifest / compare_and_swap / conflict} (object / request / outcome)
+event	CASManifestHead	CASManifestHeadRequests	system.events	5	the cell counts every HEAD sent, found or not; the new name exists from step 3; family: cas_requests_total {manifest / head / ok} (object / request / outcome)
+event	CASManifestHeadMiss	CASManifestHeadRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {manifest / head / miss} (object / request / outcome)
+event	CASManifestGet	CASManifestGetRequests	system.events	5	the cell counts buffered and streamed reads, found or not; the new name exists from step 3; family: cas_requests_total {manifest / get / ok, miss} (object / request / outcome)
+event	CASManifestGetStream	CASManifestGetRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {manifest / get / ok} (object / request / outcome)
+event	CASManifestDelete	CASManifestDeleteRequests	system.events	5	the cell counts requests, not keys: a batch of 1000 keys adds 1, not 1000; the new name exists from step 3; family: cas_requests_total {manifest / delete, delete_batch / ok, miss, conflict} (object / request / outcome)
+event	CASManifestList	CASManifestListRequests	system.events	5	one LIST page, as today; the new name exists from step 3; family: cas_requests_total {manifest / list / ok} (object / request / outcome)
+event	CASRootPut	CASRefPutRequests	system.events	5	the cell counts every write request sent, with or without a condition, whatever the answer; the new name exists from step 3; family: cas_requests_total {ref / put / ok} (object / request / outcome)
+event	CASRootPutDeduplicated	CASRefPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {ref / put / exists} (object / request / outcome)
+event	CASRootOverwrite	CASRefPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {ref / compare_and_swap / ok} (object / request / outcome)
+event	CASRootCompareSwap			5	removed: never counts: no call site passes the operation (CasInstrumentedBackend.h:50-52)
+event	CASRootCompareSwapConflict	CASRefPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {ref / compare_and_swap / conflict} (object / request / outcome)
+event	CASRootHead	CASRefHeadRequests	system.events	5	the cell counts every HEAD sent, found or not; the new name exists from step 3; family: cas_requests_total {ref / head / ok} (object / request / outcome)
+event	CASRootHeadMiss	CASRefHeadRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {ref / head / miss} (object / request / outcome)
+event	CASRootGet	CASRefGetRequests	system.events	5	the cell counts buffered and streamed reads, found or not; the new name exists from step 3; family: cas_requests_total {ref / get / ok, miss} (object / request / outcome)
+event	CASRootGetStream	CASRefGetRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {ref / get / ok} (object / request / outcome)
+event	CASRootDelete	CASRefDeleteRequests	system.events	5	the cell counts requests, not keys: a batch of 1000 keys adds 1, not 1000; the new name exists from step 3; family: cas_requests_total {ref / delete, delete_batch / ok, miss, conflict} (object / request / outcome)
+event	CASRootList	CASRefListRequests	system.events	5	one LIST page, as today; the new name exists from step 3; family: cas_requests_total {ref / list / ok} (object / request / outcome)
+event	CASGCPut	CASGCStatePutRequests	system.events	5	the cell counts every write request sent, with or without a condition, whatever the answer. Keys under gc/server-roots/ go to CASServerRootPutRequests; the new name exists from step 3; family: cas_requests_total {gc_state / put / ok} (object / request / outcome)
+event	CASGCPutDeduplicated	CASGCStatePutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; keys under gc/server-roots/ go to CASServerRootPutRequests; family: cas_requests_total {gc_state / put / exists} (object / request / outcome)
+event	CASGCOverwrite	CASGCStatePutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; keys under gc/server-roots/ go to CASServerRootPutRequests; family: cas_requests_total {gc_state / compare_and_swap / ok} (object / request / outcome)
+event	CASGCCompareSwap			5	removed: never counts: no call site passes the operation (CasInstrumentedBackend.h:50-52)
+event	CASGCRetireReplaced		system.cas_log: BlobCondemn with old_object_version not empty	5	the row type exists from step 4
+event	CASGCCompareSwapConflict	CASGCStatePutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; keys under gc/server-roots/ go to CASServerRootPutRequests; family: cas_requests_total {gc_state / compare_and_swap / conflict} (object / request / outcome)
+event	CASGCHead	CASGCStateHeadRequests	system.events	5	the cell counts every HEAD sent, found or not. Keys under gc/server-roots/ go to CASServerRootHeadRequests; the new name exists from step 3; family: cas_requests_total {gc_state / head / ok} (object / request / outcome)
+event	CASGCHeadMiss	CASGCStateHeadRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; keys under gc/server-roots/ go to CASServerRootHeadRequests; family: cas_requests_total {gc_state / head / miss} (object / request / outcome)
+event	CASGCGet	CASGCStateGetRequests	system.events	5	the cell counts buffered and streamed reads, found or not. Keys under gc/server-roots/ go to CASServerRootGetRequests; the new name exists from step 3; family: cas_requests_total {gc_state / get / ok, miss} (object / request / outcome)
+event	CASGCGetStream	CASGCStateGetRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; keys under gc/server-roots/ go to CASServerRootGetRequests; family: cas_requests_total {gc_state / get / ok} (object / request / outcome)
+event	CASGCDelete	CASGCStateDeleteRequests	system.events	5	the cell counts requests, not keys: a batch of 1000 keys adds 1, not 1000; the new name exists from step 3; family: cas_requests_total {gc_state / delete, delete_batch / ok, miss, conflict} (object / request / outcome)
+event	CASGCList	CASGCStateListRequests	system.events	5	one LIST page, as today. Keys under gc/server-roots/ go to CASServerRootListRequests; the new name exists from step 3; family: cas_requests_total {gc_state / list / ok} (object / request / outcome)
+event	CASGCReadAheadHit		system.cas_gc_log: ReadRefChanges, ReduceBlobReferences / *_reads_used minus *_reads_awaited	5	the key or column exists from step 4
+event	CASGCReadAheadMiss		system.cas_gc_log: ReduceBlobReferences / candidate_heads_unhinted	5	miss variant (R2.3); the key or column exists from step 4
+event	CASGCReadAheadWasted		system.cas_gc_log: ReadRefChanges, ReduceBlobReferences / *_reads_issued minus *_reads_used, *_heads_discarded	5	the key or column exists from step 4
+event	CASServerPut			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerPutDeduplicated			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerOverwrite			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerCompareSwap			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerCompareSwapConflict			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerHead			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerHeadMiss			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerGet			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerGetStream			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerDelete			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASServerList			5	removed: never counts: classifyCasNs has no branch for the class. The new CASServerRoot*Requests cells count what this row was meant to
+event	CASOtherPut	CASOtherPutRequests	system.events	5	the cell counts every write request sent, with or without a condition, whatever the answer; the new name exists from step 3; family: cas_requests_total {other / put / ok} (object / request / outcome)
+event	CASOtherPutDeduplicated	CASOtherPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; family: cas_requests_total {other / put / exists} (object / request / outcome)
+event	CASOtherOverwrite	CASOtherPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; today also counts blob-intents/ keys (CasInstrumentedBackend.cpp:122-124); those go to CASIntentPutRequests; family: cas_requests_total {other / compare_and_swap / ok} (object / request / outcome)
+event	CASOtherCompareSwap			5	removed: never counts: no call site passes the operation (CasInstrumentedBackend.h:50-52)
+event	CASOtherCompareSwapConflict	CASOtherPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; today also counts blob-intents/ keys (CasInstrumentedBackend.cpp:122-124); those go to CASIntentPutRequests; family: cas_requests_total {other / compare_and_swap / conflict} (object / request / outcome)
+event	CASOtherHead	CASOtherHeadRequests	system.events	5	the cell counts every HEAD sent, found or not. Today also counts blob-intents/ keys (CasInstrumentedBackend.cpp:122-124); those go to CASIntentHeadRequests; the new name exists from step 3; family: cas_requests_total {other / head / ok} (object / request / outcome)
+event	CASOtherHeadMiss	CASOtherHeadRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; today also counts blob-intents/ keys (CasInstrumentedBackend.cpp:122-124); those go to CASIntentHeadRequests; family: cas_requests_total {other / head / miss} (object / request / outcome)
+event	CASOtherGet	CASOtherGetRequests	system.events	5	the cell counts buffered and streamed reads, found or not; the new name exists from step 3; family: cas_requests_total {other / get / ok, miss} (object / request / outcome)
+event	CASOtherGetStream	CASOtherGetRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; today also counts blob-intents/ keys (CasInstrumentedBackend.cpp:122-124); those go to CASIntentGetRequests; family: cas_requests_total {other / get / ok} (object / request / outcome)
+event	CASOtherDelete	CASOtherDeleteRequests	system.events	5	the cell counts requests, not keys: a batch of 1000 keys adds 1, not 1000; the new name exists from step 3; family: cas_requests_total {other / delete, delete_batch / ok, miss, conflict} (object / request / outcome)
+event	CASOtherList	CASOtherListRequests	system.events	5	one LIST page, as today; the new name exists from step 3; family: cas_requests_total {other / list / ok} (object / request / outcome)
+event	CASGCRetiredCondemned	CASBlobsCondemned	system.events	5	garbage found; with CASBlobsDeleted gives GC headroom; the new name exists from step 3
+event	CASGCRetiredSpared		system.cas_gc_log: column blobs_spared of the RoundFinish row; cas_log row BlobSpare	5	the key or column exists from step 4
+event	CASGCRetiredSparedByReref		system.cas_log: BlobSpare	5	the row type exists from step 4
+event	CASGCRetiredIntentConfirmed		system.cas_gc_log: column blobs_scheduled_for_deletion of the RoundFinish row; cas_log row BlobDeleteSchedule	5	the key or column exists from step 4
+event	CASGCRetiredBodyDeleted	CASBlobsDeleted	system.events	5	narrowed: bodies confirmed absent after the delete (removed or already absent). Today it also counts a replaced body (CAS/Gc/CasGc.cpp:715-716); the new name exists from step 3
+event	CASGCRetiredBodyDeleteFailed	CASBlobDeletesFailed	system.events	5	fails the round; store errors on delete; the new name exists from step 3
+event	CASGCRetiredGraduated			5	removed: alias of CASGCRetiredIntentConfirmed
+event	CASGCRetiredRedeleted			5	removed: alias of CASGCRetiredBodyDeleted
+event	CASGCRetiredRedeleteFailed			5	removed: alias of CASGCRetiredBodyDeleteFailed
+event	CASGCUnmatchedRemoveDeltas	CASBlobReferenceRemovalsUnmatched	system.events	5	kept for alerts (R2.6): it can grow while the round succeeds; the new name exists from step 3
+event	CASGCHeartbeatFenceOuts	CASMountsFencedByGC	system.events	5	the leader fenced a dead mount; the fenced server shows CASMountLeasesLost; the new name exists from step 3
+event	CASBlobPublishDigestMismatch	CASBlobUploadDigestMismatches	system.events	5	integrity failure of a source file; the new name exists from step 3
+event	CASGCEnumerationPages			5	removed: duplicate of ProfileEvents['CASManifestListRequests'], ['CASGCStateListRequests'] and ['CASRefListRequests'] on the phase rows that list (CAS/Gc/CasOrphanManifestSweep.cpp:740, CAS/Gc/CasGc.cpp:5120, :5412)
+event	CASBulkDeleteRequests	CASManifestDeleteRequests, CASRefDeleteRequests, CASIntentDeleteRequests, CASGCStateDeleteRequests	system.events	5	merged into the Delete cell of the batch, which exists from step 3; a batch counts once in its cell; family: cas_requests_total {object of the batch / delete_batch / ok}
+event	CASGCRefWalkPlansBuilt			5	removed: duplicate of the count of PlanFold phase rows
+event	CASGCUnmatchedAdoptedParentLives		system.cas_gc_log: PlanFold / parent_namespaces_dropped	5	the key or column exists from step 4
+event	CASGCStuckRemovals		system.cas_gc_log: PlanFold / namespaces_stuck_removing (new key); asynchronous metric CASNamespacesStuckRemoving	7	a state re-counted every round, not an event (R1). Removed in step 7, when CASNamespacesStuckRemoving exists; the key exists from step 4
+event	CASGCStalledCreatingCancelled		system.cas_gc_log: ReconcileNamespaceCatalog / namespace_creations_cancelled	5	the key or column exists from step 4
+event	CASOwnCreatingCancelled			5	removed from the product; gtest: catalog hook; the Information log line stays
+event	CASGCNamespaceCleanupLeaks	CASNamespaceObjectsLeaked	system.events	5	objects GC could not delete: a space leak with no other counter; the new name exists from step 3
+event	CASDetachedWorkDrainTimeouts	CASTeardownDrainTimeouts	system.events	5	a teardown left background work running; nothing else records it; the new name exists from step 3
+event	CASEventDroppedContextExpired	CASLogRowsDropped	system.events	5	explains missing cas_log / cas_gc_log rows; the new name exists from step 3
+event	CASGCUnappliedFoldedTransactions		system.cas_gc_log: ReduceBlobReferences / ref_transactions_unapplied; the round ends Failed with CORRUPTED_DATA	5	the key or column exists from step 4
+event	CASGCRebuildVirginByEnumeration		system.cas_log: GCStateRebuild, counters['is_baseline_absent'] = 1	5	the row type exists from step 4
+event	CASPartFolderViewHits	CASPartFolderCacheHits	system.events	5	name follows CASPartFolderCacheBytes; the new name exists from step 3
+event	CASPartFolderViewValidationMismatches			5	removed from the product; no test reads it
+event	CASPartFolderViewMisses	CASPartFolderCacheMisses	system.events	5	R2.3: a miss costs a manifest read; upstream caches pair Hits with Misses; the new name exists from step 3
+event	CASPartFolderViewOversizedBypasses			5	removed from the product; no test reads it
+event	CASPartFolderViewInvalidations			5	removed from the product; no test reads it
+event	CASPartFolderManifestGets			5	removed: a second count of requests CASManifestGetRequests counts; per query the cell gives the number (inference: other manifest reads of a SELECT were not enumerated)
+event	CASConditionalWriteAttempts			5	removed: duplicate of the sum of the Put cells
+event	CASConditionalWriteCommitted			5	removed: duplicate of the ok, exists and conflict rows of put and compare_and_swap in the family
+event	CASConditionalWriteDefiniteFailure		system.dimensional_metrics: cas_requests_total {any object / put, compare_and_swap / refused} (object / request / outcome)	5	the family exists from step 3
+event	CASConditionalWriteUnresolved		system.dimensional_metrics: cas_requests_total {any object / put, compare_and_swap / unknown} (object / request / outcome)	5	the family exists from step 3
+event	CASRequestAttempt			5	removed: duplicate of the sum of the Put cells
+event	CASRequestReissue	CASRequestsRetried	system.events	5	R2.3: the only retry count (the S3 client makes one attempt); the family has no label for it; the new name exists from step 3
+event	CASRequestConflictPause		system.dimensional_metrics: cas_requests_total {any object / compare_and_swap / conflict} (object / request / outcome)	5	loses: pauses taken as opposed to races lost; the family exists from step 3
+event	CASRequestResolveRead	CASWriteResolutionReads	system.events	5	counted before the read is sent, so it counts reads issued, not writes resolved (CAS/Backend/CasRequests.cpp:1149); the new name exists from step 3
+event	CASRequestGaveUp	CASWritesGivenUp	system.events	5	a write ended with an unknown outcome; the new name exists from step 3
+event	CASRequestRefused		system.dimensional_metrics: cas_requests_total {any object / put, compare_and_swap / refused} (object / request / outcome)	5	the family exists from step 3
+event	CASRequestFenceLostPostWrite	CASWritesFencedAfterCommit	system.events	5	a write landed but was not acknowledged: explains orphan objects after a lease loss; the new name exists from step 3
+event	CASRequestConnectFailureHint	CASConnectFailures	system.events	5	the server cannot open connections to the store; the new name exists from step 3
+event	CASRequestFirstAttemptFuse			5	removed from the product; gtest: counting backend; the resend it causes is in CASRequestsRetried
+event	CASMountRenewalAttempts	CASServerRootPutRequests	system.events	5	merged into the cell, which exists from step 3; the outcome is a label; the cell also counts the other writes under gc/server-roots/: claim, release, owner, epoch. A renewal that needed more than one attempt writes a MountLeaseRenew row with attempts; family: cas_requests_total {server_root / compare_and_swap / every outcome} (object / request / outcome)
+event	CASMountRenewalRetries		system.cas_log: MountLeaseRenew: column attempts	5	retry variant (R2.3); the row type exists from step 4
+event	CASMountRenewalResolved		system.cas_log: MountLeaseRenew, reason_code = CommittedByRead	5	the row type exists from step 4
+event	CASMountRenewalRecovered		system.cas_log: MountLeaseRenew, status = Ok	5	the row type exists from step 4
+event	CASMountRenewalDeadlineExceeded		system.cas_log: MountLeaseRenew, status = Failed, reason_code = LeaseDeadlineExceeded	5	the row type exists from step 4
+event	CASMountLeaseLost	CASMountLeasesLost	system.events	5	writes pause until the remount; the new name exists from step 3
+event	CASRemountAttempts		system.cas_log: MountRemount (count of rows)	5	the row type exists from step 4
+event	CASRemountSucceeded		system.cas_log: MountRemount, status = Ok	5	the row type exists from step 4
+event	CASRemountFailed	CASMountRemountsFailed	system.events	5	the disk stays not live while this grows; the new name exists from step 3
+event	CASMountReleaseSkippedForeignOccupant		system.cas_log: MountLeaseRenew, status = Conflict, reason_code = ForeignWriter	5	the row type exists from step 4
+event	CASMountExclusivityViolation	CASMountExclusivityViolations	system.events	5	must stay 0; the new name exists from step 3
+event	CASRemountHeldTransient		system.cas_log: MountRemount, status = Failed, reason = pool identity not decided	5	the row type exists from step 4
+event	CASIdentityLost	CASDisksIdentityLost	system.events	5	terminal: restart or SYSTEM CAS FORGET. Counts disk transitions, hence Disks; the new name exists from step 3
+event	CASDataRootVanished	CASDisksVanished	system.events	5	terminal: the disk is gone until restart; the new name exists from step 3
+event	CASRefRecoveryEpochSealed			5	removed from the product; gtest: counting backend; soak s38: cas-inspect of the tombstone key (inference)
+event	CASRefRecoveryEpochSealAdopted			5	removed from the product; gtest: counting backend
+event	CASRefRecoveryStragglerAdopted			5	removed from the product; gtest: counting backend; soak signals: no replacement
+event	CASRefRecoveryCancelled			5	removed from the product; gtest: recovery hook
+event	CASRefRecoveryStreamHole	CASRefLogStreamHoles	system.events	5	possible loss of a ref-log record; the new name exists from step 3
+event	CASBlobAdoptTrusted		system.cas_log: BlobReuse, reason_code = TrustedByManifest	5	counted in CASBlobsReused; the row type exists from step 4
+event	CASRetryLater	CASRetryLaterErrors	system.events	5	callers are told to retry later; the new name exists from step 3
+event	CASRefCatalogConflictPause		system.dimensional_metrics: cas_requests_total {other / compare_and_swap / conflict} (object / request / outcome)	5	loses: pauses taken as opposed to races lost; the family exists from step 3
+event	CASRefCatalogFaultPause		system.dimensional_metrics: cas_requests_total {other / compare_and_swap / unknown} (object / request / outcome)	5	loses: pauses taken as opposed to faults settled; the family exists from step 3
+cas_log.detail_key	action			4	dropped: repeats event_type (BlobWrite or BlobReuse)
+cas_log.detail_key	already_fenced		system.cas_gc_log: CheckMountLeases.mounts_already_fenced	4	the gc_fence row is deleted
+cas_log.detail_key	anomalies			4	dropped: repeats cas_gc_log column namespaces_held; the gc_fold_end row is deleted
+cas_log.detail_key	attempt_no	attempts		4	the number of this remount attempt, the first is 1
+cas_log.detail_key	attempts_sent	attempts		4	
+cas_log.detail_key	branch			4	dropped: repeats outcome; the word becomes a reason_code where a reader selects on it, else the reason sentence
+cas_log.detail_key	build_id	build_id		4	
+cas_log.detail_key	build_seq			4	dropped: repeats build_id, which names the build; manifest_id carries the sequence once a manifest exists
+cas_log.detail_key	changed_shards		system.cas_gc_log: PlanFold.namespaces_changed	4	the gc_fence row is deleted
+cas_log.detail_key	clamped_shards	counters['namespaces_clamped']		4	of GCStateRebuild
+cas_log.detail_key	classification	reason_code, reason		4	reason_code for committed_after_retry, committed_by_read, external_lease_deadline, deterministic_failure, vanished; one fixed reason sentence per classification
+cas_log.detail_key	code	error_code		4	
+cas_log.detail_key	committed			4	dropped: per-namespace split of refs_removed; counters holds the totals on the summary row only; read by one gtest
+cas_log.detail_key	committed_refs	counters['refs_committed']		4	of GCStateRebuild
+cas_log.detail_key	condemn_round	condemn_round		4	column on BlobDeleteSchedule, BlobSpare, BlobDelete
+cas_log.detail_key	dst_ref	new_ref_name		4	
+cas_log.detail_key	edges	counters['blob_references']		4	of GCStateRebuild
+cas_log.detail_key	elapsed_ms	duration_microseconds		4	unit changes
+cas_log.detail_key	envelope			4	dropped: constant of the pool (blob_header_len)
+cas_log.detail_key	epoch	writer_epoch		4	
+cas_log.detail_key	error	error		4	
+cas_log.detail_key	expected	ref_log_id		4	
+cas_log.detail_key	fenced_now		system.cas_gc_log: column mounts_fenced	4	the gc_fence row is deleted
+cas_log.detail_key	force	counters['is_forced']		4	of GCStateRebuild
+cas_log.detail_key	holder_epoch	writer_epoch		4	
+cas_log.detail_key	holder_expires_at_ms			4	dropped: never read by tests; expires_at of system.cas_mounts while the holder lives; the conflict's error text states it
+cas_log.detail_key	holder_hostname			4	dropped: never read by tests; hostname of system.cas_mounts; the conflict's error text states it
+cas_log.detail_key	holder_pid			4	dropped: never read by tests; process_id of system.cas_mounts; the conflict's error text states it
+cas_log.detail_key	holder_seq			4	dropped: no renewal_sequence column in the list of draft 3; renewal_sequence of system.cas_mounts while the holder lives; the conflict's error text states it
+cas_log.detail_key	holder_uuid			4	dropped: no server_uuid column in the list of draft 3; server_uuid of system.cas_mounts while the holder lives; the conflict's error text states it
+cas_log.detail_key	key	object_key		4	on ForeignInterference; dropped on the four blob types: repeats blob_hash (with object_version for an intent key
+cas_log.detail_key	life	namespace_life_id		4	column
+cas_log.detail_key	live		system.cas_gc_log: CheckMountLeases.mounts_live	4	the gc_fence row is deleted
+cas_log.detail_key	live_precommits	counters['precommits_live']		4	of GCStateRebuild
+cas_log.detail_key	live_writer_epoch			4	dropped: repeats writer_epoch of the latest MountClaim row of this server
+cas_log.detail_key	log	ref_log_id		4	
+cas_log.detail_key	manifest_ref_instance	manifest_id		4	
+cas_log.detail_key	member_retired	status		4	of PoolMemberRemoval: Ok when retired, Deferred when not
+cas_log.detail_key	namespace	namespace		4	
+cas_log.detail_key	namespaces	counters['namespaces']		4	of GCStateRebuild
+cas_log.detail_key	namespaces_pending_gc	counters['namespaces_pending_gc']		4	of PoolMemberRemoval; status = Deferred says it is non-zero
+cas_log.detail_key	namespaces_removed	counters['namespaces_removed']		4	of PoolMemberRemoval
+cas_log.detail_key	old_manifest	old_manifest_id		4	
+cas_log.detail_key	owner_life			4	dropped: read by two gtests only; the Information log line of the claim states it
+cas_log.detail_key	path			4	dropped: decision D5: file paths are not stored
+cas_log.detail_key	precommits			4	dropped: per-namespace split of precommits_removed; counters holds the totals on the summary row only; read by one gtest
+cas_log.detail_key	publication_reason	reason_code, reason		4	intent_present becomes IntentPresent, token_rejected VersionUnrecognized, absent None
+cas_log.detail_key	remaining_confirmed_budget_ms			4	dropped: never read by tests or docs
+cas_log.detail_key	remount_attempt_no			4	dropped: repeats attempts of the MountRemount row of the same episode; read by two gtests
+cas_log.detail_key	resolved_through			4	dropped: the cursor is in the fold seal (cas-inspect) and in the Error log line; one gtest checks that the key exists
+cas_log.detail_key	retired_life			4	dropped: read by one gtest; the Information log line of the claim states it
+cas_log.detail_key	retired_uuid			4	dropped: read by one gtest; the Information log line of the claim states it
+cas_log.detail_key	retry_count	attempts		4	plus one: the key counts retries, the column counts attempts
+cas_log.detail_key	rounds_since_last_fold		system.cas_gc_log: PlanFold.rounds_deferred_before	4	the gc_fence row is deleted
+cas_log.detail_key	seq			4	dropped: no renewal_sequence column in the list of draft 3; renewal_sequence of system.cas_mounts
+cas_log.detail_key	server_root_id	server_root_id		4	where it is the emitter (6 types); target_server_root_id on MountFence and the pool-member rows
+cas_log.detail_key	server_uuid			4	dropped: no server_uuid column in the list of draft 3; server_uuid of system.cas_mounts; the Information log line of the claim states it
+cas_log.detail_key	shards	counters['gc_shards']		4	of GCStateRebuild; dropped on gc_fold_end, whose row is deleted
+cas_log.detail_key	site			4	dropped: a function name; the error text names the cause; read by one gtest
+cas_log.detail_key	size	payload_bytes		4	on BlobWrite and BlobReuse; stored_bytes on BlobHeaderInvalid, where the key holds the HEAD size
+cas_log.detail_key	staged			4	dropped: never read by tests or docs
+cas_log.detail_key	stale_writer_epoch	writer_epoch		4	
+cas_log.detail_key	step	reason		4	one fixed sentence per remount step
+cas_log.detail_key	superseded_token	old_object_version		4	
+cas_log.detail_key	terminated		system.cas_gc_log: CheckMountLeases.mounts_terminated	4	the gc_fence row is deleted
+cas_log.detail_key	transport			4	dropped: never read; loses streamed upload against server-side copy
+cas_log.detail_key	unowned_alive_manifests	counters['manifests_unowned']		4	of GCStateRebuild
+cas_log.detail_key	warnings	counters['warnings']		4	of PoolMemberRemoval (a count); the texts are in the Warning log and in warnings of the statement result
+cas_log.detail_key	write_attempt_id			4	dropped: internal id of one lease write; read by three gtests, one integration test and one soak card, which compare it with the slot body
+cas_log.detail_key	writer_epoch	writer_epoch		4	
+cas_log.column	object_kind			4	removed: repeats event_type
+cas_log.column	object_hash	blob_hash, manifest_id		4	split by content: a blob id goes to blob_hash, a manifest triple or key to manifest_id
+cas_log.column	token	object_version, build_id		4	split by content: an object version goes to object_version, a build id to build_id
+cas_log.column	generation			4	removed; system.cas_gc_log: CommitRound / generation, joined on round_id
+cas_log.column	at_version	ref_log_id		4	retyped UInt64 to String: <writer_epoch hex>-<sequence hex>
+cas_log.column	outcome	status, reason_code, reason		4	split: 5 status values; a word a reader selects on becomes a reason_code (B.8), another word a reason sentence
+cas_log.column	detail			4	removed: every key has a row of surface cas_log.detail_key
+cas_log.event_type	blob_put	BlobWrite		4	
+cas_log.event_type	blob_reuse_adopt	BlobReuse		4	both sites keep one type; the evidence is the reason
+cas_log.event_type	blob_reuse_resurrect	BlobWrite		4	merged: duplicates the blob_put row that follows it
+cas_log.event_type	blob_retire	BlobCondemn		4	
+cas_log.event_type	blob_retire_replaced	BlobCondemn		4	merged: same fact for a new object version
+cas_log.event_type	blob_delete	BlobDelete		4	
+cas_log.event_type	blob_forget			4	never emitted
+cas_log.event_type	blob_intent_adopt	BlobIntentAdopt		4	
+cas_log.event_type	blob_intent_delete	BlobIntentDelete		4	
+cas_log.event_type	manifest_put	ManifestWrite		4	
+cas_log.event_type	manifest_delete	ManifestDelete		4	
+cas_log.event_type	ref_publish			4	never emitted; the name RefPublish is reused for build_publish
+cas_log.event_type	ref_drop	RefDrop		4	
+cas_log.event_type	ref_repoint	RefRepoint		4	
+cas_log.event_type	ref_move	RefMove		4	
+cas_log.event_type	root_add	ManifestActivate		4	merged: all rows of one manifest become one row with arrays
+cas_log.event_type	root_remove	ManifestRelease		4	merged: all rows of one manifest become one row with arrays
+cas_log.event_type	root_repoint			4	never emitted
+cas_log.event_type	indegree_zero	BlobCondemn		4	merged: three rows per blob become one
+cas_log.event_type	gc_fold_begin		system.cas_gc_log: RoundStart and phase rows	4	moved
+cas_log.event_type	gc_fold_end		system.cas_gc_log: RoundFinish row	4	moved
+cas_log.event_type	gc_retire_observe	BlobCondemn		4	merged: absent becomes status = Skipped
+cas_log.event_type	gc_retire_decision			4	never emitted
+cas_log.event_type	gc_recheck_verdict	BlobDeleteSchedule, BlobSpare, BlobDelete		4	split by old outcome: pending, spared, standing
+cas_log.event_type	gc_fence		system.cas_gc_log: CheckMountLeases keys (floor); status = Deferred of RoundFinish (deferred)	4	split and moved
+cas_log.event_type	gc_cursor_advance			4	never emitted
+cas_log.event_type	gc_shard_reclaim			4	never emitted
+cas_log.event_type	gc_fence_out	MountFence		4	
+cas_log.event_type	gc_rebuild	GCStateRebuild		4	
+cas_log.event_type	gc_fold_clamp	NamespaceFoldHold, DeadPrecommitSkip		4	split by old outcome: held and clamped; dead_precommit_skipped
+cas_log.event_type	gc_anomaly			4	never emitted; already removed by commit 640061b28a97
+cas_log.event_type	gc_lease_acquire			4	never emitted
+cas_log.event_type	gc_lease_steal			4	never emitted
+cas_log.event_type	gc_lease_heartbeat			4	never emitted
+cas_log.event_type	build_start	BuildStart		4	
+cas_log.event_type	build_publish	RefPublish		4	
+cas_log.event_type	build_abort	BuildAbort		4	
+cas_log.event_type	precommit	PrecommitAdd		4	
+cas_log.event_type	precommit_removed	PrecommitRemove		4	
+cas_log.event_type	precommit_reclaim	PrecommitRemove		4	merged: who removed it is the reason
+cas_log.event_type	gate_revalidate			4	never emitted
+cas_log.event_type	gate_resurrect			4	never emitted
+cas_log.event_type	watermark_renew	MountLeaseRenew		4	
+cas_log.event_type	mount_remount	MountRemount		4	
+cas_log.event_type	mount_claim	MountClaim		4	
+cas_log.event_type	mount_release	MountRelease		4	
+cas_log.event_type	mount_conflict	MountClaim, MountLeaseRenew		4	split by site: claim and adopt sites; renewal sites. status = Conflict
+cas_log.event_type	member_decommission	PoolMemberRemovalStart, NamespaceRemove, PoolMemberRemoval		4	split by old outcome: begin, namespace_removed, end
+cas_log.event_type	foreign_interference	ForeignInterference		4	
+cas_log.event_type	ref_resolve	RefResolve		4	failures only: a successful resolve writes no row
+cas_log.event_type	read_missing	ManifestRead		4	merged with the reader sites of corrupt_decode
+cas_log.event_type	dangling_access			4	never emitted
+cas_log.event_type	corrupt_dangle			4	never emitted
+cas_log.event_type	corrupt_decode	BlobHeaderInvalid, ManifestRead		4	split by site: GC; manifest reader
+cas_log.event_type	snap_journal_incoherent			4	never emitted
+cas_log.event_type	exception			4	never emitted
+cas_log.status	blob_put/published	Ok		4	event_type BlobWrite
+cas_log.status	blob_reuse_adopt/observed	Ok		4	event_type BlobReuse
+cas_log.status	blob_reuse_adopt/adopt	Ok		4	event_type BlobReuse, reason_code TrustedByManifest
+cas_log.status	blob_reuse_resurrect/intent_present	Ok		4	event_type BlobWrite, reason_code IntentPresent; lost: the separate row
+cas_log.status	blob_retire/retired	Ok		4	event_type BlobCondemn
+cas_log.status	blob_retire_replaced/replaced	Ok		4	event_type BlobCondemn; lost: nothing: old_object_version holds the version condemned before
+cas_log.status	blob_delete/deleted	Ok		4	event_type BlobDelete
+cas_log.status	blob_delete/absent	Skipped		4	event_type BlobDelete
+cas_log.status	blob_delete/replaced	Conflict		4	event_type BlobDelete
+cas_log.status	blob_intent_adopt/candidate	Ok		4	event_type BlobIntentAdopt; lost: the word; the reason says the body has the version of the intent
+cas_log.status	blob_intent_adopt/standing	Ok		4	event_type BlobIntentAdopt, reason_code BodyAbsentOrReplaced; lost: the word
+cas_log.status	blob_intent_delete/deleted	Ok		4	event_type BlobIntentDelete
+cas_log.status	manifest_delete/deleted_or_absent	Ok		4	event_type ManifestDelete; lost: nothing: a batch delete cannot tell the two apart
+cas_log.status	manifest_delete/deleted	Ok		4	event_type ManifestDelete
+cas_log.status	manifest_delete/absent	Skipped		4	event_type ManifestDelete
+cas_log.status	manifest_delete/replaced	Conflict		4	event_type ManifestDelete
+cas_log.status	ref_drop/ok	Ok		4	event_type RefDrop
+cas_log.status	ref_repoint/repointed	Ok		4	event_type RefRepoint
+cas_log.status	ref_move/ok	Ok		4	event_type RefMove
+cas_log.status	root_add/edge_added	Ok		4	event_type ManifestActivate; lost: the file path of each blob (D5)
+cas_log.status	root_remove/edge_removed	Ok		4	event_type ManifestRelease; lost: the file path of each blob (D5)
+cas_log.status	gc_fold_end/ok		system.cas_gc_log	4	no row; the row; RoundFinish of system.cas_gc_log
+cas_log.status	gc_retire_observe/present	Ok		4	event_type BlobCondemn; lost: the time of the HEAD apart from the time of the decision
+cas_log.status	gc_retire_observe/absent	Skipped		4	event_type BlobCondemn
+cas_log.status	gc_recheck_verdict/standing	Ok, Skipped		4	event_type BlobDelete; lost: the explicit statement that only the intent remains; the BlobDelete row implies it
+cas_log.status	gc_recheck_verdict/spared	Ok		4	event_type BlobSpare
+cas_log.status	gc_recheck_verdict/pending	Ok		4	event_type BlobDeleteSchedule
+cas_log.status	gc_fence/floor		system.cas_gc_log	4	no row; the row; keys mounts_live, mounts_terminated, mounts_already_fenced and column mounts_fenced
+cas_log.status	gc_fence/deferred		system.cas_gc_log	4	no row; the row; status = Deferred of RoundFinish
+cas_log.status	gc_fence_out/fenced	Ok		4	event_type MountFence
+cas_log.status	gc_rebuild/performed	Ok		4	event_type GCStateRebuild; lost: nothing: the totals are in counters
+cas_log.status	gc_fold_clamp/held	Deferred		4	event_type NamespaceFoldHold
+cas_log.status	gc_fold_clamp/clamped	Deferred		4	event_type NamespaceFoldHold; lost: the word; manifest_id is filled and the reason names the missing body
+cas_log.status	gc_fold_clamp/dead_precommit_skipped	Skipped		4	event_type DeadPrecommitSkip
+cas_log.status	build_start/started	Ok		4	event_type BuildStart
+cas_log.status	build_publish/promoted	Ok		4	event_type RefPublish
+cas_log.status	build_abort/cancelled	Ok		4	event_type BuildAbort; lost: the word; the reason says the namespace was removed
+cas_log.status	build_abort/abandoned	Ok		4	event_type BuildAbort; lost: the word; the reason says the build was abandoned
+cas_log.status	precommit/ok	Ok		4	event_type PrecommitAdd
+cas_log.status	watermark_renew/recovered	Ok		4	event_type MountLeaseRenew
+cas_log.status	watermark_renew/failed	Failed		4	event_type MountLeaseRenew
+cas_log.status	mount_remount/ok	Ok		4	event_type MountRemount
+cas_log.status	mount_remount/failed	Failed		4	event_type MountRemount
+cas_log.status	mount_claim/mint	Ok		4	event_type MountClaim, reason_code Mint
+cas_log.status	mount_claim/reclaim	Ok		4	event_type MountClaim, reason_code Reclaim
+cas_log.status	mount_claim/adopt	Ok		4	event_type MountClaim, reason_code Adopt
+cas_log.status	mount_claim/rejoin_mount_rewrite	Ok		4	event_type MountClaim, reason_code RejoinMountRewrite
+cas_log.status	mount_claim/rejoin_owner	Ok		4	event_type MountClaim, reason_code RejoinOwner
+cas_log.status	mount_release/self_fenced	Ok		4	event_type MountRelease; lost: the word; one reason sentence per word
+cas_log.status	mount_release/farewell	Ok		4	event_type MountRelease, reason_code Farewell
+cas_log.status	mount_conflict/foreign_owner	Conflict		4	event_type MountClaim; lost: the word; one reason sentence per word. The two meanings of adopt end.
+cas_log.status	mount_conflict/newer_epoch	Conflict		4	event_type MountClaim; lost: the word; one reason sentence per word. The two meanings of adopt end.
+cas_log.status	mount_conflict/same_epoch_occupied	Conflict		4	event_type MountClaim; lost: the word; one reason sentence per word. The two meanings of adopt end.
+cas_log.status	mount_conflict/live_double_start	Conflict		4	event_type MountClaim; lost: the word; one reason sentence per word. The two meanings of adopt end.
+cas_log.status	mount_conflict/adopt	Conflict		4	event_type MountClaim; lost: the word; one reason sentence per word. The two meanings of adopt end.
+cas_log.status	mount_conflict/fenced_by_gc (claim sites)	Conflict		4	event_type MountClaim, reason_code FencedByGC
+cas_log.status	mount_conflict/fenced_by_gc (renewal site)	Conflict		4	event_type MountLeaseRenew, reason_code FencedByGC
+cas_log.status	mount_conflict/same_epoch_state_uncertain	Conflict		4	event_type MountLeaseRenew; lost: the word; one reason sentence per word
+cas_log.status	mount_conflict/superseded	Conflict		4	event_type MountLeaseRenew; lost: the word; one reason sentence per word
+cas_log.status	mount_conflict/foreign_writer	Conflict		4	event_type MountLeaseRenew, reason_code ForeignWriter
+cas_log.status	mount_conflict/vanished	Conflict		4	event_type MountLeaseRenew, reason_code Vanished
+cas_log.status	member_decommission/begin	Ok		4	event_type PoolMemberRemovalStart
+cas_log.status	member_decommission/namespace_removed	Ok		4	event_type NamespaceRemove; lost: the per-namespace counts of refs and precommits
+cas_log.status	member_decommission/end	Ok, Deferred		4	event_type PoolMemberRemoval
+cas_log.status	ref_resolve/resolved			4	no row; the row: successful resolves are not logged
+cas_log.status	read_missing/missing	Failed		4	event_type ManifestRead; lost: the word; error_code is FILE_DOESNT_EXIST
+cas_log.status	corrupt_decode/corrupt	Failed		4	event_type ManifestRead; lost: the word; error_code is CORRUPTED_DATA
+cas_log.status	corrupt_decode/spared	Failed		4	event_type BlobHeaderInvalid, reason_code BlobReferencedAgain; lost: the word
+cas_log.status	corrupt_decode/carried	Failed		4	event_type BlobHeaderInvalid, reason_code None; lost: the word; the reason sentence says the blob is not referenced again
+cas_log.status	(column comment)/resurrect			4	listed in the comment of outcome; never emitted
+cas_log.status	(column comment)/zeroed			4	listed in the comment of outcome; never emitted
+cas_log.status	(column comment)/skipped			4	listed in the comment of outcome; never emitted
+cas_gc_log.column	event_type='Start'	event_type='RoundStart'		4	value of event_type; Phase keeps its name
+cas_gc_log.column	event_type='Finish'	event_type='RoundFinish'		4	value of event_type; Phase keeps its name
+cas_gc_log.column	outcome	status		4	values: rows of surface cas_gc_log.status
+cas_gc_log.column	candidates_marked			4	removed: always equal to entries_condemned
+cas_gc_log.column	objects_deleted	blobs_deleted		4	redefined: bodies confirmed absent after the delete; now includes objects_absent
+cas_gc_log.column	objects_absent	blobs_already_absent		4	now a part of blobs_deleted
+cas_gc_log.column	objects_replaced	blobs_replaced		4	
+cas_gc_log.column	objects_spared	blobs_spared		4	
+cas_gc_log.column	manifests_deleted	manifests_deleted		4	redefined: now includes orphan manifests
+cas_gc_log.column	entries_condemned	blobs_condemned		4	
+cas_gc_log.column	entries_intent_confirmed	blobs_scheduled_for_deletion		4	
+cas_gc_log.column	entries_bodies_deleted			4	removed: equals blobs_deleted + blobs_replaced
+cas_gc_log.column	entries_body_delete_failed	blob_deletes_failed		4	
+cas_gc_log.column	fence_outs	mounts_fenced		4	
+cas_gc_log.column	anomalies	namespaces_held		4	redefined: filled from the old key fold_ref_intake.tables_held
+cas_gc_log.column	duration_ms	duration_microseconds		4	unit changes; on phase rows it is the phase duration
+cas_gc_log.column	round	round		4	redefined: the target round of the attempt, also on a deferred or failed attempt; a nonzero round no longer proves the commit, is_committed does
+cas_gc_log.column	phase_duration_microseconds	duration_microseconds		4	the phase duration moves to duration_microseconds of the phase row
+cas_gc_log.column	entries_graduated			4	removed ALIAS of entries_intent_confirmed; use blobs_scheduled_for_deletion
+cas_gc_log.column	entries_redeleted			4	removed ALIAS of entries_bodies_deleted
+cas_gc_log.column	entries_redelete_failed			4	removed ALIAS of entries_body_delete_failed; use blob_deletes_failed
+cas_gc_log.status	Unknown	Started		4	
+cas_gc_log.status	Success	Ok		4	
+cas_gc_log.status	NotALeader	NotLeader		4	
+cas_gc_log.status	Stopped	Cancelled		4	
+cas_gc_log.status	Error	Failed		4	
+cas_gc_log.phase	lease	AcquireLease		4	
+cas_gc_log.phase	pre_fold_ref_drain	ReconcileNamespaceCatalog		4	
+cas_gc_log.phase	heartbeat_floor	CheckMountLeases		4	
+cas_gc_log.phase	defer_decision	PlanFold		4	
+cas_gc_log.phase	parent_seal_read	ReadParentSeal		4	
+cas_gc_log.phase	fold_ref_group	GroupRefObjects		4	
+cas_gc_log.phase	fold_seal_read	LoadFoldState		4	
+cas_gc_log.phase	fold_ref_intake	ReadRefChanges		4	
+cas_gc_log.phase	intent_sweep_list	ListDeletionIntents		4	
+cas_gc_log.phase	fold_reduce	ReduceBlobReferences		4	
+cas_gc_log.phase	fold_seal_write	WriteFoldSeal		4	
+cas_gc_log.phase	pending_deletes	DeleteScheduledBlobs		4	
+cas_gc_log.phase	round_commit	CommitRound		4	
+cas_gc_log.phase	handoff_reclaim	ReclaimUnusedGenerations		4	
+cas_gc_log.phase	manifest_deletes	DeleteReleasedManifests		4	
+cas_gc_log.phase	orphan_sweep	DeleteOrphanManifests		4	
+cas_gc_log.phase	namespace_cleanup	DeleteRemovedNamespaceObjects		4	
+cas_gc_log.phase	ref_object_cleanup	DeleteFoldedRefObjects		4	
+cas_gc_log.phase_key	lease.acquired	is_lease_acquired	AcquireLease	4	
+cas_gc_log.phase_key	lease.steal_allowed			4	removed: repeats column trigger: 1 on Scheduled, 0 on Manual
+cas_gc_log.phase_key	pre_fold_ref_drain.deleted	namespace_catalog_rows_removed	ReconcileNamespaceCatalog	4	
+cas_gc_log.phase_key	pre_fold_ref_drain.cancelled_creating	namespace_creations_cancelled	ReconcileNamespaceCatalog	4	
+cas_gc_log.phase_key	heartbeat_floor.live	mounts_live	CheckMountLeases	4	
+cas_gc_log.phase_key	heartbeat_floor.terminated	mounts_terminated	CheckMountLeases	4	
+cas_gc_log.phase_key	heartbeat_floor.fenced_now			4	removed: the RoundFinish row of the same round_id has it in column mounts_fenced; this phase is its only producer
+cas_gc_log.phase_key	heartbeat_floor.already_fenced	mounts_already_fenced	CheckMountLeases	4	
+cas_gc_log.phase_key	defer_decision.changed_shards	namespaces_changed	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.namespaces_seen	namespaces_listed	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.ref_log_keys_listed	ref_logs_listed	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.ref_keys_listed	ref_objects_listed	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.row_decision_due	is_condemned_blob_decision_due	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.run_orphan_manifest_sweep	is_orphan_sweep_due	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.orphan_manifest_sweep_active			4	removed: state of gc/state (manifest_sweep_cursor is set), not work of the round
+cas_gc_log.phase_key	defer_decision.orphan_manifest_sweep_waiting_for_clock	is_orphan_sweep_waiting_for_clock	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.dead_life_debris	dead_namespace_objects_listed	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.walk_plan_builds			4	removed: constant 1
+cas_gc_log.phase_key	defer_decision.walk_plan_rows	namespaces_in_walk_plan	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.walk_plan_dropped_parent_rows	parent_namespaces_dropped	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.walk_plan_dropped_listed_lives	listed_namespaces_dropped	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.walk_plan_dropped_tails	listed_namespaces_with_logs_dropped	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.deferred	is_fold_deferred	PlanFold	4	
+cas_gc_log.phase_key	defer_decision.fold_seal_reads			4	removed: constant 2
+cas_gc_log.phase_key	parent_seal_read.parent_runs			4	removed: renamed duplicate of LoadFoldState.parent_runs
+cas_gc_log.phase_key	fold_ref_group.ref_keys_listed			4	removed: renamed duplicate of PlanFold.ref_objects_listed
+cas_gc_log.phase_key	fold_ref_group.namespaces_seen			4	removed: renamed duplicate of ReadRefChanges.namespaces_scanned
+cas_gc_log.phase_key	fold_ref_group.ref_folding_aborted			4	removed: duplicate of ReadRefChanges.is_ref_folding_aborted
+cas_gc_log.phase_key	fold_seal_read.seal_reads			4	removed: constant 2
+cas_gc_log.phase_key	fold_seal_read.redundant_reads			4	removed: constant 1
+cas_gc_log.phase_key	fold_seal_read.parent_ref_lives	parent_namespaces	LoadFoldState	4	
+cas_gc_log.phase_key	fold_seal_read.dropped_parent_ref_lives			4	removed: duplicate of PlanFold.parent_namespaces_dropped (same droppedParentRows)
+cas_gc_log.phase_key	fold_seal_read.parent_cleanup_evidence	parent_namespaces_removal_completed	LoadFoldState	4	
+cas_gc_log.phase_key	fold_ref_intake.logs_accounted	ref_logs_accounted	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.logs_applied	ref_logs_applied	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.deltas_emitted	blob_reference_changes_emitted	ReadRefChanges	4	the changes the attempt kept: of records accepted whole; 0 after a ref-fold abort
+cas_gc_log.phase_key	fold_ref_intake.transactions_opened	ref_transactions_opened	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.tables_scanned	namespaces_scanned	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.tables_changed	namespaces_folded	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.tables_clamped	namespaces_clamped	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.tables_held			4	removed: the RoundFinish row of the same round_id has it in column namespaces_held, filled from the same counter
+cas_gc_log.phase_key	fold_ref_intake.unhinted_held_walked	namespaces_walked_held_unlisted	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.tails_advanced	namespaces_with_new_records	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.tails_unchanged	namespaces_without_new_records	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.tails_below_cursor	namespaces_listed_below_cursor	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.frontier_namespaces	namespaces_in_frontier	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.frontier_proven	namespaces_proven	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.catalog_entries	namespace_catalog_rows	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.catalog_proved_empty	is_namespace_catalog_proved_empty	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.unhinted_quiet_walked	namespaces_walked_unlisted	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.frontier_unprobed_budget	namespaces_not_walked_budget	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.catalog_only_walked	namespaces_walked_catalog_only	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.absent_probes	ref_log_probes_absent	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.epoch_crossings	writer_epoch_crossings	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.namespace_removals	namespaces_removed	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.ref_folding_aborted	is_ref_folding_aborted	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.ckpt_reads_issued	checkpoint_reads_issued	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.reflog_reads_issued	ref_log_reads_issued	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.ckpt_takes	checkpoint_reads_used	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.reflog_takes	ref_log_reads_used	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.manifest_takes	manifest_reads_used	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.ckpt_awaited	checkpoint_reads_awaited	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.reflog_awaited	ref_log_reads_awaited	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.manifest_awaited	manifest_reads_awaited	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.ckpt_wait_us	checkpoint_read_wait_microseconds	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.reflog_wait_us	ref_log_read_wait_microseconds	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.manifest_wait_us	manifest_read_wait_microseconds	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.ckpt_apply_us	checkpoint_apply_microseconds	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.reflog_apply_us	ref_log_apply_microseconds	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.manifest_apply_us	manifest_apply_microseconds	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.cursor_resolves	cursor_next_record_lookups	ReadRefChanges	4	
+cas_gc_log.phase_key	fold_ref_intake.cursor_resolve_us	cursor_next_record_lookup_microseconds	ReadRefChanges	4	
+cas_gc_log.phase_key	intent_sweep_list.listed	intents_listed	ListDeletionIntents	4	
+cas_gc_log.phase_key	intent_sweep_list.nominated	blobs_nominated	ListDeletionIntents	4	
+cas_gc_log.phase_key	intent_sweep_list.unparsed	intent_keys_invalid	ListDeletionIntents	4	
+cas_gc_log.phase_key	intent_sweep_list.wrapped	is_pass_completed	ListDeletionIntents	4	
+cas_gc_log.phase_key	intent_sweep_list.list_budget_keys			4	removed: constant: the setting intent_sweep_list_budget_keys
+cas_gc_log.phase_key	fold_reduce.unmatched_removes			4	removed: repeats ProfileEvents['CASBlobReferenceRemovalsUnmatched'] of the row
+cas_gc_log.phase_key	fold_reduce.shards_total			4	removed: constant: gc_shards of the pool
+cas_gc_log.phase_key	fold_reduce.shards_pure_carry	shards_carried	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.nominations_waiting	intent_nominations_waiting	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.deltas_in			4	removed: duplicate of ReadRefChanges.blob_reference_changes_emitted
+cas_gc_log.phase_key	fold_reduce.runs_written			4	removed: renamed duplicate of WriteFoldSeal.seal_runs
+cas_gc_log.phase_key	fold_reduce.condemned			4	removed: the RoundFinish row of the same round_id has it in column blobs_condemned; this phase is its only producer
+cas_gc_log.phase_key	fold_reduce.intents_confirmed			4	removed: the RoundFinish row of the same round_id has it in column blobs_scheduled_for_deletion, counted when DeleteScheduledBlobs applies the same decisions
+cas_gc_log.phase_key	fold_reduce.spared			4	removed: the RoundFinish row of the same round_id has it in column blobs_spared, counted when DeleteScheduledBlobs applies the same decisions
+cas_gc_log.phase_key	fold_reduce.body_deletes_decided	blob_deletes_decided	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.adopted	intents_adopted	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.suppress_destructive	is_deletion_suppressed	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.frontier_complete	is_frontier_complete	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.parent_unconfirmed	is_parent_seal_unconfirmed	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.transactions_unapplied	ref_transactions_unapplied	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.condemned_rows	blobs_pending_delete	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.pending_rows	blobs_with_confirmed_delete_intents	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.candidate_head_reads_issued	candidate_heads_issued	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.candidate_head_takes	candidate_heads_used	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.candidate_head_awaited	candidate_heads_awaited	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.candidate_head_unhinted	candidate_heads_unhinted	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.candidate_head_discarded	candidate_heads_discarded	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.candidate_head_wait_us	candidate_head_wait_microseconds	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.pending_head_reads_issued	pending_heads_issued	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.pending_head_takes	pending_heads_used	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.pending_head_awaited	pending_heads_awaited	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.pending_head_hinted_at_settle	pending_heads_sent_late	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.pending_head_discarded	pending_heads_discarded	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.pending_head_wait_us	pending_head_wait_microseconds	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.intent_creates_awaited	intent_writes_awaited	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.intent_create_wait_us	intent_write_wait_microseconds	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_reduce.head_discard_wait_us	head_discard_wait_microseconds	ReduceBlobReferences	4	
+cas_gc_log.phase_key	fold_seal_write.seal_ref_lives	seal_namespaces	WriteFoldSeal	4	
+cas_gc_log.phase_key	fold_seal_write.seal_cleanup_evidence	seal_namespaces_removal_completed	WriteFoldSeal	4	
+cas_gc_log.phase_key	pending_deletes.jobs_scheduled	blob_deletes_scheduled	DeleteScheduledBlobs	4	
+cas_gc_log.phase_key	pending_deletes.jobs_failed	blob_deletes_failed	DeleteScheduledBlobs	4	phase-local: the column of the same name also counts a failed HEAD in the merge
+cas_gc_log.phase_key	pending_deletes.bodies_deleted			4	removed: the RoundFinish row of the same round_id has blobs_deleted + blobs_replaced; this phase is their only producer
+cas_gc_log.phase_key	pending_deletes.intents_confirmed			4	removed: the RoundFinish row of the same round_id has it in column blobs_scheduled_for_deletion; this phase is its only producer
+cas_gc_log.phase_key	pending_deletes.deleted			4	removed: the RoundFinish row of the same round_id has blobs_deleted minus blobs_already_absent
+cas_gc_log.phase_key	pending_deletes.absent			4	removed: the RoundFinish row of the same round_id has it in column blobs_already_absent
+cas_gc_log.phase_key	pending_deletes.replaced			4	removed: the RoundFinish row of the same round_id has it in column blobs_replaced
+cas_gc_log.phase_key	pending_deletes.spared			4	removed: the RoundFinish row of the same round_id has it in column blobs_spared
+cas_gc_log.phase_key	round_commit.generations_visited	generations_pruned	CommitRound	4	
+cas_gc_log.phase_key	round_commit.pruned_through	pruned_through_generation	CommitRound	4	
+cas_gc_log.phase_key	round_commit.round			4	removed: repeats column round
+cas_gc_log.phase_key	handoff_reclaim.objects_reclaimed	objects_deleted	ReclaimUnusedGenerations	4	
+cas_gc_log.phase_key	handoff_reclaim.suppressed			4	removed: renamed duplicate of ReduceBlobReferences.is_deletion_suppressed
+cas_gc_log.phase_key	manifest_deletes.attempted	manifests_planned	DeleteReleasedManifests	4	
+cas_gc_log.phase_key	manifest_deletes.accepted	released_manifests_deleted	DeleteReleasedManifests	4	
+cas_gc_log.phase_key	manifest_deletes.requests			4	removed: repeats ProfileEvents['CASManifestDeleteRequests'] of the row
+cas_gc_log.phase_key	manifest_deletes.suppressed			4	removed: renamed duplicate of ReduceBlobReferences.is_deletion_suppressed
+cas_gc_log.phase_key	orphan_sweep.orphan_manifest_sweep_page_listed	is_page_listed	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.orphan_manifest_sweep_completed	is_pass_completed	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.cursor_advanced	is_cursor_advanced	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.list_budget_keys			4	removed: constant: the setting manifest_sweep_list_budget_keys
+cas_gc_log.phase_key	orphan_sweep.suppressed			4	removed: renamed duplicate of ReduceBlobReferences.is_deletion_suppressed
+cas_gc_log.phase_key	orphan_sweep.listed	manifests_listed	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.floor_lookups	build_floor_lookups	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.floor_reads	build_floor_reads	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.deleted	orphan_manifests_deleted	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.skipped	orphan_manifests_already_absent	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.undecodable	manifests_undecodable	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.retained_no_coverage	manifests_retained_no_coverage	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.retained_hold	manifests_retained_hold	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.retained_unconsumed_seal	manifests_retained_unfolded_epoch	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.retained_tail_removal	manifests_retained_namespace_removing	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	orphan_sweep.retained_work_budget	manifests_retained_work_budget	DeleteOrphanManifests	4	
+cas_gc_log.phase_key	namespace_cleanup.evidence_rows			4	removed: renamed duplicate of WriteFoldSeal.seal_namespaces_removal_completed (0 on a deferred round)
+cas_gc_log.phase_key	namespace_cleanup.janitor_pages			4	removed: repeats ProfileEvents['CASRefListRequests'] of the row
+cas_gc_log.phase_key	namespace_cleanup.janitor_keys	objects_listed	DeleteRemovedNamespaceObjects	4	
+cas_gc_log.phase_key	namespace_cleanup.janitor_deleted	objects_deleted	DeleteRemovedNamespaceObjects	4	
+cas_gc_log.phase_key	namespace_cleanup.leaked			4	removed: repeats ProfileEvents['CASNamespaceObjectsLeaked'] of the row
+cas_gc_log.phase_key	namespace_cleanup.delete_requests			4	removed: repeats ProfileEvents['CASRefDeleteRequests'] of the row
+cas_gc_log.phase_key	namespace_cleanup.budget_exhausted	is_time_budget_exhausted	DeleteRemovedNamespaceObjects	4	
+cas_gc_log.phase_key	ref_object_cleanup.suppressed			4	removed: renamed duplicate of ReduceBlobReferences.is_deletion_suppressed
+cas_gc_log.phase_key	ref_object_cleanup.trim_enabled			4	removed: constant 1 outside tests
+cas_gc_log.phase_key	ref_object_cleanup.objects_planned	ref_objects_planned	DeleteFoldedRefObjects	4	
+cas_gc_log.phase_key	ref_object_cleanup.objects_deleted	ref_objects_deleted	DeleteFoldedRefObjects	4	
+cas_gc_log.phase_key	ref_object_cleanup.stopped_lease_moved	is_stopped_lease_lost	DeleteFoldedRefObjects	4	
+cas_gc_log.phase_key	ref_object_cleanup.stopped_authority_unverified			4	removed: repeats ProfileEvents['CASRefCleanupAuthorityUnverified'] of the row
+async_metric	CASGCIsLeader_<disk>	CASGCIsLeader		7	one map keyed by disk
+async_metric	CASGCPendingReclaim_<disk>	CASBlobsPendingDelete		7	one map keyed by disk; source becomes the adopted seal through the statistics object
+async_metric	CASGCLastSuccessAgeSeconds_<disk>	CASGCLastSuccessAgeSeconds		7	one map keyed by disk
+async_metric	CASGCWedgedNamespaces_<disk>	CASNamespacesRefLogBlocked		7	one map keyed by disk
+cas_mounts.column	disk	disk_name		5	required by R3.2
+statement.column	SYSTEM CAS GC RUN: disk	disk_name		4	
+statement.column	SYSTEM CAS GC RUN: acquired_lease	status		4	flag becomes status = NotLeader
+statement.column	SYSTEM CAS GC RUN: deferred	status		4	flag becomes status = Deferred
+statement.column	SYSTEM CAS GC RUN: outcome	status		4	String becomes Enum8; Success becomes Ok, NotALeader becomes NotLeader
+statement.column	SYSTEM CAS GC RUN: round	round		4	redefined: the target round of the attempt; 0 on NotLeader; the commit is is_committed
+statement.column	SYSTEM CAS GC RUN: candidates_marked			4	removed: equals entries_condemned
+statement.column	SYSTEM CAS GC RUN: objects_deleted	blobs_deleted		4	redefined: now includes objects_absent
+statement.column	SYSTEM CAS GC RUN: objects_absent	blobs_already_absent		4	now a part of blobs_deleted
+statement.column	SYSTEM CAS GC RUN: objects_replaced	blobs_replaced		4	
+statement.column	SYSTEM CAS GC RUN: objects_spared	blobs_spared		4	
+statement.column	SYSTEM CAS GC RUN: manifests_deleted	manifests_deleted		4	redefined: now includes orphan manifests
+statement.column	SYSTEM CAS GC RUN: entries_condemned	blobs_condemned		4	
+statement.column	SYSTEM CAS GC RUN: entries_intent_confirmed	blobs_scheduled_for_deletion		4	
+statement.column	SYSTEM CAS GC RUN: entries_bodies_deleted			4	removed: equals blobs_deleted + blobs_replaced
+statement.column	SYSTEM CAS GC RUN: entries_body_delete_failed	blob_deletes_failed		4	
+statement.column	SYSTEM CAS GC RUN: fence_outs	mounts_fenced		4	
+statement.column	SYSTEM CAS GC RUN: anomalies	namespaces_held		4	redefined
+statement.column	SYSTEM CAS GC RUN: pending_candidates			4	removed: blobs_pending_delete minus blobs_with_confirmed_delete_intents
+statement.column	SYSTEM CAS GC RUN: pending_condemned	blobs_pending_delete		4	Nullable(UInt64): NULL when the attempt read no condemned summary, as on NotLeader
+statement.column	SYSTEM CAS GC RUN: pending_retired	blobs_with_confirmed_delete_intents		4	Nullable(UInt64): NULL when the attempt read no condemned summary, as on NotLeader
+statement.column	SYSTEM CAS GC RUN: entries_graduated			4	removed compatibility name
+statement.column	SYSTEM CAS GC RUN: entries_redeleted			4	removed compatibility name
+statement.column	SYSTEM CAS GC RUN: entries_redelete_failed			4	removed compatibility name
+statement.column	SYSTEM CAS GC REBUILD: disk	disk_name		8	
+statement.column	SYSTEM CAS GC REBUILD: performed			8	removed: always 1 in a returned row; no status column
+statement.column	SYSTEM CAS GC REBUILD: shards	gc_shards		8	
+statement.column	SYSTEM CAS GC REBUILD: committed_refs	refs_committed		8	
+statement.column	SYSTEM CAS GC REBUILD: live_precommits	precommits_live		8	
+statement.column	SYSTEM CAS GC REBUILD: unowned_alive_manifests	manifests_unowned		8	
+statement.column	SYSTEM CAS GC REBUILD: edges	blob_references		8	
+statement.column	SYSTEM CAS GC REBUILD: clamped_shards	namespaces_clamped		8	
+statement.column	SYSTEM CAS GC REBUILD: virgin_by_enumeration	is_baseline_absent		8	
+statement.column	SYSTEM CAS GC REBUILD: adopted_seal_generation	parent_generation		8	
+statement.column	SYSTEM CAS FSCK: disk	disk_name		8	
+statement.column	SYSTEM CAS FSCK: reachable	objects_reachable		8	
+statement.column	SYSTEM CAS FSCK: dangling	objects_missing		8	corruption
+statement.column	SYSTEM CAS FSCK: unreachable	objects_unreachable		8	
+statement.column	SYSTEM CAS FSCK: pending_gc	blobs_unreachable_pending_delete		8	
+statement.column	SYSTEM CAS FSCK: awaiting_gc	blobs_unreachable_awaiting_gc		8	
+statement.column	SYSTEM CAS FSCK: unaccounted	blobs_unreachable_unaccounted		8	
+statement.column	SYSTEM CAS FSCK: stale_edge	blobs_with_stale_references		8	corruption
+statement.column	SYSTEM CAS FSCK: corrupted_runs	gc_metadata_objects_corrupted		8	corruption
+statement.column	SYSTEM CAS FSCK: chain_broken	namespaces_with_broken_ref_logs		8	corruption
+statement.column	SYSTEM CAS FSCK: unchecked	namespaces_unchecked		8	
+statement.column	SYSTEM CAS FSCK: lifeless_keys	objects_unattributed		8	corruption
+statement.column	SYSTEM CAS FSCK: intents_listed	intents		8	
+statement.column	SYSTEM CAS FSCK: intent_malformed	intents_malformed		8	corruption
+statement.column	SYSTEM CAS FSCK: intent_unread	verification_read_failures		8	read failure
+statement.column	SYSTEM CAS FSCK: pending_without_intent	blobs_pending_delete_present_without_intent		8	corruption
+statement.column	SYSTEM CAS FSCK: pending_intent_absent	blobs_pending_delete_absent_without_intent		8	
+statement.column	SYSTEM CAS FSCK: pending_token_rejected	blobs_pending_delete_with_invalid_version		8	
+statement.column	SYSTEM CAS FSCK: standing_present	blobs_present_after_delete		8	
+statement.column	SYSTEM CAS FSCK: legacy_marker	legacy_markers		8	
+statement.column	SYSTEM CAS FSCK: namespace_janitor_pending	namespace_objects_pending_cleanup		8	
+statement.column	SYSTEM CAS FSCK: namespace_janitor_pending_bytes	namespace_objects_pending_cleanup_bytes		8	
+statement.column	SYSTEM CAS FSCK: namespace_janitor_pending_lives	namespaces_pending_cleanup		8	
+statement.column	SYSTEM CAS FSCK: ref_records_walked	ref_log_records_checked		8	
+statement.column	SYSTEM CAS FSCK: physical_bytes	listed_stored_bytes		8	
+statement.column	SYSTEM CAS FSCK: referenced_logical_bytes	reachable_payload_bytes		8	
+statement.column	SYSTEM CAS FSCK: distinct_blobs	blobs_reachable		8	
+statement.column	SYSTEM CAS FSCK: total_blob_refs	blob_references_reachable		8	
+statement.column	SYSTEM CAS DROP POOL MEMBER: server_root_id	target_server_root_id		8	
+statement.column	SYSTEM CAS DROP POOL MEMBER: committed_refs_removed	refs_removed		8	
+statement.column	SYSTEM CAS DROP POOL MEMBER: manifest_debris_removed	manifests_removed		8	
+statement.column	SYSTEM CAS DROP POOL MEMBER: mountpoint_objects_removed	mount_objects_removed		8	
+statement.column	SYSTEM CAS DROP POOL MEMBER: member_retired	status		8	flag becomes status: Ok or Deferred
+tool.field	cas-fsck: reachable	objects_reachable		8	key=value token becomes a JSON field
+tool.field	cas-fsck: dangling	objects_missing		8	key=value token becomes a JSON field; corruption
+tool.field	cas-fsck: unreachable	objects_unreachable		8	key=value token becomes a JSON field
+tool.field	cas-fsck: pending_gc	blobs_unreachable_pending_delete		8	key=value token becomes a JSON field
+tool.field	cas-fsck: awaiting_gc	blobs_unreachable_awaiting_gc		8	key=value token becomes a JSON field
+tool.field	cas-fsck: unaccounted	blobs_unreachable_unaccounted		8	key=value token becomes a JSON field
+tool.field	cas-fsck: stale_edge	blobs_with_stale_references		8	key=value token becomes a JSON field; corruption
+tool.field	cas-fsck: stale_edge_superseded	stale_reference_findings_resolved		8	key=value token becomes a JSON field
+tool.field	cas-fsck: corrupted_runs	gc_metadata_objects_corrupted		8	key=value token becomes a JSON field; corruption
+tool.field	cas-fsck: chain_broken	namespaces_with_broken_ref_logs		8	key=value token becomes a JSON field; corruption
+tool.field	cas-fsck: unchecked	namespaces_unchecked		8	key=value token becomes a JSON field
+tool.field	cas-fsck: lifeless_keys	objects_unattributed		8	key=value token becomes a JSON field; corruption
+tool.field	cas-fsck: intents_listed	intents		8	key=value token becomes a JSON field
+tool.field	cas-fsck: intent_current	intents_matching_blob_version		8	key=value token becomes a JSON field
+tool.field	cas-fsck: intent_replaced	intents_for_replaced_blobs		8	key=value token becomes a JSON field
+tool.field	cas-fsck: intent_body_gone	intents_for_absent_blobs		8	key=value token becomes a JSON field
+tool.field	cas-fsck: intent_malformed	intents_malformed		8	key=value token becomes a JSON field; corruption
+tool.field	cas-fsck: intent_unread	verification_read_failures		8	key=value token becomes a JSON field; read failure
+tool.field	cas-fsck: intents_verified	checks		8	key=value token becomes a JSON field; the value IntentVerification of the array
+tool.field	cas-fsck: pending_without_intent	blobs_pending_delete_present_without_intent		8	key=value token becomes a JSON field; corruption
+tool.field	cas-fsck: pending_intent_absent	blobs_pending_delete_absent_without_intent		8	key=value token becomes a JSON field
+tool.field	cas-fsck: pending_token_rejected	blobs_pending_delete_with_invalid_version		8	key=value token becomes a JSON field
+tool.field	cas-fsck: standing_present	blobs_present_after_delete		8	key=value token becomes a JSON field
+tool.field	cas-fsck: legacy_marker	legacy_markers		8	key=value token becomes a JSON field
+tool.field	cas-fsck: janitor_pending	namespace_objects_pending_cleanup		8	key=value token becomes a JSON field
+tool.field	cas-fsck: janitor_pending_bytes	namespace_objects_pending_cleanup_bytes		8	key=value token becomes a JSON field
+tool.field	cas-fsck: janitor_pending_lives	namespaces_pending_cleanup		8	key=value token becomes a JSON field
+tool.field	cas-fsck: stalled_creating	namespaces_creating_stalled		8	key=value token becomes a JSON field
+tool.field	cas-fsck: creating_unproven	namespaces_creating_unproven		8	key=value token becomes a JSON field
+tool.field	cas-fsck: ref_records_walked	ref_log_records_checked		8	key=value token becomes a JSON field
+tool.field	cas-fsck: physical_bytes	listed_stored_bytes		8	key=value token becomes a JSON field
+tool.field	cas-fsck: referenced_logical_bytes	reachable_payload_bytes		8	key=value token becomes a JSON field
+tool.field	cas-fsck: distinct_blobs	blobs_reachable		8	key=value token becomes a JSON field
+tool.field	cas-fsck: total_blob_refs	blob_references_reachable		8	key=value token becomes a JSON field
+tool.field	cas-fsck: dedup_ratio	deduplication_ratio		8	key=value token becomes a JSON field
+tool.field	cas-fsck: partial	is_complete		8	key=value token becomes a JSON field; inverted
+tool.field	cas-fsck: reason	incomplete_reason		8	key=value token becomes a JSON field
+tool.field	cas-fsck --detail class: reachable	Reachable		8	value of field class
+tool.field	cas-fsck --detail class: dangling	Missing		8	value of field class
+tool.field	cas-fsck --detail class: unreachable	Unreachable		8	value of field class
+tool.field	cas-fsck --detail class: pending-gc	UnreachablePendingDelete		8	value of field class
+tool.field	cas-fsck --detail class: awaiting-gc	UnreachableAwaitingGC		8	value of field class
+tool.field	cas-fsck --detail class: unaccounted	UnreachableUnaccounted		8	value of field class
+tool.field	cas-fsck --detail class: stale-edge	StaleReference		8	value of field class
+tool.field	cas-fsck --detail class: corrupted-run	GCMetadataCorrupted		8	value of field class
+tool.field	cas-fsck --detail class: chain-broken	RefLogBroken		8	value of field class
+tool.field	cas-fsck --detail class: unchecked	Unchecked		8	value of field class
+tool.field	cas-fsck --detail class: lifeless-key	Unattributed		8	value of field class
+tool.field	cas-fsck --detail class: janitor-pending	PendingCleanup		8	value of field class
+tool.field	cas-fsck --detail class: intent-current	IntentMatchingBlobVersion		8	value of field class
+tool.field	cas-fsck --detail class: intent-replaced	IntentForReplacedBlob		8	value of field class
+tool.field	cas-fsck --detail class: intent-body-gone	IntentForAbsentBlob		8	value of field class
+tool.field	cas-fsck --detail class: intent-malformed	IntentMalformed		8	value of field class
+tool.field	cas-fsck --detail class: intent-unread	ReadFailure		8	value of field class
+tool.field	cas-fsck --detail class: pending-without-intent	PendingDeletePresentWithoutIntent		8	value of field class
+tool.field	cas-fsck --detail class: pending-intent-absent	PendingDeleteAbsentWithoutIntent		8	value of field class
+tool.field	cas-fsck --detail class: pending-token-rejected	PendingDeleteInvalidVersion		8	value of field class
+tool.field	cas-fsck --detail class: standing-present	PresentAfterDelete		8	value of field class
+tool.field	cas-fsck --detail class: legacy-marker	LegacyMarker		8	value of field class
+tool.field	cas-gc-dryrun: preview_deletes	blobs_previewed		8	
+tool.field	cas-gc-dryrun: snapshot=none	snapshot=None		8	value
+tool.field	cas-gc-dryrun: snapshot=adopted	snapshot=Adopted		8	value
+tool.field	cas-gc-dryrun: gc_shard_deletes	gc_shard, blobs_previewed		8	one gc_shard line per shard; refused becomes status = Refused
+tool.field	cas-gc-dryrun: refused_shards	gc_shards_refused		8	
+tool.field	cas-gc-dryrun: refused			8	row kind removed: a gc_shard line with status = Refused; the text goes to stderr
+tool.field	cas-gc-dryrun: reason: unreachable	class=Unreachable		8	value
+tool.field	cas-gc-dryrun: reason: pending	class=DeleteScheduled		8	value
+tool.field	cas-gc-dryrun: reason: candidate	class=Condemned		8	value
+tool.field	cas-gc-dryrun: reason: standing	class=IntentOnly		8	value
+tool.field	cas-gc-rebuild: performed			8	removed: a summary line means performed; a refusal is an error line
+tool.field	cas-gc-rebuild: shards	gc_shards		8	
+tool.field	cas-gc-rebuild: committed_refs	refs_committed		8	
+tool.field	cas-gc-rebuild: live_precommits	precommits_live		8	
+tool.field	cas-gc-rebuild: unowned_alive_manifests	manifests_unowned		8	
+tool.field	cas-gc-rebuild: edges	blob_references		8	
+tool.field	cas-gc-rebuild: clamped_shards	namespaces_clamped		8	
+tool.field	cas-gc-rebuild: refusal			8	removed from the summary; an error line and stderr carry the text
+tool.field	cas-drop-member: server_root_id	target_server_root_id		8	
+tool.field	cas-drop-member: committed_refs_removed	refs_removed		8	
+tool.field	cas-drop-member: manifest_debris_removed	manifests_removed		8	
+tool.field	cas-drop-member: mountpoint_objects_removed	mount_objects_removed		8	
+tool.field	cas-drop-member: member_retired	status		8	true/false becomes Ok/Deferred
+tool.field	cas-drop-member: warning	warnings		8	one line per warning becomes a JSON array
+tool.field	cas-migrate-pool: floor_read	min_reader_generation		8	a generation number, not a flag
+tool.field	cas-migrate-pool: slots_read	mount_slots_read		8	
+tool.field	cas-migrate-pool: condemned_rows	blobs_pending_delete		8	
+tool.field	cas-migrate-pool: markers_read	legacy_markers_read		8	
+tool.field	cas-migrate-pool: bodies_listed	blobs_listed		8	
+tool.field	cas-migrate-pool: slots_reread	mount_slots_reread		8	
+tool.field	cas-migrate-pool: floor_raised	is_reader_generation_raised		8	
+tool.field	cas-inspect: object	format		8	ref snapshot, ref checkpoint, ref log, blob marker, run, deletion intent: value unchanged (ref_snapshot, ref_ckpt, ...); added on the formats that lack it
+tool.field	cas-inspect: kind	object_kind		8	blob body (envelope header): the line's own kind is object (E.1)
+tool.field	cas-inspect: ref	manifest_id		8	manifest: one string <writer_epoch>:<build_sequence>:<ordinal>, as in system.cas_log
+tool.field	cas-inspect: manifest_ref	manifest_id		8	ref snapshot, ref log: same form
+tool.field	cas-inspect: expected_manifest_ref	expected_manifest_id		8	ref log op: same form
+tool.field	cas-inspect: txn_id	ref_log_id		8	ref log: one string <writer_epoch hex>-<sequence hex>, as in system.cas_log
+tool.field	cas-inspect: root_namespace_id	namespace		8	manifest
+tool.field	cas-inspect: blob	blob_hash		8	manifest entry, run row, deletion intent: value unchanged: <algorithm>:<hex>
+tool.field	cas-inspect: blob_size	payload_bytes		8	manifest entry
+tool.field	cas-inspect: inline_bytes_size	inline_payload_bytes		8	manifest entry
+tool.field	cas-inspect: type, tag_hex	object_version		8	deletion intent: one string <dialect>:<value>
+tool.field	cas-inspect: token	object_version		8	condemned row of a run: one string <dialect>:<value>
+tool.field	cas-inspect: size	stored_bytes		8	condemned row of a run: the HEAD size
+tool.field	cas-inspect: delete_pending	is_delete_intent_confirmed		8	condemned row of a run: 0 or 1
+tool.field	cas-inspect: marker_confirmed	is_marker_confirmed		8	condemned row of a run: 0 or 1
+tool.field	cas-inspect: standing	is_intent_only		8	condemned row of a run: 0 or 1; the class word of cas-gc-dryrun
+tool.field	cas-inspect: shard	gc_shard		8	run, run reference of a fold seal
+tool.field	cas-inspect: distinct_blobs	blobs		8	run summary
+tool.field	cas-inspect: edges	blob_references		8	run summary
+tool.field	cas-inspect: condemned	blobs_pending_delete		8	run summary: the count; the condemned object of a row keeps its name
+tool.field	cas-inspect: ref_lives	namespace_lives		8	fold seal: keyed by namespace_life_id
+tool.field	cas-inspect: condemned_total	blobs_pending_delete		8	fold seal: per GC shard, as the shard line of D.4
+tool.field	cas-inspect: pending_total	blobs_with_confirmed_delete_intents		8	fold seal: same
+tool.field	cas-inspect: oldest_nonpending_condemn_round	oldest_unconfirmed_condemn_round		8	fold seal: same
+tool.field	cas-inspect: never_folded	is_never_folded		8	fold seal coverage: 0 or 1; field added by f111a868a866
+tool.field	cas-inspect: snap_generation	generation		8	GC state
+tool.field	cas-inspect: snap_attempt	attempt		8	GC state
+tool.field	cas-inspect: snap_pruned_through	pruned_through_generation		8	GC state: as the CommitRound key
+tool.field	cas-inspect: owner	gc_id		8	GC state lease
+tool.field	cas-inspect: pid	process_id		8	mount lease: as system.cas_mounts
+tool.field	cas-inspect: seq	renewal_sequence		8	mount lease: as system.cas_mounts
+tool.field	cas-inspect: header_len	header_bytes		8	blob body (envelope header)
