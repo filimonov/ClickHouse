@@ -38,9 +38,9 @@ def figs(label):
     f["memo hits"] = g("pe_CASRefManifestBodyMemoHits")
     f["hits / edges"] = f["memo hits"] / e if e else 0
     f["GETs / 1000 edges"] = 1000 * f["body GETs"] / e if e else 0
-    for ph in ("fold_ref_intake", "fold_reduce", "defer_decision", "ref_object_cleanup", "manifest_deletes", "namespace_cleanup"):
+    for ph in ("ReadRefChanges", "ReduceBlobReferences", "PlanFold", "DeleteFoldedRefObjects", "DeleteRemovedPartManifests", "DeleteRemovedNamespaceObjects"):
         f[ph + " ms"] = g("ph_" + ph)
-    f["fold_ref_intake ms / 1000 edges"] = 1000 * g("ph_fold_ref_intake") / e if e else 0
+    f["ReadRefChanges ms / 1000 edges"] = 1000 * g("ph_ReadRefChanges") / e if e else 0
     f["round ms total"] = g("round_ms")
     f["round ms / 1000 edges"] = 1000 * g("round_ms") / e if e else 0
     f["read-ahead hit"] = g("pe_CASGCReadAheadHit"); f["read-ahead miss"] = g("pe_CASGCReadAheadMiss"); f["read-ahead wasted"] = g("pe_CASGCReadAheadWasted")
@@ -72,6 +72,6 @@ def main():
     for n, ls in sides.items():
         for l in ls:
             r = R[l]
-            tot = sum(r[p + " ms"] for p in ("fold_ref_intake", "fold_reduce", "defer_decision", "ref_object_cleanup", "manifest_deletes", "namespace_cleanup"))
-            print(f"phase share {l}: " + ", ".join(f"{p} {100*r[p+' ms']/r['round ms total']:.0f}%" for p in ("fold_ref_intake", "fold_reduce", "defer_decision", "ref_object_cleanup", "manifest_deletes", "namespace_cleanup")))
+            tot = sum(r[p + " ms"] for p in ("ReadRefChanges", "ReduceBlobReferences", "PlanFold", "DeleteFoldedRefObjects", "DeleteRemovedPartManifests", "DeleteRemovedNamespaceObjects"))
+            print(f"phase share {l}: " + ", ".join(f"{p} {100*r[p+' ms']/r['round ms total']:.0f}%" for p in ("ReadRefChanges", "ReduceBlobReferences", "PlanFold", "DeleteFoldedRefObjects", "DeleteRemovedPartManifests", "DeleteRemovedNamespaceObjects")))
 main()

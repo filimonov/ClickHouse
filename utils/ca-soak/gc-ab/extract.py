@@ -30,7 +30,8 @@ RUN_WIDE_EVENTS = [
     "CASGCReadAheadMiss", "CASGCReadAheadWasted", "CASGCIntentUnconfirmedCarry",
     "CASGCRetiredCondemned", "CASGCRetiredIntentConfirmed", "CASGCRetiredBodyDeleted",
 ]
-JANITOR_METRICS = ["janitor_keys", "janitor_pages", "janitor_deleted", "leaked"]
+JANITOR_METRICS = ["removed_namespace_objects_listed", "removed_namespace_pages",
+                   "removed_namespace_objects_deleted", "removed_namespace_objects_leaked"]
 PE_RE = re.compile(r"'(\w+)':(-?\d+)")
 
 
@@ -67,12 +68,12 @@ def load_rounds(run):
         node = os.path.basename(path)[len("gc_log_"):-len(".tsv")]
         by_id = defaultdict(lambda: {"phases": []})
         for r in read_tsv(path):
-            d = by_id[r["round_id"] or r["gc_id"]]
-            if r["event_type"] == "Start":
+            d = by_id[r["round_attempt_id"] or r["gc_id"]]
+            if r["event_type"] == "RoundStart":
                 d["start"] = ts(r["event_time_microseconds"])
-            elif r["event_type"] == "Phase":
+            elif r["event_type"] == "PhaseFinish":
                 d["phases"].append(r)
-            elif r["event_type"] == "Finish":
+            elif r["event_type"] == "RoundFinish":
                 d["finish"] = r
                 d["end"] = ts(r["event_time_microseconds"])
         for d in by_id.values():
@@ -125,7 +126,7 @@ def main():
 
     hdr = ["node", "rnd", "trigger", "class", "dur_ms", "objs_del", "mf_del", "edges", "gets", "hits",
            "ra_hit", "ra_miss", "ra_wst", "list", "delobj", "jan_del", "carry"]
-    print("== per round (round-total ProfileEvents from the Finish row)")
+    print("== per round (round-total ProfileEvents from the RoundFinish row)")
     print("\t".join(hdr))
     tot = defaultdict(lambda: defaultdict(int))     # class -> event -> sum
     phase_ms = defaultdict(lambda: defaultdict(float))   # class -> phase -> ms
@@ -137,27 +138,27 @@ def main():
         p = pe(f["ProfileEvents"])
         jd = 0
         for ph in d["phases"]:
-            ms = int(ph["phase_duration_microseconds"] or 0) / 1000.0
+            ms = int(ph["duration_microseconds"] or 0) / 1000.0
             phase_ms[cls][ph["phase"]] += ms
             phase_max[cls][ph["phase"]] = max(phase_max[cls][ph["phase"]], ms)
             phase_ms["ALL"][ph["phase"]] += ms
             phase_max["ALL"][ph["phase"]] = max(phase_max["ALL"][ph["phase"]], ms)
-            if ph["phase"] == "namespace_cleanup":
+            if ph["phase"] == "DeleteRemovedNamespaceObjects":
                 m = pe(ph["phase_metrics"])
-                jd += m.get("janitor_deleted", 0)
+                jd += m.get("removed_namespace_objects_deleted", 0)
                 for k in JANITOR_METRICS:
                     jan[cls][k] += m.get(k, 0)
                     jan["ALL"][k] += m.get(k, 0)
         for ev in ROUND_EVENTS:
             tot[cls][ev] += p.get(ev, 0)
             tot["ALL"][ev] += p.get(ev, 0)
-        tot[cls]["dur_ms"] += int(f["duration_ms"] or 0)
-        tot["ALL"]["dur_ms"] += int(f["duration_ms"] or 0)
+        tot[cls]["dur_ms"] += int(f["duration_microseconds"] or 0) // 1000
+        tot["ALL"]["dur_ms"] += int(f["duration_microseconds"] or 0) // 1000
         tot[cls]["rounds"] += 1
         tot["ALL"]["rounds"] += 1
         print("\t".join(str(x) for x in [
-            d["node"].replace("ca-soak-", ""), f["round"], f["trigger"], cls, f["duration_ms"],
-            f["objects_deleted"], f["manifests_deleted"], p.get("CASRefEmittedEdges", 0),
+            d["node"].replace("ca-soak-", ""), f["round_number"], f["trigger"], cls, int(f["duration_microseconds"] or 0) // 1000,
+            f["blobs_deleted"], f["manifests_deleted"], p.get("CASRefEmittedEdges", 0),
             p.get("CASRefManifestBodyFoldGets", 0), p.get("CASRefManifestBodyMemoHits", 0),
             p.get("CASGCReadAheadHit", 0), p.get("CASGCReadAheadMiss", 0),
             p.get("CASGCReadAheadWasted", 0), p.get("CASGCList", 0), p.get("DiskS3DeleteObjects", 0),
@@ -169,7 +170,7 @@ def main():
     for d in rounds:
         if d["node"] not in ml:
             ml[d["node"]] = load_metric_log(run, d["node"])
-        if int(d["finish"]["duration_ms"] or 0) < 20:
+        if int(d["finish"]["duration_microseconds"] or 0) < 20000:
             continue    # a follower's no-op round
         a, b = d.get("start", d["end"]), d["end"]
         for row in ml[d["node"]]:
@@ -185,9 +186,9 @@ def main():
     print("\t".join(["phase"] + classes))
     for ph in phases:
         print("\t".join([ph] + [f"{phase_ms[c][ph]:.0f} ({phase_max[c][ph]:.0f})" for c in classes]))
-    print("\t".join(["round dur_ms (Finish)"] + [str(int(tot[c]["dur_ms"])) for c in classes]))
+    print("\t".join(["round dur_ms (RoundFinish)"] + [str(int(tot[c]["dur_ms"])) for c in classes]))
 
-    print("\n== ProfileEvents summed over rounds, by round class (Finish rows; nonzero-only, so absent = 0)")
+    print("\n== ProfileEvents summed over rounds, by round class (RoundFinish rows; nonzero-only, so absent = 0)")
     print("\t".join(["event"] + classes))
     for ev in ["rounds"] + ROUND_EVENTS:
         print("\t".join([ev] + [str(tot[c][ev]) for c in classes]))
@@ -196,7 +197,7 @@ def main():
         print("\t".join(["event"] + classes))
         for i, name in enumerate(["DiskS3HeadObject", "DiskS3ListObjects", "DiskS3GetObject", "DiskS3DeleteObjects"]):
             print("\t".join([name] + [str(win[c][i]) for c in classes]))
-    print("\n== janitor metrics (namespace_cleanup phase), summed")
+    print("\n== janitor metrics (`DeleteRemovedNamespaceObjects` phase), summed")
     print("\t".join(["metric"] + classes))
     for k in JANITOR_METRICS:
         print("\t".join([k] + [str(jan[c][k]) for c in classes]))

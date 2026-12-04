@@ -16,18 +16,18 @@ def metrics(run):
     seen = set()
     for d in rounds:
         c = X.classify(d, lo, hi)
-        dur = int(d["finish"]["duration_ms"] or 0)
+        dur = int(d["finish"]["duration_microseconds"] or 0) / 1000
         for cc in (c, "ALL"):
             m[(cc, "rounds_total")] += 1
             if dur >= 20:
                 m[(cc, "rounds")] += 1
                 m[(cc, "round_ms")] += dur
                 for ph in d["phases"]:
-                    m[(cc, "ph_" + ph["phase"])] += int(ph["phase_duration_microseconds"] or 0) / 1000
+                    m[(cc, "ph_" + ph["phase"])] += int(ph["duration_microseconds"] or 0) / 1000
                 p = X.pe(d["finish"]["ProfileEvents"])
                 for k, v in p.items():
                     m[(cc, "pe_" + k)] += v
-                for k in ("objects_deleted", "manifests_deleted", "entries_condemned", "entries_intent_confirmed"):
+                for k in ("blobs_deleted", "manifests_deleted", "blobs_condemned", "blobs_scheduled_for_deletion"):
                     m[(cc, k)] += int(d["finish"][k] or 0)
                 if d["node"] not in ml:
                     ml[d["node"]] = X.load_metric_log(run, d["node"])
@@ -50,7 +50,7 @@ def derived(m, c):
     out["all rounds (incl. no-op)"] = g("rounds_total")
     out["round ms, total"] = g("round_ms")
     out["round ms / working round"] = g("round_ms") / r if r else 0
-    for ph in ("fold_ref_intake", "fold_reduce", "defer_decision", "manifest_deletes", "namespace_cleanup", "ref_object_cleanup"):
+    for ph in ("ReadRefChanges", "ReduceBlobReferences", "PlanFold", "DeleteRemovedPartManifests", "DeleteRemovedNamespaceObjects", "DeleteFoldedRefObjects"):
         out[f"{ph} ms, total"] = g("ph_" + ph)
         out[f"{ph} ms / working round"] = g("ph_" + ph) / r if r else 0
     for k, n in (("pe_CASRefManifestBodyFoldGets", "manifest body GETs (FoldGets)"), ("pe_CASRefManifestBodyMemoHits", "memo hits"),
@@ -73,7 +73,7 @@ def derived(m, c):
     if o:
         out["bulk delete requests per 1000 objects deleted"] = 1000 * g("pe_CASBulkDeleteRequests") / o
         out["round-row DeleteObjects per 1000 objects deleted"] = 1000 * g("pe_DiskS3DeleteObjects") / o
-        out["ref_object_cleanup ms per 1000 objects deleted"] = 1000 * g("ph_ref_object_cleanup") / o
+        out["DeleteFoldedRefObjects ms per 1000 objects deleted"] = 1000 * g("ph_DeleteFoldedRefObjects") / o
     return out
 
 def main():

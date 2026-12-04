@@ -33,7 +33,7 @@ IDENTICAL effective ledger.
 
 Signals (2026-07-26). The driver also READS the product's own counters, which until this change it did
 not do at all: the `Cas*` `ProfileEvents` in `soak.signals.CAS_SIGNAL_EVENTS` (per metrics tick and at
-every checkpoint) and the per-phase GC log rows (`event_type = 'Phase'`, summarised per checkpoint into
+every checkpoint) and the per-phase GC log rows (`event_type = 'PhaseFinish'`, summarised per checkpoint into
 the `gc_phases` table of the metrics db). Both are REPORTED, not gated — their benign rates are
 uncharacterised — but a `preflight_signals` at bring-up refuses to start a run whose binary does not
 have every watched counter, because a counter that reads as a quiet zero for four hours is worse than
@@ -959,9 +959,9 @@ def capture_phase_summary(cluster, label, *, since_ts, coverage, conn=None, ts=N
     """Summarize the per-phase GC log for the window since `since_ts` on every node, log it, and (when
     a metrics db is open) persist it into `gc_phases`.
 
-    The eighteen `event_type = 'Phase'` rows a folding round emits are the only artifact that can
-    answer "where did this round spend its time"; they are also where the three detector values now
-    surface (`fold_ref_intake.logs_accounted`/`logs_applied`, `fold_reduce.transactions_unapplied`). They are
+    The eighteen `event_type = 'PhaseFinish'` rows a folding round emits are the only artifact that can
+    answer "where did this round spend its time"; they are also where the detector values now
+    surface (`ReadRefChanges.ref_logs_accounted`/`ref_logs_applied`). They are
     captured PER CHECKPOINT rather than only printed because the load study that comes next needs them
     after the run has ended.
 

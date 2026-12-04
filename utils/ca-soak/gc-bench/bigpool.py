@@ -80,15 +80,18 @@ def rss_gb():
     return out
 
 
-ROUND_SQL = """
-WITH (SELECT max(event_time_microseconds) FROM system.cas_gc_log WHERE event_type = 'Start' AND trigger = 'Manual') AS t0
+# The old round outcome names, derived from `status` and `reason_code` of a `RoundFinish` row.
+OUTCOME_SQL = ("multiIf(status = 'Ok', 'Success', status = 'Skipped', 'NotALeader', status = 'Deferred', 'Deferred', "
+               "reason_code = 'TransientError', 'Aborted', reason_code = 'Cancelled', 'Stopped', 'Error')")
+ROUND_SQL = f"""
+WITH (SELECT max(event_time_microseconds) FROM system.cas_gc_log WHERE event_type = 'RoundStart' AND trigger = 'Manual') AS t0
 SELECT
-  (SELECT (outcome, duration_ms, entries_condemned, entries_bodies_deleted, manifests_deleted, round, error,
+  (SELECT ({OUTCOME_SQL}, duration_microseconds, blobs_condemned, blob_deletes_answered, manifests_deleted, round_number, error,
            ProfileEvents['S3GetObject'], ProfileEvents['S3HeadObject'], ProfileEvents['S3ListObjects'], ProfileEvents['S3PutObject'])
-   FROM system.cas_gc_log WHERE event_type = 'Finish' AND trigger = 'Manual' AND event_time_microseconds >= t0
+   FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND trigger = 'Manual' AND event_time_microseconds >= t0
    ORDER BY event_time_microseconds DESC LIMIT 1) AS fin,
-  (SELECT groupArray((phase, phase_duration_microseconds, toString(phase_metrics))) FROM system.cas_gc_log
-   WHERE event_type = 'Phase' AND event_time_microseconds >= t0) AS phases,
+  (SELECT groupArray((phase, duration_microseconds, toString(phase_metrics))) FROM system.cas_gc_log
+   WHERE event_type = 'PhaseFinish' AND event_time_microseconds >= t0) AS phases,
   (SELECT (count(), sumIf(data_size, data_size != 18446744073709551615), countIf(event_type = 'Upload'), countIf(event_type = 'Delete'),
            countIf(event_type = 'Read'), sumIf(data_size, event_type = 'Upload' AND remote_path LIKE '%/gc/gen/%'))
    FROM system.blob_storage_log WHERE query_id IN (SELECT query_id FROM system.query_log WHERE query LIKE 'SYSTEM CAS GC RUN%' AND event_time_microseconds >= t0) OR (query_id = '' AND event_time_microseconds >= t0)) AS blob
@@ -110,11 +113,11 @@ def gc_round(step, n):
             log(f"round on {p}: no record: {r[:200]} / {row[:200]}")
             continue
         fin = rec["fin"]
-        cur = {"step": step, "n": n, "port": p, "wall_s": round(time.time() - t, 2), "outcome": fin[0], "duration_s": fin[1] / 1000,
+        cur = {"step": step, "n": n, "port": p, "wall_s": round(time.time() - t, 2), "outcome": fin[0], "duration_s": fin[1] / 1e6,
                "condemned": int(fin[2]), "deleted": int(fin[3]), "manifests_deleted": int(fin[4]), "round": int(fin[5]), "error": fin[6][:200],
                "rt_get": int(fin[7]), "rt_head": int(fin[8]), "rt_list": int(fin[9]), "rt_put": int(fin[10]),
                "phases": {ph[0]: round(int(ph[1]) / 1e6, 2) for ph in rec["phases"]},
-               "metrics": {ph[0]: ph[2] for ph in rec["phases"] if ph[0] in ("fold_reduce", "fold_ref_intake", "defer_decision", "namespace_cleanup", "pending_deletes")},
+               "metrics": {ph[0]: ph[2] for ph in rec["phases"] if ph[0] in ("ReduceBlobReferences", "ReadRefChanges", "PlanFold", "DeleteRemovedNamespaceObjects", "DeleteScheduledBlobs")},
                "blob_requests": int(rec["blob"][0]), "blob_bytes": int(rec["blob"][1]), "uploads": int(rec["blob"][2]), "deletes": int(rec["blob"][3]),
                "reads": int(rec["blob"][4]), "gc_gen_upload_bytes": int(rec["blob"][5])}
         if fin[0] != "NotALeader" and (best is None or cur["duration_s"] > best["duration_s"]):
@@ -220,7 +223,7 @@ if "bgidle" in steps:
             f = line.split("\t")
             if len(f) == 4:
                 rows[(f[0], f[1], f[2])] = rows.get((f[0], f[1], f[2]), 0) + int(f[3])
-        gcr = tryq(p, f"SELECT outcome, count(), round(sum(duration_ms) / 1000, 1), sum(ProfileEvents['S3ListObjects']) FROM system.cas_gc_log WHERE event_type = 'Finish' AND event_time_microseconds >= fromUnixTimestamp64Milli({int(t0 * 1000)}) GROUP BY outcome FORMAT TSV", 600)
+        gcr = tryq(p, f"SELECT {OUTCOME_SQL} AS outcome, count(), round(sum(duration_microseconds) / 1e6, 1), sum(ProfileEvents['S3ListObjects']) FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND event_time_microseconds >= fromUnixTimestamp64Milli({int(t0 * 1000)}) GROUP BY outcome FORMAT TSV", 600)
         log(f"bgidle rounds on {p} (outcome, count, seconds, LIST): " + gcr.replace("\n", " | "))
     total = {}
     for (thr, et, path), c in rows.items():
@@ -259,7 +262,7 @@ if "restart" in steps:
         tryq(p, "SYSTEM CAS GC STOP ca")
     log(f"restart: a GC leader ({leader}) {time.time() - t_lead:.0f} s after the scheduler was started")
     open(f"{D}/bigpool.jsonl", "a").write(json.dumps({"step": "restart", "n": 0, "takeover_s": round(time.time() - t_lead, 1)}) + "\n")
-    bg = tryq(leader or P1, "SELECT count(), sum(duration_ms) / 1000 FROM system.cas_gc_log WHERE event_type = 'Finish' AND trigger != 'Manual' AND outcome != 'NotALeader' AND event_time > now() - 900")
+    bg = tryq(leader or P1, "SELECT count(), sum(duration_microseconds) / 1e6 FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND trigger != 'Manual' AND status != 'Skipped' AND event_time > now() - 900")
     log(f"restart: background rounds while the scheduler ran (count, seconds): {bg}")
     gc_round("restart", 1)
     gc_round("restart", 2)

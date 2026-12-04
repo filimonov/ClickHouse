@@ -752,11 +752,15 @@ def fsck_online(srv, tag):
 
 
 def last_fold_row(srv):
-    """The latest `fold_reduce` phase row of server srv: pending + standing rows, condemned rows, and its age."""
-    r = q(srv, "SELECT toFloat64(toUnixTimestamp64Micro(event_time_microseconds)) / 1e6 AS ts, "
-               "phase_metrics['pending_rows'] AS pending_rows, phase_metrics['condemned_rows'] AS condemned_rows "
-               "FROM system.cas_gc_log WHERE event_type = 'Phase' AND phase = 'fold_reduce' "
-               "ORDER BY event_time_microseconds DESC LIMIT 1 FORMAT JSONEachRow", timeout=30)
+    """The latest `ReduceBlobReferences` phase row of server srv that finished `Ok`: pending + standing rows
+    (`blobs_pending_delete` of its `RoundFinish` row), condemned rows, and its age."""
+    r = q(srv, "SELECT toFloat64(toUnixTimestamp64Micro(p.event_time_microseconds)) / 1e6 AS ts, "
+               "f.blobs_pending_delete AS pending_rows, p.condemned_rows AS condemned_rows "
+               "FROM (SELECT round_attempt_id, event_time_microseconds, phase_metrics['seal_blobs_condemned'] AS condemned_rows "
+               "FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' AND phase = 'ReduceBlobReferences' AND status = 'Ok') AS p "
+               "INNER JOIN (SELECT round_attempt_id, blobs_pending_delete FROM system.cas_gc_log WHERE event_type = 'RoundFinish') AS f "
+               "ON p.round_attempt_id = f.round_attempt_id "
+               "ORDER BY p.event_time_microseconds DESC LIMIT 1 FORMAT JSONEachRow", timeout=30)
     return json.loads(r.splitlines()[0]) if r.strip() else {}
 
 

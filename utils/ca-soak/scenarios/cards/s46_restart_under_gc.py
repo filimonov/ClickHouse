@@ -50,7 +50,7 @@ def _start(container):
 
 def _teardown_stops_logged(container):
     """How many times the server logged a round cut by its own teardown. Read from the text log
-    rather than `system.cas_gc_log`: a round cut by a teardown emits its Finish row while the system
+    rather than `system.cas_gc_log`: a round cut by a teardown emits its RoundFinish row while the system
     log is itself shutting down, so the row is not reliably persisted across the restart that
     produced it."""
     out = subprocess.run(
@@ -68,7 +68,7 @@ def _gc_leader(cluster, since, log_fn):
     per_node = observe.gc_log_all(cluster, since).get("per_node", {})
     for container, rows in per_node.items():
         for r in rows:
-            if r.get("outcome") in ("Success", "Deferred"):
+            if r.get("status") in ("Ok", "Deferred"):
                 log_fn(f"S46 GC leader is {container}")
                 return container
     return None
@@ -79,9 +79,8 @@ def _gc_outcomes(cluster, since):
     out = []
     for node_rows in rows.values():
         for r in node_rows:
-            outcome = r.get("outcome")
-            if outcome:
-                out.append(outcome)
+            if r.get("status"):
+                out.append(f"{r['status']}/{r.get('reason_code', '')}")
     return out
 
 
@@ -183,8 +182,8 @@ class S46RestartUnderGc(Scenario):
             "the cut deterministically; this number says whether this run happened to catch one"))
 
         outcomes = _gc_outcomes(cl, since)
-        bad = [o for o in outcomes if o in ("Error", "Aborted")]
-        result.add(Verdict.check("no Aborted/Error round across the restarts", "0", str(len(bad)),
+        bad = [o for o in outcomes if o in ("Failed/None", "Failed/TransientError")]
+        result.add(Verdict.check("no failed round across the restarts (cancelled rounds excepted)", "0", str(len(bad)),
                                  not bad, "a clean restart must never read as a backend incident"))
 
         # (5) The premise: every interrupted round left consistent state.

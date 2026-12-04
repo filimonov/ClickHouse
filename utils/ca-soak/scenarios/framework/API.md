@@ -17,7 +17,7 @@ class S0X(Scenario):
     name = "S0X"; title = "..."; priority = "P0"   # required
     # optional flags:
     abandons = False            # deliberately leaves unreachable objects -> relaxes leftover check
-    expect_exception = False    # negative test: an `exception` CA-log row is allowed
+    expect_exception = False    # negative test; no `cas_log` event type is allowed by it any more
     compose_variant = None      # None | "gc_shards2"
     needs_infra = None          # set a string reason if the scenario can't run on the 2-replica+RustFS
                                 # compose -> the runner marks it inconclusive and never runs run()
@@ -77,10 +77,9 @@ class S0X(Scenario):
   and `cas/ref_catalog`; `legacy_meta` = a `.meta` object under `blobs/`, which a generation 4 pool never holds).
 - `cluster_events_snapshot(cluster)` / `cluster_events_delta(before, after)` — `Cas*`/`DiskS3*`/`S3*`.
 - `gc_log_all(cluster, since)` -> `{per_node, summary{failed,not_a_leader,success,deleted_total,...}}`.
-- `ca_event_counts_all(cluster, since)` -> `{per_node, bad_total}` (bad = read_missing/dangling_access/
-  corrupt_dangle/corrupt_decode/snap_journal_incoherent/exception).
+- `ca_event_counts_all(cluster, since)` -> `{per_node, bad_total}` (bad = `ManifestRead`).
 - `server_memory(node)`, `cluster_memory(cluster)`, `container_samples()`, `object_lifetime(node,
-  object_hash=, token=)`.
+  object_hash=, object_version=)`.
 
 ## GC + lifecycle (`framework.gc`, `framework.lifecycle`)
 - `gc.gc_round(node, disk="ca")`, `gc.gc_drive_round(cluster)` (single leader — never both, to avoid the concurrent-leader reclaim leak),

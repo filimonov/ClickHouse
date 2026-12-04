@@ -19,13 +19,13 @@ def stale_keys(fsck_result: dict) -> set:
 
 
 def highest_committed_round(nodes, disk: str = "ca"):
-    """Highest round of a led, completed (`Success`) GC round on any node, or None when none answered."""
+    """Highest round of a led, completed (`Ok`) GC round on any node, or None when none answered."""
     best = None
     for node in nodes:
         try:
             node.query("SYSTEM FLUSH LOGS", timeout=120)
-            out = node.query("SELECT max(round) FROM system.cas_gc_log "
-                             f"WHERE event_type = 'Finish' AND outcome = 'Success' AND disk_name = '{disk}'", timeout=120)
+            out = node.query("SELECT max(round_number) FROM system.cas_gc_log "
+                             f"WHERE event_type = 'RoundFinish' AND status = 'Ok' AND disk_name = '{disk}'", timeout=120)
         except Exception:   # noqa: BLE001 -- a node down under chaos only makes the reading lower, never wrong
             continue
         if out.strip().isdigit():

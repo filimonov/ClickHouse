@@ -5,8 +5,8 @@ batch). Not part of the card's own assertions; a read-only post-run observation.
 
 Leans on ca-fsck --detail as the authoritative signal (per the S44 drain-observation lesson: a raw
 pool_shape() prefix count does not reliably discriminate live vs dead vs already-accounted-for
-objects), cross-checked against system.content_addressed_garbage_collection_log's own Finish rows
-and namespace_cleanup phase metrics.
+objects), cross-checked against `system.cas_gc_log`'s own `RoundFinish` rows
+and `DeleteRemovedNamespaceObjects` phase metrics.
 
 Usage: PYTHONPATH=. python3 scripts/t8_s45_drain_observation.py <output.json>
 """
@@ -22,12 +22,12 @@ from soak.fsck import run_fsck
 def gc_log_summary(node, since_s=600):
     q = f"""
     SELECT event_type, phase, count() AS n,
-        sum(candidates_marked) marked, sum(objects_deleted) deleted,
-        sum(objects_absent) absent, sum(entries_condemned) condemned,
-        sum(entries_intent_confirmed) intent_confirmed, sum(entries_bodies_deleted) bodies_deleted,
-        sum(phase_metrics['janitor_pages']) janitor_pages,
-        sum(phase_metrics['janitor_keys']) janitor_keys,
-        sum(phase_metrics['janitor_deleted']) janitor_deleted
+        sum(blobs_deleted) deleted,
+        sum(blobs_already_absent) absent, sum(blobs_condemned) condemned,
+        sum(blobs_scheduled_for_deletion) intent_confirmed, sum(blob_deletes_answered) bodies_deleted,
+        sum(phase_metrics['removed_namespace_pages']) removed_namespace_pages,
+        sum(phase_metrics['removed_namespace_objects_listed']) removed_namespace_objects_listed,
+        sum(phase_metrics['removed_namespace_objects_deleted']) removed_namespace_objects_deleted
     FROM system.cas_gc_log
     WHERE event_time >= now() - {since_s}
     GROUP BY event_type, phase

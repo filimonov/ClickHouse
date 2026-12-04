@@ -105,7 +105,7 @@ ends the run as FAIL, with the leftover classified in `run.log` and `failures.js
 | `srv<N>/system_cas_log.tsv`, `srv<N>/system_cas_gc_log.tsv` | the newest 2,000,000 rows of the last 2 hours, with column names, dumped before teardown |
 | `KEPT_FOR_ANALYSIS` | present when the drain left the pool non-empty: the stand was NOT removed; the file holds the command that removes it |
 | `metrics.db` | sqlite: `metrics` and `gc_phases` (main), `intents_samples` (one online fsck per server per minute), `faults`, `intents_counters` |
-| `faults.jsonl`, `faults_summary.txt` | faults with recovery; GC rounds by outcome per server, leadership changes, rounds suppressed with `parent_unconfirmed`, pending rows over time, rounds around each freeze, the intents curve |
+| `faults.jsonl`, `faults_summary.txt` | faults with recovery; GC rounds by status per server, leadership changes, rounds suppressed with `is_parent_unconfirmed`, pending rows over time, rounds around each freeze, the intents curve |
 | `intents_curve.jsonl` | per minute and server: `intents_listed`, `dangling`, pending and condemned GC rows, age of the last fold |
 | `overlap.txt` | evidence that writers met blobs inside a GC step: intent and reuse `ProfileEvents`, `cas_log` counts, adoptions by the blob's last lifecycle event, workload counters |
 | `log_scan.txt` | every log-scan hit with context and its class |

@@ -1,9 +1,9 @@
 -- Rounds of the GC leader that did work or failed. Run on each server; the leader is the one with rows.
-SELECT round, toString(event_time) AS finished, outcome, round(duration_ms / 1000) AS seconds,
-       entries_condemned AS condemned, entries_bodies_deleted AS bodies_deleted, manifests_deleted,
-       entries_body_delete_failed AS body_delete_failed, substring(error, 1, 160) AS error
+SELECT round_number AS round, toString(event_time) AS finished, status, reason_code, round(duration_microseconds / 1e6) AS seconds,
+       blobs_condemned AS condemned, blob_deletes_answered AS bodies_deleted, manifests_deleted,
+       blob_delete_failures AS body_delete_failed, substring(error, 1, 160) AS error
 FROM system.cas_gc_log
-WHERE event_type = 'Finish' AND outcome NOT IN ('NotALeader', 'Deferred')
-  AND (entries_condemned > 0 OR entries_bodies_deleted > 0 OR outcome != 'Success')
+WHERE event_type = 'RoundFinish' AND status NOT IN ('Skipped', 'Deferred')
+  AND (blobs_condemned > 0 OR blob_deletes_answered > 0 OR status != 'Ok')
 ORDER BY event_time
 FORMAT TSVWithNames

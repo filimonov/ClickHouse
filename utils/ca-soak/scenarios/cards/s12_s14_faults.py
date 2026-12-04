@@ -180,8 +180,8 @@ class S12(Scenario):
 # ---------------------------------------------------------------------------
 
 # CA-log events that S13 specifically reads to reason about precommit/lease/fence safety.
-_S13_PRECOMMIT_EVENTS = ("precommit", "precommit_removed", "precommit_reclaim")
-_S13_GC_EVENTS = ("gc_lease_acquire", "gc_lease_steal", "gc_recheck_verdict", "blob_delete")
+_S13_PRECOMMIT_EVENTS = ("PrecommitAdd", "PrecommitRemove")
+_S13_GC_EVENTS = ("BlobDeleteSchedule", "BlobDelete", "MountFence")
 
 
 def _make_s13_table(node, name):
@@ -296,7 +296,7 @@ class S13(Scenario):
             gc_all = observe.gc_log_all(cl, since)
             for cont, gc_rows in gc_all.get("per_node", {}).items():
                 for grow in gc_rows:
-                    if grow.get("outcome") == "Success":
+                    if grow.get("status") == "Ok":
                         last_leader = cont
             return last_leader
 
@@ -372,25 +372,25 @@ class S13(Scenario):
         # A reclaim/removal path must be exercised (precommits abandoned by a killed writer get
         # reclaimed). This is informational: absence is not a hard failure (the kill may have missed
         # every publish window), but record it explicitly so a report never silently passes.
-        reclaimed = precommit_events.get("precommit_reclaim", 0) + precommit_events.get(
-            "precommit_removed", 0)
-        added = precommit_events.get("precommit", 0)
+        reclaimed = precommit_events.get("PrecommitRemove", 0)
+        added = precommit_events.get("PrecommitAdd", 0)
         result.add(Verdict(
-            "abandoned precommits reclaimed", "precommit_reclaim/removed observed when precommits added",
-            f"added={added} reclaimed/removed={reclaimed}",
+            "abandoned precommits reclaimed", "PrecommitRemove observed when precommits added",
+            f"added={added} removed={reclaimed}",
             "pass" if (added == 0 or reclaimed > 0) else "inconclusive",
             "" if (added == 0 or reclaimed > 0) else
             "precommits added but none reclaimed/removed in-window — kill may have missed publish "
             "windows; the bounded-residual check below is the authoritative safety verdict"))
 
-        # GC lease/fence safety: a stolen lease (steal) is allowed; what must NOT happen is a stale
-        # leader's delete after losing the fence — that surfaces as a fsck dangling ref, asserted by
-        # the common hard assertions in standard_end. Record the lease activity for the report.
+        # GC lease/fence safety: what must NOT happen is a stale leader's delete after losing the
+        # fence — that surfaces as a fsck dangling ref, asserted by the common hard assertions in
+        # standard_end. Record the delete and fence activity for the report; the typed log has no
+        # lease acquire or steal event.
         result.add(Verdict(
             "GC lease churn recorded",
-            "gc_lease_acquire/steal/recheck visible under leader kills",
-            f"acquire={gc_events.get('gc_lease_acquire',0)} steal={gc_events.get('gc_lease_steal',0)} "
-            f"recheck={gc_events.get('gc_recheck_verdict',0)} blob_delete={gc_events.get('blob_delete',0)}",
+            "BlobDeleteSchedule/BlobDelete/MountFence visible under leader kills",
+            f"schedule={gc_events.get('BlobDeleteSchedule',0)} blob_delete={gc_events.get('BlobDelete',0)} "
+            f"mount_fence={gc_events.get('MountFence',0)}",
             "pass"))
 
         # --- replica-agreement oracle (only where data is queryable) ---------------------------

@@ -52,10 +52,8 @@ These assertions apply to every positive scenario unless a scenario explicitly s
 - Storage correctness: `clickhouse-disks cas-fsck --detail` reports `dangling = 0`.
 - `GC` safety: `clickhouse-disks cas-gc-dryrun` delete candidates are a subset of the `cas-fsck` unreachable
   set at quiescence.
-- Event audit: `system.cas_log` contains no `read_missing`, `dangling_access`,
-  `corrupt_dangle`, `corrupt_decode`, `snap_journal_incoherent`, or `exception` rows unless the scenario is
-  a negative fail-closed test that expects the exception.
-- `GC` rounds: `system.cas_gc_log` has no `Failed` finish rows. `NotALeader`
+- Event audit: `system.cas_log` contains no `ManifestRead` rows.
+- `GC` rounds: `system.cas_gc_log` has no `Failed` finish rows. `Skipped`
   finish rows are expected on non-leader servers in shared-pool tests.
 - No unbounded leftovers: after forced `GC`, `unreachable` is zero for scenarios that do not deliberately
   abandon writes. If it is nonzero, the report must classify the exact object class and prove it is bounded
@@ -74,10 +72,10 @@ Collect these for every run:
 - Configuration: ClickHouse binary revision, branch, pool prefix, `gc_shards`,
   `expect_continue_min_bytes`, replica count, object store version, and seed.
 - Pool shape: object count and bytes by prefix: `blobs`, `blob_intents` (`blob-intents/`), `legacy_meta` (must be 0), `roots`, `_manifests`, `refs`, `_files`, and `gc`.
-- `system.cas_gc_log`: round, outcome, candidates, deleted, absent,
+- `system.cas_gc_log`: round, status, reason_code, condemned, deleted, absent,
   replaced, spared, duration, and per-round `ProfileEvents`.
-- `system.cas_log`: event counts by `event_type`, `object_kind`, `outcome`, and joins by
-  `object_hash`/`token` for suspicious objects.
+- `system.cas_log`: event counts by `event_type`, `status`, `reason_code`, and joins by
+  `blob_hash`/`object_version` for suspicious objects.
 - `system.query_log`: elapsed time, read/write bytes, memory usage, and `ProfileEvents` for workload
   queries and explicit `GC` commands. Also check for anomalies: any query with `exception_code != 0`,
   and any query whose `query_duration_ms` is an outlier versus its own query class (not just an absolute
@@ -170,7 +168,7 @@ Observations:
 - Scratch-dir high-water mark and cleanup after commit.
 - `DiskS3CreateMultipartUpload`, `DiskS3UploadPart`, `DiskS3CompleteMultipartUpload`,
   `DiskS3AbortMultipartUpload`, `DiskS3PutObject`, and `CASBlobPut`.
-- `system.cas_log` rows for `blob_put`, `precommit`, and `build_publish`.
+- `system.cas_log` rows for `BlobWrite`, `PrecommitAdd`, and `RefPublish`.
 
 Expected:
 
@@ -255,7 +253,7 @@ Workload:
 Observations:
 
 - Deleted objects per round, `duration_ms`, `CASBlobHead`, `CASBlobDelete`, `CASGCPut`, `CASGCDelete`, and
-  exact-token mismatch counts through `objects_replaced`/`objects_spared`.
+  exact-token mismatch counts through `blobs_replaced`/`blobs_spared`.
 - Pool bytes and object count after every round.
 - Peak memory and CPU per round.
 
@@ -263,7 +261,7 @@ Expected:
 
 - Reclaim throughput is stable enough to extrapolate a drain time.
 - Memory stays bounded during retire/recheck/delete.
-- `objects_replaced` and `objects_spared` are rare in quiescence.
+- `blobs_replaced` and `blobs_spared` are rare in quiescence.
 - The final pool has no dangling refs and no unclassified unreachable objects.
 
 ### S05: 10000 sparse tables
@@ -329,7 +327,7 @@ Workload:
 Observations:
 
 - Exception code and message.
-- Absence of `ref_publish`/`build_publish` for the failed part.
+- Absence of `RefPublish` for the failed part.
 - `fsck` and pool object deltas after forced `GC`.
 
 Expected:
@@ -378,7 +376,7 @@ Observations:
 
 - `CASBlobPut`, `CASBlobPutDeduplicated`, `CASBlobBodyPutAvoided`, and pool-byte growth per mutation.
 - `system.part_log` mutation entries and `ProfileEvents` from `system.query_log`.
-- `system.cas_log` `blob_reuse_adopt`, `blob_put`, and `build_publish` counts.
+- `system.cas_log` `BlobReuse`, `BlobWrite`, and `RefPublish` counts.
 
 Expected:
 
@@ -442,7 +440,7 @@ Workload:
 Observations:
 
 - `system.cas_gc_log` by `gc_id`: successful leader rounds versus
-  `NotALeader` rounds.
+  `Skipped` rounds.
 - `CASGCCompareSwapConflict`, `CASRootCompareSwapConflict`, `CASBlobPutDeduplicated`, pool bytes, and replica-local ref counts.
 - Replication queue depth and fetch traffic.
 
@@ -466,9 +464,8 @@ Workload:
 
 Observations:
 
-- `precommit`, `precommit_removed`, `precommit_reclaim`, `gc_lease_acquire`, `gc_lease_steal`,
-  `gc_recheck_verdict`, and `blob_delete` events.
-- `system.cas_gc_log` `objects_spared`, `objects_replaced`, and errors.
+- `PrecommitAdd`, `PrecommitRemove`, `BlobDeleteSchedule`, `BlobDelete`, and `MountFence` events.
+- `system.cas_gc_log` `blobs_spared`, `blobs_replaced`, and errors.
 - Recovery time until both replicas pass `SYSTEM SYNC REPLICA` and oracle checks.
 
 Expected:
@@ -570,15 +567,15 @@ Workload:
 
 Observations:
 
-- `blob_reuse_resurrect`, `blob_reuse_adopt`, `blob_put`, `blob_delete`, `objects_spared` counts from
-  `system.cas_log` (the CA event audit). `blob_reuse_resurrect` is the resurrection
+- `BlobIntentObserve`, `BlobReuse`, `BlobWrite`, `BlobDelete`, `BlobSpare` counts from
+  `system.cas_log` (the CA event audit). `BlobIntentObserve` is the resurrection
   signal — it fires when a writer observes a condemned token and must re-upload from source (see
   `Build::observeAndAdmit`).
 
 Expected:
 
 - Reintroduced content is read from writer-owned source bytes, never from a condemned object.
-- `blob_reuse_resurrect` fires at least once across the hot cycle (proves the resurrect path is
+- `BlobIntentObserve` fires at least once across the hot cycle (proves the resurrect path is
   exercised, not silently bypassed).
 - No `NO_RETURN` violation symptoms: a deleted token is not reused as a dependency.
 
@@ -593,7 +590,7 @@ Workload:
 
 Observations:
 
-- `ref_publish`, `ref_drop`, namespace/ref names in `system.cas_log`, `system.detached_parts`,
+- `RefPublish`, `RefDrop`, namespace/ref names in `system.cas_log`, `system.detached_parts`,
   and `fsck` detail rows for any leftovers.
 
 Expected:
@@ -613,7 +610,7 @@ Workload:
 
 Observations:
 
-- Shadow namespace count, ref counts, pool bytes, `ref_publish`/`ref_drop` events, and `fsck`.
+- Shadow namespace count, ref counts, pool bytes, `RefPublish`/`RefDrop` events, and `fsck`.
 
 Expected:
 
@@ -758,7 +755,7 @@ Workload:
 Expected:
 
 - Background `GC` produces minimal S3 operations.
-- Non-leaders emit `NotALeader` without noisy exceptions.
+- Non-leaders emit `Skipped` rounds without noisy exceptions.
 - Memory and logs stay flat.
 
 ### S25: non-`Atomic` database paths

@@ -38,13 +38,13 @@ def _gc_log_since(ctx):
 
 
 def _finish_durations(gc_all):
-    """Flatten per-round duration_ms across all nodes from a gc_log_all() result."""
+    """Flatten per-round duration in ms across all nodes from a gc_log_all() result."""
     out = []
     for rows in gc_all.get("per_node", {}).values():
         for r in rows:
-            d = r.get("duration_ms")
+            d = r.get("duration_microseconds")
             if isinstance(d, int):
-                out.append(d)
+                out.append(d // 1000)
     return out
 
 
@@ -384,10 +384,10 @@ class S04(Scenario):
                                f"{peak/1e9:.2f} GB draining ~{target_orphan_rows} orphan rows",
                                "pass"))
 
-        # objects_replaced / objects_spared rare in quiescence.
+        # blobs_replaced / blobs_spared rare in quiescence.
         result.add(Verdict.check(
             "replaced/spared rare in quiescence",
-            "objects_replaced and objects_spared small (no live writers contending)",
+            "blobs_replaced and blobs_spared small (no live writers contending)",
             f"replaced={replaced} spared={spared}",
             replaced == 0 and spared == 0,
             "" if (replaced == 0 and spared == 0) else

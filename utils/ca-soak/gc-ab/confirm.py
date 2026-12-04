@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""confirm.py NAME=LABEL,LABEL... ...: one column per group of runs (median (min..max)), plus per-run fold_reduce.
+"""confirm.py NAME=LABEL,LABEL... ...: one column per group of runs (median (min..max)), plus per-run ReduceBlobReferences.
 
 Run from the output directory; LABELs are directories under runs/.
 """
@@ -19,8 +19,8 @@ pw = lambda k: (lambda d: d[k + " ms / working round"])
 for c in ("during", "ALL"):
     print(f"\n### class {c}\n")
     print("| figure | " + " | ".join(n for n, _ in G) + " |\n|---|" + "---|" * len(G))
-    row(c, "fold_reduce ms / working round", pw("fold_reduce"))
-    row(c, "fold_ref_intake ms / working round", pw("fold_ref_intake"))
+    row(c, "ReduceBlobReferences ms / working round", pw("ReduceBlobReferences"))
+    row(c, "ReadRefChanges ms / working round", pw("ReadRefChanges"))
     row(c, "round ms / working round", lambda d: d["round ms / working round"])
     row(c, "working rounds", lambda d: d["working rounds (>=20 ms)"])
     row(c, "emitted edges", lambda d: d["emitted edges"])
@@ -33,7 +33,7 @@ for c in ("during", "ALL"):
     row(c, "bulk delete req per 1000 objs", lambda d: d.get("bulk delete requests per 1000 objects deleted", 0))
     row(c, "DiskS3HeadObject [window]", lambda d: d["DiskS3HeadObject [metric_log window]"])
     row(c, "DiskS3GetObject [window]", lambda d: d["DiskS3GetObject [metric_log window]"])
-print("\n### per-run fold_reduce ms / working round\n\n| run | during | ALL |\n|---|---|---|")
+print("\n### per-run ReduceBlobReferences ms / working round\n\n| run | during | ALL |\n|---|---|---|")
 for _, ls in G:
     for l in ls:
-        print(f"| {l} | {R[l]['during']['fold_reduce ms / working round']:.1f} | {R[l]['ALL']['fold_reduce ms / working round']:.1f} |")
+        print(f"| {l} | {R[l]['during']['ReduceBlobReferences ms / working round']:.1f} | {R[l]['ALL']['ReduceBlobReferences ms / working round']:.1f} |")

@@ -114,9 +114,9 @@ class S15(Scenario):
         durs = []
         for node_rows in gc_all.get("per_node", {}).values():
             for r in node_rows:
-                d = r.get("duration_ms")
+                d = r.get("duration_microseconds")
                 if isinstance(d, int):
-                    durs.append(d)
+                    durs.append(d // 1000)
         summary = gc_all.get("summary", {})
 
         # Per-shard run files under gc/gen/*/blob_target/* (probe via find inside RustFS). The number
@@ -357,13 +357,13 @@ class S16(Scenario):
             "CASBlobHead", "CASBlobHeadMiss", "CASGCDelete", "CASBlobIntentGet",
             "CASBlobReuseIntentPresent", "CASGCIntentLeftOnSpare", "CASGCIntentDeleted")}
 
-        # CA event audit for this run window (blob_reuse_resurrect/adopt, blob_put, blob_delete, etc).
+        # CA event audit for this run window (BlobIntentObserve, BlobReuse, BlobWrite, BlobDelete, etc).
         ca_events = _ca_events_since(ctx)
         result.observations["ca_event_counts"] = ca_events
         result.observations["reuse_events"] = {
             et: _event_total(ca_events, et) for et in (
-                "blob_reuse_resurrect", "blob_reuse_adopt", "blob_put", "blob_delete",
-                "objects_spared")}
+                "BlobIntentObserve", "BlobReuse", "BlobWrite", "BlobDelete",
+                "BlobSpare")}
         gc_all = _gc_log_since(ctx)
         result.observations["gc_summary"] = gc_all.get("summary", {})
 
@@ -372,20 +372,20 @@ class S16(Scenario):
         # condemned-token handling and the invariant proxy below has nothing to guard.
         #
         # A writer HEADs the body, then reads the deletion intent of the incarnation it found. No
-        # intent: it adopts the body (`blob_reuse_adopt`). An intent: it republishes from its own source
-        # bytes under a fresh token (`blob_reuse_resurrect`, outcome `intent_present`, counter
+        # intent: it adopts the body (`BlobReuse`). An intent: it republishes from its own source
+        # bytes under a fresh token (`BlobIntentObserve`, counter
         # `CASBlobReuseIntentPresent`). Either event proves the identical content was recognised. A
         # drain to a fixpoint that completes all three rounds deletes the body and the intent, and the
-        # next insert then publishes a fresh body (`blob_put`) with no reuse event at all, so on a fast
+        # next insert then publishes a fresh body (`BlobWrite`) with no reuse event at all, so on a fast
         # drain this verdict can legitimately see zero reuse events.
         # The resurrect invariant itself (never revive a condemned object) is checked by the proxy below.
         reuse_events = result.observations["reuse_events"]
-        reuse_count = reuse_events.get("blob_reuse_adopt", 0) + reuse_events.get("blob_reuse_resurrect", 0)
+        reuse_count = reuse_events.get("BlobReuse", 0) + reuse_events.get("BlobIntentObserve", 0)
         result.add(Verdict.check(
             "content reuse recorded (cas_log)",
             "the drop/GC-condemn/re-insert cycle reuses the blob rather than re-admitting new content",
-            f"blob_reuse_adopt={reuse_events.get('blob_reuse_adopt', 0)} "
-            f"blob_reuse_resurrect={reuse_events.get('blob_reuse_resurrect', 0)}",
+            f"BlobReuse={reuse_events.get('BlobReuse', 0)} "
+            f"BlobIntentObserve={reuse_events.get('BlobIntentObserve', 0)}",
             reuse_count > 0,
             "" if reuse_count > 0 else
             "no blob reuse events at all across the hot cycle — the identical content was not "
@@ -394,7 +394,7 @@ class S16(Scenario):
         # --- INVARIANT proxy: reintroduced content is read from writer-owned source bytes, never
         # from a condemned object. We cannot directly observe the GET source, so assert the proxy:
         #   (1) the data is correct on every cycle + final (oracle), AND
-        #   (2) the CA event audit shows NO bad events (read_missing/dangling_access/...), AND
+        #   (2) the CA event audit shows NO bad events (`ManifestRead`), AND
         #   (3) no NO_RETURN symptom (a retired token reused as a dependency surfaces as a bad event).
         bad = ca_events.get("bad_total", {})
         no_bad = not bad
@@ -402,7 +402,7 @@ class S16(Scenario):
             cl_row["checksum"] == expected_oracle for cl_row in cycle_log)
         result.add(Verdict.check(
             "reintroduced content read from writer-owned source bytes (proxy)",
-            "data correct every cycle + no read_missing/dangling_access (never revive a condemned object)",
+            "data correct every cycle + no ManifestRead (never revive a condemned object)",
             f"oracle_stable={oracle_stable} bad_events={bad}",
             oracle_stable and no_bad,
             "" if (oracle_stable and no_bad) else
@@ -536,7 +536,7 @@ class S17(Scenario):
             "CASBlobPut", "CASBlobDelete", "CASBlobHead", "CASGCDelete", "CASRootCompareSwap")}
         ca_events = _ca_events_since(ctx)
         result.observations["ref_events"] = {
-            et: _event_total(ca_events, et) for et in ("ref_publish", "ref_drop")}
+            et: _event_total(ca_events, et) for et in ("RefPublish", "RefDrop")}
 
         end = _common.standard_end(ctx, result, [table])
         dangling = end.get("fsck_final", {}).get("dangling")
@@ -640,7 +640,7 @@ class S18(Scenario):
         result.observations["pool_after_freeze"] = pool_after_freeze.get("_total")
         ca_events_freeze = _ca_events_since(ctx)
         result.observations["ref_events_after_freeze"] = {
-            et: _event_total(ca_events_freeze, et) for et in ("ref_publish", "ref_drop")}
+            et: _event_total(ca_events_freeze, et) for et in ("RefPublish", "RefDrop")}
 
         ctx.log("S18: dropping the live table; the frozen snapshot must NOT become dangling")
         sql.drop_table_both(cl, table)

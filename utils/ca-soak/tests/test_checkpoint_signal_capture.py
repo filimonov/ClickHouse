@@ -19,15 +19,15 @@ from soak.signals import CAS_SIGNAL_EVENTS, PhaseCoverage, SignalTracker
 # The `metrics` maps carry each phase's own detector keys, exactly as the server's `sumMap` does — the
 # presence guard in `summarize_phases` reads them to tell "the value is zero" from "the name moved".
 PHASE_ROWS = "\n".join([
-    json.dumps({"phase": "fold_ref_group", "rounds": "2", "calls": "2", "total_us": "5000",
-                "max_us": "3000", "logs_accounted": "0", "logs_applied": "0",
-                "transactions_unapplied": "0", "ref_folding_aborted": "0",
-                "metrics": {"ref_keys_listed": "12", "ref_folding_aborted": "0"},
+    json.dumps({"phase": "GroupRefObjects", "rounds": "2", "calls": "2", "total_us": "5000",
+                "max_us": "3000", "ref_logs_accounted": "0", "ref_logs_applied": "0",
+                "is_ref_folding_aborted": "0",
+                "metrics": {"namespaces_with_ref_objects": "12", "is_ref_folding_aborted": "0"},
                 "events": {"S3ListObjects": "6"}}),
-    json.dumps({"phase": "fold_ref_intake", "rounds": "2", "calls": "2", "total_us": "800",
-                "max_us": "500", "logs_accounted": "9", "logs_applied": "9",
-                "transactions_unapplied": "0", "ref_folding_aborted": "0",
-                "metrics": {"logs_accounted": "9", "logs_applied": "9"}, "events": {}}),
+    json.dumps({"phase": "ReadRefChanges", "rounds": "2", "calls": "2", "total_us": "800",
+                "max_us": "500", "ref_logs_accounted": "9", "ref_logs_applied": "9",
+                "is_ref_folding_aborted": "0",
+                "metrics": {"ref_logs_accounted": "9", "ref_logs_applied": "9"}, "events": {}}),
 ])
 
 
@@ -100,12 +100,12 @@ def test_phase_summary_is_logged_and_persisted(tmp_path):
     assert written == 2
     assert coverage.captured == 1
     rows = {r["phase"]: r for r in metrics_mod.gc_phase_rows(conn)}
-    assert rows["fold_ref_group"]["ref_folding_aborted"] == 0
-    assert rows["fold_ref_group"]["ts"] == 555
-    assert rows["fold_ref_group"]["checkpoint"] == "GC checkpoint"
+    assert rows["GroupRefObjects"]["is_ref_folding_aborted"] == 0
+    assert rows["GroupRefObjects"]["ts"] == 555
+    assert rows["GroupRefObjects"]["checkpoint"] == "GC checkpoint"
     # The slowest phase and the detector values are both on the checkpoint's log line.
-    assert "fold_ref_group=5.0ms" in lines[0]
-    assert "fold_ref_group.ref_folding_aborted=0" in lines[0]
+    assert "GroupRefObjects=5.0ms" in lines[0]
+    assert "GroupRefObjects.is_ref_folding_aborted=0" in lines[0]
 
 
 def test_a_node_that_is_down_is_a_counted_gap_not_an_empty_summary(tmp_path):
@@ -122,7 +122,7 @@ def test_a_node_that_is_down_is_a_counted_gap_not_an_empty_summary(tmp_path):
 
 
 def test_a_server_predating_the_phase_rows_raises(tmp_path):
-    """`UNKNOWN_IDENTIFIER` on `phase`/`round_id`/`phase_metrics` means the binary cannot produce this
+    """`UNKNOWN_IDENTIFIER` on `phase`/`round_attempt_id`/`duration_microseconds` means the binary cannot produce this
     signal at all. Reporting an empty summary for it is the 2026-07-25 vacuous-observation bug."""
     node = Node("ch1", raises=QueryError("n", 500, "Code: 47. Unknown expression identifier 'phase'", "x"))
     with pytest.raises(QueryError):

@@ -54,18 +54,18 @@ def test_gc_phase_rows_persist(tmp_path):
     db = str(tmp_path / "m.db")
     conn = metrics_mod.open_db(db)
     parsed = parse_phase_summary("\n".join([
-        _phase_row("fold_ref_group", total_us="900", ref_folding_aborted="2",
-                   metrics={"ref_keys_listed": "10"}, events={"S3ListObjects": "4"}),
-        _phase_row("fold_reduce", total_us="100", transactions_unapplied="1"),
+        _phase_row("GroupRefObjects", total_us="900", is_ref_folding_aborted="2",
+                   metrics={"namespaces_with_ref_objects": "10"}, events={"S3ListObjects": "4"}),
+        _phase_row("ReadRefChanges", total_us="100", ref_logs_applied="1"),
     ]))
     written = metrics_mod.record_phases(
         conn, metrics_mod.phase_row_dicts(1234, "GC checkpoint", "Node(ch1)", parsed))
     assert written == 2
     rows = metrics_mod.gc_phase_rows(conn)
     by_phase = {r["phase"]: r for r in rows}
-    assert by_phase["fold_ref_group"]["ref_folding_aborted"] == 2
-    assert by_phase["fold_ref_group"]["checkpoint"] == "GC checkpoint"
+    assert by_phase["GroupRefObjects"]["is_ref_folding_aborted"] == 2
+    assert by_phase["GroupRefObjects"]["checkpoint"] == "GC checkpoint"
     # The whole maps survive the run: the load study does not yet know which key it will need.
-    assert '"ref_keys_listed": 10' in by_phase["fold_ref_group"]["metrics_json"]
-    assert '"S3ListObjects": 4' in by_phase["fold_ref_group"]["events_json"]
-    assert by_phase["fold_reduce"]["transactions_unapplied"] == 1
+    assert '"namespaces_with_ref_objects": 10' in by_phase["GroupRefObjects"]["metrics_json"]
+    assert '"S3ListObjects": 4' in by_phase["GroupRefObjects"]["events_json"]
+    assert by_phase["ReadRefChanges"]["ref_logs_applied"] == 1

@@ -99,7 +99,7 @@ S11 does not reach the janitor or the carried marker.
 ## Reading the output {#output}
 
 - Round class (S11): `before`, `during` or `after` the delete phase, by round start and end against the `MutatePart*` window in `part_log` (`extract.py` prints the window length). Both nodes are pooled. `ALL` is every round.
-- Working round: a `Finish` row with `duration_ms >= 20`. Follower no-op rounds take 0 to 1 ms and would dilute per-round means.
+- Working round: a `RoundFinish` row with `duration_microseconds >= 20000`. Follower no-op rounds take 0 to 1 ms and would dilute per-round means.
 - Normalisation: rounds are timer-driven (`gc_interval_sec` 10), so counts and emitted edges differ between runs. Compare `per 1000 emitted edges` for body reads and round time, `per 1000 objects deleted` for delete counters.
 - Spread: min..max over the runs of one side. Call an effect real only when the two ranges are disjoint.
 - Binaries without `CASRefManifestBodyMemoHits` show 0 hits. Body reads there are `CASRefManifestBodyFoldGets`; on the changed side they are gets plus hits.

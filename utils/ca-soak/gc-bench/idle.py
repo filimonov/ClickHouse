@@ -9,15 +9,20 @@ def q(port, sql):
     except Exception as e:
         print("!!", port, e.read().decode()[:200] if hasattr(e, "read") else e); return []
 KIND = "multiIf(o='NotALeader','follower', o='Deferred','deferred', o='Success' AND w=0,'empty_fold', o='Success','work', o)"
-R = "r AS (SELECT round_id, anyIf(outcome, event_type='Finish') o, maxIf(entries_condemned + entries_bodies_deleted + manifests_deleted + entries_intent_confirmed + candidates_marked, event_type='Finish') w, maxIf(duration_ms, event_type='Finish') d FROM system.cas_gc_log GROUP BY round_id)"
+# The old outcome names, derived from `status` and `reason_code` of a `RoundFinish` row.
+OUTCOME = ("multiIf(status = 'Ok', 'Success', status = 'Skipped', 'NotALeader', status = 'Deferred', 'Deferred', "
+           "reason_code = 'TransientError', 'Aborted', reason_code = 'Cancelled', 'Stopped', 'Error')")
+R = ("r AS (SELECT round_attempt_id, anyIf(" + OUTCOME + ", event_type='RoundFinish') o, "
+     "maxIf(blobs_condemned + blob_deletes_answered + manifests_deleted + blobs_scheduled_for_deletion, event_type='RoundFinish') w, "
+     "maxIf(duration_microseconds, event_type='RoundFinish') d FROM system.cas_gc_log GROUP BY round_attempt_id)")
 tot = collections.defaultdict(lambda: {"n": 0, "s": 0.0, "pe": collections.Counter()})
 ph = collections.defaultdict(lambda: {"s": 0.0, "pe": collections.Counter()})
 hb = collections.Counter(); span = 0
 for p in ports:
-    for r in q(p, f"WITH {R} SELECT {KIND} k, count() n, sum(d)/1000 s, sumMap(ProfileEvents) pe FROM system.cas_gc_log g INNER JOIN r USING round_id WHERE event_type='Finish' GROUP BY k"):
+    for r in q(p, f"WITH {R} SELECT {KIND} k, count() n, sum(d)/1e6 s, sumMap(ProfileEvents) pe FROM system.cas_gc_log g INNER JOIN r USING round_attempt_id WHERE event_type='RoundFinish' GROUP BY k"):
         t = tot[r["k"]]; t["n"] += int(r["n"]); t["s"] += float(r["s"])
         for k, v in r["pe"].items(): t["pe"][k] += int(v)
-    for r in q(p, f"WITH {R} SELECT {KIND} k, phase, sum(phase_duration_microseconds)/1e6 s, sumMap(ProfileEvents) pe FROM system.cas_gc_log g INNER JOIN r USING round_id WHERE event_type='Phase' GROUP BY k, phase"):
+    for r in q(p, f"WITH {R} SELECT {KIND} k, phase, sum(duration_microseconds)/1e6 s, sumMap(ProfileEvents) pe FROM system.cas_gc_log g INNER JOIN r USING round_attempt_id WHERE event_type='PhaseFinish' GROUP BY k, phase"):
         t = ph[(r["k"], r["phase"])]; t["s"] += float(r["s"])
         for k, v in r["pe"].items(): t["pe"][k] += int(v)
     for r in q(p, "SELECT replaceRegexpAll(thread_name,'[0-9]+','') thr, event_type et, replaceRegexpAll(replaceRegexpAll(remote_path, '^.*soak_pool/', ''), '[0-9a-f]{8,}|[0-9]{2,}', 'N') path, count() c, dateDiff('second', min(event_time), max(event_time)) sp FROM system.blob_storage_log WHERE query_id='' AND (remote_path LIKE '%/gc/hb%' OR remote_path LIKE '%/gc/state%' OR remote_path LIKE '%/mount' OR remote_path LIKE '%/gc/maintenance%') GROUP BY ALL"):

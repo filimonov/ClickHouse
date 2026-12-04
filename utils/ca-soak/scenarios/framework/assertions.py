@@ -6,9 +6,8 @@ observability data yields an explicit `inconclusive` verdict with a reason — n
 These apply to every positive scenario unless it declares a stricter or negative rule:
   - Storage correctness: fsck `dangling == 0`.
   - GC safety: dry-run delete candidates ⊆ fsck unreachable set at quiescence.
-  - Event audit: no `read_missing`/`dangling_access`/`corrupt_dangle`/`corrupt_decode`/
-    `snap_journal_incoherent`/`exception` rows (unless a negative test expects the exception).
-  - GC rounds: no `Failed` finish rows (`NotALeader` is expected on non-leaders).
+  - Event audit: no `ManifestRead` rows of `system.cas_log`.
+  - GC rounds: no `Failed` finish rows (`Skipped` is expected on non-leaders).
   - No unbounded leftovers: after forced GC, `unreachable == 0` for non-abandoning scenarios; a
     nonzero residual must be classified.
 """
@@ -143,8 +142,8 @@ def assert_dryrun_subset(result, fsck_detail_res: dict, dryrun_res: dict):
 
 
 def assert_event_audit(result, ca_events: dict, expect_exception: bool = False):
-    """No bad CA-log event types. For a negative scenario (`expect_exception=True`) a single
-    `exception` row is allowed and the assertion instead requires the OTHER bad types stay zero.
+    """No bad CA-log event types (`observe.BAD_EVENT_TYPES`). `expect_exception` is accepted for the cards
+    that set it; the typed log has no `exception` event, so it allows nothing.
 
     Non-vacuity guard: `bad_total` empty is what a healthy run looks like, but it is ALSO what a
     totally unobserved CA log looks like (every node's probe degraded to empty) — the two cannot be
@@ -158,12 +157,10 @@ def assert_event_audit(result, ca_events: dict, expect_exception: bool = False):
             "0 CA-log rows observed across all nodes — cannot tell 'no bad events' from "
             "'nothing was observed'"))]
     bad = dict(ca_events.get("bad_total", {}))
-    if expect_exception:
-        bad.pop("exception", None)
     ok = not bad
     note = "" if ok else f"bad events: {bad}"
     v = result.add(Verdict.check(
-        "event audit (no bad rows)", "0 bad-type rows" + (" (exception allowed)" if expect_exception else ""),
+        "event audit (no bad rows)", "0 bad-type rows",
         bad if bad else 0, ok, note))
     if bad:
         result.note_anomaly(f"CA event log contains bad-type rows: {bad}")
@@ -173,7 +170,8 @@ def assert_event_audit(result, ca_events: dict, expect_exception: bool = False):
 def assert_gc_no_failed(result, gc_summary: dict):
     """No REAL Error GC finish rows. Transient aborts — a deposed fold/fence loser that cleanly
     retries, a backend outage — are EXPECTED under concurrent GC leaders or a flaky store and are NOT
-    failures: newer binaries classify them server-side as outcome='Aborted' (scored benign directly);
+    failures: newer binaries classify them server-side as `status = 'Failed'` with `reason_code = 'TransientError'`
+    (scored benign directly);
     for older binaries `observe._gc_error_is_benign` falls back to message markers. Any unrecognized
     Error still counts in `failed` (fail-closed, e.g. LOGICAL_ERROR / CORRUPTED_DATA). The
     concurrent-leader RECLAIM property (does the residual actually drain?) is asserted separately by

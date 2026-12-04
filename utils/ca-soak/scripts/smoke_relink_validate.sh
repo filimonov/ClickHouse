@@ -119,8 +119,9 @@ if echo "$relink_evidence" | grep -qi "relink"; then
 else
     echo "WARN: No 'relink' keyword in ch2 log — checking system.cas_log..."
     # Try via system table if available
-    ca_log_rows=$(Q2 "SELECT count() FROM system.cas_log WHERE event_type='ManifestAdopt' LIMIT 10 FORMAT TabSeparated" 2>/dev/null || echo "N/A")
-    echo "  system.cas_log ManifestAdopt count: $ca_log_rows"
+    ca_log_rows=$(Q2 "SELECT event_type, count() FROM system.cas_log GROUP BY event_type ORDER BY event_type FORMAT TabSeparated" 2>/dev/null || echo "N/A")
+    echo "  system.cas_log event counts on ch2:"
+    echo "$ca_log_rows"
 fi
 
 echo ""
@@ -140,8 +141,9 @@ echo "$ca_metrics" > "$OUT_DIR/ch2_ca_events.txt"
 echo ""
 echo "--- Step 8: Assertion 4 - Distinct ManifestId on ch2 vs ch1 ---"
 # Query the cas_log for manifest info on both nodes
-ch1_manifests=$(Q1 "SELECT part_id, manifest_id FROM system.cas_log WHERE table='b7_relink_test' ORDER BY event_time DESC LIMIT 10 FORMAT TabSeparated" 2>/dev/null || echo "N/A")
-ch2_manifests=$(Q2 "SELECT part_id, manifest_id FROM system.cas_log WHERE table='b7_relink_test' ORDER BY event_time DESC LIMIT 10 FORMAT TabSeparated" 2>/dev/null || echo "N/A")
+MANIFESTS_SQL="SELECT ref_name, manifest_id FROM system.cas_log WHERE event_type = 'RefPublish' AND position(namespace, toString((SELECT uuid FROM system.tables WHERE name = 'b7_relink_test' LIMIT 1))) > 0 ORDER BY event_time DESC LIMIT 10 FORMAT TabSeparated"
+ch1_manifests=$(Q1 "$MANIFESTS_SQL" 2>/dev/null || echo "N/A")
+ch2_manifests=$(Q2 "$MANIFESTS_SQL" 2>/dev/null || echo "N/A")
 
 echo "ch1 manifests: $ch1_manifests"
 echo "ch2 manifests: $ch2_manifests"

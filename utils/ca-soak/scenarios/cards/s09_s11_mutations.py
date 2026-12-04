@@ -713,7 +713,7 @@ class S11(Scenario):
         for rows in gc_log.get("per_node", {}).values():
             for r in rows:
                 try:
-                    max_round_ms = max(max_round_ms, int(r.get("duration_ms", 0) or 0))
+                    max_round_ms = max(max_round_ms, int(r.get("duration_microseconds", 0) or 0) // 1000)
                 except Exception:
                     pass
         result.observations["gc_max_round_ms"] = max_round_ms

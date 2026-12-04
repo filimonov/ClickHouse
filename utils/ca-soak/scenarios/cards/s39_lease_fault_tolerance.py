@@ -165,12 +165,12 @@ def _renewal_outcomes(node, since):
     try:
         node.command("SYSTEM FLUSH LOGS")
         rows = node.query(
-            "SELECT outcome, count() FROM system.cas_log "
-            "WHERE event_type = 'watermark_renew' "
+            "SELECT toString(status), count() FROM system.cas_log "
+            "WHERE event_type = 'MountLeaseRenew' "
             f"AND disk_name = '{_DISK}' "
-            f"AND detail['server_root_id'] = '{_SERVER_ROOT_ID}' "
+            f"AND server_root_id = '{_SERVER_ROOT_ID}' "
             f"AND event_time_microseconds >= toDateTime64('{since}', 6) "
-            "GROUP BY outcome FORMAT TabSeparated"
+            "GROUP BY status FORMAT TabSeparated"
         )
         return {
             outcome: int(count)
@@ -420,7 +420,7 @@ class S39(Scenario):
             short_delta["CASMountRenewalAttempts"] > pulse_count
             and short_delta["CASMountRenewalRetries"] >= pulse_count
             and short_delta["CASMountRenewalRecovered"] >= pulse_count
-            and short_outcomes.get("recovered", 0) >= pulse_count
+            and short_outcomes.get("Ok", 0) >= pulse_count
         )
         result.add(
             Verdict.check(
@@ -642,7 +642,7 @@ class S39(Scenario):
         resume_ok = (
             recovered_state is not None
             and long_delta["CASMountRenewalRecovered"] >= 1
-            and long_outcomes.get("recovered", 0) >= 1
+            and long_outcomes.get("Ok", 0) >= 1
             and final_lifecycle[0] == "live"
             and final_lifecycle[1] == "live"
             and epoch_before is not None

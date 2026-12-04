@@ -64,15 +64,15 @@ directory, the same seed and the same compose files. Running them in parallel gi
 `P` is the HTTP port of a server. The GC leader is the server whose `rounds.sql` output has rows.
 
 ```bash
-curl -s "http://127.0.0.1:$P/" --data-binary @gc-bench/rounds.sql        | column -t -s$'\t'   # rounds: time, counts, outcome, error
+curl -s "http://127.0.0.1:$P/" --data-binary @gc-bench/rounds.sql        | column -t -s$'\t'   # rounds: time, counts, status, error
 curl -s "http://127.0.0.1:$P/" --data-binary @gc-bench/store_errors.sql  | column -t -s$'\t'   # store answers per ten minutes
 curl -s "http://127.0.0.1:$P/" --data-binary @gc-bench/phase_x_blob.sql  > phase_x_blob.tsv    # requests of every phase of every long round
 docker exec gcbench-$NAME-ch1-1 grep -c 'delete chunk job failed' /var/log/clickhouse-server/clickhouse-server.log
 docker exec gcbench-$NAME-ch1-1 grep 'Conditional batch delete' /var/log/clickhouse-server/clickhouse-server.log
 ```
 
-- `phase_x_blob.sql` joins the `Phase` rows of `system.cas_gc_log` (end = `event_time_microseconds`, start = end
-  minus `phase_duration_microseconds`) to `system.blob_storage_log` by time. Columns: round, phase, phase seconds,
+- `phase_x_blob.sql` joins the `PhaseFinish` rows of `system.cas_gc_log` (end = `event_time_microseconds`, start = end
+  minus `duration_microseconds`) to `system.blob_storage_log` by time. Columns: round, phase, phase seconds,
   background flag, thread, object class, request type, error class, count, summed request time, seconds with
   activity, requests per second of the phase.
 - `system.cas_mounts` shows whether the disk is live (`lifecycle`, `lifecycle_reason`, `last_renewal_error`).
@@ -112,7 +112,7 @@ python3 drainbench.py d-s3-base 24600 12000            # 12000 unique blobs
 ./drainseries.sh d1 s3 24600 12000 base=/path/a/clickhouse new=/path/b/clickhouse new48=/path/b/clickhouse:conc48
 DRAIN_ARGS=--mixed ./drainseries.sh m1 s3 24600 12000 base=/path/a/clickhouse new=/path/b/clickhouse
 ./drainres.sh 'd1-*' 'm1-*'                            # one line per run
-python3 summ.py d1-s3-base d1-s3-new                   # phase shares and fold_reduce waits
+python3 summ.py d1-s3-base d1-s3-new                   # phase shares and ReduceBlobReferences waits
 ```
 
 | Mode | Backlog | Rounds |

@@ -69,7 +69,7 @@ def test_identity_from_key_post_relocation():
     man = _identity_from_key(
         "soak_pool/cas/manifests/ca_soak_ch1/store/aa/uuid-1/3/12/000001.proto")
     assert man["object_hash"] is None          # ordinal stem is NOT an id — must not be misused
-    assert man["token"] is None
+    assert man["object_version"] is None
     assert man["namespace_hint"] == "ca_soak_ch1"
 
 

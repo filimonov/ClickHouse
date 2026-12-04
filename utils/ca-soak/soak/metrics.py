@@ -22,14 +22,14 @@ _COLS = ["ts", "node", "parts_active", "parts_inactive", "table_rows", "bytes_on
          # checkpoint (run.py); recorded here so the curve shows WHEN a nonzero first appeared.
          "fsck_stale_edge"] + _SIGNAL_COLS
 
-# Per-checkpoint summary of the per-phase GC log rows (`event_type = 'Phase'`, one row per phase per
-# round attempt, landed 2026-07-26). One row here per (checkpoint, node, phase). `metrics_json` /
+# Per-checkpoint summary of the per-phase GC log rows (`event_type = 'PhaseFinish'`, one row per phase per
+# round attempt). One row here per (checkpoint, node, phase). `metrics_json` /
 # `events_json` carry that phase's whole summed `phase_metrics` / `ProfileEvents` maps: the detector
 # values have their own columns because they are asserted-on, and the maps are kept whole because the
 # load study that comes next does not know yet which key it will need.
 _PHASE_COLS = ["ts", "checkpoint", "node", "phase", "rounds", "calls", "total_us", "max_us",
-               "logs_accounted", "logs_applied", "transactions_unapplied",
-               "ref_folding_aborted", "metrics_json", "events_json"]
+               "ref_logs_accounted", "ref_logs_applied",
+               "is_ref_folding_aborted", "metrics_json", "events_json"]
 
 _PHASE_TEXT_COLS = ("checkpoint", "node", "phase", "metrics_json", "events_json")
 
@@ -142,10 +142,9 @@ def phase_row_dicts(ts: int, checkpoint: str, node: str, parsed_rows) -> list:
             "calls": r["calls"],
             "total_us": r["total_us"],
             "max_us": r["max_us"],
-            "logs_accounted": r["logs_accounted"],
-            "logs_applied": r["logs_applied"],
-            "transactions_unapplied": r["transactions_unapplied"],
-            "ref_folding_aborted": r["ref_folding_aborted"],
+            "ref_logs_accounted": r["ref_logs_accounted"],
+            "ref_logs_applied": r["ref_logs_applied"],
+            "is_ref_folding_aborted": r["is_ref_folding_aborted"],
             "metrics_json": json.dumps(r["metrics"], sort_keys=True),
             "events_json": json.dumps(r["events"], sort_keys=True),
         })

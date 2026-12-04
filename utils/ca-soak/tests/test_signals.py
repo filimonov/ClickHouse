@@ -170,10 +170,9 @@ def _phase_row(phase, **kw):
         "calls": "3",
         "total_us": "1000",
         "max_us": "600",
-        "logs_accounted": "0",
-        "logs_applied": "0",
-        "transactions_unapplied": "0",
-        "ref_folding_aborted": "0",
+        "ref_logs_accounted": "0",
+        "ref_logs_applied": "0",
+        "is_ref_folding_aborted": "0",
         "metrics": {},
         "events": {},
     }
@@ -189,34 +188,36 @@ def _phase_row(phase, **kw):
 
 def test_phase_summary_sql_scopes_to_phase_rows_and_the_window():
     sql = phase_summary_sql(1770000000)
-    assert "event_type = 'Phase'" in sql
+    assert "event_type = 'PhaseFinish'" in sql
     assert "toDateTime(1770000000)" in sql
-    # round_id, not `round`: `round` is 0 on Start and nonexistent on a non-leader round, i.e. absent
-    # from exactly the rounds worth correlating.
-    assert "uniqExact(round_id)" in sql
-    for detector in ("logs_accounted", "logs_applied", "transactions_unapplied"):
+    # round_attempt_id, not `round_number`: `round_number` is 0 until the attempt holds the lease, i.e.
+    # absent from exactly the rounds worth correlating.
+    assert "uniqExact(round_attempt_id)" in sql
+    for detector in ("ref_logs_accounted", "ref_logs_applied", "is_ref_folding_aborted"):
         assert f"phase_metrics['{detector}']" in sql
+    # A `Failed` phase row has only some keys, so the key columns sum the `Ok` rows.
+    assert "status = 'Ok'" in sql
 
 
 def test_parse_phase_summary_accepts_json_quoted_64bit_integers():
     """ClickHouse quotes UInt64 in JSON by default (`output_format_json_quote_64bit_integers`)."""
-    text = _phase_row("fold_reduce", total_us="123456", transactions_unapplied="2",
-                      metrics={"shards_reduced": "8"}, events={"S3ListObjects": "40"})
+    text = _phase_row("ReduceBlobReferences", total_us="123456", ref_logs_applied="2",
+                      metrics={"gc_shards_carried": "8"}, events={"S3ListObjects": "40"})
     rows = parse_phase_summary(text)
     assert rows[0]["total_us"] == 123456
-    assert rows[0]["transactions_unapplied"] == 2
-    assert rows[0]["metrics"] == {"shards_reduced": 8}
+    assert rows[0]["ref_logs_applied"] == 2
+    assert rows[0]["metrics"] == {"gc_shards_carried": 8}
     assert rows[0]["events"] == {"S3ListObjects": 40}
 
 
 def test_summarize_ranks_the_slowest_phases():
     text = "\n".join([
-        _phase_row("fold_ref_group", total_us="9000", max_us="5000"),
-        _phase_row("fold_reduce", total_us="4000", max_us="2000"),
-        _phase_row("lease", total_us="10", max_us="5"),
+        _phase_row("GroupRefObjects", total_us="9000", max_us="5000"),
+        _phase_row("ReduceBlobReferences", total_us="4000", max_us="2000"),
+        _phase_row("AcquireLease", total_us="10", max_us="5"),
     ])
     s = summarize_phases(parse_phase_summary(text), top_n=2)
-    assert [x["phase"] for x in s["slowest"]] == ["fold_ref_group", "fold_reduce"]
+    assert [x["phase"] for x in s["slowest"]] == ["GroupRefObjects", "ReduceBlobReferences"]
     assert s["phases"] == 3
     assert s["rounds"] == 3
     assert s["total_us"] == 13010
@@ -224,52 +225,49 @@ def test_summarize_ranks_the_slowest_phases():
 
 def test_summarize_surfaces_the_detector_values():
     text = "\n".join([
-        _phase_row("fold_ref_group", ref_folding_aborted="1"),
-        _phase_row("fold_ref_intake", logs_accounted="10", logs_applied="7"),
-        _phase_row("fold_reduce", transactions_unapplied="3"),
+        _phase_row("GroupRefObjects", is_ref_folding_aborted="1"),
+        _phase_row("ReadRefChanges", ref_logs_accounted="10", ref_logs_applied="7"),
     ])
     s = summarize_phases(parse_phase_summary(text))
-    assert s["detector"]["fold_ref_group.ref_folding_aborted"] == 1
-    assert s["detector"]["fold_reduce.transactions_unapplied"] == 3
+    assert s["detector"]["GroupRefObjects.is_ref_folding_aborted"] == 1
     # The identity the intake pair exists to check: every position the sealed cut covers reached the
     # single cursor-advance site.
     assert s["intake_mismatch"] == 3
-    assert "fold_ref_group.ref_folding_aborted=1" in format_phase_summary(s)
+    assert "GroupRefObjects.is_ref_folding_aborted=1" in format_phase_summary(s)
 
 
 def test_a_renamed_phase_metric_fails_closed_instead_of_reading_zero():
     """`sum(phase_metrics['x'])` is a DEFINED zero for an absent key, so a metric renamed in the server
-    would report 0 forever and `intake_mismatch` would silently become `-logs_applied` on every healthy
-    round. That already happened once (`logs_intended` -> `logs_accounted`) and nothing caught it. A
+    would report 0 forever and `intake_mismatch` would silently become `-ref_logs_applied` on every healthy
+    round. That already happened twice (`logs_intended` -> `logs_accounted` -> `ref_logs_accounted`). A
     phase that RAN emits its own detector metrics unconditionally, so an absent key in the summed map
     means the NAME moved — fail closed, exactly as an unknown `system.events` counter does."""
-    text = _phase_row("fold_ref_intake", logs_accounted="0", logs_applied="7",
-                      metrics={"logs_applied": "7", "some_future_name": "7"})
+    text = _phase_row("ReadRefChanges", ref_logs_accounted="0", ref_logs_applied="7",
+                      metrics={"ref_logs_applied": "7", "some_future_name": "7"})
     with pytest.raises(SignalsUnsupported) as e:
         summarize_phases(parse_phase_summary(text))
-    assert "logs_accounted" in str(e.value)
+    assert "ref_logs_accounted" in str(e.value)
     assert "some_future_name" in str(e.value), "the message must name the keys that ARE there"
 
 
 def test_a_phase_cut_short_by_an_exception_is_absent_not_a_renamed_metric():
-    """A phase that throws still gets its row (the phase timer emits it on unwind), with an EMPTY
-    metrics map. Live-soak finding (2026-11-16): a GC leader that lost its lease mid-round read a run
-    its successor had deleted, `fold_reduce` ended in `CORRUPTED_DATA`, and the only `fold_reduce` row
-    of the window had no metrics; the presence check called it a renamed metric and aborted the run.
-    A renamed metric leaves the phase's other keys in the map; no keys at all is a failed phase."""
+    """A phase that throws still gets a `Failed` row, with the keys it set before the exception. The query
+    sums the `Ok` rows only, so a window whose only `ReadRefChanges` row failed has no metrics; the
+    presence check called that a renamed metric and aborted the run before the query summed `Ok` rows
+    only. A renamed metric leaves the phase's other keys in the map; no keys at all is a failed phase."""
     text = "\n".join([
-        _phase_row("fold_ref_intake", logs_accounted="10", logs_applied="10"),
-        _phase_row("fold_reduce", transactions_unapplied="0", metrics={}),
+        _phase_row("GroupRefObjects", is_ref_folding_aborted="0"),
+        _phase_row("ReadRefChanges", ref_logs_accounted="0", ref_logs_applied="0", metrics={}),
     ])
     s = summarize_phases(parse_phase_summary(text))
-    assert "fold_reduce.transactions_unapplied" not in s["detector"]
-    assert s["detector"]["fold_ref_intake.logs_accounted"] == 10
+    assert "ReadRefChanges.ref_logs_accounted" not in s["detector"]
+    assert s["detector"]["GroupRefObjects.is_ref_folding_aborted"] == 0
 
 
 def test_a_phase_that_never_ran_is_absent_not_zero():
-    """A round that never led emits no `fold_*` phase at all. Reporting "0 holes" for a window in which
+    """A round that never led emits no fold phase at all. Reporting "0 holes" for a window in which
     the probe never ran would be a claim the data does not support."""
-    s = summarize_phases(parse_phase_summary(_phase_row("lease")))
+    s = summarize_phases(parse_phase_summary(_phase_row("AcquireLease")))
     assert s["detector"] == {}
     assert s["intake_mismatch"] is None
 
@@ -282,7 +280,7 @@ def test_read_phase_summary_tolerates_an_unmaterialized_log():
 
 
 def test_read_phase_summary_raises_when_the_server_predates_the_phase_rows():
-    """A binary without `phase`/`round_id`/`phase_metrics` answers UNKNOWN_IDENTIFIER. Returning an
+    """A binary without `phase`/`round_attempt_id`/`duration_microseconds` answers UNKNOWN_IDENTIFIER. Returning an
     empty summary for that is the vacuous-observation bug; it must surface."""
     node = FakeNode(raises=_qerr("Code: 47. DB::Exception: Unknown expression identifier 'phase'"))
     with pytest.raises(QueryError):
@@ -336,10 +334,10 @@ def test_phase_coverage_counts_gaps_and_empty_windows_apart():
     c.observe(None)
     c.observe(summarize_phases([]))
     c.observe(summarize_phases(parse_phase_summary(
-        _phase_row("fold_reduce", max_us="900", transactions_unapplied="1"))))
+        _phase_row("ReadRefChanges", max_us="900", ref_logs_applied="1"))))
     assert (c.attempts, c.gaps, c.empty, c.captured) == (3, 1, 1, 1)
-    assert c.worst_phase_us["fold_reduce"] == 900
-    assert c.detector_peak["fold_reduce.transactions_unapplied"] == 1
+    assert c.worst_phase_us["ReadRefChanges"] == 900
+    assert c.detector_peak["ReadRefChanges.ref_logs_applied"] == 1
 
 
 def test_phase_coverage_report_warns_when_never_captured():
