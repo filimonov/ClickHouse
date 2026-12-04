@@ -220,3 +220,76 @@ comment, until the pool statistics give the real figure. `gcHealth` stays: the a
   mounts-and-leases pages.
 - Error messages in the code that send the user to removed columns (`CAS/Pool/CasPool.cpp:932`).
 - Tooling worktree: 10 files under `utils/ca-soak` and `utils/cas-yardstick`.
+
+## Changes after the second review {#after-review-2}
+
+Review: `tmp/gc-bastille/review/observability/astra_mounts.findings.txt` (astra, APPROVE WITH CHANGES; it judged the
+tables as an operator's contract). This section overrides everything above where they differ.
+
+### What an operator asks {#r2-questions}
+
+| Question | Answer |
+|---|---|
+| Is my disk writable, and why not? | `cas_disks`: `state`, `reason_code`, `state_detail`, `is_read_only`, `namespaces_wedged`, the renewal columns |
+| Who else is mounted on this pool? | `cas_mounts` filtered by `disk_name`: `server_root_id`, `hostname`, `process_id`, `state`; `pool_id` tells pools apart across servers |
+| Is a dead server's slot holding GC back? | `cas_mounts`: `state`, `build_sequence_watermark`, `is_fenced`, `is_retirement_verified` show the candidates. Proof that a slot holds GC back now is in `system.cas_gc_log` (`CheckMountLeases` phase), not here |
+| When do my writes stop? | `cas_disks.write_admission_remaining_milliseconds` (local, works during a store outage). `cas_mounts.lease_expiration_time` is the stored wall-clock expiry |
+| Was I fenced, and by whom? | `cas_mounts.is_fenced` for this incarnation's `writer_epoch`; who did it: `MountFence` and `MountRemount` rows of `system.cas_log` |
+
+### Columns {#r2-columns}
+
+- `cas_mounts.is_fenced_by_gc` becomes **`is_fenced`**: the same stored flag is written when a server abandons its
+  own claim (`fenceOwnClaim`, `CAS/Pool/CasServerRoot.cpp:1173`). `Fenced` means "durably revoked"; `Retired` means
+  "the member was removed from the pool by a command". Neither names an actor.
+- `cas_mounts` gets **`pool_id`**, so rows from several servers can be grouped without a join.
+- `cas_mounts.min_active_build_sequence_number` becomes **`build_sequence_watermark`**: with no build in flight it
+  is the number of the next build.
+- `cas_mounts.lease_renewal_time`: "time the writer stamped at its claim, renewal or farewell"; a fence write
+  keeps it.
+- `cas_disks.error` goes back to **`state_detail`**: the text also describes intended states (a forgotten pool).
+- `cas_disks` gets **`is_read_only`** (`UInt8`): the disk was opened without a writable incarnation; `Live` alone
+  does not say writes are possible.
+- `cas_disks` gets two local facts, each only if a safe snapshot exists without a change to the lease code (an
+  atomic, or a value already under the renewal progress lock); otherwise it is left out and reported:
+  **`write_admission_remaining_milliseconds`** (`Nullable(UInt64)`: how long this server will still admit writes
+  without a committed renewal) and **`renewal_state`** (`Enum8`: the driver's own states, for example idle,
+  renewing, parked, recovering, stopped; exact list from the code).
+- `renewal_attempts` is 0 and `last_renewal_error` is empty before the first renewal.
+- **`blobs_pending_delete_estimate` is not added.** The scheduler's balance of condemned minus deleted can be
+  negative after a leadership change and has no fixed relation to the pool's backlog. The SQL column
+  `pending_reclaim` is dropped; the asynchronous metric that reads `gcHealth` is not touched here. Docs that
+  recommend it as a backlog figure are corrected to point at `system.cas_gc_log.blobs_pending_delete`.
+
+### States {#r2-states}
+
+| `cas_disks.state` | Meaning | Was |
+|---|---|---|
+| `Live` | serves requests | `live` |
+| `WritesPaused` | the mount lease has too little time left to admit a write; a renewal resumes writes, no remount needed | `not_live` |
+| `IdentityLost` | another incarnation took the slot; a remount is required | `identity_lost` |
+| `Vanished` | the pool is gone or belongs to someone else | `vanished` |
+| `Constructing` | never successfully started, also after a failed startup | `constructing` |
+| `Shutdown` | was started and is torn down now; not only at server shutdown | `shutdown` |
+
+`reason_code`: `None` = 0, `InsufficientLeaseBudget` (was `lease_expired`: it also covers too little budget before
+the expiry), `PoolReplaced`, `PoolForgotten` (`SYSTEM CAS FORGET` gives `Vanished` / `PoolForgotten`, not an
+unmount). The labels match the words of `system.cas_log.reason_code` for the same causes; the numbers are this
+table's own. `non_live_start_time` may be `NULL` also when the time is not known (no pool).
+
+Enum values keep their numbers and only grow. Monitoring must accept a label it does not know: during an upgrade
+servers of two versions answer.
+
+### Failure of a listing {#r2-failure}
+
+Kept: a failed listing fails the query (precedents: `system.zookeeper`, `system.remote_data_paths`; a per-row
+error cannot stand for a failed `LIST` without a made-up row). The docs page gives the monitoring recipe: read
+`system.cas_disks` for all disks at once, and `system.cas_mounts` one disk per query, treating an exception as
+"this pool could not be listed".
+
+### More readers {#r2-readers}
+
+Besides the list above: the configuration, garbage-collection architecture and roadmap pages and the reference
+pages of `cas_log` and `cas_gc_log` (their advice to join on `server_root_id` alone needs `pool_id` or
+`disk_name`); exception texts that send the user to this table: `CAS/Pool/CasMountRuntime.cpp:158`,
+`CAS/Pool/CasPartWriteTxn.cpp:398`, `CAS/Pool/CasServerRoot.cpp:685`, `:692`. Lower-case state predicates and
+recorded example output in docs and tests change too, not only column names.
