@@ -16,7 +16,7 @@ ref-shard objects are reclaimed via an in-band tombstone + token-guarded delete,
   recreating the SAME table name many cycles.  This hammers: reclaim racing recreate on the same
   `(ns,shard)` path, incarnation monotonicity under rapid churn (each recreate must draw a strictly-
   greater incarnation), and the revive-races-reclaim window at speed.  Asserts across/after the loop:
-  `fsck --detail dangling==0`; no bad CA-log events (`ManifestRead`); no `Failed` GC finish rows; after forced GC
+  `fsck --detail dangling==0`; no violation rows in the CA log; no `Failed` GC finish rows; after forced GC
   to fixpoint `reclaimable == 0`; SQL correctness on the final live table.
 
 Dev scale is deliberately small (a handful of parts / a few cycles) so a developer run finishes in
@@ -341,7 +341,7 @@ class S35(Scenario):
 
         # --- incarnation-monotonicity proxy: no bad CA-log events during the churn loop --------
         # The incarnation invariant cannot be directly queried from SQL alone; we use the CA-log
-        # event audit as a proxy: a `ManifestRead` row means a read could not use a manifest. A live
+        # event audit as a proxy: a `ManifestRead` violation row means a read could not use a manifest. A live
         # ref pointing at a missing or wrong-incarnation object produces one, which is precisely
         # the failure mode of a non-monotone incarnation hand-off.
         ca_events = _ca_events_since(ctx)
@@ -350,7 +350,7 @@ class S35(Scenario):
         result.observations["ca_event_counts_rotation"] = ca_events
         result.add(Verdict.check(
             "no bad CA-log events during rapid same-name rotation",
-            "0 ManifestRead rows",
+            "0 violation rows",
             bad if bad else 0, no_bad,
             "" if no_bad else
             "bad CA-log events during rapid same-name rotation — possible incarnation violation: "

@@ -6,7 +6,7 @@ observability data yields an explicit `inconclusive` verdict with a reason — n
 These apply to every positive scenario unless it declares a stricter or negative rule:
   - Storage correctness: fsck `dangling == 0`.
   - GC safety: dry-run delete candidates ⊆ fsck unreachable set at quiescence.
-  - Event audit: no `ManifestRead` rows of `system.cas_log`.
+  - Event audit: no violation rows of `system.cas_log` (`observe.VIOLATION_ROWS`).
   - GC rounds: no `Failed` finish rows (`Skipped` is expected on non-leaders).
   - No unbounded leftovers: after forced GC, `unreachable == 0` for non-abandoning scenarios; a
     nonzero residual must be classified.
@@ -142,8 +142,8 @@ def assert_dryrun_subset(result, fsck_detail_res: dict, dryrun_res: dict):
 
 
 def assert_event_audit(result, ca_events: dict, expect_exception: bool = False):
-    """No bad CA-log event types (`observe.BAD_EVENT_TYPES`). `expect_exception` is accepted for the cards
-    that set it; the typed log has no `exception` event, so it allows nothing.
+    """No violation rows in the CA log (`observe.VIOLATION_ROWS`). `expect_exception` is accepted for the cards
+    that set it; the typed log has no row for an exception that passed through, so it allows nothing.
 
     Non-vacuity guard: `bad_total` empty is what a healthy run looks like, but it is ALSO what a
     totally unobserved CA log looks like (every node's probe degraded to empty) — the two cannot be

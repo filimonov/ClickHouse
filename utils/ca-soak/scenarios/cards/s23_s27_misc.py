@@ -217,12 +217,12 @@ class S23(Scenario):
                            "pass" if failed == 0 else "fail",
                            "non-leader rounds are cheap no-ops on a shared pool; only Failed rows fail"))
 
-        # CA-log bad events (`ManifestRead`) must be absent on a fully-idle pool.
+        # CA-log violation rows must be absent on a fully-idle pool.
         ca_events = observe.ca_event_counts_all(cl, ctx.extra.get("since_event_time"))
         bad_total = ca_events.get("bad_total", {})
         result.observations["idle_ca_bad_events"] = bad_total
         result.add(Verdict.check(
-            "no noisy CA exceptions while idle", "no ManifestRead CA-log rows",
+            "no noisy CA exceptions while idle", "no violation CA-log rows",
             bad_total, not bad_total,
             "" if not bad_total else f"idle pool emitted CA bad events: {bad_total}"))
 

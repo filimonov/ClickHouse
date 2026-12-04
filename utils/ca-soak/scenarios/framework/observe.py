@@ -60,9 +60,32 @@ CH_CONTAINERS = tuple(
 GC_LOG = "system.cas_gc_log"
 CA_LOG = "system.cas_log"
 
-# Event types that must NOT appear unless a negative scenario expects the exception (README §"Common
-# hard assertions"). `ManifestRead` is a read that could not use a manifest: missing or undecodable.
-BAD_EVENT_TYPES = ("ManifestRead",)
+# `Failed` rows of `system.cas_log` that mean the pool is damaged: a ref names a missing or undecodable
+# object, a blob body cannot be decoded, or GC stopped reading a namespace for corruption. Key: (`event_type`,
+# `reason_code`); value: the condition name. Every other `Failed` row (lease renewal, remount, pool member
+# removal) is an ordinary operational failure and is not a violation.
+VIOLATION_ROWS = {
+    ("ManifestRead", "ObjectAbsent"): "a ref names a manifest that is missing",
+    ("ManifestRead", "ManifestInvalid"): "a manifest a ref names cannot be decoded",
+    ("ManifestRead", "ManifestIdMismatch"): "a manifest body names another manifest than its ref",
+    ("ManifestRead", "ManifestNamespaceMismatch"): "a manifest body belongs to another namespace",
+    ("BlobHeaderValidate", "None"): "a blob body is shorter than the blob header",
+    ("BlobHeaderValidate", "BlobReferencedAgain"): "a blob body is shorter than the blob header, blob referenced again",
+    ("ManifestDelete", "None"): "a manifest body changed after it was written",
+    ("NamespaceFoldHold", "CheckpointInvalid"): "GC cannot decode a namespace checkpoint",
+    ("NamespaceFoldHold", "RefLogInvalid"): "GC cannot decode a ref-log record",
+    ("NamespaceFoldHold", "RefLogWitnessLost"): "a ref-log record that proved later records exist disappeared",
+    ("NamespaceFoldHold", "ManifestMissing"): "GC found a manifest a part uses missing",
+    ("NamespaceFoldHold", "ReleasedManifestMissing"): "GC found the manifest of a removed part missing",
+}
+
+
+def violation(event_type: str, status: str, reason_code: str) -> str | None:
+    """The key of the violation a `system.cas_log` row is, or None. Keys read `<event_type>/<reason_code>`."""
+    if status == "Failed" and (event_type, reason_code) in VIOLATION_ROWS:
+        return f"{event_type}/{reason_code}"
+    return None
+
 
 # Pool prefixes reported in every run (README §"Common observations"). Layout-aware buckets from
 # `classify_pool_path` (per-server-tree relocation): `_manifests` = `cas/manifests/`, `refs` =
@@ -541,8 +564,8 @@ def gc_log_all(cluster, since_event_time: str | None = None) -> dict:
 # ---------------------------------------------------------------------------
 
 def ca_event_counts(node, since_event_time: str | None = None) -> dict:
-    """Counts grouped by `event_type` on one node. Returns
-    {"by_event_type": {...}, "bad": {bad_type: count, ...}, "rows": total}.
+    """Counts on one node. Returns {"by_event_type": {...}, "bad": {violation: count, ...}, "rows": total}.
+    `violation` is a key of `violation`, one per (`event_type`, `reason_code`) of `VIOLATION_ROWS`.
 
     The all-zero `out` sentinel is returned ONLY for a legitimate probe gap (node unreachable, or the
     log table not yet materialized — `_is_benign_probe_gap`); this is exactly the same class of table
@@ -554,24 +577,27 @@ def ca_event_counts(node, since_event_time: str | None = None) -> dict:
     out = {"by_event_type": {}, "bad": {}, "rows": 0}
     try:
         txt = node.query(
-            f"SELECT event_type, count() FROM {CA_LOG} WHERE {where} "
-            f"GROUP BY event_type ORDER BY event_type FORMAT TabSeparated")
+            f"SELECT toString(event_type), toString(status), toString(reason_code), count() FROM {CA_LOG} "
+            f"WHERE {where} GROUP BY event_type, status, reason_code ORDER BY event_type, status, reason_code "
+            f"FORMAT TabSeparated")
     except Exception as e:
         if not _is_benign_probe_gap(e):
             raise
         return out
     for line in txt.splitlines():
-        if "\t" not in line:
+        parts = line.split("\t")
+        if len(parts) != 4:
             continue
-        et, c = line.split("\t", 1)
+        et, status, reason, c = parts
         try:
             c = int(c)
         except ValueError:
             continue
-        out["by_event_type"][et] = c
+        out["by_event_type"][et] = out["by_event_type"].get(et, 0) + c
         out["rows"] += c
-        if et in BAD_EVENT_TYPES:
-            out["bad"][et] = c
+        key = violation(et, status, reason)
+        if key:
+            out["bad"][key] = out["bad"].get(key, 0) + c
     return out
 
 

@@ -52,7 +52,8 @@ These assertions apply to every positive scenario unless a scenario explicitly s
 - Storage correctness: `clickhouse-disks cas-fsck --detail` reports `dangling = 0`.
 - `GC` safety: `clickhouse-disks cas-gc-dryrun` delete candidates are a subset of the `cas-fsck` unreachable
   set at quiescence.
-- Event audit: `system.cas_log` contains no `ManifestRead` rows.
+- Event audit: `system.cas_log` contains no violation rows: `Failed` rows that report a missing or undecodable
+  manifest, blob body, checkpoint or ref-log record (`observe.VIOLATION_ROWS`).
 - `GC` rounds: `system.cas_gc_log` has no `Failed` finish rows. `Skipped`
   finish rows are expected on non-leader servers in shared-pool tests.
 - No unbounded leftovers: after forced `GC`, `unreachable` is zero for scenarios that do not deliberately

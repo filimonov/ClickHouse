@@ -394,7 +394,7 @@ class S16(Scenario):
         # --- INVARIANT proxy: reintroduced content is read from writer-owned source bytes, never
         # from a condemned object. We cannot directly observe the GET source, so assert the proxy:
         #   (1) the data is correct on every cycle + final (oracle), AND
-        #   (2) the CA event audit shows NO bad events (`ManifestRead`), AND
+        #   (2) the CA event audit shows NO violation rows (`observe.VIOLATION_ROWS`), AND
         #   (3) no NO_RETURN symptom (a retired token reused as a dependency surfaces as a bad event).
         bad = ca_events.get("bad_total", {})
         no_bad = not bad
@@ -402,7 +402,7 @@ class S16(Scenario):
             cl_row["checksum"] == expected_oracle for cl_row in cycle_log)
         result.add(Verdict.check(
             "reintroduced content read from writer-owned source bytes (proxy)",
-            "data correct every cycle + no ManifestRead (never revive a condemned object)",
+            "data correct every cycle + no violation rows (never revive a condemned object)",
             f"oracle_stable={oracle_stable} bad_events={bad}",
             oracle_stable and no_bad,
             "" if (oracle_stable and no_bad) else
