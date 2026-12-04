@@ -56,10 +56,20 @@ class Files(unittest.TestCase):
             self.assertIn('cycle', table); self.assertIn('cas/s3', table); self.assertIn('6.92', table)   # 83/12
             self.assertIn('median_op_ms', table)              # per-operation latency columns next to wall
     def test_diagnostics(self):
-        rows = [dict(policy='cas', card='cycle', phase='cold', repeat=1, metric='CASRootGet', value=5, unit_count=1),
-                dict(policy='s3', card='cycle', phase='cold', repeat=1, metric='CASRootGet', value=0, unit_count=1)]
+        rows = [dict(policy='cas', card='cycle', phase='cold', repeat=1, metric='CASBlobHeadRequests', value=5, unit_count=1),
+                dict(policy='s3', card='cycle', phase='cold', repeat=1, metric='CASBlobHeadRequests', value=0, unit_count=1)]
         out = R.render_diagnostics(R.build_summary(rows))
-        self.assertIn('CASRootGet', out); self.assertNotIn('\ns3', out)   # CAS policies only
+        self.assertIn('CASBlobHeadRequests', out); self.assertNotIn('\ns3', out)   # CAS policies only
+    def test_cell_delta_and_rollups(self):
+        before = {('ref', 'get', 'ok'): 4}
+        after = {('ref', 'get', 'ok'): 9, ('blob', 'head', 'miss'): 3, ('blob', 'head', 'ok'): 2, ('blob', 'put', 'exists'): 1}
+        d = R.cell_delta(before, after)
+        self.assertEqual(d[('blob', 'head', 'miss')], 3)          # a cell new in the window starts at zero
+        r = R.request_rollups(d, True)
+        self.assertEqual((r['cas_ref_get'], r['cas_blob_head'], r['cas_blob_head_miss'], r['cas_blob_put']), (5, 5, 3, 1))
+        self.assertEqual(r['cas_requests'], 11)
+        self.assertEqual(r['cas_manifest_get'], 0)
+        self.assertEqual(set(R.request_rollups({}, False).values()), {R.UNAVAILABLE})
     def test_unsupported_and_failed_cells(self):
         rows = [dict(policy='s3plain', card='mutation', phase='cold', repeat=1, metric='status', value='UNSUPPORTED (write-once)', unit_count=0),
                 dict(policy='cas', card='mutation', phase='cold', repeat=1, metric='status', value='FAILED', unit_count=0)]

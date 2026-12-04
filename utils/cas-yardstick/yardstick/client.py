@@ -28,6 +28,17 @@ class Client:
                           'FORMAT TabSeparated')
         return {name: int(value) for name, value in (line.split('\t') for line in text.splitlines())}
 
+    def request_cells(self) -> dict[tuple[str, str, str], int]:
+        """Cells of `cas_requests_total` (object, request, outcome) as they stand; a cell appears at its first count.
+        Empty where the server has no CAS disk."""
+        text = self.query("SELECT labels['object'], labels['request'], labels['outcome'], value "
+                          "FROM system.dimensional_metrics WHERE metric = 'cas_requests_total' FORMAT TabSeparated")
+        cells = {}
+        for line in text.splitlines():
+            obj, request, outcome, value = line.split('\t')
+            cells[(obj, request, outcome)] = int(value)
+        return cells
+
     def settle(self, table: str, timeout: float = 60) -> None:
         """Wait until no merge, unfinished mutation or fetch touches `table` (`db.name` or `db.*`).
         Raises TimeoutError."""

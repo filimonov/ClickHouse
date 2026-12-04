@@ -171,17 +171,22 @@ def _window(card, c, policy, counts, phase, k, pass_dir, process_start_us, gc_on
 
 def _measure(card, c, policy, counts, phase, k, phase_dir, process_start_us, checked, inv_path, drain):
     before = c.events()
+    cells_before = c.request_cells() if policy.startswith('cas') else {}
     t_start_us = time.time_ns() // 1000
     t0 = time.monotonic()
     result = card.measured(c, policy, counts, phase)
     wall = time.monotonic() - t0
     t_end_us = time.time_ns() // 1000
     after = c.events()
+    cells_after = c.request_cells() if policy.startswith('cas') else {}
     gc_cost = _drain_gc(c, phase_dir) if drain else None
     delta = R.delta(before, after)
+    cells_delta = R.cell_delta(cells_before, cells_after)
     _write_kv(os.path.join(phase_dir, 'events_before.tsv'), ['event', 'value'], sorted(before.items()))
     _write_kv(os.path.join(phase_dir, 'events_after.tsv'), ['event', 'value'], sorted(after.items()))
     _write_kv(os.path.join(phase_dir, 'events_delta.tsv'), ['event', 'value'], sorted(delta.items()))
+    _write_kv(os.path.join(phase_dir, 'request_cells_delta.tsv'), ['object', 'request', 'outcome', 'value'],
+              [[o, r, out, v] for (o, r, out), v in sorted(cells_delta.items())])
     ops = result['ops']
     _write_ops(os.path.join(phase_dir, 'card.tsv'), ops)
     is_cas = policy.startswith('cas')
@@ -204,9 +209,12 @@ def _measure(card, c, policy, counts, phase, k, phase_dir, process_start_us, che
         inside = sum(r['started_in_window'] and r['finished_in_window'] for r in rounds)
         rows.append(_row(policy, card.name, phase, k, 'gc_rounds', inside, units))
         rows.append(_row(policy, card.name, phase, k, 'gc_rounds_overlapping', len(rounds) - inside, units))
-    diagnostics = R.S3_ERROR_COUNTERS + (R.CAS_DIAGNOSTICS if is_cas else [])
+    diagnostics = R.S3_ERROR_COUNTERS + (R.CAS_EVENT_DIAGNOSTICS if is_cas else [])
     rows += [_row(policy, card.name, phase, k, m, delta[m] if m in present else R.UNAVAILABLE, units)
              for m in diagnostics]
+    if is_cas:
+        rollups = R.request_rollups(cells_delta, bool(cells_after))
+        rows += [_row(policy, card.name, phase, k, m, v, units) for m, v in rollups.items()]
     return rows
 
 

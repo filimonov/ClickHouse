@@ -1,7 +1,8 @@
 """Report arithmetic for the CAS yardstick: counter aggregates, statistics, TSV files, tables.
 
 Requests are counted with the disk-level DiskS3* counters: the generic S3* counters overlap them,
-and some CAS paths increment only the disk-level ones."""
+and some CAS paths increment only the disk-level ones. CAS diagnostics are extra rows for CAS policies: the
+`cas_requests_total` family rolled up by object and request, and the `CAS*Requests` events."""
 import statistics
 from collections import OrderedDict
 
@@ -16,9 +17,22 @@ AGGREGATES = {
     'bytes_read': ['ReadBufferFromS3Bytes'],
     'bytes_written': ['WriteBufferFromS3Bytes'],
 }
-CAS_DIAGNOSTICS = ['CASRequestAttempt', 'CASRootGet', 'CASRootPut', 'CASBlobPut', 'CASBlobHead', 'CASBlobHeadMiss',
-                   'CASManifestPut', 'CASManifestGet', 'CASOtherGet', 'CASHotKeyQueueWaitMicroseconds',
-                   'CASRefQueueWaitMicroseconds']
+# Server-wide counters of the `cas_requests_total` family (`system.dimensional_metrics`), taken as the delta of two
+# snapshots like the events. Each metric sums the cells that match (object, request, outcome); None matches any.
+CAS_REQUEST_ROLLUPS = {
+    'cas_requests': (None, None, None),
+    'cas_ref_get': ('ref', 'get', None),
+    'cas_ref_put': ('ref', 'put', None),
+    'cas_blob_put': ('blob', 'put', None),
+    'cas_blob_head': ('blob', 'head', None),
+    'cas_blob_head_miss': ('blob', 'head', 'miss'),
+    'cas_manifest_put': ('manifest', 'put', None),
+    'cas_manifest_get': ('manifest', 'get', None),
+    'cas_other_get': ('other', 'get', None),
+}
+CAS_EVENT_DIAGNOSTICS = ['CASBlobHeadRequests', 'CASBlobPutRequests', 'CASIntentGetRequests',
+                         'CASHotKeyQueueWaitMicroseconds', 'CASRefQueueWaitMicroseconds']
+CAS_DIAGNOSTICS = list(CAS_REQUEST_ROLLUPS) + CAS_EVENT_DIAGNOSTICS
 S3_ERROR_COUNTERS = ['S3ReadRequestsErrors', 'S3WriteRequestsErrors',
                      'DiskS3ReadRequestRetryableErrors', 'DiskS3WriteRequestRetryableErrors']
 UNAVAILABLE = 'unavailable'
@@ -40,6 +54,20 @@ TABLE_COLUMNS = ['wall', 'median_op_ms', 'p90_op_ms', 'GET', 'PUT', 'HEAD', 'LIS
 
 def delta(before, after):
     return {k: after[k] - before[k] for k in after if k in before}
+
+
+def cell_delta(before, after):
+    """Per-cell delta of two `request_cells` snapshots; a cell absent from `before` started at zero."""
+    return {k: v - before.get(k, 0) for k, v in after.items()}
+
+
+def request_rollups(cells_delta, available):
+    """`CAS_REQUEST_ROLLUPS` over a cell delta; `UNAVAILABLE` when the server has no `cas_requests_total` family."""
+    if not available:
+        return {m: UNAVAILABLE for m in CAS_REQUEST_ROLLUPS}
+    return {m: sum(v for (o, r, out), v in cells_delta.items()
+                   if all(want is None or want == got for want, got in zip(spec, (o, r, out))))
+            for m, spec in CAS_REQUEST_ROLLUPS.items()}
 
 
 def aggregate(d, present):

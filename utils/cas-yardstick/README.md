@@ -136,6 +136,7 @@ Not reset:
 - **Window.** The counter delta covers everything the process did between two `system.events` snapshots: the measured step, mount renewal, obsolete-part cleanup, cache downloads, and merges where they are on. It does not isolate the requests of `measured` alone. With `--gc on` the background CAS GC does not run in the window: it is stopped (`SYSTEM CAS GC STOP cas`) after the settle and started again after the drain. A bounded settle (`SYSTEM FLUSH LOGS`, no running merges or unfinished mutations on the card table, at most 60 s) precedes each window.
 - **GC drain.** With `--gc on`, right after the window the runner runs manual rounds (`SYSTEM CAS GC RUN cas`) until GC has nothing more to do and counts their requests separately as `gc_*` metrics (`gc_wall`, `gc_drain_rounds`, `gc_GET`, `gc_PUT`, ...; `events_gc_delta.tsv`). It stops at the first `Deferred` or `Skipped` round (another server leads), after two consecutive `Ok` rounds that deleted and condemned nothing, or after 8 rounds. Limit: garbage the table engine releases later (outdated parts after `old_parts_lifetime`) is collected in the drain of a later pass. `gc per ...` of a pass is the cost of what GC could see right after it, not the full cost of the card.
 - **API calls, not wire requests.** GET, PUT, HEAD, LIST, DELETE and COPY are sums of `DiskS3*` counters (an N-part upload is N + 2 PUT); the exact list is in `--list-counters`. Bytes are `ReadBufferFromS3Bytes` and `WriteBufferFromS3Bytes`: buffer payload, not network bytes.
+- **CAS diagnostics.** Extra sample rows on CAS policies, never part of GET, PUT, HEAD, LIST, DELETE or COPY. `cas_requests` is the sum over all cells of `cas_requests_total` (`system.dimensional_metrics`: calls CAS makes to its object store, labelled `object`, `request`, `outcome`), taken as the delta of two snapshots like the events. `cas_ref_get`, `cas_ref_put`, `cas_blob_put`, `cas_blob_head`, `cas_blob_head_miss`, `cas_manifest_put`, `cas_manifest_get` and `cas_other_get` sum the cells of that object and request (`cas_blob_head_miss` only `outcome=miss`). The family is server-wide, so the window caveat above applies; one call is one storage operation, not one HTTP request, and retries inside the storage client are not counted. `CASBlobHeadRequests`, `CASBlobPutRequests`, `CASIntentGetRequests`, `CASHotKeyQueueWaitMicroseconds` and `CASRefQueueWaitMicroseconds` are event deltas. The cell deltas are in `request_cells_delta.tsv`; `--list-counters` prints both lists. Runs from before this definition carry the per-object `CAS*` request events the server has since removed, and do not compare.
 - **Fresh prefix.** Every (policy, card, repeat) uses `test/<run-id>/<policy>/<card>/k<N>/` and never reuses it, because `DROP TABLE` does not empty a CAS prefix. Prefixes are deleted after the run.
 - **Order.** Policies rotate per repeat so store drift is not confounded with the policy.
 - **Wall.** Runner clock around `measured`. For concurrent cards it is elapsed time; per-operation latency is in `median_op_ms` and `p90_op_ms`.
@@ -166,11 +167,12 @@ Each cell is the median over repeats with min..max. Ratios are computed per repe
     server.log  server.err.log  stdout.log  server_control.log  error.txt (FAILED passes only)
     etc/  data/  caches/  ...
 <run-id>/<policy>/<card>/k<N>/{cold,hot}/
-    events_before.tsv  events_after.tsv  events_delta.tsv  events_gc_delta.tsv (CAS, GC on)  card.tsv  invariants.tsv  gc_rounds.tsv
+    events_before.tsv  events_after.tsv  events_delta.tsv  events_gc_delta.tsv (CAS, GC on)  request_cells_delta.tsv (CAS)  card.tsv  invariants.tsv  gc_rounds.tsv
 ```
 
 `events_delta.tsv` keeps every counter; the table shows aggregates.
 A run made before the GC pause is not comparable: the workload hash changed and the `gc_*` rows are new. Accept the reference again.
+The same holds for a run made before the CAS diagnostics moved to `cas_requests_total`: the workload hash changed and the diagnostic rows have new names.
 
 ## Reference and compare
 

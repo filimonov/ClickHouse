@@ -9,7 +9,7 @@ from yardstick import runner
 from yardstick.cards.base import Card
 
 GET_PER_CALL = 7
-ALL_COUNTERS = sorted({c for cs in R.AGGREGATES.values() for c in cs} | set(R.CAS_DIAGNOSTICS) | set(R.S3_ERROR_COUNTERS))
+ALL_COUNTERS = sorted({c for cs in R.AGGREGATES.values() for c in cs} | set(R.CAS_EVENT_DIAGNOSTICS) | set(R.S3_ERROR_COUNTERS))
 
 
 IDLE_ROUND = json.dumps(dict(status='Ok', blobs_condemned=0, blob_deletes_answered=0,
@@ -31,6 +31,10 @@ class FakeClient:
     def events(self):
         self.calls += 1
         return {c: self.calls * (GET_PER_CALL if c == 'DiskS3GetObject' else 1) for c in ALL_COUNTERS}
+
+    def request_cells(self):
+        """Each call advances cells: ref get by 2, blob head miss by 1."""
+        return {('ref', 'get', 'ok'): 2 * self.calls, ('blob', 'head', 'miss'): self.calls}
 
     def settle(self, table, timeout=60):
         self.queries.append(f'settle {table}')
@@ -156,7 +160,18 @@ class RunOneTest(unittest.TestCase):
             self.assertEqual((get['value'], get['unit_count'], get['repeat']), (GET_PER_CALL, 4, 1))
         [median] = self.rows(rows, phase='cold', metric='median_op_ms')
         self.assertEqual(median['value'], 25.0)
-        self.assertEqual(self.rows(rows, metric='CASRootGet'), [])  # CAS diagnostics on CAS policies only
+        self.assertEqual(self.rows(rows, metric='CASBlobHeadRequests'), [])  # CAS diagnostics on CAS policies only
+        self.assertEqual(self.rows(rows, metric='cas_requests'), [])
+
+    def test_cas_request_rows_are_the_cell_delta(self):
+        rows = runner.run_one('cas', FakeCard('c'), 1, self.deps)
+        for phase in ('cold', 'hot'):
+            got = {m: self.rows(rows, phase=phase, metric=m)[0]['value'] for m in R.CAS_REQUEST_ROLLUPS}
+            self.assertEqual(got['cas_ref_get'], 2 * got['cas_blob_head_miss'])
+            self.assertEqual(got['cas_requests'], got['cas_ref_get'] + got['cas_blob_head_miss'])
+            self.assertEqual(got['cas_blob_head'], got['cas_blob_head_miss'])
+            self.assertEqual(got['cas_blob_put'], 0)
+            self.assertGreater(got['cas_ref_get'], 0)
 
     def test_prefix_is_fresh_per_repeat(self):
         runner.run_one('cas', FakeCard('c'), 1, self.deps)
@@ -245,7 +260,7 @@ class SmokeTest(unittest.TestCase):
             return dict(policy=policy, card='cycle', phase=phase, repeat=1, metric=metric, value=value, unit_count=16)
         rows = [row('cas', 'cold', 'status', 'FAILED'), row('cas', 'hot', 'status', 'FAILED'),
                 row('s3', 'cold', 'GET', R.UNAVAILABLE), row('s3', 'cold', 'PUT', 31), row('s3', 'hot', 'GET', 6),
-                row('s3plain', 'cold', 'status', 'UNSUPPORTED (write-once)'), row('s3', 'cold', 'CASRootGet', R.UNAVAILABLE)]
+                row('s3plain', 'cold', 'status', 'UNSUPPORTED (write-once)'), row('s3', 'cold', 'CASBlobHeadRequests', R.UNAVAILABLE)]
         failures = runner._smoke_failures(R.build_summary(rows), ['cas', 's3', 's3plain'], [FakeCard('cycle')])
         self.assertEqual(failures, ['cas cycle cold: FAILED', 'cas cycle hot: FAILED', f's3 cycle cold GET: {R.UNAVAILABLE}'])
 

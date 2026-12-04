@@ -87,7 +87,8 @@ def cmd_report(args):
 def list_counters():
     for metric, counters in R.AGGREGATES.items():
         print(f'{metric}\t{" + ".join(counters)}')
-    print(f'CAS diagnostics\t{" ".join(R.CAS_DIAGNOSTICS)}')
+    print(f'CAS diagnostics (events)\t{" ".join(R.CAS_EVENT_DIAGNOSTICS)}')
+    print(f'CAS diagnostics (cas_requests_total cells)\t{" ".join(R.CAS_REQUEST_ROLLUPS)}')
     return 0
 
 

@@ -459,6 +459,9 @@ class _Client:
     def events(self):
         return {}
 
+    def request_cells(self):
+        return {}
+
     def settle(self, table, timeout=60):
         pass
 
