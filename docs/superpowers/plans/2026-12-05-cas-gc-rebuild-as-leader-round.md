@@ -31,7 +31,7 @@ Owner, 2026-12-05. These replace the exclusive offline rebuild of CAS-506 (owner
 | 3 | The statistics baseline is not part of this plan |
 | 4 | The command answers one row with status `Queued` and does not wait for the round |
 | 5 | Without `FORCE` the command accepts only an absent or undecodable `gc/state` |
-| 6 | The `+1` edges for unowned manifests of builds not proven dead stay as they are |
+| 6 | The pass that lists every manifest and adds `+1` edges for unowned ones is removed (task 7). The rebuild deletes nothing; it restores edges from ref logs, snapshots and the manifests they name. A snapshot carries every unfinished part (`CAS/Pool/CasRefProtocol.cpp:665-667`), and a writer makes its unfinished part durable before it touches a blob (`CAS/Pool/CasPartWriteTxn.cpp:363-369`), so no live owner is unowned. What nothing names is reclaimed by the orphan manifest sweep |
 
 ## Global constraints {#constraints}
 
@@ -134,6 +134,21 @@ Owner, 2026-12-05. These replace the exclusive offline rebuild of CAS-506 (owner
   `test_gc_rebuild_force_on_a_pool_with_gc_history`.
 - [ ] Full gates and the touched integration suites (`DOCKER_BASE_TAG=1864-amd64`). Commit:
   `Remove clickhouse-disks cas-gc-rebuild and document the rebuild round`.
+
+### Task 7: remove the pass over unowned manifests {#task-7}
+
+**Files:** `CAS/Gc/CasGc.{h,cpp}` (the loop after `rep.namespaces`, `owned_manifest_keys`, the report field
+`unowned_alive_manifests`), the command output field table and its docs, `CAS/Tools/CasFsck.cpp` only if the
+`stale-edge` class loses its only producer, the rebuild gtests.
+
+- [ ] Pins first, on the unmodified code (task 1 carries the first one): an unfinished part alive across a snapshot
+  and a ref-log cleanup is counted from the snapshot's `precommits`; a manifest uploaded before its record is durable
+  gets its edges when the record is folded; a manifest nothing names is reclaimed by the orphan manifest sweep, and
+  its retirement deletes no blob another owner references.
+- [ ] Remove the pass. Tests that assert the `+1` are inverted, each with the reason in its name.
+- [ ] Measure on the request golden of `CASGCRebuildReadAhead`: the `LIST` pages of manifests and the mount lease
+  reads are gone.
+- [ ] Gates. Commit: `Stop counting unowned manifests in the CAS GC baseline rebuild`.
 
 ### Later, outside this plan {#later}
 
