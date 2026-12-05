@@ -745,6 +745,24 @@ pool drained; the end checkpoint's fsck has no dangling reference or other hard 
 executed, refused with `NO_REPLICA_HAS_PART` and retried, and given up are reported. A dev run may meet no refusal.
 Tables are plain `MergeTree` on the first node. Integration counterpart: `tests/integration/test_cas_cross_table_copy_gc`.
 
+### S59: GC rebuild under load
+
+Purpose: `SYSTEM CAS GC REBUILD FORCE` on the GC leader while both servers insert, merge and mutate and a large table
+is dropped; then the same command on the non-leader.
+
+```bash
+python3 -m scenarios.run --scenario S59 --seed 59 --scale dev
+```
+
+Phase 1 verdicts: the rebuild round finished `Ok` and committed, its `GCStateRebuild` counters name the live tables, no
+writer statement failed and each server inserted during the round; after the end checkpoint fsck status is `Ok`, with
+no dangling reference and no stale edge; `blobs_unaccounted` reaches 0 within bounded waits of two committed rounds;
+`blobs_listed_stored_bytes <= 1.10 * referenced_payload_bytes` (the dropped table holds at least twice the live bytes,
+so surviving bodies would break it; a run that loses that margin reports it inconclusive); both tables equal an oracle
+computed from `numbers()`. Phase 2 verdicts: the non-leader refuses and names the lease owner, no `Rebuild` round starts
+on either server across two committed regular rounds, fsck stays `Ok` and the data equals the oracle.
+The command and its answers: `docs/en/antalya/cas/operations/debugging.md#sql-gc-rebuild`; the helper is `soak/gc_rebuild.py`.
+
 ## P2 scenario cards
 
 ### S23: idle shared pool baseline
