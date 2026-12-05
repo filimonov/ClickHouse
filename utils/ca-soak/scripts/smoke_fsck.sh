@@ -3,7 +3,7 @@
 #
 # Brings the CA cluster up, creates the `ca_stress` table, inserts a few rows on ch1,
 # syncs ch2, then invokes `run_fsck` and `run_dryrun` via the Python wrapper and
-# asserts that the pool is clean (dangling==0, exit_code==0, preview_deletes==0).
+# asserts that the pool is clean (dangling==0, exit_code==0, blobs_previewed==0).
 #
 # The real fsck summary line observed from the container is printed so the caller
 # can confirm that the parser matches the actual format.
@@ -70,21 +70,24 @@ raw = subprocess.run(
     capture_output=True, text=True,
 )
 summary_line = next(
-    (ln for ln in raw.stdout.splitlines() if ln.startswith("reachable=")), "<not found>"
+    (ln for ln in raw.stdout.splitlines() if ln.startswith("status=")), "<not found>"
 )
 print(f"REAL fsck summary line: {summary_line!r}")
 
 r = run_fsck("ca-soak-ch1-1")
 print(f"run_fsck result: reachable={r.get('reachable')} dangling={r.get('dangling')} "
       f"unreachable={r.get('unreachable')} distinct_blobs={r.get('distinct_blobs')} "
-      f"dedup_ratio={r.get('dedup_ratio')} exit_code={r.get('exit_code')}")
+      f"status={r.get('status')} reason_code={r.get('reason_code')} exit_code={r.get('exit_code')}")
 
 d = run_dryrun("ca-soak-ch1-1")
-print(f"run_dryrun result: count={d['count']} entries={len(d['entries'])}")
+print(f"run_dryrun result: blobs_previewed={d['blobs_previewed']} entries={len(d['entries'])}")
 
 ok = True
 if r.get("dangling", -1) != 0:
     print(f"FAIL: dangling={r.get('dangling')}, expected 0 (INV-NO-LOSS violated)")
+    ok = False
+if r.get("status") != "Ok":
+    print(f"FAIL: fsck status={r.get('status')} reason_code={r.get('reason_code')}, expected Ok")
     ok = False
 if r.get("exit_code", -1) != 0:
     print(f"FAIL: fsck exit_code={r.get('exit_code')}, expected 0")
@@ -92,14 +95,14 @@ if r.get("exit_code", -1) != 0:
 if r.get("reachable", 0) == 0:
     print("FAIL: reachable==0 after insert, pool not populated")
     ok = False
-if d["count"] != 0:
-    print(f"FAIL: dryrun preview_deletes={d['count']}, expected 0 on clean pool")
+if d["blobs_previewed"] != 0:
+    print(f"FAIL: dryrun blobs_previewed={d['blobs_previewed']}, expected 0 on clean pool")
     ok = False
 
 if not ok:
     sys.exit(1)
 
-print("FSCK SMOKE OK: dangling=0, exit_code=0, preview_deletes=0")
+print("FSCK SMOKE OK: dangling=0, exit_code=0, blobs_previewed=0")
 PY
 
 echo "SMOKE FSCK PASSED"

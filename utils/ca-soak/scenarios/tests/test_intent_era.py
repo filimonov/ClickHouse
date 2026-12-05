@@ -4,6 +4,7 @@ dry-run `standing` entries. Pure; no cluster, no docker."""
 from scenarios.framework import assertions, observe
 from scenarios.framework.report import ScenarioResult, PASS, FAIL, INCONCLUSIVE
 from soak.fsck import parse_dryrun, parse_fsck_summary
+from tests.fsck_samples import fsck_line
 
 
 def _result():
@@ -31,15 +32,9 @@ def test_pool_classification_generation_4():
 
 
 def test_fsck_summary_with_intent_fields_parses():
-    line = ("reachable=3 dangling=0 unreachable=1 pending_gc=1 awaiting_gc=0 unaccounted=0 stale_edge=0 "
-            "corrupted_runs=0 chain_broken=0 lifeless_keys=0 intents_listed=2 intent_current=0 intent_replaced=0 "
-            "intent_body_gone=0 intent_malformed=0 intent_unread=0 pending_without_intent=0 "
-            "pending_intent_absent=0 pending_token_rejected=0 standing_present=0 intents_verified=0 "
-            "legacy_marker=0 legacy_markers_deleted=0 legacy_markers_changed=0 janitor_pending=0 "
-            "janitor_pending_bytes=0 janitor_pending_lives=0 unchecked=0 ref_records_walked=9 "
-            "physical_bytes=100 referenced_logical_bytes=50 distinct_blobs=3 total_blob_refs=4 dedup_ratio=1.5")
-    s = parse_fsck_summary(line)
-    assert s["intents_listed"] == 2 and s["dedup_ratio"] == 1.5 and s["legacy_marker"] == 0
+    s = parse_fsck_summary(fsck_line(intents_listed=2, blobs_standing_present=1, legacy_markers=0))
+    assert s["intents_listed"] == 2 and s["standing_present"] == 1 and s["legacy_marker"] == 0
+    assert s["intent_malformed"] == 0 and s["pending_without_intent"] == 0
 
 
 def test_fsck_intents_listed_reads_new_and_old_spelling():
@@ -74,8 +69,8 @@ def test_legacy_marker_check():
 
 
 def test_dryrun_standing_entries_are_not_body_deletes():
-    dry = parse_dryrun("preview_deletes=3\nunreachable\tp/blobs/xxh3/aa/aa1\t10\n"
-                       "pending\tp/blobs/xxh3/bb/bb1\t10\nstanding\tp/blobs/xxh3/cc/cc1\t10\n")
+    dry = parse_dryrun("blobs_previewed=3\nis_snapshot_adopted=1\nUnreachable\tp/blobs/xxh3/aa/aa1\t10\n"
+                       "Pending\tp/blobs/xxh3/bb/bb1\t10\nStanding\tp/blobs/xxh3/cc/cc1\t10\n")
     detail = {"detail": [{"class": "unreachable", "key": "p/blobs/xxh3/aa/aa1", "size": 10},
                          {"class": "pending-gc", "key": "p/blobs/xxh3/bb/bb1", "size": 10},
                          {"class": "reachable", "key": "p/blobs/xxh3/cc/cc1", "size": 10}]}
@@ -83,6 +78,6 @@ def test_dryrun_standing_entries_are_not_body_deletes():
     v = assertions.assert_dryrun_subset(r, detail, dry)[0]
     assert v.status == PASS
     assert r.observations["dryrun_standing_entries_excluded"] == 1
-    # a `pending` entry whose key fsck calls reachable is still a real over-proposal
-    dry2 = parse_dryrun("preview_deletes=1\npending\tp/blobs/xxh3/cc/cc1\t10\n")
+    # a `Pending` entry whose key fsck calls reachable is still a real over-proposal
+    dry2 = parse_dryrun("blobs_previewed=1\nis_snapshot_adopted=1\nPending\tp/blobs/xxh3/cc/cc1\t10\n")
     assert assertions.assert_dryrun_subset(_result(), detail, dry2)[0].status == FAIL

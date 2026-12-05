@@ -36,8 +36,7 @@ def assert_fsck_clean(result, fsck: dict):
     v = result.add(Verdict.check("fsck dangling", "0", dangling, dangling == 0))
     result.observations["fsck_final"] = {
         k: fsck.get(k) for k in ("reachable", "unreachable", "dangling", "physical_bytes",
-                                 "referenced_logical_bytes", "distinct_blobs", "total_blob_refs",
-                                 "dedup_ratio") + _FSCK_INTENT_FIELDS if k in fsck}
+                                 "referenced_logical_bytes", "distinct_blobs", "total_blob_refs") + _FSCK_INTENT_FIELDS if k in fsck}
     return [v, assert_fsck_hard_findings(result, fsck)]
 
 
@@ -117,13 +116,13 @@ def assert_dryrun_subset(result, fsck_detail_res: dict, dryrun_res: dict):
             "dryrun ⊆ deletable (unreachable ∪ pending-gc)", "subset", "dry-run output unavailable"))]
     deletable_keys = {r["key"] for r in fsck_detail_res["detail"]
                       if r.get("class") in _DRYRUN_DELETABLE_CLASSES}
-    # Entry reasons (`Gc::previewDeletes`): `unreachable` (zero in-degree), `candidate` (intent not yet
-    # created), `pending` (intent created: the body goes next round) and `standing` (body already
-    # deleted or replaced: the next round deletes the INTENT). A `standing` row names no body delete, so
+    # Entry states (`Gc::previewDeletes`): `Unreachable` (zero in-degree), `Candidate` (intent not yet
+    # created), `Pending` (intent created: the body goes next round) and `Standing` (body already
+    # deleted or replaced: the next round deletes the INTENT). A `Standing` row names no body delete, so
     # its key is absent from fsck detail by construction, or names a replaced live body that GC will not
     # touch. It is not a body-deletion candidate and is left out of the subset check.
-    standing = [e for e in dryrun_res["entries"] if e.get("reason") == "standing"]
-    candidate_keys = {e["key"] for e in dryrun_res["entries"] if e.get("reason") != "standing"}
+    standing = [e for e in dryrun_res["entries"] if e.get("blob_state") == "Standing"]
+    candidate_keys = {e["object_key"] for e in dryrun_res["entries"] if e.get("blob_state") != "Standing"}
     result.observations["dryrun_standing_entries_excluded"] = len(standing)
     leaked = sorted(candidate_keys - deletable_keys)
     ok = not leaked

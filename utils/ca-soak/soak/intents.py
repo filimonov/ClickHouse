@@ -696,9 +696,9 @@ def gc_loop(srv, seed, deadline):
             inc("gc_calls")
             for line in r.splitlines():
                 d = json.loads(line)
-                if int(d.get("acquired_lease", 0)):
+                if d.get("status") in ("Ok", "Deferred"):
                     inc("gc_led")
-                    if not int(d.get("deferred", 0)):
+                    if d.get("status") == "Ok":
                         inc("gc_folded")
         except ConnErr:
             time.sleep(1)
@@ -925,8 +925,8 @@ DRAIN_CAP_ITERATIONS = 3000
 
 def gc_both(tag, state):
     """One manual GC round on each server. `state` keeps the highest committed round number seen on a led round
-    ('round' of the `SYSTEM CAS GC RUN` row; a deferred round mints none) and the pending + standing row count of
-    the latest led, non-deferred row ('owned': rows that own an intent)."""
+    ('round_number' of the `SYSTEM CAS GC RUN` row; a deferred round mints none) and the pending + standing row count of
+    the latest led, non-deferred row ('owned': rows that own an intent, `blobs_pending_delete`)."""
     for srv in (1, 2):
         try:
             r = _q(srv, "SYSTEM CAS GC RUN %s" % DISK, {"default_format": "JSONEachRow"}, 600)
@@ -935,11 +935,11 @@ def gc_both(tag, state):
             continue
         for line in r.splitlines():
             d = json.loads(line)
-            if not int(d.get("acquired_lease", 0)):
+            if d.get("status") not in ("Ok", "Deferred"):
                 continue
-            state["round"] = max(state.get("round", 0), int(d.get("round", 0)))
-            if not int(d.get("deferred", 0)):
-                state["owned"] = int(d.get("pending_retired", 0))
+            state["round"] = max(state.get("round", 0), int(d.get("round_number", 0)))
+            if d.get("status") == "Ok":
+                state["owned"] = int(d["blobs_pending_delete"])
 
 
 def intents_listed(row, default=0):

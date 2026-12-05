@@ -11,18 +11,18 @@ from soak import run as run_mod
 from soak import fsck as fsck_mod
 from soak.checker import CheckpointFailure
 from soak.fsck import FsckTimeout, FsckUnavailable, run_fsck
+from tests.fsck_samples import fsck_line
 from tests.test_checkpoint_stale_edge import _Cluster, _Driver, _Model
 
-_COUNTS = ("reachable={r} dangling={d} unreachable=0 pending_gc=0 awaiting_gc=0 unaccounted=0 stale_edge=0 "
-           "corrupted_runs={c} chain_broken=0 lifeless_keys=0 physical_bytes=1 referenced_logical_bytes=1 "
-           "distinct_blobs=1 total_blob_refs=1 dedup_ratio=1.0")
-_PARTIAL_TAIL = " partial=1 reason='Code: 159. DB::Exception: cas-fsck: deadline exceeded. (TIMEOUT_EXCEEDED)'"
 _TIMEOUT_STDERR = ("cas-fsck: listing - 5 objects, 1 pages\n"
                    "Code: 159. DB::Exception: cas-fsck: deadline exceeded. (TIMEOUT_EXCEEDED)\n")
 
 
 def _summary(*, partial=False, dangling=0, corrupted=0):
-    return _COUNTS.format(r=7, d=dangling, c=corrupted) + (_PARTIAL_TAIL if partial else "") + "\n"
+    """The verdict is what the product derives: the first hard finding, else `ScanPartial` on a partial scan."""
+    reason = "BlobMissing" if dangling else "GcRunCorrupted" if corrupted else "ScanPartial" if partial else "None"
+    return fsck_line(status="Ok" if reason == "None" else "Failed", reason_code=reason, is_partial=int(partial),
+                     blobs_reachable=7, blobs_missing=dangling, gc_runs_corrupted=corrupted) + "\n"
 
 
 def _completed(rc, stdout="", stderr=""):
@@ -70,7 +70,7 @@ def test_skip_message_carries_the_reason_and_the_stderr_tail(monkeypatch):
     with pytest.raises(FsckTimeout) as ei:
         run_fsck("my-container", detail=False, timeout_s=60, partial=True)
     text = str(ei.value)
-    assert "deadline exceeded" in text and "my-container" in text
+    assert "ScanPartial" in text and "deadline exceeded" in text and "my-container" in text
     assert "TIMEOUT_EXCEEDED" in text and "exit=1" in text
 
 
@@ -115,7 +115,7 @@ def cp(monkeypatch):
     monkeypatch.setattr(run_mod, "query_aggregates", lambda node, table: {"count": 0, "sum": 0})
     monkeypatch.setattr(run_mod, "compare_aggregates", lambda *a, **k: None)
     monkeypatch.setattr(run_mod, "drive_gc_to_fixpoint", lambda *a, **k: 0)
-    monkeypatch.setattr(run_mod, "run_dryrun", lambda *a, **k: {"count": 0, "entries": []})
+    monkeypatch.setattr(run_mod, "run_dryrun", lambda *a, **k: {"blobs_previewed": 0, "entries": []})
     monkeypatch.setattr(run_mod, "pool_size", lambda *a, **k: (0, 0))
     monkeypatch.setattr(run_mod, "log", lambda msg: state["log"].append(msg))
     monkeypatch.setattr(run_mod.convergence, "highest_committed_round", lambda nodes, **k: 10)
@@ -145,7 +145,7 @@ def test_checkpoint_records_a_partial_clean_scan_as_skipped(cp, case):
     cp["run"](case)
     skips = cp["new_skips"]()
     assert [label for label, _ in skips][0] == "post-GC summary fsck", skips
-    assert "deadline exceeded" in skips[0][1]
+    assert "ScanPartial" in skips[0][1]
     assert any("SKIPPING fsck/dryrun asserts" in m for m in cp["log"])
 
 

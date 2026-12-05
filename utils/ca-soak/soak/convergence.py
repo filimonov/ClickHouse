@@ -51,8 +51,8 @@ def wait_for_committed_rounds(nodes, *, above_round, need=2, timeout_s=600, disk
                 continue
             for line in out.splitlines():
                 d = json.loads(line)
-                if int(d.get("acquired_lease", 0)) and not int(d.get("deferred", 0)) and int(d.get("round", 0)) > above_round:
-                    seen.add(int(d["round"]))
+                if d.get("status") == "Ok" and int(d.get("round_number", 0)) > above_round:
+                    seen.add(int(d["round_number"]))
     return sorted(seen)
 
 

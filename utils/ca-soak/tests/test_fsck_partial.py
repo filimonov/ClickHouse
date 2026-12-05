@@ -17,6 +17,7 @@ import subprocess
 import pytest
 
 from soak.fsck import FsckPartialScan, run_fsck, stale_edge_verdict, PARTIAL_MARGIN_S
+from tests.fsck_samples import CLEAN_FSCK_LINE, fsck_line
 
 
 class _FakeCompleted:
@@ -28,7 +29,7 @@ class _FakeCompleted:
 
 # The smallest output `run_fsck` accepts as an answer: a run that prints no summary line is an
 # UNAVAILABLE probe and raises, so an argv-only test must still hand back a summary.
-MINIMAL_SUMMARY = "reachable=0 dangling=0 unreachable=0 pending_gc=0 awaiting_gc=0 unaccounted=0 stale_edge=0\n"
+MINIMAL_SUMMARY = CLEAN_FSCK_LINE + "\n"
 
 
 def _capture_cmd(monkeypatch, stdout=MINIMAL_SUMMARY):
@@ -85,16 +86,13 @@ def test_partial_margin_cannot_produce_a_nonpositive_budget(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_partial_result_is_parsed_with_its_flag_and_reason(monkeypatch):
-    line = ("reachable=10 dangling=0 unreachable=0 pending_gc=0 awaiting_gc=0 unaccounted=0 "
-            "stale_edge=0 corrupted_runs=0 "
-            "physical_bytes=1 referenced_logical_bytes=1 distinct_blobs=1 total_blob_refs=1 "
-            "dedup_ratio=1.0 partial=1 reason='fsck: exceeded the deadline during listing'")
+    line = fsck_line(status="Failed", reason_code="ScanPartial", is_partial=1, blobs_reachable=10)
     _capture_cmd(monkeypatch, stdout=line + "\n")
     with pytest.raises(FsckPartialScan) as ei:
         run_fsck("c", detail=False, timeout_s=180, partial=True)
     got = ei.value.result
     assert got["partial"] == 1
-    assert got["reason"].startswith("fsck: exceeded the deadline")
+    assert got["reason"] == "ScanPartial"
     assert got["reachable"] == 10
 
 

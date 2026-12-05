@@ -55,7 +55,7 @@ def stubbed(monkeypatch):
     monkeypatch.setattr(run_mod, "query_aggregates", lambda node, table: {"count": 0, "sum": 0})
     monkeypatch.setattr(run_mod, "compare_aggregates", lambda *a, **k: None)
     monkeypatch.setattr(run_mod, "drive_gc_to_fixpoint", lambda *a, **k: 0)
-    monkeypatch.setattr(run_mod, "run_dryrun", lambda *a, **k: {"count": 0, "entries": []})
+    monkeypatch.setattr(run_mod, "run_dryrun", lambda *a, **k: {"blobs_previewed": 0, "entries": []})
     monkeypatch.setattr(run_mod, "pool_size", lambda *a, **k: (0, 0))
     monkeypatch.setattr(run_mod, "log", lambda msg: calls.setdefault("log", []).append(msg))
     monkeypatch.setattr(run_mod.convergence, "highest_committed_round", lambda nodes, **k: 10)

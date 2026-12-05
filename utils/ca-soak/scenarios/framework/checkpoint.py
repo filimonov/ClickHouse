@@ -126,7 +126,7 @@ def end_checkpoint(ctx, cluster, result, tables, *, table_filter=None, abandons=
     ctx.write_json("end_state.json", {
         "quiesced_now": quiesced_now,
         "fsck_final": {k: v for k, v in fsck_final.items() if k not in ("stdout", "stderr", "detail")},
-        "dryrun_count": dry.get("count"),
+        "dryrun_count": dry.get("blobs_previewed"),
         "gc_residual_unreachable": residual,
         "intent_listed_after_drain": result.observations.get("intent_listed_after_drain"),
         "gc_fixpoint_history": history,

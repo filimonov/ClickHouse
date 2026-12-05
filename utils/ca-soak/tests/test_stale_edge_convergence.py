@@ -64,18 +64,18 @@ class _FakeNode:
 
 def test_wait_counts_only_led_non_deferred_rounds_above_the_bound():
     node = _FakeNode([
-        [{"acquired_lease": 1, "deferred": 0, "round": 5}],     # at or below the bound
-        [{"acquired_lease": 1, "deferred": 1, "round": 9}],     # deferred
-        [{"acquired_lease": 0, "deferred": 0, "round": 0}],     # not the leader
-        [{"acquired_lease": 1, "deferred": 0, "round": 8}],
-        [{"acquired_lease": 1, "deferred": 0, "round": 9}],
+        [{"status": "Ok", "reason_code": "None", "round_number": 5}],     # at or below the bound
+        [{"status": "Deferred", "reason_code": "TooFewChanges", "round_number": 9}],     # deferred
+        [{"status": "Skipped", "reason_code": "NotLeader", "round_number": 0}],     # not the leader
+        [{"status": "Ok", "reason_code": "None", "round_number": 8}],
+        [{"status": "Ok", "reason_code": "None", "round_number": 9}],
     ])
     assert convergence.wait_for_committed_rounds([node], above_round=5, need=2, sleep_fn=lambda s: None) == [8, 9]
 
 
 def test_wait_times_out():
     clock = iter(range(0, 1000, 100))
-    node = _FakeNode([[{"acquired_lease": 0, "deferred": 0, "round": 0}]] * 20)
+    node = _FakeNode([[{"status": "Skipped", "reason_code": "NotLeader", "round_number": 0}]] * 20)
     with pytest.raises(RoundWaitTimeout):
         convergence.wait_for_committed_rounds([node], above_round=0, timeout_s=250, now_fn=lambda: next(clock),
                                               sleep_fn=lambda s: None)

@@ -784,7 +784,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # compensating half that licenses the exclusion.
     #
     # Asserted off the `--detail` result, never the summary: the cross-check is detail-gated in
-    # `runFsck`, so a summary line's `stale_edge=0` is structural. `stale_edge_verdict` also fails
+    # `runFsck`, so a summary line's `blobs_stale_edge` is `NULL`. `stale_edge_verdict` also fails
     # CLOSED when the key is absent entirely -- that means the binary predates the class and the
     # checkpoint is not looking at anything. See its docstring for why `unreachable == 0` is a genuine
     # proof of cleanliness rather than a shortcut.
@@ -835,7 +835,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # summary showed unreachable>0.
     # The dryrun is also bounded at 600s; FsckTimeout skips the subset assert (best-effort oracle).
     if _detail_fsck_skipped:
-        dr = {"count": 0, "entries": []}
+        dr = {"blobs_previewed": 0, "entries": []}
         note_skipped_fsck_gate("dryrun-subset assert", "fsck did not complete above")
         log("WARNING [B146/B154] dryrun-subset assert SKIPPED this checkpoint (fsck did not complete above)")
     else:
@@ -846,7 +846,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
         except (FsckTimeout, FsckUnavailable) as _e:
             note_skipped_fsck_gate("dryrun-subset assert", _e)
             log(f"WARNING [B146/B154] dryrun did not complete ({_e}); SKIPPING dryrun-subset assert")
-            dr = {"count": 0, "entries": []}
+            dr = {"blobs_previewed": 0, "entries": []}
             _detail_fsck_skipped = True
 
     # If the dryrun is non-empty but we never escalated to `--detail` above (the clean-summary case),
@@ -871,24 +871,24 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
         # Classify dryrun keys: pipeline, absent-from-detail (already deleted pending fold), or wrong-class
         already_deleted_count = 0
         for entry in dr.get("entries", []):
-            if entry.get("reason") == "standing":
-                # A `standing` row's body is already deleted or was replaced; the next round deletes the
+            if entry.get("blob_state") == "Standing":
+                # A `Standing` row's body is already deleted or was replaced; the next round deletes the
                 # intent, not a body, so the key may legitimately be a live (`reachable`) replacement.
                 continue
-            if entry["key"] not in detail_class_by_key:
+            if entry["object_key"] not in detail_class_by_key:
                 # Blob absent from fsck detail: already physically deleted but row not yet folded. TOLERATED.
                 already_deleted_count += 1
-            elif entry["key"] not in pipeline_keys:
+            elif entry["object_key"] not in pipeline_keys:
                 # Blob present in detail but NOT in a deletion-pipeline class: a real wrong-preview signal.
-                other = detail_class_by_key.get(entry["key"], "unknown")
+                other = detail_class_by_key.get(entry["object_key"], "unknown")
                 class_counts: dict = {}
                 for row in detail_rows:
                     class_counts[row["class"]] = class_counts.get(row["class"], 0) + 1
                 raise CheckpointFailure(
-                    f"dryrun key {entry['key']!r} previews deletion of a non-pipeline blob "
+                    f"dryrun key {entry['object_key']!r} previews deletion of a non-pipeline blob "
                     f"(fsck class={other!r}) — a dryrun key must be in a deletion-pipeline class "
                     f"{pipeline_classes} (absent-from-detail means the blob is already deleted); "
-                    f"dryrun_count={dr.get('count')} pipeline_keys={len(pipeline_keys)} "
+                    f"dryrun_count={dr.get('blobs_previewed')} pipeline_keys={len(pipeline_keys)} "
                     f"detail_class_counts={class_counts}")
 
         if already_deleted_count > 0:
@@ -1030,7 +1030,7 @@ def render_checkpoint_result(label, now, exp, f, dr) -> str:
                 f"dangling==0 and dryrun-subset assertions were NOT evaluated")
     return (f"{head} fsck reachable={f.get('reachable')} "
             f"unreachable={f.get('unreachable')} (fold backlog / AwaitingGc) dangling={f.get('dangling')} "
-            f"stale_edge={_stale_edge_display(f)} dryrun_count={dr.get('count')}")
+            f"stale_edge={_stale_edge_display(f)} dryrun_count={dr.get('blobs_previewed')}")
 
 
 def wait_for_healthy(cluster, *, timeout_s: float = 600.0, settle_s: float = 2.0,

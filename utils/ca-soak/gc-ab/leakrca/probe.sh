@@ -7,7 +7,7 @@ q() { docker exec "$1" clickhouse-client -q "$2" 2>&1; }
 for i in $(seq 1 $n); do
     ts=$(date +%H%M%S)
     docker exec ca-soak-ch1-1 clickhouse disks --config-file /etc/clickhouse-server/fsck-only.xml --disk ca_ro --query "cas-fsck --detail" > $out/fsck_$ts.txt 2>&1
-    summ=$(grep -a '^reachable=' $out/fsck_$ts.txt)
+    summ=$(grep -a '^status=' $out/fsck_$ts.txt)
     um=$(grep -a -P '^unreachable\t' $out/fsck_$ts.txt | grep -c '/manifests/')
     ub=$(grep -a -P '^unreachable\t' $out/fsck_$ts.txt | grep -vc '/manifests/')
     pg=$(grep -a -cP '^(pending-gc|awaiting-gc)\t' $out/fsck_$ts.txt)

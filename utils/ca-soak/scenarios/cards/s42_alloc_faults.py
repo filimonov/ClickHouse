@@ -439,11 +439,16 @@ class S42(Scenario):
                     "the fsck summary carries no `stale_edge` field — the server binary predates the "
                     "stale-edge class; the run cannot claim the pool is free of permanently "
                     "unreclaimable blobs"))
+            elif rep["stale_edge"] is None:
+                result.add(Verdict.inconclusive(
+                    f"fsck {label}: stale_edge == 0", "0",
+                    "`blobs_stale_edge` is NULL: the product did not run the cross-check on this detail scan, "
+                    "so the pool is not proven free of permanently unreclaimable blobs"))
             else:
                 result.add(Verdict.check(
                     f"fsck {label}: stale_edge == 0 (detail mode)", "0", rep.get("stale_edge"),
-                    int(rep.get("stale_edge") or 0) == 0,
-                    "" if int(rep.get("stale_edge") or 0) == 0 else
+                    int(rep["stale_edge"]) == 0,
+                    "" if int(rep["stale_edge"]) == 0 else
                     "blobs whose every source edge names a manifest that no longer exists: their "
                     "in-degree can never reach zero, so the incremental GC will never reclaim them"))
             result.add(Verdict.check(

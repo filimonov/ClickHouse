@@ -6,13 +6,14 @@ plausible way to write the check such that it could never go red.
 """
 
 from soak.fsck import parse_fsck_summary, stale_edge_verdict
+from tests.fsck_samples import DETAIL_FSCK_LINE, fsck_line
 
 
-SUMMARY_LINE = (
-    "reachable=120 dangling=0 unreachable=7 pending_gc=3 awaiting_gc=4 unaccounted=0 "
-    "stale_edge=0 physical_bytes=4096 "
-    "referenced_logical_bytes=8192 distinct_blobs=120 total_blob_refs=456 dedup_ratio=3.8"
-)
+# A `--detail` scan prints `blobs_stale_edge=0`; a summary scan prints `NULL` there.
+SUMMARY_LINE = fsck_line(DETAIL_FSCK_LINE, blobs_reachable=120, blobs_unreferenced=7, blobs_pending_delete=3,
+                         blobs_awaiting_fold=4)
+SUMMARY_SCAN_LINE = fsck_line(blobs_reachable=120, blobs_unreferenced=7, blobs_pending_delete=3,
+                              blobs_awaiting_fold=4)
 
 
 def test_summary_line_carries_stale_edge():
@@ -38,7 +39,7 @@ def test_missing_key_fails_closed_even_on_a_clean_summary():
 
 
 def test_nonzero_on_a_detail_scan_is_a_hard_finding():
-    parsed = parse_fsck_summary(SUMMARY_LINE.replace("stale_edge=0", "stale_edge=5"))
+    parsed = parse_fsck_summary(fsck_line(SUMMARY_LINE, blobs_stale_edge=5))
     verdict, why = stale_edge_verdict(parsed, detail=True)
     assert verdict == "found"
     assert "5" in why
@@ -52,15 +53,22 @@ def test_zero_on_a_detail_scan_is_clean():
 def test_summary_zero_with_unreferenced_blobs_is_unchecked_not_clean():
     """The cross-check is `--detail`-gated in `runFsck`, so a summary line's `stale_edge=0` is
     structural. Reporting it as clean would be a green that cannot go red."""
-    verdict, why = stale_edge_verdict(parse_fsck_summary(SUMMARY_LINE), detail=False)
+    verdict, why = stale_edge_verdict(parse_fsck_summary(SUMMARY_SCAN_LINE), detail=False)
     assert verdict == "unchecked"
-    assert "structural" in why
+    assert "not evidence" in why
+
+
+def test_null_on_a_detail_scan_is_unchecked_not_clean_and_not_found():
+    """`NULL` means the product did not run the cross-check (scoped scan, undecodable manifest body)."""
+    verdict, why = stale_edge_verdict(parse_fsck_summary(fsck_line(SUMMARY_LINE, blobs_stale_edge=None)), detail=True)
+    assert verdict == "unchecked", why
+    assert "did not run" in why
 
 
 def test_summary_zero_with_no_unreferenced_blobs_is_genuinely_clean():
     """`runFsck` increments `unreachable` for EVERY present-but-unreferenced blob before classifying
     it, and StaleEdge is one of those classifications — so `unreachable == 0` implies
     `stale_edge == 0` without any cross-check. This is the case that keeps a clean checkpoint cheap."""
-    line = SUMMARY_LINE.replace("unreachable=7", "unreachable=0")
+    line = fsck_line(SUMMARY_SCAN_LINE, blobs_unreferenced=0)
     verdict, _ = stale_edge_verdict(parse_fsck_summary(line), detail=False)
     assert verdict == "clean"

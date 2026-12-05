@@ -558,8 +558,8 @@ class S31(Scenario):
         # gc_shards>1 it can be BLIND to deletable candidates routed to shard >= 1.
         try:
             dry = lifecycle.dryrun()
-            dry_count = int(dry.get("count", 0))
-            dry_keys = {e.get("key") for e in dry.get("entries", []) if e.get("key")}
+            dry_count = int(dry.get("blobs_previewed", 0))
+            dry_keys = {e.get("object_key") for e in dry.get("entries", []) if e.get("object_key")}
             result.observations["dryrun_preview_count"] = dry_count
             result.observations["dryrun_preview_sample"] = sorted(dry_keys)[:32]
         except DryRunFailed as e:

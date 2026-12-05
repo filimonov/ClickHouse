@@ -89,35 +89,81 @@ def _docker_exec_failed(returncode: int, stderr: str) -> bool:
 # Pure parsers (unit-tested)
 # ---------------------------------------------------------------------------
 
+#: Harness name -> product name of the summary values the harness reads. The checks, the scenario cards and
+#: the stored rows keep the harness names; only this table and `parse_fsck_summary` know the product's.
+_HARNESS_NAMES = {
+    "reachable": "blobs_reachable",
+    "unreachable": "blobs_unreferenced",
+    "pending_gc": "blobs_pending_delete",
+    "awaiting_gc": "blobs_awaiting_fold",
+    "unaccounted": "blobs_unaccounted",
+    "stale_edge": "blobs_stale_edge",
+    "stale_edge_superseded": "blobs_stale_edge_superseded",
+    "corrupted_runs": "gc_runs_corrupted",
+    "chain_broken": "namespaces_chain_broken",
+    "lifeless_keys": "keys_unparsable",
+    "intent_current": "intents_current",
+    "intent_replaced": "intents_replaced",
+    "intent_body_gone": "intents_body_gone",
+    "intent_malformed": "intents_malformed",
+    "intent_unread": "intents_unread",
+    "pending_without_intent": "blobs_pending_without_intent",
+    "pending_intent_absent": "blobs_pending_intent_absent",
+    "pending_token_rejected": "blobs_pending_token_rejected",
+    "standing_present": "blobs_standing_present",
+    "intents_verified": "is_intents_verified",
+    "legacy_marker": "legacy_markers",
+    "janitor_pending": "namespace_objects_janitor_pending",
+    "janitor_pending_bytes": "namespace_objects_janitor_pending_stored_bytes",
+    "janitor_pending_lives": "namespaces_janitor_pending",
+    "unchecked": "namespaces_unchecked",
+    "referenced_logical_bytes": "referenced_payload_bytes",
+    "distinct_blobs": "blobs_referenced",
+    "total_blob_refs": "blob_references",
+    "partial": "is_partial",
+}
+
+
+def _summary_value(text: str):
+    """`NULL` is None (not measured), digits an `int`, anything else (an enum label) the text."""
+    if text == "NULL":
+        return None
+    try:
+        return int(text)
+    except ValueError:
+        return text
+
+
 def parse_fsck_summary(line: str) -> dict:
     """Parse the single summary line emitted by `clickhouse-disks cas-fsck`.
 
-    The line has the form:
-        reachable=N dangling=N unreachable=N physical_bytes=N
-        referenced_logical_bytes=N distinct_blobs=N total_blob_refs=N dedup_ratio=F
+    The line is `name=value` pairs, led by the verdict::
 
-    Integer fields are returned as `int`; fields containing a decimal point as `float`.
-    Unknown tokens are silently skipped so that future fields do not break the parser.
+        status=Ok reason_code=None is_partial=0 blobs_reachable=N blobs_missing=N manifests_missing=N ...
 
-    On a `--partial` scan, the line ends with `partial=1 reason='<message>'` where `<message>`
-    (`FsckReport::partial_reason`, e.g. the `TIMEOUT_EXCEEDED` text) can contain spaces, periods,
-    and its own single quotes — a plain whitespace split would mis-tokenize it. `reason='...'` is
-    trimmed off (it is always the trailing field) and parsed separately as a string.
+    The result holds every pair under its product name (`status`, `reason_code` and enum labels as text,
+    `NULL` as `None`, the rest `int`), plus the harness names of `_HARNESS_NAMES`. Two harness values
+    are derived: `dangling` is `blobs_missing + manifests_missing`, and `physical_bytes` is
+    `blobs_listed_stored_bytes + intents_stored_bytes`. A derived value is absent when a part is absent:
+    a missing key is not a zero. On a partial scan `reason` is the `reason_code`.
+    Unknown pairs are kept, so that future fields do not break the parser.
     """
-    marker = " reason='"
-    reason = None
-    idx = line.find(marker)
-    if idx != -1 and line.rstrip().endswith("'"):
-        reason = line.rstrip()[idx + len(marker):-1]
-        line = line[:idx]
-
-    out: dict = {}
+    raw: dict = {}
     for tok in line.strip().split():
         if "=" in tok:
-            kk, vv = tok.split("=", 1)
-            out[kk] = float(vv) if "." in vv else int(vv)
-    if reason is not None:
-        out["reason"] = reason
+            key, value = tok.split("=", 1)
+            raw[key] = _summary_value(value)
+
+    out = dict(raw)
+    for harness, product in _HARNESS_NAMES.items():
+        if product in raw:
+            out[harness] = raw[product]
+    if "blobs_missing" in raw and "manifests_missing" in raw:
+        out["dangling"] = raw["blobs_missing"] + raw["manifests_missing"]
+    if "blobs_listed_stored_bytes" in raw and "intents_stored_bytes" in raw:
+        out["physical_bytes"] = raw["blobs_listed_stored_bytes"] + raw["intents_stored_bytes"]
+    if raw.get("is_partial"):
+        out["reason"] = raw.get("reason_code")
     return out
 
 
@@ -136,8 +182,9 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     Returns `(verdict, message)` with verdict one of:
 
     ``absent``
-        The result carries no `stale_edge` key. `CommandFsck.cpp` prints `stale_edge=` on EVERY
-        summary line, so a missing key means the binary predates the class. FAIL CLOSED: a missing key
+        The result carries no `stale_edge` key. `CommandFsck.cpp` prints `blobs_stale_edge=` on EVERY
+        summary line (`NULL` where the cross-check did not run), so a missing key means the binary
+        predates the class or the line is cut. FAIL CLOSED: a missing key
         is not a zero, it is the absence of an answer, and reading it as zero is how a check comes to
         pass while looking at nothing.
 
@@ -161,11 +208,11 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
                 "fsck result carries no `stale_edge` field. `cas-fsck` prints it on every summary line "
                 "(programs/disks/CommandFsck.cpp), so this binary predates the StaleEdge class and the "
                 "checkpoint cannot prove the class is empty. Failing CLOSED — a missing key is not zero.")
-    value = fsck_result["stale_edge"]
+    value = fsck_result["stale_edge"]    # `None` is `NULL`: the product did not run the cross-check
     # A positive count is checked BEFORE the partial gate below, deliberately: being partial weakens
     # proofs of ABSENCE, never evidence of PRESENCE. A stale edge the scan actually saw is a stale edge,
     # whether or not the walk finished.
-    if detail and value != 0:
+    if detail and value:
         return ("found",
                 f"fsck stale_edge = {value}: blob(s) whose every source edge names a manifest that "
                 "no longer exists. Their in-degree can never reach zero, so the incremental GC can "
@@ -178,12 +225,10 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
                 f"subset it walked. Neither `stale_edge == 0` nor `unreachable == 0` then says anything "
                 f"about the pool — only about the prefix reached before the deadline.")
     if detail:
-        if value != 0:
-            return ("found",
-                    f"fsck stale_edge = {value}: blob(s) whose every source edge names a manifest that "
-                    "no longer exists. Their in-degree can never reach zero, so the incremental GC can "
-                    "never reclaim them (only a rebuild of the in-degree state can). This is a hard "
-                    "finding, not GC-pipeline debris.")
+        if value is None:
+            return ("unchecked",
+                    "stale_edge is NULL on a --detail scan: the product did not run the cross-check (a scan "
+                    "scoped to a namespace, or a manifest body it could not decode), so the class is not proven empty")
         return ("clean", "stale_edge == 0 on a --detail scan (cross-check ran)")
     if fsck_result.get("unreachable") == 0:
         return ("clean",
@@ -192,7 +237,7 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     return ("unchecked",
             f"stale_edge was NOT checked: this was a summary scan (the cross-check is --detail-gated) "
             f"and unreachable={fsck_result.get('unreachable')} > 0, so the printed stale_edge="
-            f"{value} is structural rather than evidence")
+            f"{value} is not evidence")
 
 
 def parse_dryrun(text: str) -> dict:
@@ -200,27 +245,41 @@ def parse_dryrun(text: str) -> dict:
 
     Expected format::
 
-        preview_deletes=N
-        <reason>\\t<key>\\t<size>
+        blobs_previewed=N
+        is_snapshot_adopted=0|1
+        gc_shard=S blobs_previewed=N|NULL status=Ok|Failed reason_code=None|GcRunCorrupted [detail=<text>]
+        <blob_state>\\t<object_key>\\t<stored_bytes>
         ...
 
-    Returns ``{"count": N, "entries": [{"reason": ..., "key": ..., "size": ...}, ...]}``.
-    The ``count`` field comes from the ``preview_deletes=`` header line; the entries are
-    built from the TSV rows (any row with at least 3 tab-separated fields).
+    Returns ``{"blobs_previewed": N, "is_snapshot_adopted": 0|1, "shards": [{...}, ...],
+    "entries": [{"blob_state": ..., "object_key": ..., "stored_bytes": ...}, ...]}``. The count comes from
+    the header line; a shard is every `gc_shard=` line (`blobs_previewed` is `None` for `NULL`, `detail`
+    is the rest of the line after ` detail=`); the entries are the TSV rows (any row with at least
+    3 tab-separated fields).
     """
     count = 0
+    adopted = None
+    shards: list[dict] = []
     entries: list[dict] = []
     for raw in text.splitlines():
         line = raw.strip()
         if not line:
             continue
-        if line.startswith("preview_deletes="):
+        if line.startswith("blobs_previewed="):
             count = int(line.split("=", 1)[1])
+        elif line.startswith("is_snapshot_adopted="):
+            adopted = int(line.split("=", 1)[1])
+        elif line.startswith("gc_shard="):
+            head, _, detail = line.partition(" detail=")
+            shard = {k: _summary_value(v) for k, v in (tok.split("=", 1) for tok in head.split() if "=" in tok)}
+            if detail:
+                shard["detail"] = detail
+            shards.append(shard)
         else:
             parts = line.split("\t")
             if len(parts) >= 3:
-                entries.append({"reason": parts[0], "key": parts[1], "size": int(parts[2])})
-    return {"count": count, "entries": entries}
+                entries.append({"blob_state": parts[0], "object_key": parts[1], "stored_bytes": int(parts[2])})
+    return {"blobs_previewed": count, "is_snapshot_adopted": adopted, "shards": shards, "entries": entries}
 
 
 # ---------------------------------------------------------------------------
@@ -284,9 +343,9 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     except subprocess.TimeoutExpired:
         raise FsckTimeout(f"cas-fsck (detail={detail}) exceeded {timeout_s}s on {container}")
 
-    # The summary line starts with "reachable="; find the first such line.
+    # The summary line starts with the verdict, "status="; find the first such line.
     summary_line = next(
-        (ln for ln in p.stdout.splitlines() if ln.startswith("reachable=")), ""
+        (ln for ln in p.stdout.splitlines() if ln.startswith("status=")), ""
     )
     if not summary_line:
         raise FsckUnavailable(
@@ -301,8 +360,8 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     # counts say nothing about the unwalked part of the pool.
     if res.get("partial") and not any(res.get(k, 0) for k in _FINDING_COUNTS):
         raise FsckPartialScan(
-            f"cas-fsck (detail={detail}) scan was cut short on {container} (partial=1 reason="
-            f"{res.get('reason', 'unstated')!r}): exit={p.returncode} stderr={stderr_tail(p.stderr)!r}", res)
+            f"cas-fsck (detail={detail}) scan was cut short on {container} (is_partial=1 "
+            f"reason_code={res.get('reason', 'unstated')!r}): exit={p.returncode} stderr={stderr_tail(p.stderr)!r}", res)
 
     if detail:
         # Detail rows: TSV with the object class in column 0. pending-gc / awaiting-gc are the

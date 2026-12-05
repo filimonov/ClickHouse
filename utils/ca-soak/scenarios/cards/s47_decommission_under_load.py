@@ -348,8 +348,8 @@ class S47(Scenario):
         if step is None:
             report = self._decommission(executor)
             c.obs["report"] = report
-            c.check("the decommission under load reports member_retired = 1", "1",
-                    report, report.get("member_retired") == 1 and not report.get("warnings"))
+            c.check("the decommission under load reports is_member_retired = 1", "1",
+                    report, report.get("is_member_retired") == 1 and not report.get("warnings"))
         else:
             self._killed_decommission(c, step, lives)
             self._recover_after_kill(c, step)
@@ -479,8 +479,8 @@ class S47(Scenario):
                     c.obs["victim_state_before_rerun"], c.obs["victim_state_before_rerun"] == "Fenced")
             report = self._decommission(executor)
             c.obs["rerun_report"] = report
-            c.check("a new decommission after the kill retires the member", "member_retired=1",
-                    report, report.get("member_retired") == 1 and not report.get("warnings"))
+            c.check("a new decommission after the kill retires the member", "is_member_retired=1",
+                    report, report.get("is_member_retired") == 1 and not report.get("warnings"))
         elif step == 6:
             c.check("after a kill past the verified mark the rule says no rerun", "Retired, verified",
                     f"state={c.obs['victim_state_before_rerun']} verified={verified}", retired and not rule_holds)
@@ -489,8 +489,8 @@ class S47(Scenario):
                     f"state={c.obs['victim_state_before_rerun']} owner={owner}", rule_holds)
             report = self._decommission(executor)
             c.obs["rerun_report"] = report
-            c.check("the rerun converges", "member_retired=1, no warnings", report,
-                    report.get("member_retired") == 1 and not report.get("warnings"))
+            c.check("the rerun converges", "is_member_retired=1, no warnings", report,
+                    report.get("is_member_retired") == 1 and not report.get("warnings"))
         owner_now = _owner(observer)
         c.obs["owner_after_rerun"] = owner_now
         c.check("the owner carries a verified retirement", "retirement_verified=true", owner_now,

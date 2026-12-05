@@ -10,6 +10,7 @@ import subprocess
 import pytest
 
 from soak.fsck import FsckUnavailable, FsckTimeout, run_dryrun, run_fsck
+from tests.fsck_samples import fsck_line
 
 
 def _completed(rc, stdout="", stderr=""):
@@ -29,7 +30,7 @@ def test_run_fsck_nonzero_exit_with_summary_still_returns_the_summary(monkeypatc
     """The applet exits nonzero on findings it reports (dangling, chain_broken); that is a RESULT."""
     monkeypatch.setattr(
         subprocess, "run",
-        lambda *a, **kw: _completed(1, stdout="reachable=10 dangling=2 unreachable=0 pending_gc=0 awaiting_gc=0 unaccounted=0 stale_edge=0\n"),
+        lambda *a, **kw: _completed(1, stdout=fsck_line(status="Failed", reason_code="BlobMissing", blobs_reachable=10, blobs_missing=2) + "\n"),
     )
     res = run_fsck("c", detail=False, timeout_s=30)
     assert res["dangling"] == 2
@@ -75,7 +76,7 @@ def test_checkpoint_skips_loudly_when_the_probe_never_ran(monkeypatch):
     monkeypatch.setattr(run_mod, "query_aggregates", lambda node, table: {"count": 0, "sum": 0})
     monkeypatch.setattr(run_mod, "compare_aggregates", lambda *a, **k: None)
     monkeypatch.setattr(run_mod, "drive_gc_to_fixpoint", lambda *a, **k: 0)
-    monkeypatch.setattr(run_mod, "run_dryrun", lambda *a, **k: {"count": 0, "entries": []})
+    monkeypatch.setattr(run_mod, "run_dryrun", lambda *a, **k: {"blobs_previewed": 0, "entries": []})
     monkeypatch.setattr(run_mod, "pool_size", lambda *a, **k: (0, 0))
     monkeypatch.setattr(run_mod, "log", lambda msg: logged.append(msg))
 

@@ -9,10 +9,11 @@ import pytest
 from soak import run as run_mod
 from soak.checker import CheckpointFailure
 from soak.fsck import DryRunFailed, FsckUnavailable, run_dryrun
+from tests.fsck_samples import CLEAN_DRYRUN_OUTPUT, REFUSED_SHARD_LINE
 from tests.test_checkpoint_stale_edge import CLEAN_SUMMARY, _Cluster, _Driver, _Model
 
 CORRUPTED = "Code: 246. DB::Exception: cas-gc-dryrun: a GC round refuses the runs of 1 GC shard(s) as corrupt. (CORRUPTED_DATA)\n"
-PREVIEW = "preview_deletes=1\nunreachable\tp/blobs/xxh3/aa/aa1\t10\n"
+PREVIEW = "blobs_previewed=1\nis_snapshot_adopted=1\nUnreachable\tp/blobs/xxh3/aa/aa1\t10\n"
 
 
 def _completed(rc, stdout="", stderr=""):
@@ -43,7 +44,7 @@ def test_tool_failure_with_empty_stdout_is_DryRunFailed(monkeypatch):
 def test_tool_failure_after_printing_the_preview_is_DryRunFailed(monkeypatch):
     # The product prints the preview, then throws CORRUPTED_DATA when it refused a shard. Unchanged
     # code returns the parsed preview with `exit_code=1` and every caller ignores the exit code.
-    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _completed(1, stdout=PREVIEW + "refused_shards=1\n", stderr=CORRUPTED))
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _completed(1, stdout=PREVIEW + REFUSED_SHARD_LINE + "\n", stderr=CORRUPTED))
     with pytest.raises(DryRunFailed):
         run_dryrun("c", timeout_s=30)
 
@@ -52,12 +53,12 @@ def test_zero_exit_is_a_pass_whatever_stderr_says(monkeypatch):
     # Control: a clean exit must not be reclassified by stderr text, even text that looks like an error.
     monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _completed(0, stdout=PREVIEW, stderr=CORRUPTED))
     res = run_dryrun("c", timeout_s=30)
-    assert res["count"] == 1 and res["exit_code"] == 0
+    assert res["blobs_previewed"] == 1 and res["exit_code"] == 0
 
 
 def test_zero_exit_with_normal_preview_passes(monkeypatch):
-    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _completed(0, stdout="preview_deletes=0\n"))
-    assert run_dryrun("c", timeout_s=30)["count"] == 0
+    monkeypatch.setattr(subprocess, "run", lambda *a, **kw: _completed(0, stdout=CLEAN_DRYRUN_OUTPUT))
+    assert run_dryrun("c", timeout_s=30)["blobs_previewed"] == 0
 
 
 def test_checkpoint_fails_when_the_dryrun_ran_and_failed(monkeypatch):
