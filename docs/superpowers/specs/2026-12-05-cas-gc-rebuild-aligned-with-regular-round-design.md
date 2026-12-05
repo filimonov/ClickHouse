@@ -1,450 +1,438 @@
-# CAS GC baseline rebuild aligned with the regular round {#rebuild-aligned}
+# CAS GC: one ref-log reader, one intake, and a rebuild that only forgets {#rebuild-aligned}
 
-Code read in the worktree `cas-pr1` at `6ecbefac7c3d`. Nothing was built or run: every claim is from reading.
-`CAS/` is `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`. Short names: `Gc.cpp` = `CAS/Gc/CasGc.cpp`,
-`Gc.h` = `CAS/Gc/CasGc.h`, `InDegree.cpp` = `CAS/Gc/CasBlobInDegree.cpp`, `Rules.cpp` = `CAS/Gc/CasIntentRules.cpp`,
-`Sweep.cpp` = `CAS/Gc/CasOrphanManifestSweep.cpp`, `Janitor.cpp` = `CAS/Gc/CasNamespaceJanitor.cpp`,
-`Reconciler.cpp` = `CAS/Gc/CatalogLifecycleReconciler.cpp`, `Sched.cpp` = `CAS/Gc/CasGcScheduler.cpp`,
-`Ref.cpp` = `CAS/Pool/CasRefProtocol.cpp`, `Ckpt.cpp` = `CAS/Pool/CasRefCkpt.cpp`, `Pool.h` = `CAS/Pool/CasPool.h`,
-`Seal.cpp` = `CAS/Formats/CasFoldSealFormat.cpp`, `State.cpp` = `CAS/Formats/CasGcStateFormat.cpp`.
-It supersedes `docs/superpowers/specs/2026-12-05-cas-gc-rebuild-as-leader-round-design.md` where the two conflict.
-The trigger, the refusal rules and the removal of the offline tool stay as that document states them.
+Code read in the worktree `cas-pr1` at `35f00b97455d`. Nothing was built or run: every claim is from reading.
+`CAS/` is `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`. Short names: `Gc` = `CAS/Gc/CasGc.cpp`,
+`Gc.h` = `CAS/Gc/CasGc.h`, `InDeg` = `CAS/Gc/CasBlobInDegree.cpp`, `InDeg.h` = `CAS/Gc/CasBlobInDegree.h`,
+`Rules` = `CAS/Gc/CasIntentRules.cpp`, `Sweep` = `CAS/Gc/CasOrphanManifestSweep.cpp`,
+`Sched` = `CAS/Gc/CasGcScheduler.cpp`, `Ref` = `CAS/Pool/CasRefProtocol.cpp`, `Ref.h` = `CAS/Pool/CasRefProtocol.h`,
+`Ckpt` = `CAS/Pool/CasRefCkpt.cpp`, `Txn` = `CAS/Pool/CasPartWriteTxn.cpp`, `Pool.h` = `CAS/Pool/CasPool.h`,
+`Seal` = `CAS/Formats/CasFoldSealFormat.cpp`, `Seal.h` = `CAS/Formats/CasFoldSealFormat.h`.
+The code reading behind sections 2 to 6 is in `cas-pr1/tmp/regular-round-reader-study.md`.
 
 ## Decision {#decision}
 
-- One implementation of GC. The rebuild stops being a round of its own. It becomes a reset of the baseline, followed
-  by ordinary rounds.
-- A life with no cursor is counted from its state, not from its first record: owners alive at a cut fixed at
-  planning, one `+1` per owner. Every pool uses this path for every new table. The rebuild adds no second path.
-- `SYSTEM CAS GC REBUILD` writes two objects: a fold seal that counts nothing (no runs, no condemned rows, the
-  holds of the previous seal) and a `gc/state` that names it. Regular rounds then count each life.
-- The reset is durable and the count is resumable: per life, across rounds, leaders and restarts. No time limit.
-- A life that cannot be counted stays uncounted with a hold and a reason. The round continues. Nothing is refused.
-- An uncounted life closes the frontier gate, so every delete of the round is off (8 sites, enumerated below).
-- A lost or undecodable `gc/state` needs one conditional write that installs a normal state with a normal lease.
-- Deleted at the last stage: `rebuildBaselineUnlogged` and its wrappers (about 965 lines), the `ReplayOwners`
-  phase, `RebuildReport`, five event counters, the baseline guard, most of six test files.
-- Failure asymmetry that drives each choice: a missing live edge deletes data on a later removal; an uncounted
-  life only delays reclaim. Every unclear case leaves the life uncounted.
-- Price: reclaim is off pool-wide from the reset until every life is counted, and the reset cannot be undone.
+- **One reader.** Every reader of a ref log uses `walkRefChain` and the shared base reader, the round included.
+- **One intake.** A life with a cursor folds the records above it, as today. A life with no cursor whose `_ckpt`
+  names a snapshot is counted by state: one `+1` per owner alive at the planned stop.
+- **The rebuild forgets.** `SYSTEM CAS GC REBUILD` writes a `gc/state` with no cursors, edges or rows and walks
+  nothing. Ordinary rounds count every life again.
+- **Three additions stay**, each proven by a trace: the holds of the newest seal are carried, the numbering is
+  above every listed generation, and `gc/state` is replaced by one conditional write.
+- **Partial coverage is an ordinary state.** A round that has not proven every life condemns and does not delete.
+  That is today's rule; its proof does not depend on the round that condemned.
+- **Price.** Parts removed below a snapshot before a first count are retained until the writer epoch changes.
 
-## What changes for an operator {#operator}
+## Why the regular round has its own reader today {#why-own-reader}
 
-| | Today | After |
+Four readers use the shared code: writer recovery (`CAS/Pool/CasRefLedger.cpp:1212`, `:1226`, `:1331`), the orphan
+sweep (`Sweep:279`, `:322`, `:345`), `cas-fsck` (`CAS/Tools/CasFsck.cpp:238`, `:473`, `:499`) and the rebuild
+(`Gc:6336-6347`). The round decodes records in three places (`Gc:2267`, `:3238`, `:3613`) and checks links itself
+(`Gc:2268`, `:3240`, `:3623`, `:3635`). `walkRefChain` (`Ref:906-1036`) cannot serve it for these reasons:
+
+| Need of the round | Where | `walkRefChain` today |
 |---|---|---|
-| Command | `SYSTEM CAS GC REBUILD [FORCE] <disk>`, answers `Queued` | Same |
-| Who may run it | The lease holder; any server when `gc/state` is absent or undecodable | Same |
-| What the tick does | Replays every life, writes a full baseline, one commit | Writes the reset seal and `gc/state`; counts nothing |
-| When the baseline is complete | When that round commits | When a regular round reports `is_frontier_complete = 1` |
-| Duration bound | `cas_gc_rebuild_time_budget_sec` (removed) | None; progress survives restarts |
-| Unreadable manifest of a committed part | The rebuild refuses; the old state stays | The life is held; the reset stays; reclaim is off until repair |
-| Deletes during the rebuild | None | None until every life is counted |
-| Rows in `system.cas_gc_log` | One `Rebuild` round | One `Rebuild` round (the reset), then `Scheduled` rounds |
-| Progress | Phase `ReplayOwners` | Round metrics `namespaces_uncounted`, `namespaces_first_counted` |
-| `GCStateRebuild` row in `system.cas_log` | One, with replay counters | One, for the reset, without replay counters |
+| A bad record holds one life; the others continue | `Gc:3610-3648` | Throws `CORRUPTED_DATA` or returns `BaseMoved` (`Ref:929-937`, `:991-1006`) |
+| An absent key below the planned stop holds the life | `Gc:3572-3582` | Fails (`Ref:965-985`) |
+| Read-ahead batched across lives | `Gc:3185-3206`, `:3214-3268` | Own hints, one life, depth 4 (`Ref:903`, `:949-964`) |
+| A stop fixed for every life before any manifest read | `Gc:2325-2426`, `:3925-3948` | Accepts a `fixed_end`; does not plan it |
+| A 30-minute slice with a partial cursor | `Gc:2866`, `:3552-3558` | Already possible: the visitor returns false (`Ref:1026-1031`) |
+| An absent key at the end judged by witnesses | `Gc:3061-3082`, `:3457-3479` | Reports `AbsentKey`; the judgement is the caller's |
 
-"Finished" is one check: the newest committed round after the `Rebuild` row has `namespaces_uncounted = 0` and
-`is_frontier_complete = 1` (`Gc.cpp:4772`). A held life shows in `system.cas_gc` as any hold does, with its reason.
+Only the first three rows are gaps in the walker. The rest is policy the round keeps.
 
-## The one intake for an uncounted life {#intake}
+The round does not re-read `_ckpt`, which the walker does (`Ref:929-944`). This is covered for a life with a
+cursor: the round reads only keys above its durable cursor, and cleanup deletes a log only at or below it
+(`Ref:881-884`). The cover assumes cursors never go back. See [the window](#partial-coverage).
 
-A life is uncounted when the adopted seal has no cursor for it: no row, or a row with cursor `0-0`.
-Today such a life is walked from `{life_epoch, 1}` (`Gc.cpp:3365-3366`). The first count replaces that walk.
+One problem has two answers today. An owner whose manifest is absent holds one life in the round
+(`Gc:3696-3757`) and refuses the whole command in the rebuild (`Gc:6386-6419`).
 
-### Steps {#intake-steps}
+## One reader {#one-reader}
 
-1. Grounding. `chooseRecoveryGrounding` already runs for every life (`Gc.cpp:3320`). It gives the base
-   (`checkpoint_snapshot_id`, or none) and `walk_from` (`Ckpt.cpp:44-55`). No usable `_ckpt` leaves the life
-   unproven, as today (`Gc.cpp:3342-3361`).
-2. Base. With a snapshot: `readCheckpointSnapshotBase`, 2 or 3 GETs (`Ref.cpp:1127-1209`). Without: empty state.
-3. Cut. `planRefStops` starting at `walk_from` fixes the stop `S` by exact GETs before any manifest is read
-   (`Gc.cpp:2304-2404`). The writer keeps appending; records above `S` are not chased.
-4. Replay. Records in `(base, S]` are applied to a `RefReplayBuilder` (`Ref.cpp:697-736`). No manifest is read.
-5. Releases in the tail (recommended, [question 1](#open-questions)). For each `RemoveCommitted` or
-   `RemovePrecommit` in `(base, S]` whose manifest is not owned at `S`: `foldManifestEdges` with sign `-1`.
-   It emits the removals and the manifest cleanup entry (`Gc.cpp:1825-1826`). A 404 is skipped silently
-   (`Gc.cpp:1766-1768`): no `+1` for that part was ever merged, so nothing needs mirroring.
-6. Owners. For each committed owner and each live precommit at `S`: `foldManifestEdges` with sign `+1`.
-7. Seal. The life's deltas are staged whole; the cursor becomes the greatest applied id (`S`, or the base id when
-   no record follows it). A terminal state records cleanup evidence, as the fold of that record does
-   (`Gc.cpp:4191-4205`). The cursor and the deltas reach the seal through the single site the walk uses
-   (`Gc.cpp:3763-3764`).
+**Shared record check.** One function decodes a body and checks its link against the expected key and the open
+transition. It returns the record or a reason. It replaces the decodes at `Gc:2267`, `:3238`, `:3613` and the body
+of `classifyPlannedRecord` (`Gc:2260-2289`). `walkRefChain` uses the same function.
 
-An empty life (no base, first key absent, no witness) is proven with cursor `0-0`, as today (`Gc.cpp:3435-3457`).
+**Changes to `walkRefChain`.**
 
-### Requests per life {#intake-requests}
-
-`R = B + (T + 1) + O + X`
-
-| Term | Meaning | Bound |
-|---|---|---|
-| `B` | Base objects | 0 without a snapshot, else 2 or 3 |
-| `T + 1` | Records above the base, plus the absent key that ends the chain | Writers snapshot past 256 logs or 1 MiB (`Pool.h:303-304`); not a hard bound |
-| `O` | Manifests of owners alive at `S` | Parts of the table |
-| `X` | Manifests removed in the tail and unowned at `S` | `<= T` |
-
-The `_ckpt` read is shared with `readCheckpointWitnesses` (`Gc.cpp:1830-1941`). An empty life costs 1 GET.
-A new table without a snapshot costs what today's walk costs: the same logs and the same distinct manifests.
-
-### Records above the cut {#above-cut}
-
-The next round folds them as ordinary deltas from cursor `S`. Logs above `S` cannot have been cleaned:
-`planRefCleanup` deletes only logs at or below the sealed cursor (`Ref.cpp:866-897`).
-
-### Parts removed below the cut {#removed-below}
-
-| Where the removal record is | Manifest | Blob bodies |
-|---|---|---|
-| In the tail `(base, S]`, manifest present | Cleanup entry from step 5; deleted after the commit by site 5 when the round is not suppressed | Step 5 touches them; at zero they get a row and follow the intent pipeline |
-| In the tail, manifest already gone | Nothing to do | See the last two rows |
-| Below the base | Orphan manifest sweep | The sweep's nomination retires each entry (`Sweep.cpp:1013-1023`); then the intent pipeline |
-| Anywhere, round suppressed | The cleanup entry is not executed (`Gc.cpp:1568-1569`); the sweep takes it later | The row from step 5 is durable in the runs |
-
-Orphan sweep rules for such a manifest, and their latency:
-
-- The life needs a coverage row with no hold (`Sweep.cpp:459-483`). An uncounted life retains everything.
-- For a life the catalog names, the sealed cursor must be in a strictly higher writer epoch than the build
-  (`Sweep.cpp:495-500`). On a server that neither restarts nor remounts, this never becomes true.
-- The build must be under the floor (`Sweep.cpp:537-549`). A life with no catalog row is gated by the floor only
-  (`Sweep.cpp:806-819`).
-- Then: one pass per `orphan_manifest_sweep_interval_sec` (3600), 1000 keys listed and 100 manifests deleted per
-  round. 10,000 eligible manifests take 100 rounds: 100 minutes at `gc_interval_sec` 60.
-
-Bodies that can stay unaccounted, enumerated:
-
-| Case | Reachable by | Outcome |
-|---|---|---|
-| Part removed below the base, manifest present | A reset; a new life that passed 256 logs before its first count | Accounted when the sweep rules above hold |
-| Row `pending` with an intent at the reset | A reset | The intent sweep adopts the orphan intent (`InDegree.cpp:831-868`) |
-| Row without an intent at the reset, manifest gone | A reset | No object names the body. It leaks. Today's rebuild has the same class (`Gc.cpp:6460-6461`) |
-
-A new life never reaches the last two rows: nothing deletes its manifests before its first count.
-The sweep's row is written by the same commit that precedes the delete (`Gc.cpp:1643-1689`).
-
-### All-or-nothing per life {#all-or-nothing}
-
-A life is counted whole in one round or not at all. No partial cursor exists: the owner set at `S` has no order
-a later round could resume from, and the writer's next snapshot can move the base above `S`.
-
-| Aspect | Rule |
+| Change | Purpose |
 |---|---|
-| Order | Lives with a cursor fold first; first counts run after them, so ordinary progress is not delayed |
-| Time | The 30-minute slice (`Gc.h:574`) stops admitting new first counts. A started count runs to its end |
-| Memory | A round stops admitting first counts once staged first-count deltas pass 8,000,000 (`Pool.h:173`), 512 MB at 64 B per delta (`InDegree.h:307`). A started life is never cut |
-| Peak | Cap plus the largest life. A table of 10,000,000 edges adds 640 MB ([question 2](#open-questions)) |
-| Resumability | Per life. A life not admitted keeps cursor `0-0` and a hold `IntakeSliceCut` at `walk_from` |
-| Long log | The tail costs GETs, not memory. Its length follows the writer's snapshot policy, not the pool's age |
-| Lease | Heartbeats keep followers off during a long count (`Gc.cpp:6904-6943`) |
-| Moved base | No restart loop. `_ckpt` only moves forward (`Ckpt.cpp:128-132`), and only this leader deletes ref objects, after its commit. A base read that fails leaves the life uncounted |
+| End value `Invalid`: key and reason of a body that fails the shared check | The round turns it into the hold `BodyUndecodable`; other callers throw as today |
+| End value `AbsentBelowEnd`: an absent key strictly below `fixed_end` | The round turns it into the hold `GapBelowWitness` |
+| `RefChainOrigin` flag "the caller owns hints" | The round's read-ahead already issued the keys |
+| A helper that throws on the two new ends | Recovery, the sweep and `cas-fsck` keep today's exceptions in one place |
 
-### One behaviour when a life cannot be counted {#uncounted}
+`BaseMoved` keeps its precedence when `ckpt_token` is set (`Ref:929-937`).
 
-The life gets a row: cursor `0-0`, class `clamped`, a hold at `S` (or at `walk_from` when no cut was planned).
-The seal grammar accepts it: a hold needs a canonical position and the class `clamped`, not a cursor
-(`Seal.cpp:286-301`). The round continues. The next round retries. The hold clears when a count reaches its
-position (`Gc.cpp:3825-3844`).
+**A reader of a whole life.** `recoverRefTableDetailedFromAuthorityBounded` (`Ref:1232-1315`) already composes
+grounding (`chooseRecoveryGrounding`, `Ckpt:20-58`), the base (`readCheckpointSnapshotBase`, `Ref:1136-1218`) and
+`walkRefChain` with a fixed end. It is the snapshot-aware reader. The round calls it for a life without a cursor,
+as the rebuild does at `Gc:6336-6347`. No second implementation of "state of a life at a key" exists after that.
 
-| Cause | Hold reason | Event |
-|---|---|---|
-| Manifest of a committed owner absent or undecodable | `ManifestBodyMissing` | `NamespaceFoldHold`, `ManifestMissing`, as the walk (`Gc.cpp:3712-3716`) |
-| Manifest of a live precommit absent, build not proved dead | `ManifestBodyMissing` | `PrecommitManifestPending` (`Gc.cpp:3709-3711`) |
-| Manifest of a precommit absent, build under the floor | None: the owner is skipped | `PrecommitSkip`, `WriterDead` (`Gc.cpp:3674-3689`) |
-| Base or a tail record absent or undecodable | `BodyUndecodable` | As the walk |
-| Slice or memory cap | `IntakeSliceCut` | As the walk (`Gc.cpp:3802-3803`) |
+**What stays outside the walker, and why.**
 
-No new hold word: older readers reject unknown words. The dead-build rule is the regular one; today's rebuild
-refuses there (`Gc.cpp:6380-6395`).
-
-## Installing "no previous state" {#no-previous-state}
-
-### Recommended: a durable reset, then regular rounds {#durable-reset}
-
-`resetBaseline` runs in the tick of the command. It writes the reset seal at `(G, attempt)`, then commits
-`gc/state` with `snap_generation = G`, `snap_attempt = attempt`, `round + 1`, both sweep cursors empty.
-Under a lease `G = snap_generation + 1` and `attempt = lease.seq`, as a regular round numbers
-(`Gc.cpp:2747-2753`). It clears the in-memory fold memo and queues (`Gc.cpp:6553-6556`). It reads no life.
-
-The reset seal: no `blob_target_runs`, a zero `condemned_summary` per shard, and one row per held life of the
-hold source with its hold and cursor `0-0`. Rows without a hold are omitted: no row means no cursor.
-`validateFoldSealStructure` accepts this shape (`Seal.cpp:115-160`). The format does not change.
-
-Why a partial baseline cannot delete a referenced blob. Discriminator: the equality
-`frontier_proven == frontier_namespaces` over the catalog cut (`Gc.cpp:4324-4330`). The universe has a row for
-every `Live` and `Removing` catalog entry (`Gc.cpp:273-283`). A life is proven only with a cursor. A cursor
-exists only in a seal whose runs hold that life's `+1` set, and one `gc/state` write adopts both. So in a round
-that is not suppressed, the in-degree of every blob includes every edge of every catalog life at that life's cut.
-
-| Event in the window | What holds for a blob `X` that uncounted life `B` references |
+| Stays in the round | Why |
 |---|---|
-| A round counts `A`, not `B` | Gate closed: sites 1 to 8 are off |
-| `A` removes a part that shares `X` | `X` gets a row and an intent (`Rules.cpp:95-97`). `DeleteBody` needs an unsuppressed round (`Rules.cpp:142-147`) |
-| A later round counts `B`; the frontier completes | `B`'s `+1` is merged before the decision. The row is not at zero: `Drop` (`Rules.cpp:103-110`) |
-| Leader change | The new leader adopts the seal `gc/state` names. Counted means a cursor in that seal |
-| Leader restart mid-round | Nothing adopted. Objects at `(G + 1, attempt)` are never named |
-| Deposed leader, late commit | Loses the conditional write on `gc/state` |
-| Deposed leader, late deletes | They rest on the parent it adopted. HEAD of `gc/state` at fold time (`Gc.cpp:4338-4369`); ref cleanup re-reads the lease per chunk (`Gc.cpp:4970-5016`). The reset adds no exposure and removes none |
-| Life created in the window | `Live` row, no cursor: uncounted, gate closed |
-| Life dropped in the window | The `Removing` row stays in the universe until its terminal record is counted. The catalog row is erased only with cleanup evidence and no hold (`Reconciler.cpp:104-108`) |
-| Orphan manifest sweep | Not planned in a suppressed round (`Gc.cpp:4476`). No coverage row retains (`Sweep.cpp:459-462`) |
-| Intent sweep | Its LIST does not run (`Gc.cpp:4445`). Nominations to a suppressed merge throw (`InDegree.cpp:487-488`) |
-| Writer reuses `X` after an intent appears | The writer re-uploads. Cost: extra uploads and an orphan intent. No delete |
+| `planRefStops` | It probes and bisects; it is not a walk. It uses the shared record check |
+| Read-ahead and `RetainedRefBodies` | They order requests across lives; the walker sees one life. Both already sit behind `KeyReader` |
+| Witness rule (`witnessAbove`, `endAtStop`) | Its evidence (listing, carried hold) exists only in a round |
+| Manifest reads, per-log staging, skip rules | Visitor work; the walker knows nothing of manifests |
+| Holds, memo, probes, events, slice | Bookkeeping of a round |
 
-Lives born after a round's catalog cut are outside this argument. They rely on the writer-side intent protocol,
-which this design does not touch.
+## One intake {#one-intake}
 
-What reclaim does in the window: nothing is deleted. Fresh transitions still write rows and intents.
-Old generations stay until `pruneSupersededGenerations` runs unsuppressed (`Gc.cpp:5175-5176`).
-After the first complete round, a body needs the usual further rounds: intent, then `pending`, then delete.
+The round decides per life, after it read the life's `_ckpt` (`Gc:1829-1940`, `:2884`, grounding at `Gc:3342`):
 
-A round after the reset is not deferred while a life has a listed log: its cursor `0-0` is below the tail
-(`Gc.cpp:229-237`). The base log is always listed, because cleanup deletes logs strictly below the checkpoint.
-
-### Rejected: an empty parent in memory, one atomic round {#atomic-rejected}
-
-The command's round would ignore the adopted parent and count every life before one commit.
-
-| | Durable reset | Atomic round |
+| Life | Intake | Sealed cursor |
 |---|---|---|
-| Memory | Cap plus the largest life | All edges of the pool: 6.4 GB per 100,000,000 edges |
-| Leader dies | Counted lives stay counted | Everything is repeated |
-| One uncountable life | Held; the others are counted | Refuse (the old baseline keeps deleting), or commit a partial baseline: then it is the durable reset fused with its first round |
-| Code in the round | None | `fold` takes a synthetic parent; the commit needs the lease-free shapes |
-| Old baseline until success | Dropped at the reset | In force |
+| Has a cursor | Records above the cursor to the planned stop. Unchanged | Greatest applied record |
+| No cursor, `_ckpt` names no snapshot | Records from `{life_epoch, 1}` (`Gc:3387-3388`). Unchanged | Greatest applied record; `0-0` for an empty life |
+| No cursor, `_ckpt` names snapshot `B` | Count by state at the planned stop | Greatest applied record; `B` when no tail record applied |
 
-It fails toward a baseline the operator already distrusts, or toward running out of memory on the pool that
-most needs the rebuild. The durable reset fails toward "no reclaim yet", which is visible and loses nothing.
+The third row is the only new behaviour. Today that life is read from `{life_epoch, 1}` and holds
+`GapBelowWitness` when early logs are gone (`Gc:3468`).
 
-## Lost or garbage `gc/state` {#lost-state}
+**Count by state.**
 
-What "choose the parent" needs when the state cannot be read: a hold source, a generation number above every
-listed one, and one conditional write.
+1. Plan the stop from `grounding.walk_from` with `planRefStops`. The stop is the key read absent; it is exclusive.
+2. Replay the life with `recoverRefTableDetailedFromAuthorityBounded` and `fixed_end` = the stop. The planned
+   bodies are reused through `RetainedRefBodiesReader`.
+3. `BaseMoved`: restart from the new base, at most `kRefReadOnlyRecoveryMaxRestarts` (`Ref.h:852`). Then the life is
+   left unproven this round. No hold: nothing is wrong with the life.
+4. `Invalid` or `AbsentBelowEnd`: hold the life at that key with today's words. The life keeps no cursor.
+5. The witness rule runs at the stop as `endAtStop` does (`Gc:3457-3479`). A witness above the stop holds the life.
+6. For every owner alive at the stop, read its manifest and stage `+1` per blob (`foldManifestEdges`,
+   `Gc:1748-1827`). Committed and precommit owners both count.
+7. A precommit whose manifest is absent and whose build is under the floor is skipped, as at `Gc:3696-3711`. Any
+   other absent manifest holds the life with `ManifestBodyMissing` at the greatest applied record, or at `B`.
+8. Merge the life's deltas and its cursor together, or neither. No state has edges of a life without its cursor.
 
-| `gc/state` | Hold source | `(G, attempt)` | The one write on `gc/state` |
+Step 7 replaces the rebuild's refusal of the whole command (`Gc:6386-6419`) by the round's own answer: one held
+life. The hold clears when a later count reaches its position (`Gc:3847-3866`); the rebuild states the same rule at
+`Gc:6424-6436`.
+
+The sealed cursor is never the stop. The stop names a key that does not exist; a later round must read it.
+A plan cut by the crossing limit (`Gc:2416-2420`) still yields a consistent count; the life stays unproven that
+round (`Gc:3537-3551`) and continues by records.
+
+An empty life is not a counted-by-state life. Its first key is absent with no witness and it is proven with cursor
+`0-0` (`finishNamespace`, `Gc:3811-3911`). "Uncounted" in this document means "not proven", never "cursor `0-0`".
+
+**Admission and time.** A count by state is not cut by the slice: it is all or nothing. The slice and a delta
+budget stop the round from starting further counts. The round commits what it has; the next round continues. No
+count gives up and no limit ends the work.
+
+**Memory of a first count.**
+
+| Term | Size | Where |
+|---|---|---|
+| Staged delta | 64 B | `InDeg.h:307` |
+| Deltas of a round | All in memory until the merge; bounded today only by the slice | `Gc:4660-4668` |
+| Sort of a shard's deltas | `std::stable_sort`, may allocate a second buffer | `InDeg:497` |
+| Output run of a shard | Built whole in memory before the write | `InDeg:516` |
+| Shards | 1 by default, so the output run is the whole graph | `Pool.h:91` |
+| Rebuild today | A bucket of 8,000,000 deltas per shard (512 MB), then a rewrite of the shard's run | `Pool.h:173`, `Gc:6240-6289` |
+| Replay state | The owner table of one life at a time | `Ref:1232-1315` |
+| Release tracking | Removal targets of the tail not owned at the stop; bounded by the tail | [Garbage](#garbage) |
+
+After the change the peak of staged deltas is `rebuild_edge_budget` plus the largest single life. The round is the
+flush: each commit rewrites the runs once, as each rebuild flush does today. A life of 10 million edges stages
+640 MB; 100 million edges stage 6.4 GB. The output run of its shard holds one row per edge of that shard in the
+same merge, so the staging adds to a term that every merging round already pays.
+
+The rebuild's flush inside one life is not moved into the round. Its edge-only form relies on prior runs that hold
+no row (`Gc:6258-6260`). A regular round's parent run holds rows, so a flush there is a new reducer mode with its
+own safety argument. See [question 2](#open-questions).
+
+## "Forget": what the rebuild still does {#forget}
+
+The trigger and its refusals stay (`Sched:221-271`): GC must be running, a readable state needs `FORCE`, and the
+command runs on the lease holder. The command then performs four steps and stops.
+
+| # | Step | Today | Kept because |
 |---|---|---|---|
-| Readable, lease ours, `snap_generation > 0` | The adopted seal | `(snap_generation + 1, lease.seq)` | Replace on the leased token |
-| Readable, `snap_generation = 0`, `gc/gen/` lists keys | Newest decodable listed seal (`newestFoldSealRef`, `Gc.cpp:1943-2074`) | `(max listed + 1, lease.seq)` | Replace on the leased token |
-| Undecodable | Newest decodable listed seal | `(max listed + 1, 1)` | Replace on the garbage token; lease `{gc_id, 1}` |
-| Absent | Newest decodable listed seal | `(max listed + 1, 1)` | Create; lease `{gc_id, 1}` |
-| Newer format | None | None | Refused; never replaced: only `CORRUPTED_DATA` counts as undecodable (`Sched.cpp:241-242`) |
+| 1 | Choose the hold source: the seal `gc/state` names; when it names none, the newest listed seal. Refuse when that seal is unreadable or undecodable | `Gc:5925-6078`, `:6041-6077` | Trace H |
+| 2 | Number the new state: `snap_generation + 1` over a readable state that adopted a fold, else above every listed generation | `Gc:6206-6232` | Trace N |
+| 3 | Write a seal with no run, no row and no cursor. A held life keeps its hold verbatim | Hold carry `Gc:6424-6436` | Trace H |
+| 4 | One conditional write of `gc/state`: replace under the lease, replace on the token of an undecodable object, or create. Reset both sweep cursors and the in-memory memos | `Gc:6546-6549`, `:6557-6561`, `:6575-6580` | Trace W |
 
-- The lease-free part is exactly one conditional write on `gc/state`. It installs a normal state with a normal
-  lease. The next tick renews that lease and runs a regular round (`Gc.cpp:6886-6892`).
-- One write-once object precedes it: the reset seal at an unused key. A state that names a missing seal is
-  `CORRUPTED_DATA` at adoption (`Gc.cpp:2522-2531`), so the order is seal, then state.
-- A state with `snap_generation = 0` would avoid the seal. It is rejected: it drops the holds, and generation 1
-  would collide with listed objects (`InDegree.cpp:458-481`).
-- Two servers at once: both write `(G, 1)`; `putDeterministicArtifact` accepts equal bytes and throws on
-  different ones; one conditional write wins. The loser installs nothing.
-- The listing here is a cold `LIST` in recovery, which is trusted.
-- A regular round still refuses to create `gc/state` on a pool with GC history (`Gc.cpp:6866-6868`).
+**Trace H: holds dropped.** A life is held at tail position `p`: the key is absent and a later record was once
+seen. The witness is gone or was a listing. A state without the hold reads `p` absent with no witness and proves
+the frontier (`Gc:3457-3479`). Records above `p` stay unread. The round is unsuppressed. A blob owned only by a
+part granted above `p` has no edge; another life removes its last counted edge; the body is deleted on an
+untouched zero. The carried hold is itself a witness (`Gc:3061-3082`) and keeps the round suppressed. The code
+states the same at `Gc:6022-6027`. A hold at or below a snapshot is different: the count by state passes it and
+clears it, which is correct because the snapshot is the writer's own state after that position.
 
-## The delete gate: enumeration of delete sites {#delete-gate}
+**Trace N: numbering.** A state minted at generation 1 over a pool with listed `gc/gen/1/` objects writes a run at
+a key that already holds other bytes. `putDeterministicArtifact` throws `CORRUPTED_DATA` (`InDeg:458-481`). Every
+round fails.
 
-Method: an untruncated grep for `remove*(`, `delete*(` and `deletePrefixWholesale(` over the 13 `.cpp` files
-of `CAS/Gc/`, then every caller of each hit. 11 primitive calls, 8 sites in a round, 2 sites outside the gate.
+**Trace W: one conditional write instead of a delete.** A server that has observed `gc/state` and then finds it
+absent throws "vanished after being observed" on every round (`Gc:6882-6887`). A server that has not observed it
+refuses to bootstrap over history (`Gc:6888-6892`). A replace makes both see a moved state.
 
-The gate value is `suppress_destructive = suppressed_by_intake || parent_unconfirmed` (`Gc.cpp:4371`).
-`suppressed_by_intake` is true on any anomaly, any carried hold, an incomplete frontier or a stop
-(`Gc.cpp:4324-4330`). An uncounted life is never in `frontier_proven`, and it carries a hold.
+**So plain "delete `gc/state`" plus the regular bootstrap does not work after the intake change.** It fails at
+`Gc:6882-6892` by design, and removing those refusals reopens traces H and N.
 
-| # | Deletes | Primitive | Reached from | Gate |
-|---|---|---|---|---|
-| 1 | Bodies of `pending` rows | `Gc.cpp:671` | `redeleteBlobs`, `Gc.cpp:1204` | `Gc.cpp:1194-1195`; `Rules.cpp:142` |
-| 2 | Blob intents | `Gc.cpp:590`, `:599` | `sendIntentDeletes`, `Gc.cpp:1299` | `Gc.cpp:1297`; `Rules.cpp:108`, `:119`, `:132` |
-| 3 | Superseded generations | `Gc.cpp:5146`, `:5150` | `pruneSupersededGenerations`, `Gc.cpp:5242` | `Gc.cpp:5175-5176` |
-| 4 | Runs the new seal moved off | `Gc.cpp:5146`, `:5150` | `Gc.cpp:1533` | `Gc.cpp:1511-1512` |
-| 5 | Manifests of removed parts | `Gc.cpp:590`, `:599` | `removeCohortWriteOnce`, `Gc.cpp:1591` | `Gc.cpp:1568-1569` |
-| 6 | Orphan manifests | `Gc.cpp:1651` | `Gc.cpp:1643-1689` | None at the site. Planning only: `Gc.cpp:4476` |
-| 7 | Objects of dead lives | `Janitor.cpp:193`; `Gc.cpp:126`, `:141` | `runNamespaceJanitor`, `Gc.cpp:1709`, `:1064` | `Janitor.cpp:114`, `:150` |
-| 8 | Covered ref logs and snapshots | `Gc.cpp:590`, `:599` | `cleanupRefObjects`, `Gc.cpp:5095` | `Gc.cpp:4937-4938` |
+**"No newest decodable seal".** When the newest seal cannot be read, an older seal may lack a hold the newest one
+carries. The command refuses and names `cas-fsck`, as today.
 
-Outside the gate:
+**What the command no longer does.** It reads no ref log and no manifest, stages no edge, takes no drain of
+`Removing` catalog rows (`Gc:6131-6141`), and refuses nothing about owners. The next regular round does all of it;
+it runs the same drain at `Gc:973`.
 
-| # | Deletes | Where | Why an uncounted life cannot pass |
+**What an operator sees.**
+
+| Moment | Observation |
+|---|---|
+| After the command | The command's row; then rounds with `deletion_suppressed` set (`Gc.h:222`) |
+| While counting | `namespaces_proven` below `namespaces_in_frontier` (`Gc.h:224-225`); the log line at `Gc:4439-4443` |
+| Finished | The first round with `namespaces_proven` = `namespaces_in_frontier` and `deletion_suppressed` unset |
+| A life that cannot be counted | Its hold in the seal, with reason word and position; read with `cas-inspect` |
+
+The round log gets one added aggregate: lives counted by state in this round. Per-life reasons stay in the seal.
+
+## The window of partial coverage is an ordinary state {#partial-coverage}
+
+**Claim.** A body is deleted only when no part owns it, whatever the coverage of earlier rounds was.
+
+**Proof, once, for the regular round.** A body delete requires all four (`Rules:140-147`, `Gc:1192-1194`):
+
+1. The round is unsuppressed: every life in the catalog cut is proven (`Gc:4346-4352`, `:4393`).
+2. The blob's row is `pending` in the adopted parent. Its intent was durable before this round fixed any stop.
+3. The blob is at zero and no record of this round touches it.
+4. A `HEAD` shows the incarnation the row recorded.
+
+From 1 and 3: at this round's stops no life owns the blob. A writer that adds an edge later appends its record
+above a stop, then `HEAD`s the blob, then reads the intent (`Txn:430-456`). By 2 it finds the intent and publishes
+a new incarnation, which the conditional delete does not match. The argument never asks how complete the
+condemning round was.
+
+**Condemnation under partial coverage happens today.** A suppressed round still condemns a fresh zero
+(`Rules:95-97`; log text `Gc:4439-4443`). The row is carried (`Rules:142-143`). When the missing life is counted,
+its `+1` drops the row (`Rules:103-111`, `InDeg:663-676`). The window after a forget is this state with more lives
+missing. It needs no gate of its own.
+
+**Every delete in the window is gated by a gate that exists.**
+
+| Delete | Gate in a suppressed round | Where |
+|---|---|---|
+| Blob body | Not issued | `Rules:142-143`, `Gc:1192-1194` |
+| Intent | Not issued | `Rules:108`, `:119-120`, `:132-133` |
+| Adoption of an orphan intent | The page is not listed | `Gc:4467` |
+| Manifest of a removed part | Not issued | `Gc:1562-1568` |
+| Orphan manifest | Sweep not planned; a life without a coverage row retains | `Gc:4497-4515`, `Sweep:460-463` |
+| Ref logs and snapshots | Cleanup returns at once | `Gc:4957-4960` |
+| Superseded generations | Not coverage-dependent; the new numbering is above all of them | `Gc:6206-6232` |
+
+**Rows and intents across a forget.**
+
+| Before the forget | After |
+|---|---|
+| `pending` row, intent exists, blob unowned | The intent page sweep adopts it at zero in an unsuppressed round (`Gc:4463-4492`, `InDeg:831-868`, `:886-887`); a later round deletes the body |
+| `pending` row, blob owned again | The count gives it an edge; no row; the intent stays as an orphan |
+| `standing` row | Adopted; `HEAD` absent; the intent is deleted (`Rules:127-137`, `:148-149`) |
+| `candidate` row, no intent, a manifest still names the blob | Condemned when the sweep nominates that manifest ([Garbage](#garbage)) |
+| `candidate` row, no intent, no manifest | Nothing names the body: it leaks. Today's rebuild has the same residual (`Gc:6447-6455`) |
+
+**A deposed leader's admitted delete.** Body deletes go out before the `gc/state` write (`Gc:1151-1204`). The only
+authority check before them is one `HEAD` of `gc/state` (`Gc:4363-4391`). No write to `gc/state` recalls a request
+already sent. Today's rebuild has the same exposure: it takes the lease without a steal (`Gc:6103`) and commits by a
+conditional replace (`Gc:6557-6561`). Such a delete is correct when the sender's own parent was correct.
+
+**A hazard that is new: cursors go back.** Cleanup deletes logs at or below the durable cursor of the state its
+round sealed (`Gc:5040-5043`, `Ref:881-884`). After a forget, a leader of the old state that committed a round and
+is still in cleanup can delete a log the new state must read. The new round then reads an absent key under a
+witness and holds the life (`Gc:3457-3479`, `:3572-3582`). The result is a hold, not a wrong delete, and a second
+forget repairs it. The window needs a lease steal from a server that is still in cleanup, or a loss of `gc/state`
+during cleanup. Today's rebuild does not have it: its cursors sit at the planned stops.
+
+## Garbage below a snapshot {#garbage}
+
+A count by state never sees a part that was removed before the stop. Three classes:
+
+| Class | Part | Manifest | Blobs owned by nothing else |
 |---|---|---|---|
-| 9 | Catalog rows of `Removing` lives; stalled `Creating` rows | `Reconciler.cpp:174`, `:65`; runs before the fold (`Gc.cpp:963-978`) | Per life: needs cleanup evidence and no hold in the adopted row (`Reconciler.cpp:104-108`). An uncounted life has no evidence. A `Creating` life owns no edges |
-| 10 | Unowned manifests of a namespace being decommissioned | `Sweep.cpp:677` | Not a GC round. It runs under the caller's mount lease and is unchanged |
+| G1 | Removal record in the tail above `B` | Exists | Never get an edge |
+| G2 | Removal record at or below `B` | Exists | Never get an edge |
+| G3 | Removed and its manifest already deleted | Gone | Leak unless an intent exists |
 
-Result: 7 of the 8 round sites test the gate at or inside the site. Site 6 is covered only because its input is
-empty unless planning ran. This design adds the same test at the site, so the table needs no argument.
-`Janitor.cpp:34` is the janitor's remover for a caller without an IO pool; it sits behind the same two lines.
-Writer-side deletes (`CAS/Pool/CasPartWriteTxn.cpp:1390`, a build's own staged manifests) are not GC.
+**How G1 and G2 are reclaimed without any change.** The orphan sweep reads the manifest, retires its edges and
+deletes it (`Sweep:1014-1024`). A retirement touches the blob even when the edge was never added
+(`InDeg:996-1002`), so a blob with no edge and no row is a fresh transition and is condemned (`Rules:95-97`).
+
+**When the sweep may do that.** `manifestDeletionPremise` requires the sealed cursor in a writer epoch strictly
+above the manifest's build epoch (`Sweep:496-501`). The rule protects against a truncated owner view: grants do
+not cross epochs, so a cursor in a later epoch proves every grant of the build's epoch folded without relying on an
+absent read (`Sweep:486-495`). A manifest built in the current writer epoch therefore waits for the next mount.
+Manifests of earlier epochs are eligible at once. The sweep lists 1000 keys and deletes 100 per round, one pass per
+3600 s (`Pool.h:94`, `:98`, `:99`).
+
+**The price.**
+
+| Case | Garbage that waits for an epoch change |
+|---|---|
+| Forget on a healthy pool | Parts built in the current epoch and removed after the old cursor: about one GC lag of churn |
+| Forget after a long loss of `gc/state` | The same, for the whole outage |
+| A new table first counted after its first snapshot (256 logs or 1 MiB, `Pool.h:301-302`) | Parts removed below that snapshot, once per table |
+| GC stopped for a long time | All churn of tables created during the stop |
+
+The third row is a regression against today, where such a life is read from its first record and leaves nothing.
+Remedy in every row: remount the table, or restart the server; the sweep then reclaims at its budget.
+
+**Releases seen in the tail (G1), recommended.** The replay reads every tail record anyway. For each removal
+target that is not an owner at the stop: read its manifest. Absent: nothing to do. Present: retire its edges with
+`BlobSourceRetirement` and add it to `mf_cleanup`. A `ManifestId` enters ownership only from the transaction that
+staged it (`Txn:808-816`), so a removed manifest is never owned again and the retirement removes only edges that
+must be absent. In a suppressed round the blobs are condemned and the manifest waits for the sweep; that is what a
+suppressed round does with any removal today (`Gc:1548-1568`).
+
+**Below the base (G2): accepted, with a measurement.** The sweep already counts retains by class
+(`SweepRetainClass::UnconsumedSeal`, `Sweep:496-498`). Stage C adds bytes of retained manifests per class to the
+round log. A scan of the `_log` objects below `B` that still exist would find most of G2, but it must first be
+shown that every listed `_log` body below a base is a record of the chain. That is not established. See
+[question 1](#open-questions).
+
+**Not proposed.** Relaxing the epoch rule to a frontier proven in the same round. That proof rests on an absent
+read, which is the evidence the rule exists to avoid.
 
 ## What is deleted {#deleted}
 
-| Kind | Removed | Replaced by |
+| Removed | Where | Replaced by |
 |---|---|---|
-| Functions | `rebuildBaseline`, `runRebuildRound`, `rebuildBaselineLogged`, `rebuildBaselineUnlogged` (`Gc.cpp:5779-6564`); `RebuildAsRound` (`Gc.h:864`); `rebuildRoundVerdict` (`Gc.cpp:7057`); `CasGcScheduler::rebuildRound` (`Sched.cpp:298-307`) | `resetBaseline`; the first count inside `fold` |
-| Mechanisms | Replay restart loop (`Gc.cpp:6319-6339`); per-flush lease renewal and edge flush (`Gc.cpp:6228-6281`); generation-0 health check (`Gc.cpp:6155-6196`); refusal on an unreadable manifest (`Gc.cpp:6362-6395`) | The cap between lives; the uncounted hold |
-| Guard | Baseline guard (`Gc.cpp:3281-3291`). It fires only without a usable `_ckpt`, where the life is left unproven anyway | `CheckpointUnusable` (`Gc.cpp:3342-3361`) |
-| Types | `RebuildReport` (`Gc.h:124-150`); `GcPhase::ReplayOwners` (`CAS/Gc/CasGcPhaseNames.h:33`); `setRebuildEdgeBudgetForTest` (`Gc.h:752`) | `RoundReport`; phase of the regular intake |
-| Event counters | `namespaces_read`, `refs_committed`, `precommits_live`, `blob_references`, `gc_shards` of `GCStateRebuild` (`Gc.cpp:5797-5853`) | Round metrics `namespaces_first_counted`, `namespaces_uncounted`, `first_count_edges` |
-| Tests | Replay-specific cases in `src/Disks/tests/gtest_cas_gc_rebuild*.cpp` and `gtest_cas_rebuild_condemn_nothing.cpp` (6 files, 6,682 lines, 108 tests) | See [Tests](#tests) |
-| Docs | Replay text in `docs/en/antalya/cas/architecture/garbage-collection.md`, `operations/debugging.md`, `operations/migration.md`, `operations/monitoring.md`, `configuration.md` | The reset, the finished check, the hold table |
+| Three record decodes and the link checks of the round | `Gc:2267`, `:3238`, `:3613`, `:3610-3648` | The shared record check and `walkRefChain` |
+| Rebuild: bounded edge staging | `Gc:6240-6289` | The round's merge; admission between lives |
+| Rebuild: per-life loop, replay, owner refusals | `Gc:6303-6444` | Count by state in the round |
+| Rebuild: catalog drain, lease renewals per flush | `Gc:6131-6141`, `:6248-6255` | The next regular round |
+| "A rebuild condemns nothing" as a property of a round | `Gc:6447-6455` | The command writes no row; rounds condemn as always |
+| The outcome "held forever" for a never-counted life whose early logs are gone (the hold site stays) | `Gc:3468` | Count by state |
 
-Kept: `queueRebuild` and its refusals (`Sched.cpp:221-271`), `Trigger::Rebuild`, one `GCStateRebuild` row with
-`gc_generation`, `is_forced`, `is_baseline_absent`, `adopted_seal_generation`, `newestFoldSealRef`,
-`gcGenerationsListed`, the bootstrap refusal. `rebuild_edge_budget` stays as the memory cap of first counts.
+Kept from `rebuildBaselineUnlogged`: `Gc:5925-6078`, `:6100-6105`, `:6206-6232`, `:6424-6436`, `:6546-6580`.
+The rebuild suites (`gtest_cas_gc_rebuild*.cpp`, `gtest_cas_rebuild_condemn_nothing.cpp`) are retargeted to
+"forget, then rounds".
 
-What remains special to the rebuild: the trigger, and `resetBaseline` (hold source, number, seal, one
-conditional write, in-memory resets, one event row). Estimated 120 to 150 lines.
+## Answers to the review of revision 1 {#review-answers}
 
-## Effects on the regular round {#regular-round}
-
-| Effect | Detail |
-|---|---|
-| New lives | Counted from state. Without a snapshot the edge set, the rows and the manifest cleanup equal today's walk, given step 5 |
-| First-round cost | `R` above. Equal to the walk for a life without a snapshot; lower with one (`T <= 256` nominal instead of the whole log) |
-| Parts removed before the first count | Tail: reclaimed in the round. Below the base: the orphan sweep, with the epoch rule. Only a life that passed 256 logs or 1 MiB before its first count has a base |
-| Without step 5 | Every new table leaves the parts it merged away before its first round to the sweep, which waits for a restart or remount |
-| Events | `ManifestActivate` for owners at the cut; `ManifestRelease` for tail releases. A part added and removed below the cut has no `ManifestActivate` |
-| Holds on a life with cursor `0-0` | Re-evaluated from state each round; a part removed since no longer holds the life |
-| Hot-path risk | The first count runs for every new table. A defect there is a missing edge on a live table. The pins below exist for this |
-
-Suites that pin unchanged behaviour: `gtest_cas_gc_frontier_gate.cpp`, `gtest_cas_gc_hold_grammar.cpp`,
-`gtest_cas_gc_intents.cpp`, `gtest_cas_gc_round_defer.cpp`, `gtest_cas_orphan_manifest_sweep_schedule_gc.cpp`,
-`gtest_cas_namespace_janitor.cpp`. Request goldens of first rounds change and are re-recorded once, at stage 1.
+| Finding | Answer | Where |
+|---|---|---|
+| Suppression does not suppress condemnation; a zero marker is not kept | Accepted. The claim is now "no body delete", proven once for the regular round. Condemnation in the window is today's behaviour | [Window](#partial-coverage) |
+| A reset does not fence a deposed leader's admitted delete | True, and equally true of today's rebuild. Not solved by either design; stated | [Window](#partial-coverage) |
+| "Newest decodable listed seal" is a fallback that can lose holds | Accepted. Newest seal, or refuse | [Forget](#forget), step 1 |
+| A stored `IntakeSliceCut` hold is not one of the six words | Accepted. No new word. A life that was not admitted has no cursor and keeps its hold; the reason is in the round log | [One intake](#one-intake) |
+| The memory argument is incomplete | Reworked: every term listed; the round is the flush; a single large life is priced | [One intake](#one-intake) |
+| Parts removed below the base are retained indefinitely | Confirmed and priced; tail releases added; below the base accepted with a measurement | [Garbage](#garbage) |
+| Edge-set equivalence does not test the window | Tests split into equivalence, refusal and partial-progress fixtures | [Tests](#tests) |
+| Planned stop and sealed cursor were conflated | Accepted. The cursor is the greatest applied record, or `B` | [One intake](#one-intake) |
+| Empty lives against "uncounted"; `system.cas_gc` shows aggregates only | "Uncounted" means "not proven". One aggregate added; per-life reasons stay in the seal | [One intake](#one-intake), [Forget](#forget) |
+| An older leader cannot count a reset life whose historical manifest is gone | Accepted. It holds the life; a newer leader counts it | [Compatibility](#compatibility) |
 
 ## Compatibility {#compatibility}
 
-No stored format changes. The reset seal and the uncounted row use fields and words that exist at 26.6.4.
+No stored word, key or format changes. A hold without a cursor is valid grammar today (`Seal:289-301`). A cursor
+equal to a snapshot id is an ordinary cursor: `_ckpt` names a `_log` at that id and cleanup retains it
+(`Ref:874-884`).
 
-| Case | Result |
+`altinity/antalya-26.8` at `9455f4d53323` has byte-identical `CasIntentRules.cpp`, `CasFoldSealFormat.cpp` and
+`CasGcStateFormat.cpp`, and the same gate (its `CasGc.cpp:4280-4327`). `antalya-26.6` is an older GC generation and
+cannot lead this pool format (`Gc:5965-5967`).
+
+| Situation | Result |
 |---|---|
-| Older server reads the reset seal or a partial baseline | Decodes. It is an ordinary seal |
-| Older leader takes the lease in the window; a life with its whole log present | Its walk from `{life_epoch, 1}` gives the same edge set. Edges are a set keyed by blob and source, so a second count adds nothing |
-| Older leader; a life whose early logs were cleaned | Hold `GapBelowWitness` (`Gc.cpp:3435-3457`): no deletes, no progress on that life. A newer leader clears it when its count passes the position |
-| Older leader; a life counted by a newer one | Ordinary delta fold from the cursor |
-| Older server gets the command | It runs its own rebuild. The result is a full baseline in the same formats |
-| Server without the bootstrap refusal sees an absent `gc/state` first | It creates a generation-0 state; the reset's create conflicts. Run the command again with `FORCE`: the hold source is then the newest listed seal |
-| Downgrade in the window | Nothing is deleted wrongly. Reclaim can stay off until a newer server leads |
+| Older leader, life without a cursor, all logs present | Reads from `{life_epoch, 1}` and counts it |
+| Older leader, early logs cleaned | Hold `GapBelowWitness`; round suppressed; safe |
+| Older leader, a historical manifest deleted | Hold `ManifestBodyMissing` at its record; safe |
+| Older leader sealed a partial cursor below a gap | The life has a cursor and a hold; a newer leader does not count it by state. A second forget under a newer leader repairs it |
+| Newer leader, state written by an older leader | Ordinary: cursors and holds are the same words |
+| Writers of any revision | Unaffected: they read intents, not `gc/state` |
 
-Statements for the docs: finish the rebuild before a downgrade (`namespaces_uncounted = 0`); run the command on
-the newest version in the pool; upgrade every server before recovering an absent `gc/state`.
+Operating rule: run the command when every server that can lead GC has the new intake. The command cannot enforce
+this without a new stored word.
 
 ## Tests {#tests}
 
-Predictions the stages must confirm. A failed prediction stops the stage.
+**Stage A fence.** Before any code moves: a recorded request sequence of the regular round's intake on fixtures
+with several lives, an epoch crossing, each hold reason, a slice cut and a cold resume. After the move the
+sequences and the sealed bytes must be identical. Existing suites that must stay green unchanged:
+`gtest_cas_ref_intake.cpp`, `gtest_cas_gc_bounded_walk.cpp`, `gtest_cas_gc_arithmetic_intake.cpp`,
+`gtest_cas_gc_hold_grammar.cpp`, `gtest_cas_gc_frontier_gate.cpp`, `gtest_cas_gc_read_ahead.cpp`,
+`gtest_cas_gc_pool_statistics.cpp` (`RoundObjectsAreByteIdentical`), `gtest_cas_gc_round*.cpp`.
 
-| # | Prediction |
-|---|---|
-| P1 | First round on a pool with no GC history: the adopted edge set equals the one `rebuildBaseline` writes on a copy |
-| P2 | A life with its whole log and no snapshot: run objects are byte-identical between today's walk and the first count |
-| P3 | With one life held uncounted and `pending` rows at zero in the parent: zero delete requests over 5 rounds |
-| P4 | GETs per first count equal `B + T + 1 + O + X` on a pinned pool |
+| Group | Test | Asserts |
+|---|---|---|
+| Equivalence | Forget, rounds to full coverage, against the old rebuild on the same store image | Equal edge sets, cursors and holds. Gate for deleting the old code |
+| Equivalence | Count by state against the record walk of the same life with all logs present | Equal edge sets after tail releases |
+| Refusal | Newest seal unreadable; newest seal malformed; readable state without `FORCE`; lease held elsewhere | Refusal text; `gc/state` untouched |
+| Window | N lives, one admitted per round | After each round: counted lives have cursor and edges, others neither; no body, intent or manifest delete request before full coverage |
+| Window | A removes the last counted edge of X while B, which owns X, is uncounted | Intent created, no delete; after B is counted the row is gone and X is readable |
+| Window | `pending` row and intent before the forget, blob unowned | Adopted through the page sweep after coverage; body deleted |
+| Window | Same, but a new part reuses the blob after the forget | The writer republishes; the new incarnation is not deleted |
+| Interleaving | Forget lands between a round's deletes and its commit (`gtest_cas_gc_intents.cpp:7353` round point) | The round's commit fails; no owned blob is gone |
+| Leadership | A seal as an older leader leaves it: partial cursor and a hold below a snapshot | The newer leader keeps the hold and stays suppressed; a second forget counts the life |
+| Boundaries | No tail record; an append in flight at the stop; a crossing-limited plan; an empty life | Cursor is `B`, the greatest applied record, or `0-0`; the late record folds once |
+| Holds | Hold at tail position with no witness left, carried through a forget | Round stays suppressed (trace H) |
+| Memory | One transaction that removes many manifests in the tail; one life above `rebuild_edge_budget` | Peak memory recorded; admission stops further counts |
+| Garbage | Parts removed in the tail and below `B` | G1 blobs condemned; G2 retained with class `UnconsumedSeal`; reclaimed after a remount |
 
-Unit pins (gtest, `CAS*`):
+Conditions a user cannot reach (a lost seal, a malformed body) are unit tests. The soak gets one scenario: forget
+under load, then wait for full coverage.
 
-1. First count of a life with a snapshot and cleaned logs: every owner's edges present; cursor at the cut.
-2. A record appended during the count folds in the next round and is not counted twice.
-3. Part removed in the tail: removals emitted, manifest deleted after an unsuppressed commit, body condemned.
-4. Part removed in the tail with the manifest gone: skipped; no hold.
-5. Committed owner's manifest absent: hold `ManifestBodyMissing`, cursor `0-0`, round commits, other lives counted.
-6. Precommit of a dead build with no manifest: skipped. Live precommit with no manifest: held.
-7. Memory cap: three lives, cap below two of them; one round counts one, the next rounds the others.
-8. P3, per site: one test for each of sites 1 to 8, each with one life uncounted.
-9. Site 6 with a planted nomination and a suppressed round: no delete (the new test at the site).
-10. Reset under a lease: holds carried, rows without holds dropped, summaries zero, no runs.
-11. Reset over garbage and over an absent state: one conditional write; two servers install one state.
-12. Leader change and restart in the window: counted lives keep their cursors; no delete before completion;
-    the round after the reset is not deferred.
-13. Life created and life dropped in the window.
-14. An older leader's hold `GapBelowWitness` on an uncounted life clears on the first count.
+## Stages with estimates {#stages}
 
-The differential test: build one pool (several lives; snapshots; cleaned logs; a precommit; a held life; a
-removed part), clone the backend. Run `rebuildBaseline(true)` on one copy. Run `resetBaseline` and regular rounds
-until `namespaces_uncounted = 0` on the other. Compare the sets of `(blob, source)` edges, the holds, and the
-cursors of quiescent lives. It runs with `gc_shards` 1 and 4. It is deleted with the old code at the last stage.
+Each stage is green and shippable alone.
 
-Integration test, one, within 30 s: two servers, inserts on both; `SYSTEM CAS GC REBUILD FORCE` on the leader;
-wait for `namespaces_uncounted = 0`; drop a table; assert its bodies are gone after the following rounds and both
-tables read back. It replaces `test_gc_rebuild_force_on_a_pool_with_gc_history` in
-`tests/integration/test_cas_cross_table_copy_gc`. `05826_cas_gc_rebuild_queued` and `05011_cas_gc_rebuild_access`
-stay as they are.
-
-Soak card S59 (`utils/ca-soak/scenarios/cards/s59_gc_rebuild_under_load.py`):
-
-- "The rebuild round finished `Ok`" becomes: the reset round is `Ok` and a later round has `namespaces_uncounted = 0`.
-- The `GCStateRebuild` counter verdict becomes a check of `namespaces_first_counted` summed over the window.
-- The reclaim wait starts at the first complete round, not at the reset.
-- The large table is dropped twice in separate runs: after its first count (reclaim by the fold) and before it
-  (reclaim by step 5 or by the sweep; the run records which).
-- New verdict: zero delete requests between the reset and the first complete round.
-
-## Stages {#stages}
-
-Each stage is green on the `CAS*` gtests and shippable alone.
-
-| # | Change | Equivalence pin | Days |
+| Stage | Content | Fence | Days |
 |---|---|---|---|
-| 0 | Test oracle: dump of adopted edges, holds and cursors; pool clone; goldens of today's first rounds | None changes | 1.5 |
-| 1 | First count in `fold` for lives with cursor `0-0`; uncounted hold; cap between lives; gate test at site 6; baseline guard removed | P1, P2, P4; pins 1 to 9; goldens re-recorded once | 5 |
-| 2 | `resetBaseline`, reachable from tests only; the command still runs the old rebuild | The differential test; pins 10 to 14 | 3 |
-| 3 | The command calls `resetBaseline`; round metrics; docs; integration test; S59 | The differential test still passes against the old code | 3 |
-| 4 | Delete the old rebuild, its types, counters and replay-specific tests; delete the differential test | Suites of [Effects](#regular-round) unchanged | 2.5 |
+| A0 | Request-sequence goldens of the round's intake | They pass on the unchanged code | 2 |
+| A | Shared record check; two new ends; the round reads through `walkRefChain`. No behaviour change | A0 goldens byte for byte; suites above; ASan lane | 6 |
+| B | Count by state for a no-cursor life with a snapshot; admission budget; hold instead of refusal | Window, boundary and leadership tests. The old rebuild stays as the oracle | 6 |
+| C | Tail releases; retained-bytes metric by class | Garbage tests | 3 |
+| D | The command becomes "forget"; differential test; old rebuild code deleted | Equivalence, refusal and interleaving tests; the soak scenario | 5 |
 
-Total 15 days. The old rebuild stays until stage 4, which starts only after the differential test passed at
-stages 2 and 3.
+Stage A is the riskiest. It moves the code that fixes cursors, and a changed request order or a lost hold is
+invisible to tests that only compare edge sets. A0 exists for that reason. Planning, read-ahead, witnesses and
+manifest folding do not move in A.
+
+Order: B needs A for the shared check and the new ends. D needs B and C. C can ship after D if the price of G1 is
+accepted for that interval.
 
 ## Options rejected {#rejected}
 
-**An atomic round with an in-memory empty parent.** See [the comparison](#atomic-rejected). It needs all edges
-in memory, repeats everything after a failure, and with "hold and continue" it becomes the durable reset anyway.
-
-**Keep the walk from the first record for new lives; use the state count only after a reset.** Two intakes, and
-the state count would run only in the rare case. A defect in it would surface during recovery of a damaged pool.
-
-**Refuse the reset when a life cannot be counted.** It needs the full count before the reset, which is the old
-rebuild. It also leaves a distrusted baseline deleting.
-
-**A partial cursor inside one life.** The owner set at a cut cannot be reproduced in a later round once the
-writer snapshots above the cut. It would need a new durable object.
-
-**Ground a new life at its first record when the whole log is present.** It sees every removal of a new life
-with a snapshot. It adds a second grounding rule for a case that needs 256 logs in one GC interval.
-
-**Carry the old condemned rows through the reset.** Rows and edges live in the same runs, and the edges are what
-the operator distrusts. Rows with intents come back through the intent sweep.
+| Option | Why rejected |
+|---|---|
+| Delete `gc/state` and let the bootstrap run | Fails at `Gc:6882-6892`; without those refusals, traces H and N |
+| Treat the snapshot as one record at `B`, then fold the tail by records | A part owned at `B` and removed in the tail may have lost its manifest to the earlier state. Its `+1` cannot be read, and the life would hold on a legitimately removed part |
+| Read a never-counted life from its first record when that key is present, else by state | After a forget, cleaned logs need not be a prefix. A partial cursor sealed below a gap leaves a life with a cursor and a hold that no count by state repairs |
+| Move the rebuild's flush inside one life into the round | New reducer mode over runs with rows; no measured need |
+| A stored hold word for "not admitted this round" | A new stored word; the round log is enough |
+| Use the newest decodable seal as the hold source | An older seal can lack a hold |
+| Relax the sweep's epoch rule | It would rest on an absent read |
 
 ## Open questions for the owner {#open-questions}
 
-1. **Releases in the tail (step 5).** Recommended: yes. Without it, parts removed before a life's first count
-   wait for the orphan sweep, and for a live table that needs a writer-epoch change. Yes: about 40 lines, pins
-   3, 4 and P2 as byte equality. No: step 5 and those pins go; the docs state the leak until restart; P2 weakens
-   to edge-set equality.
-2. **One life larger than the memory cap.** Recommended: count it whole and record the peak; 64 B per edge.
-   If it must be bounded: an intermediate merge inside a round (today's flush, `Gc.cpp:6228-6281`) moves into
-   the regular fold. That is 2 to 3 more days and a second merge shape on the hot path.
-3. **No way back after the reset.** Today an unreadable committed manifest makes the rebuild refuse and the old
-   state stays. After: the reset is committed, the life is held, reclaim is off pool-wide until the part is
-   repaired or dropped. Recommended: accept; the event names the manifest. If not accepted, the atomic round is
-   the only alternative.
-4. **The finished signal.** Recommended: two round metrics (`namespaces_uncounted`, `namespaces_first_counted`)
-   and one `GCStateRebuild` row for the reset. Alternative: no new metric, `is_frontier_complete` only; then
-   progress during a long rebuild is not visible.
+1. **Garbage below the base.** Accept retention until the writer epoch changes, with the measurement of Stage C?
+   Recommendation: accept. What the answer changes: "no" adds a stage that scans `_log` objects below the base, and
+   that stage starts with a proof obligation that may fail.
+2. **One life larger than `rebuild_edge_budget`.** Accept that its first count stages 64 B per edge in memory?
+   Recommendation: accept, and record the peak in the memory test. What the answer changes: "no" keeps the old
+   rebuild until a row-preserving flush exists in the reducer, so Stage D waits.
+3. **Mixed revisions.** Is the operating rule "all GC-capable servers upgraded before the command" enough?
+   Recommendation: yes; the failure is a held life and a second forget repairs it. What the answer changes: "no"
+   needs a way to tell an old leader apart, which a frozen format does not offer.
 
 ## Not verified {#not-verified}
 
-- Nothing was built or run. P1 to P4 are predictions.
-- Probe count of `planRefStops` per writer-epoch crossing; the formula counts one end probe.
-- Whether a terminal ref state can still hold owners. Today's rebuild counts them the same way.
-- How `retry_count` and `next_retry_round` of a carried hold delay a retry. They ride unchanged, as today.
-- Add paths other than `PartWriteTxn` writing the manifest before the record (`CAS/Pool/CasPartWriteTxn.cpp:819-820`).
-- Whether the seal body is free of the writer's identity; if not, two lease-free servers differ and one throws.
-- Seal and state decoding in binaries older than `6ecbefac7c3d`; only this revision's readers were read.
-- Column sets of `system.cas_gc` and `system.cas_gc_log`; the metric names are proposals.
-- Orphan sweep latency was computed from defaults, not measured. The floor rule was not traced to the mount lease.
-- Peak memory of a first count beyond 64 B per staged delta: vector growth and merge buffers.
-- The concurrent change that fixes the replay end per life and removes `cas_gc_rebuild_time_budget_sec` was
-  taken as done and not read.
-- Intent adoption after a reset rests on reading `adoptOrphan`, not on a trace of the intent sweep.
-
-Corrections to `cas-pr1/tmp/rebuild-as-regular-round-study.md`:
-
-- "Removed parts go to the orphan sweep" understates the price. For a cataloged life the sweep needs a strictly
-  higher writer epoch (`Sweep.cpp:495-500`); the latency is not bounded by the sweep interval.
-- It did not enumerate delete sites. Site 6 has no gate of its own.
-- It listed `_ckpt` monotonicity and the seal row with a hold and no cursor as unread. Both hold
-  (`Ckpt.cpp:128-132`, `Seal.cpp:286-301`).
-- "An old leader after the reset is safe and stuck" is too coarse. It counts lives whose whole log exists and is
-  stuck only on lives with cleaned logs.
+- Nothing was built or run. Estimates are not measured.
+- `buildPrefixEligibleUnderFloor` for a build that was promoted. It decides whether a committed part with a lost
+  manifest is skipped or held by today's record walk.
+- That a seal with no run passes `validateFoldSealStructure` (`Seal:109-160`) and that a round treats a shard
+  without a prior run as empty outside the bootstrap.
+- Whether every listed `_log` body below a base is a chain record.
+- What the intent page sweep does with an intent whose blob has edges and no row.
+- Decommission, the janitor and the catalog reconciler; `Removing` and `Creating` rows across a forget.
+- Whether ref cleanup re-checks GC authority between chunks (`Gc:4992-5038` was not re-read for this).
+- The lease and heartbeat over a count that runs longer than one slice.
+- The interval between regular rounds; the size of a run row; `system.cas_gc` columns at this commit.
+- Writer-side deletes (`Txn:1378-1390`), migration intents, `cas-fsck` legacy markers: assumed independent of
+  `gc/state`, not traced.
+- That a regular-round request-sequence golden does not already exist; A0 assumes it must be written.
