@@ -33,6 +33,19 @@ Owner, 2026-12-05. These replace the exclusive offline rebuild of CAS-506 (owner
 | 5 | Without `FORCE` the command accepts only an absent or undecodable `gc/state` |
 | 6 | The pass that lists every manifest and adds `+1` edges for unowned ones is removed (task 7). The rebuild deletes nothing; it restores edges from ref logs, snapshots and the manifests they name. A snapshot carries every unfinished part (`CAS/Pool/CasRefProtocol.cpp:665-667`), and a writer makes its unfinished part durable before it touches a blob (`CAS/Pool/CasPartWriteTxn.cpp:363-369`), so no live owner is unowned. What nothing names is reclaimed by the orphan manifest sweep |
 
+## Amendments after review {#amendments}
+
+Review of the design and this plan: `tmp/gc-bastille/review/observability/sol_rebuild_round.findings.txt`
+(verdict REJECT, 4 MAJOR, 1 MINOR; no trace that loses a live edge was found; decision 6 judged sound). Binding:
+
+| № | Finding | Change |
+|---|---|---|
+| A1 | Task 2 exposed the scheduler entry point with the old attempt numbering: a failed round leaves runs at attempts 1..F of generation G+1, and a later ordinary round whose lease sequence falls there throws `CORRUPTED_DATA` | Tasks 2 and 3 are one correctness boundary: the entry point lands only with attempts from the lease sequence |
+| A2 | A rebuild over an absent `gc/state` with no seal, stopped after its first flush, leaves keys under `gc/gen/`: the ordinary round then refuses the bootstrap (decision 1) and the next rebuild refuses in `newestFoldSealRef` (objects under `gc/gen/` without a seal) | Task 5: a rebuild over an absent or garbage state accepts "generation objects, no seal" as "never sealed" and takes a generation above every listed one; tests: stop after the first flush and before the seal, over an absent state and over a garbage state, then a second rebuild succeeds |
+| A3 | A busy life can keep the replay chasing its chain end without bound while the round holds the lease and no regular round runs | Task 4: the round has a time limit (a setting in seconds, in line with the other GC time budgets); on expiry it ends without adoption with a retry-later status, and regular rounds resume. Test: sustained appends, the round ends, authority unchanged, the next regular round commits |
+| A4 | "Old-version server" had no floor. 26.6 builds cannot open a generation-4 pool at all | Docs (task 6) name the floor: the handover holds between servers that open a generation-4 pool; 26.6 is behind the migration boundary |
+| A5 | Pin 10 sets no resume position | Task 4: the test builds a non-empty condemned queue and consumes the rotating intent-create and redelete budgets before the rebuild |
+
 ## Global constraints {#constraints}
 
 - A baseline that misses one live edge loses data. Every unclear case refuses or over-protects. The round sends no
