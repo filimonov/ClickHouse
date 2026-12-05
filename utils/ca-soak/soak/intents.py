@@ -32,6 +32,7 @@ import urllib.parse
 import urllib.request
 
 from soak import metrics as metrics_mod
+from soak.fsck import measured, parse_fsck_row
 
 M64 = (1 << 64) - 1
 HARD_FSCK = ["dangling", "chain_broken", "corrupted_runs", "lifeless_keys", "intent_malformed", "intent_unread",
@@ -714,11 +715,16 @@ def gc_loop(srv, seed, deadline):
 def fsck_row(srv):
     r = q(srv, "SYSTEM CAS FSCK %s" % DISK, {"default_format": "JSONEachRow", "output_format_json_quote_64bit_integers": "0"},
           timeout=900)
-    return json.loads(r.splitlines()[0])
+    return parse_fsck_row(json.loads(r.splitlines()[0]))
 
 
 def hard_findings(row):
-    return {k: row[k] for k in HARD_FSCK if int(row.get(k, 0)) != 0}
+    """The nonzero hard counts, and the verdict of a scan that is not `Ok`: a partial scan has no count to show
+    for a phase it did not reach, and is no clean pool."""
+    found = {k: row[k] for k in HARD_FSCK if row.get(k)}
+    if row.get("status") != "Ok":
+        found["status"] = "%s/%s" % (row.get("status"), row.get("reason_code"))
+    return found
 
 
 _COLUMNS_CHECKED = [False]
@@ -734,7 +740,8 @@ def fsck_online(srv, tag):
         return None
     if not _COLUMNS_CHECKED[0]:
         _COLUMNS_CHECKED[0] = True
-        missing = [k for k in HARD_FSCK + ["intents_listed", "reachable", "unreachable"] if k not in row]
+        wanted = HARD_FSCK + ["intents_listed", "reachable", "unreachable"] if row.get("status") == "Ok" else []
+        missing = [k for k in ["status"] + wanted if k not in row]
         if missing:
             fail("fsck_columns_missing", srv, "-", "SYSTEM CAS FSCK", "the fsck row lacks %s; this oracle cannot run on this binary" % missing)
     inc("fsck_online")
@@ -948,13 +955,13 @@ def intents_listed(row, default=0):
 
 def blobs_present(row):
     """Blob bodies on the store: fsck counts every listed body as `reachable` (referenced) or `unreachable`."""
-    return int(row.get("reachable", 0)) + int(row.get("unreachable", 0))
+    return measured(row, "reachable") + measured(row, "unreachable")
 
 
 def intent_split(row, state):
     """(owned, orphan) intents. Owned = pending + standing rows of the last authoritative GC row (each owns an
     intent); orphan = the rest of the listed intents. An estimate: the GC row and the fsck listing are not one snapshot."""
-    listed = int(intents_listed(row))
+    listed = measured(row, "intents_listed")
     if "owned" not in state:
         return None, None
     owned = min(listed, state["owned"])
@@ -1085,7 +1092,7 @@ def drain_gc():
         if i % 10 == 0 or cur != last:
             log("%s: iteration %d committed_round=%d rounds_without_change=%d fsck %s" % (tag, i, rnd, rnd - round_at_change, fsck_summary(row, state)))
         last = cur
-        if int(intents_listed(row)) == 0 and blobs_present(row) == 0:
+        if row.get("status") == "Ok" and measured(row, "intents_listed") == 0 and blobs_present(row) == 0:
             return "pool empty", row, state
         if rnd - round_at_change >= patience and time.time() - time_at_change >= PATIENCE_MIN_S:
             return "no change for %d committed rounds (%d nomination periods of %d) and %d s" % (
@@ -1124,12 +1131,12 @@ def drain():
         log("drain: GC drained the pool: blobs=0 intents=0")
     elif row is not None:
         owned, orphan = intent_split(row, state)
-        referenced = int(row.get("reachable", 0))
+        referenced = measured(row, "reachable")
         left = tables_left()
         msg = ("pool not empty: blobs on the store=%d (fsck: referenced by a table part=%d; not referenced=%d, of which pending_gc=%s "
                "awaiting_gc=%s; a live precommit's blobs are among the not-referenced ones, fsck does not tell them apart); "
                "intents=%s (owned by a GC row~%s, orphan~%s); tables left server1=%s server2=%s") % (
-            blobs_present(row), referenced, int(row.get("unreachable", 0)), row.get("pending_gc"), row.get("awaiting_gc"),
+            blobs_present(row), referenced, measured(row, "unreachable"), row.get("pending_gc"), row.get("awaiting_gc"),
             intents_listed(row, None), owned, orphan, "?" if left[1] is None else len(left[1]), "?" if left[2] is None else len(left[2]))
         log("drain: " + msg)
         DRAIN_NOT_EMPTY = True

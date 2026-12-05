@@ -72,7 +72,7 @@ from soak.checker import (
     compare_aggregates,
     drive_gc_to_fixpoint,
 )
-from soak.fsck import run_fsck, run_dryrun, DryRunFailed, FsckTimeout, FsckPartialScan, FsckUnavailable, stale_edge_verdict
+from soak.fsck import run_fsck, run_dryrun, DryRunFailed, FsckTimeout, FsckPartialScan, FsckUnavailable, stale_edge_verdict, measured
 from soak.signals import (
     CAS_SIGNAL_EVENTS,
     LatePutFencing,
@@ -730,7 +730,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
         f = {"dangling": 0, "unreachable": 0, "reachable": 0, "exit_code": 0, "detail": [],
              "_fabricated": True}
     else:
-        if not _detail_fsck_skipped and (f.get("dangling", 0) != 0 or f.get("unreachable", 0) != 0):
+        if not _detail_fsck_skipped and (measured(f, "dangling") != 0 or measured(f, "unreachable") != 0):
             try:
                 f = run_fsck(fsck_container(), detail=True, timeout_s=600)
                 _fsck_is_detail = True
@@ -784,9 +784,8 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # compensating half that licenses the exclusion.
     #
     # Asserted off the `--detail` result, never the summary: the cross-check is detail-gated in
-    # `runFsck`, so a summary line's `blobs_stale_edge` is `NULL`. `stale_edge_verdict` also fails
-    # CLOSED when the key is absent entirely -- that means the binary predates the class and the
-    # checkpoint is not looking at anything. See its docstring for why `unreachable == 0` is a genuine
+    # `runFsck`, so a summary line has no `blobs_stale_edge`. `stale_edge_verdict` also fails
+    # CLOSED when the result is no fsck line at all, and answers `unchecked` for an unmeasured value. See its docstring for why `unreachable == 0` is a genuine
     # proof of cleanliness rather than a shortcut.
     if not _detail_fsck_skipped:
         _se_verdict, _se_why = stale_edge_verdict(f, detail=_fsck_is_detail)
@@ -899,8 +898,8 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # actively misleading: the product classifies these objects as `AwaitingGc` -- the ack-floor deletion
     # pipeline mid-flight -- and the one time the B140 label was believed, it hid a real retention leak
     # for months (BACKLOG {#unmatched-minus-one-retention-leak}). Say what the product says.
-    unreachable = f.get("unreachable", 0)
-    reachable = f.get("reachable", 0)
+    unreachable = measured(f, "unreachable")
+    reachable = measured(f, "reachable")
     log(f"unreachable={unreachable} (fold backlog / AwaitingGc); reachable={reachable} "
         f"dangling=0 dryrun_subset=ok")
     # Mid-churn, `unreachable` is a fold BACKLOG (fsck class AwaitingGc), not a leak: it scales

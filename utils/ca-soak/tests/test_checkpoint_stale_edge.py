@@ -105,9 +105,9 @@ def test_a_stale_edge_blob_fails_the_checkpoint(stubbed):
     assert True in stubbed["fsck"], "the assert must be read off a --detail scan"
 
 
-def test_a_binary_without_the_field_fails_closed(stubbed):
-    """A missing `stale_edge=` means the server predates the class. The checkpoint must refuse rather
-    than read the absence as a zero — otherwise the gate silently stops existing."""
+def test_a_result_that_is_no_fsck_line_fails_closed(stubbed):
+    """A result with neither `stale_edge` nor `status` is no line of this build's `cas-fsck`. The checkpoint
+    must refuse rather than read the absence as a zero — otherwise the gate silently stops existing."""
     def fsck(detail):
         r = dict(CLEAN_SUMMARY)
         del r["stale_edge"]
@@ -116,7 +116,7 @@ def test_a_binary_without_the_field_fails_closed(stubbed):
     stubbed["install"](fsck)
     with pytest.raises(CheckpointFailure) as ei:
         _run()
-    assert "predates" in str(ei.value)
+    assert "no line of this build" in str(ei.value)
 
 
 def test_an_unknown_detail_class_is_reported_loudly(stubbed):

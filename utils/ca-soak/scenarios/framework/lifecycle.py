@@ -64,7 +64,7 @@ def unreachable_probe(container: str | None = None, disk: str = DEFAULT_FSCK_DIS
     container = container or fsck_container()
     def _fn():
         s = fsck_summary(container, disk)
-        return int(s.get("unreachable", 0))
+        return fsck_mod.measured(s, "unreachable")
     return _fn
 
 

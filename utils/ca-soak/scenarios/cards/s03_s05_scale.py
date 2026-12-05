@@ -20,6 +20,7 @@ import time
 from ..framework import assertions as assertions_mod, gc as gc_mod, lifecycle, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
+from soak.fsck import measured
 from . import _common
 
 MIB = 1024 * 1024
@@ -112,7 +113,7 @@ class S03(Scenario):
         try:
             pre = lifecycle.fsck_summary()
             result.observations["prefill_fsck"] = pre
-            ok = int(pre.get("dangling", 0)) == 0
+            ok = measured(pre, "dangling") == 0
             result.add(Verdict.check("prefill pool valid", "fsck dangling==0 before measured phase",
                                      pre.get("dangling"), ok))
         except Exception as e:
@@ -321,7 +322,7 @@ class S04(Scenario):
             pre = lifecycle.fsck_summary()
             result.observations["prefill_fsck"] = pre
             result.add(Verdict.check("prefill pool valid", "fsck dangling==0 before drain",
-                                     pre.get("dangling"), int(pre.get("dangling", 0)) == 0))
+                                     pre.get("dangling"), measured(pre, "dangling") == 0))
         except Exception as e:
             result.add(Verdict.inconclusive("prefill pool valid", "fsck dangling==0 before drain",
                                             f"prefill fsck failed: {e}"))
@@ -341,7 +342,7 @@ class S04(Scenario):
             result.add(Verdict.check("drop created unreachable backlog",
                                      "unreachable > 0 after dropping tables",
                                      after_drop.get("unreachable"),
-                                     int(after_drop.get("unreachable", 0)) > 0))
+                                     measured(after_drop, "unreachable") > 0))
         except Exception as e:
             result.add(Verdict.inconclusive("drop created unreachable backlog",
                                             "unreachable > 0 after dropping tables",
@@ -504,7 +505,7 @@ class S05(Scenario):
             pre = lifecycle.fsck_summary()
             result.observations["prefill_fsck"] = pre
             result.add(Verdict.check("prefill pool valid", "fsck dangling==0 before measured phase",
-                                     pre.get("dangling"), int(pre.get("dangling", 0)) == 0))
+                                     pre.get("dangling"), measured(pre, "dangling") == 0))
         except Exception as e:
             result.add(Verdict.inconclusive("prefill pool valid",
                                             "fsck dangling==0 before measured phase",

@@ -29,7 +29,7 @@ import time
 from ..framework import assertions as assertions_mod, gc as gc_mod, lifecycle, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
-from soak.fsck import DryRunFailed
+from soak.fsck import DryRunFailed, measured
 from . import _common
 
 MIB = 1024 * 1024
@@ -535,7 +535,7 @@ class S31(Scenario):
             pre = lifecycle.fsck_summary()
             result.observations["prefill_fsck"] = pre
             result.add(Verdict.check("prefill pool valid", "fsck dangling==0 before drop",
-                                     pre.get("dangling"), int(pre.get("dangling", 0)) == 0))
+                                     pre.get("dangling"), measured(pre, "dangling") == 0))
         except Exception as e:
             result.add(Verdict.inconclusive("prefill pool valid", "fsck dangling==0 before drop",
                                             f"prefill fsck failed: {e}"))
@@ -830,7 +830,7 @@ class S33(Scenario):
             result.add(Verdict.check("drop created unreachable backlog",
                                      "unreachable > 0 after dropping all tables",
                                      after_drop.get("unreachable"),
-                                     int(after_drop.get("unreachable", 0)) > 0))
+                                     measured(after_drop, "unreachable") > 0))
         except Exception as e:
             result.add(Verdict.inconclusive("drop created unreachable backlog",
                                             "unreachable > 0 after dropping all tables",

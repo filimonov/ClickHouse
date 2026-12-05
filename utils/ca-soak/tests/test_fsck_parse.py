@@ -1,5 +1,8 @@
-from soak.fsck import parse_fsck_summary, parse_dryrun
-from tests.fsck_samples import CLEAN_DRYRUN_OUTPUT, CLEAN_FSCK_LINE, DETAIL_FSCK_LINE, REFUSED_SHARD_LINE, fsck_line
+import pytest
+
+from soak.fsck import FsckNotMeasured, FsckOldFormat, measured, parse_dryrun, parse_fsck_row, parse_fsck_summary
+from tests.fsck_samples import (CLEAN_DRYRUN_OUTPUT, CLEAN_FSCK_LINE, DETAIL_FSCK_LINE, MIGRATE_POOL_LINE,
+                                OLD_FORMAT_FSCK_LINE, REFUSED_SHARD_LINE, UNMEASURED_CLEAN_FSCK_LINE, fsck_line)
 
 
 def test_parse_fsck_summary():
@@ -34,9 +37,57 @@ def test_every_harness_name_maps_to_a_key_of_the_real_line():
     assert set(_HARNESS_NAMES.values()) <= printed
 
 
-def test_null_is_none_not_zero():
-    assert parse_fsck_summary(CLEAN_FSCK_LINE)["stale_edge"] is None
+def test_an_unmeasured_value_is_an_absent_key_not_a_zero():
+    summary = parse_fsck_summary(CLEAN_FSCK_LINE)
+    assert "stale_edge" not in summary and "blobs_stale_edge" not in summary
     assert parse_fsck_summary(DETAIL_FSCK_LINE)["stale_edge"] == 0
+
+
+def test_a_line_with_nothing_measured_has_no_counts_and_measured_raises():
+    r = parse_fsck_summary(UNMEASURED_CLEAN_FSCK_LINE)
+    assert r["status"] == "Ok" and r["partial"] == 0
+    assert not any(k in r for k in ("reachable", "unreachable", "dangling", "pending_gc", "physical_bytes"))
+    for key in ("reachable", "unreachable", "dangling"):
+        with pytest.raises(FsckNotMeasured):
+            measured(r, key)
+
+
+def test_measured_returns_a_measured_zero():
+    assert measured(parse_fsck_summary(CLEAN_FSCK_LINE), "unreachable") == 0
+
+
+def test_the_split_of_unreferenced_keeps_the_blob_count_under_the_harness_name():
+    r = parse_fsck_summary(fsck_line(blobs_unreferenced=5, manifests_unreferenced=9))
+    assert r["unreachable"] == 5 and r["manifests_unreferenced"] == 9
+
+
+def test_a_literal_null_is_rejected_as_an_older_build():
+    """The old format printed `NULL`. Reading it as `None` would mix builds silently; the harness names the
+    format instead of guessing."""
+    with pytest.raises(FsckOldFormat):
+        parse_fsck_summary(OLD_FORMAT_FSCK_LINE)
+    with pytest.raises(FsckOldFormat):
+        parse_dryrun("blobs_previewed=0\nis_snapshot_adopted=1\ngc_shard=1 blobs_previewed=NULL status=Failed reason_code=GcRunCorrupted\n")
+
+
+def test_a_row_drops_its_nulls_like_the_tool_line():
+    row = {"disk_name": "ca", "status": "Ok", "reason_code": "None", "is_partial": 0, "blobs_reachable": 4,
+           "blobs_missing": 0, "manifests_missing": 0, "blobs_unreferenced": None, "blobs_stale_edge": None}
+    r = parse_fsck_row(row)
+    assert r["reachable"] == 4 and r["dangling"] == 0
+    assert "unreachable" not in r and "stale_edge" not in r and "disk_name" not in r
+
+
+def test_the_golden_migrate_line_parses_as_name_value_pairs_with_intents_confirmed():
+    r = parse_fsck_summary(MIGRATE_POOL_LINE)
+    assert r["status"] == "Ok" and r["reason_code"] == "None"
+    assert r["intents_confirmed"] == 3
+    assert "blobs_scheduled_for_deletion" not in r
+
+
+def test_a_dryrun_without_its_header_is_not_a_zero_preview():
+    with pytest.raises(FsckNotMeasured):
+        parse_dryrun("gc_shard=0 blobs_previewed=0 status=Ok reason_code=None\n")
 
 
 def test_parse_fsck_summary_partial():
@@ -62,8 +113,8 @@ def test_parse_dryrun_of_the_real_clean_output():
     assert r["blobs_previewed"] == 0 and r["entries"] == []
 
 
-def test_a_refused_shard_keeps_its_detail_and_a_null_count():
+def test_a_refused_shard_keeps_its_detail_and_has_no_count():
     r = parse_dryrun("blobs_previewed=0\nis_snapshot_adopted=1\n" + REFUSED_SHARD_LINE + "\n")
     shard = r["shards"][0]
-    assert shard["blobs_previewed"] is None and shard["status"] == "Failed" and shard["reason_code"] == "GcRunCorrupted"
+    assert "blobs_previewed" not in shard and shard["status"] == "Failed" and shard["reason_code"] == "GcRunCorrupted"
     assert shard["detail"].startswith("CAS GC: the adopted run")

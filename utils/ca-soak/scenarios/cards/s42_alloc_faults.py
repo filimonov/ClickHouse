@@ -433,16 +433,11 @@ class S42(Scenario):
              "stale_edge", "partial")}
 
         for label, rep in (("pre-restart", fsck_pre), ("post-restart", fsck_post)):
-            if "stale_edge" not in rep:
+            if rep.get("stale_edge") is None:
                 result.add(Verdict.inconclusive(
                     f"fsck {label}: stale_edge == 0", "0",
-                    "the fsck summary carries no `stale_edge` field — the server binary predates the "
-                    "stale-edge class; the run cannot claim the pool is free of permanently "
-                    "unreclaimable blobs"))
-            elif rep["stale_edge"] is None:
-                result.add(Verdict.inconclusive(
-                    f"fsck {label}: stale_edge == 0", "0",
-                    "`blobs_stale_edge` is NULL: the product did not run the cross-check on this detail scan, "
+                    "`blobs_stale_edge` is absent: the product did not measure it on this detail scan "
+                    f"(status={rep.get('status')} reason_code={rep.get('reason_code')}), "
                     "so the pool is not proven free of permanently unreclaimable blobs"))
             else:
                 result.add(Verdict.check(
@@ -451,10 +446,16 @@ class S42(Scenario):
                     "" if int(rep["stale_edge"]) == 0 else
                     "blobs whose every source edge names a manifest that no longer exists: their "
                     "in-degree can never reach zero, so the incremental GC will never reclaim them"))
-            result.add(Verdict.check(
-                f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
-                f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}",
-                int(rep.get("dangling", -1)) == 0 and int(rep.get("unaccounted", -1)) == 0))
+            if rep.get("dangling") is None or rep.get("unaccounted") is None:
+                result.add(Verdict.inconclusive(
+                    f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
+                    f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}: absent means not measured "
+                    f"(status={rep.get('status')} reason_code={rep.get('reason_code')})"))
+            else:
+                result.add(Verdict.check(
+                    f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
+                    f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}",
+                    rep["dangling"] == 0 and rep["unaccounted"] == 0))
 
         # ---- Poison: the targeted signal ----------------------------------------------------------
         ev_post = _cluster_events(cl)

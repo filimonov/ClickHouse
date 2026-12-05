@@ -9,7 +9,7 @@ from soak.fsck import parse_fsck_summary, stale_edge_verdict
 from tests.fsck_samples import DETAIL_FSCK_LINE, fsck_line
 
 
-# A `--detail` scan prints `blobs_stale_edge=0`; a summary scan prints `NULL` there.
+# A `--detail` scan prints `blobs_stale_edge=0`; a summary scan prints no `blobs_stale_edge` pair.
 SUMMARY_LINE = fsck_line(DETAIL_FSCK_LINE, blobs_reachable=120, blobs_unreferenced=7, blobs_pending_delete=3,
                          blobs_awaiting_fold=4)
 SUMMARY_SCAN_LINE = fsck_line(blobs_reachable=120, blobs_unreferenced=7, blobs_pending_delete=3,
@@ -24,11 +24,12 @@ def test_summary_line_carries_stale_edge():
 
 
 def test_missing_key_fails_closed():
-    """A binary that predates the StaleEdge class prints no `stale_edge=`. That is the ABSENCE of an
-    answer, not a zero, and reading it as zero is how a check comes to pass while looking at nothing."""
+    """A result with neither `stale_edge` nor `status` is no line of this build's `cas-fsck`. That is the
+    ABSENCE of an answer, not a zero, and reading it as zero is how a check comes to pass while looking at
+    nothing."""
     verdict, why = stale_edge_verdict({"reachable": 1, "unreachable": 0, "dangling": 0}, detail=True)
     assert verdict == "absent"
-    assert "predates" in why
+    assert "no line of this build" in why
 
 
 def test_missing_key_fails_closed_even_on_a_clean_summary():
@@ -58,11 +59,11 @@ def test_summary_zero_with_unreferenced_blobs_is_unchecked_not_clean():
     assert "not evidence" in why
 
 
-def test_null_on_a_detail_scan_is_unchecked_not_clean_and_not_found():
-    """`NULL` means the product did not run the cross-check (scoped scan, undecodable manifest body)."""
+def test_absent_on_a_detail_scan_is_unchecked_not_clean_and_not_found():
+    """An absent pair means the product did not measure it (scoped scan, undecodable manifest body)."""
     verdict, why = stale_edge_verdict(parse_fsck_summary(fsck_line(SUMMARY_LINE, blobs_stale_edge=None)), detail=True)
     assert verdict == "unchecked", why
-    assert "did not run" in why
+    assert "did not measure" in why
 
 
 def test_summary_zero_with_no_unreferenced_blobs_is_genuinely_clean():

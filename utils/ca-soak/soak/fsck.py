@@ -34,6 +34,17 @@ class FsckPartialScan(FsckTimeout):
         self.result = result
 
 
+class FsckOldFormat(ValueError):
+    """The output carries a literal `NULL`. The product prints no pair for a value it did not measure, so a
+    `NULL` comes from a build older than the one this harness reads. Rejected, not read as "not measured":
+    mixing builds in one run must be an explicit choice, not a parser fallback."""
+
+
+class FsckNotMeasured(RuntimeError):
+    """A count the caller needs is absent from the result: the scan did not measure it. A missing key is
+    not a zero, so the caller fails instead of reading one."""
+
+
 class FsckUnavailable(RuntimeError):
     """The fsck/dryrun applet never ran: `docker exec` failed before producing a result (container not
     running, no such container, applet missing). Distinct from a nonzero exit WITH a summary line, which is
@@ -124,10 +135,21 @@ _HARNESS_NAMES = {
 }
 
 
+def measured(result: dict, key: str) -> int:
+    """`result[key]` of a count the scan measured; raises `FsckNotMeasured` when the key is absent."""
+    value = result.get(key)
+    if value is None:
+        raise FsckNotMeasured(
+            f"`{key}` is absent from the fsck result (status={result.get('status')!r} "
+            f"reason_code={result.get('reason_code')!r} is_partial={result.get('partial')!r}): the scan did not measure it")
+    return value
+
+
 def _summary_value(text: str):
-    """`NULL` is None (not measured), digits an `int`, anything else (an enum label) the text."""
+    """Digits an `int`, anything else (an enum label) the text. A literal `NULL` raises `FsckOldFormat`."""
     if text == "NULL":
-        return None
+        raise FsckOldFormat("`NULL` in a tool line: the product prints no pair for a value it did not measure; "
+                            "this output is from an older build than the harness reads")
     try:
         return int(text)
     except ValueError:
@@ -142,10 +164,11 @@ def parse_fsck_summary(line: str) -> dict:
         status=Ok reason_code=None is_partial=0 blobs_reachable=N blobs_missing=N manifests_missing=N ...
 
     The result holds every pair under its product name (`status`, `reason_code` and enum labels as text,
-    `NULL` as `None`, the rest `int`), plus the harness names of `_HARNESS_NAMES`. Two harness values
-    are derived: `dangling` is `blobs_missing + manifests_missing`, and `physical_bytes` is
-    `blobs_listed_stored_bytes + intents_stored_bytes`. A derived value is absent when a part is absent:
-    a missing key is not a zero. On a partial scan `reason` is the `reason_code`.
+    the rest `int`), plus the harness names of `_HARNESS_NAMES`. A value the scan did not measure has no
+    pair, so its key is absent here too; read it with `measured`. Two harness values are derived:
+    `dangling` is `blobs_missing + manifests_missing`, and `physical_bytes` is
+    `blobs_listed_stored_bytes + intents_stored_bytes`. A derived value is absent when a part is absent.
+    On a partial scan `reason` is the `reason_code`. A literal `NULL` raises `FsckOldFormat`.
     Unknown pairs are kept, so that future fields do not break the parser.
     """
     raw: dict = {}
@@ -167,6 +190,12 @@ def parse_fsck_summary(line: str) -> dict:
     return out
 
 
+def parse_fsck_row(row: dict) -> dict:
+    """The harness view of one `SYSTEM CAS FSCK` row (JSON, product names): the same keys and derived
+    values as `parse_fsck_summary`. A `null` is dropped, so an unmeasured column is absent as on the tool line."""
+    return parse_fsck_summary(" ".join(f"{k}={v}" for k, v in row.items() if v is not None and k != "disk_name"))
+
+
 def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     """Decide whether an fsck result PROVES the `stale-edge` class is empty. Pure; the caller raises.
 
@@ -182,11 +211,10 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     Returns `(verdict, message)` with verdict one of:
 
     ``absent``
-        The result carries no `stale_edge` key. `CommandFsck.cpp` prints `blobs_stale_edge=` on EVERY
-        summary line (`NULL` where the cross-check did not run), so a missing key means the binary
-        predates the class or the line is cut. FAIL CLOSED: a missing key
-        is not a zero, it is the absence of an answer, and reading it as zero is how a check comes to
-        pass while looking at nothing.
+        The result is no parsed fsck line: it has neither `stale_edge` nor `status`. FAIL CLOSED: a
+        missing key is not a zero, it is the absence of an answer, and reading it as zero is how a check
+        comes to pass while looking at nothing. On a parsed line (it has `status`) a missing `stale_edge`
+        is the product's "not measured" and is judged below like any other unmeasured value.
 
     ``found``
         A positive count — a hard failure, not debris.
@@ -200,15 +228,15 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
 
     ``unchecked``
         A SUMMARY scan with unreferenced blobs present. The stale-edge cross-check is gated on
-        `detail` (it costs one LIST per namespace plus a GET per manifest body), so the `stale_edge=0`
-        printed on a summary line is STRUCTURAL, not evidence, and must never be reported as clean.
+        `detail` (it costs one LIST per namespace plus a GET per manifest body), so a
+        summary line has no `stale_edge` or a structural one: never evidence, never reported as clean.
     """
-    if "stale_edge" not in fsck_result:
+    if "stale_edge" not in fsck_result and "status" not in fsck_result:
         return ("absent",
-                "fsck result carries no `stale_edge` field. `cas-fsck` prints it on every summary line "
-                "(programs/disks/CommandFsck.cpp), so this binary predates the StaleEdge class and the "
-                "checkpoint cannot prove the class is empty. Failing CLOSED — a missing key is not zero.")
-    value = fsck_result["stale_edge"]    # `None` is `NULL`: the product did not run the cross-check
+                "fsck result carries neither `stale_edge` nor `status`, so it is no line of this build's "
+                "`cas-fsck` and the checkpoint cannot prove the class is empty. Failing CLOSED — a missing "
+                "key is not zero.")
+    value = fsck_result.get("stale_edge")    # `None`: the pair is absent, the product did not measure it
     # A positive count is checked BEFORE the partial gate below, deliberately: being partial weakens
     # proofs of ABSENCE, never evidence of PRESENCE. A stale edge the scan actually saw is a stale edge,
     # whether or not the walk finished.
@@ -227,7 +255,7 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     if detail:
         if value is None:
             return ("unchecked",
-                    "stale_edge is NULL on a --detail scan: the product did not run the cross-check (a scan "
+                    "stale_edge is absent on a --detail scan: the product did not measure it (a scan "
                     "scoped to a namespace, or a manifest body it could not decode), so the class is not proven empty")
         return ("clean", "stale_edge == 0 on a --detail scan (cross-check ran)")
     if fsck_result.get("unreachable") == 0:
@@ -247,17 +275,17 @@ def parse_dryrun(text: str) -> dict:
 
         blobs_previewed=N
         is_snapshot_adopted=0|1
-        gc_shard=S blobs_previewed=N|NULL status=Ok|Failed reason_code=None|GcRunCorrupted [detail=<text>]
+        gc_shard=S [blobs_previewed=N] status=Ok|Failed reason_code=None|GcRunCorrupted [detail=<text>]
         <blob_state>\\t<object_key>\\t<stored_bytes>
         ...
 
     Returns ``{"blobs_previewed": N, "is_snapshot_adopted": 0|1, "shards": [{...}, ...],
     "entries": [{"blob_state": ..., "object_key": ..., "stored_bytes": ...}, ...]}``. The count comes from
-    the header line; a shard is every `gc_shard=` line (`blobs_previewed` is `None` for `NULL`, `detail`
+    the header line; a shard is every `gc_shard=` line (a refused shard has no `blobs_previewed` key, `detail`
     is the rest of the line after ` detail=`); the entries are the TSV rows (any row with at least
     3 tab-separated fields).
     """
-    count = 0
+    count = None
     adopted = None
     shards: list[dict] = []
     entries: list[dict] = []
@@ -279,6 +307,8 @@ def parse_dryrun(text: str) -> dict:
             parts = line.split("\t")
             if len(parts) >= 3:
                 entries.append({"blob_state": parts[0], "object_key": parts[1], "stored_bytes": int(parts[2])})
+    if count is None:
+        raise FsckNotMeasured("cas-gc-dryrun printed no `blobs_previewed=` header line, so the preview count is unknown")
     return {"blobs_previewed": count, "is_snapshot_adopted": adopted, "shards": shards, "entries": entries}
 
 
@@ -358,7 +388,7 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
 
     # Exit 0 and exit != 0 (`TIMEOUT_EXCEEDED`) both reach here for a truncated scan; either way the
     # counts say nothing about the unwalked part of the pool.
-    if res.get("partial") and not any(res.get(k, 0) for k in _FINDING_COUNTS):
+    if res.get("partial") and not any(res.get(k) for k in _FINDING_COUNTS):
         raise FsckPartialScan(
             f"cas-fsck (detail={detail}) scan was cut short on {container} (is_partial=1 "
             f"reason_code={res.get('reason', 'unstated')!r}): exit={p.returncode} stderr={stderr_tail(p.stderr)!r}", res)
