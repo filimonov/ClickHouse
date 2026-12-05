@@ -4,7 +4,7 @@ import unittest
 from casgrafana import checks, panels as P
 
 KNOWN = {"S3PutObject", "CASBlobsWritten", "CASMountLeasesLost", "MemoryTracking", "CASRequestGaveUp"}
-ASYNC = {"CASGCIsLeader_", "CASGCWedgedNamespaces_", "CASGCPendingReclaim_", "CASGCLastSuccessAgeSeconds_"}
+ASYNC = {"CASGCIsLeader_", "CASGCWedgedNamespaces_", "CASGCLastSuccessAgeSeconds_"}
 
 
 def good_overview():

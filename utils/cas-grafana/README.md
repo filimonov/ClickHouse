@@ -41,7 +41,8 @@ Edits made in the Grafana UI are experiments: port them into `casgrafana/overvie
 ## Rules the checks enforce {#rules}
 
 - Every `ProfileEvent_*` / `CurrentMetric_*` name exists in `src/Common/ProfileEvents.cpp` or `src/Common/CurrentMetrics.cpp`.
-- Never used: `S3ReadRequestsErrors` (counts blob HEADs that found no object on a CAS disk), `CASGCPendingReclaim_*` (goes negative after a restart), `CASGCLastSuccessAgeSeconds_*` (0 means both "just now" and "never").
+- Never used: `S3ReadRequestsErrors` (counts blob HEADs that found no object on a CAS disk), `CASGCPendingReclaim_*` (no longer emitted; use `CASBlobsCondemned_*` and `CASBlobsCondemnedBytes_*`), `CASGCLastSuccessAgeSeconds_*` (0 means both "just now" and "never").
+- The `Pool:` rows read asynchronous metrics `CAS<Name>_<disk>` from `asynchronous_metric_log`. Metric names are checked against the string literals in `CasDiskMetrics.cpp`, `CasFoldStatsFormat.cpp` and `CasFsck.cpp`; the check does not prove a metric is emitted. A metric that is absent shows no data, never 0.
 - Every query reads through `clusterAllReplicas('$cluster', …)`, uses `$timeFilter` (except `/* now */` queries and the live views `system.cas_mounts`, `system.cas_disks` and `system.cas_gc`) and ends with `SETTINGS skip_unavailable_shards = 1`.
 - Every panel has a description; Overview descriptions use no CAS-internal terms; every Overview tile links to the Drilldown.
 - Tile sums are NULL-guarded so an empty range shows grey "no data", not green.

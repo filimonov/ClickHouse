@@ -1,6 +1,7 @@
 """CAS / Drilldown: GC, write-path and S3 detail as collapsed rows on one time axis."""
 from . import panels as P
 from .panels import SETTINGS, OVERVIEW_LINK, r, c, g
+from .pool import pool_rows
 
 GC_WHERE = "disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter"
 BLOB_EVENTS = ("BlobWrite", "BlobReuse", "BlobIntentObserve", "BlobCondemn", "BlobDeleteSchedule", "BlobSpare", "BlobDelete",
@@ -251,7 +252,7 @@ ORDER BY event_time DESC LIMIT 50
                              {"Manifests": "manifests_deleted"})
     cumulative = P.raw_ts(
         "Cumulative stage differences over the period",
-        "Running sums of condemned − scheduled and scheduled − deleted. These are the durable backlog between stages and cannot go negative the way `CASGCPendingReclaim_*` does.",
+        "Running sums of condemned − scheduled and scheduled − deleted. These are the durable backlog between stages and cannot go negative. `CASBlobsCondemned` and `CASBlobsCondemnedBytes` show the pool-wide backlog in the Pool row.",
         f"""SELECT t, sum(cg) OVER (ORDER BY t) AS "Condemned − scheduled", sum(gr) OVER (ORDER BY t) AS "Scheduled − deleted"
 FROM (SELECT toUInt64(event_time) * 1000 AS t, toInt64(blobs_condemned) - toInt64(blobs_scheduled_for_deletion) AS cg,
              toInt64(blobs_scheduled_for_deletion) - toInt64(blobs_deleted) AS gr
@@ -538,7 +539,7 @@ def counters_row() -> dict:
 
 
 def build() -> dict:
-    rows = gc_rows() + object_rows() + writes_rows() + s3_rows() + [counters_row()]
+    rows = gc_rows() + pool_rows() + object_rows() + writes_rows() + s3_rows() + [counters_row()]
     return P.dashboard(
         "cas-drilldown", "CAS / Drilldown",
         "Content-addressed (CAS) storage internals for support engineers and CAS developers: garbage-collection rounds, "

@@ -4,12 +4,12 @@ import re
 
 BANNED = ("S3ReadRequestsErrors", "DiskS3ReadRequestsErrors", "CASGCPendingReclaim", "CASGCLastSuccessAgeSeconds")
 OVERVIEW_BANNED_WORDS = ("fold", "condemn", "ref lane", "ref-lane", "manifest", "namespace", "precommit", "graduat")
-ROW_PREFIXES = ("GC:", "Objects:", "Writes:", "S3:")
+ROW_PREFIXES = ("GC:", "Pool:", "Objects:", "Writes:", "S3:")
 COUNTERS_ROW = "All CAS counters, nonzero in range"
 EXPECTED_TITLES = {"cas-overview": "CAS / Overview", "cas-drilldown": "CAS / Drilldown"}
 METRIC_RE = re.compile(r"\b(ProfileEvent|CurrentMetric)_([A-Za-z0-9]+)")
 QUOTED_EVENT_RE = re.compile(r"'(CAS[A-Za-z0-9]+)'")
-ASYNC_RE = re.compile(r"\b(CASGC[A-Za-z]+_)")
+ASYNC_RE = re.compile(r"\b(CAS[A-Za-z]+_)(?=['%])")
 NAME_RE = re.compile(r"^\s*M\(([A-Za-z0-9_]+),", re.M)
 
 
@@ -25,7 +25,32 @@ def load_known_names(repo_root: str):
             known.update(NAME_RE.findall(f.read()))
     with open(os.path.join(repo_root, "src/Interpreters/ServerAsynchronousMetrics.cpp")) as f:
         async_prefixes = set(re.findall(r'"(CASGC[A-Za-z]+_)\{\}"', f.read()))
+    async_prefixes |= _pool_metric_prefixes(repo_root)
     return known, async_prefixes
+
+
+CAS_DISK_SOURCES = "src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed"
+LITERAL_RE = re.compile(r'"([A-Za-z0-9_]+)"')
+
+
+def _pascal_case(snake: str) -> str:
+    return "".join(word[:1].upper() + word[1:] for word in snake.split("_"))
+
+
+def _pool_metric_prefixes(repo_root: str) -> set:
+    """Prefixes (`CASName_`) of the pool statistics and `fsck` metrics, from the string literals that produce them.
+
+    A name is `CAS` + a key of the fold statistics, `CASFsck` + a field of the `fsck` result, or a literal `CAS...`
+    name in `CasDiskMetrics.cpp`. The check is that the name's source literal exists, not that it is emitted.
+    """
+    def literals(rel: str) -> set:
+        with open(os.path.join(repo_root, CAS_DISK_SOURCES, rel)) as f:
+            return set(LITERAL_RE.findall(f.read()))
+
+    prefixes = {name + "_" for name in literals("CasDiskMetrics.cpp") if name.startswith("CAS")}
+    prefixes |= {"CAS" + _pascal_case(key) + "_" for key in literals("Formats/CasFoldStatsFormat.cpp")}
+    prefixes |= {"CASFsck" + _pascal_case(key) + "_" for key in literals("Tools/CasFsck.cpp")}
+    return prefixes
 
 
 def iter_panels(dashboard: dict):

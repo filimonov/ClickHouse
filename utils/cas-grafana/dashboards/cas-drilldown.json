@@ -669,7 +669,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "Running sums of condemned \u2212 scheduled and scheduled \u2212 deleted. These are the durable backlog between stages and cannot go negative the way `CASGCPendingReclaim_*` does.",
+          "description": "Running sums of condemned \u2212 scheduled and scheduled \u2212 deleted. These are the durable backlog between stages and cannot go negative. `CASBlobsCondemned` and `CASBlobsCondemnedBytes` show the pool-wide backlog in the Pool row.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -1531,6 +1531,1100 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
+          "description": "`CASNamespacesLive`, `CASNamespacesCreating` and `CASNamespacesRemoving` at the last adopted GC fold, stacked. Hosts of a pool show the same values; the highest is plotted.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 25,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 79
+          },
+          "id": 26,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(replaceRegexpOne(metric, '^CAS[A-Za-z]+_', ''), ' ', multiIf(startsWith(metric, 'CASNamespacesLive_'), 'Live', startsWith(metric, 'CASNamespacesCreating_'), 'Creating', startsWith(metric, 'CASNamespacesRemoving_'), 'Removing', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASNamespacesLive_') OR startsWith(metric, 'CASNamespacesCreating_') OR startsWith(metric, 'CASNamespacesRemoving_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Namespaces by state",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASNamespacesStuckRemoving`: in `Removing` for more rounds than `gc_stuck_removal_rounds`. `CASNamespacesHeld`: the fold did not read their reference log to its end.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 79
+          },
+          "id": 27,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(replaceRegexpOne(metric, '^CAS[A-Za-z]+_', ''), ' ', multiIf(startsWith(metric, 'CASNamespacesStuckRemoving_'), 'Stuck removing', startsWith(metric, 'CASNamespacesHeld_'), 'Held', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASNamespacesStuckRemoving_') OR startsWith(metric, 'CASNamespacesHeld_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Namespaces stuck removing and held",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASServerRootsLive` and `CASServerRootsFenced`. A dead mount counts as live until GC has observed it long enough, notably after a change of leader.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 79
+          },
+          "id": 28,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(replaceRegexpOne(metric, '^CAS[A-Za-z]+_', ''), ' ', multiIf(startsWith(metric, 'CASServerRootsLive_'), 'Live', startsWith(metric, 'CASServerRootsFenced_'), 'Fenced', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASServerRootsLive_') OR startsWith(metric, 'CASServerRootsFenced_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Server roots: live and fenced",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASRefLogObjects`: reference log objects the last fold listed and had not yet deleted.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 87
+          },
+          "id": 29,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASRefLogObjects_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Reference log objects",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASBlobsCondemned`: blobs in the deletion pipeline (candidates, pending and standing rows) at the last adopted GC fold.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 87
+          },
+          "id": 30,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASBlobsCondemned_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Deletion backlog: blobs",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASBlobsCondemnedBytes`: stored bytes of the blobs in the deletion pipeline, header included. Standing rows add nothing, their body is gone.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 87
+          },
+          "id": 31,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASBlobsCondemnedBytes_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Deletion backlog: stored bytes",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASBlobsCondemnedOldestAgeRounds`: GC rounds since the oldest candidate, a blob without a confirmed deletion intent, was condemned. A value that keeps growing means the queue is stuck. No point when there is no candidate.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 95
+          },
+          "id": 32,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASBlobsCondemnedOldestAgeRounds_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Deletion backlog: age of the oldest candidate, in rounds",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASBlobsReferenced`: blob keys with at least one surviving reference. `CASBlobReferences`: surviving references, one per file entry of a manifest. Absent while a GC shard has no count.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 95
+          },
+          "id": 33,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(replaceRegexpOne(metric, '^CAS[A-Za-z]+_', ''), ' ', multiIf(startsWith(metric, 'CASBlobsReferenced_'), 'Referenced blobs', startsWith(metric, 'CASBlobReferences_'), 'References', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASBlobsReferenced_') OR startsWith(metric, 'CASBlobReferences_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Referenced blobs and references",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASBlobReferences` divided by `CASBlobsReferenced`. 1 means no blob is referenced twice. No point while either is absent or no blob is referenced. Bytes after deduplication come from the `fsck` row.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 95
+          },
+          "id": 34,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT t, disk, if(blobs = 0, NULL, refs / blobs) AS \"Deduplication by count\"\nFROM (SELECT $timeSeries AS t, replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') AS disk,\n             maxIf(value, startsWith(metric, 'CASBlobReferences_')) AS refs,\n             maxIf(value, startsWith(metric, 'CASBlobsReferenced_')) AS blobs\n      FROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\n      WHERE hostName() IN ($host) AND (startsWith(metric, 'CASBlobReferences_') OR startsWith(metric, 'CASBlobsReferenced_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\n      GROUP BY t, disk)\nORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Deduplication by count: references per referenced blob",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASPoolStatisticsAgeSeconds`: seconds since the GC leader wrote the statistics this host shows. A line that keeps rising means the numbers on this board are stale: no fold has written statistics since.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 103
+          },
+          "id": 35,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASPoolStatisticsAgeSeconds_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Statistics age per host",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASGCLastRoundDurationSeconds`: duration of the last round attempt the host led, `Ok` or `Deferred`. Absent until the host has led one.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 103
+          },
+          "id": 36,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASGCLastRoundDurationSeconds_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "Last GC round duration per host",
+          "type": "timeseries"
+        }
+      ],
+      "title": "Pool: statistics",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 111
+      },
+      "id": 37,
+      "panels": [
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASFsckIsClean` per host: 1 when the last `SYSTEM CAS FSCK` that the host ran on the disk reported status `Ok`. Grey while the host has run none since it started. Read the report of the scan for the finding.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "thresholds"
+              },
+              "custom": {
+                "fillOpacity": 70,
+                "lineWidth": 0
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "#8e8e8e",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 6,
+            "w": 8,
+            "x": 0,
+            "y": 112
+          },
+          "id": 38,
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "mergeValues": true,
+            "rowHeight": 0.8,
+            "showValue": "never"
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASFsckIsClean_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "fsck: last scan clean (1 = clean)",
+          "type": "state-timeline"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASFsckAgeSeconds`: seconds since the last `SYSTEM CAS FSCK` the host ran on the disk finished. Absent until it has run one.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "s"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 8,
+            "y": 112
+          },
+          "id": 39,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASFsckAgeSeconds_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "fsck: age of the last scan per host",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASFsckBlobsMissing` of the last scan per host: blobs that are referenced but missing from the store, which is data loss. Should be 0.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 16,
+            "y": 112
+          },
+          "id": 40,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASFsckBlobsMissing_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "fsck: blobs missing",
+          "type": "timeseries"
+        },
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "description": "`CASFsckBlobsReachableStoredBytes`: bytes the reachable blobs occupy. `CASFsckReferencedPayloadBytes`: payload bytes of the references (`referenced_payload_bytes` of the scan result). The gap is the saving from deduplication, at the time of the scan.",
+          "fieldConfig": {
+            "defaults": {
+              "color": {
+                "mode": "palette-classic"
+              },
+              "custom": {
+                "axisPlacement": "auto",
+                "drawStyle": "line",
+                "fillOpacity": 8,
+                "lineWidth": 1,
+                "pointSize": 4,
+                "showPoints": "auto",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "gridPos": {
+            "h": 8,
+            "w": 8,
+            "x": 0,
+            "y": 120
+          },
+          "id": 41,
+          "interval": "5m",
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "targets": [
+            {
+              "database": "system",
+              "datasource": {
+                "type": "vertamedia-clickhouse-datasource",
+                "uid": "${datasource}"
+              },
+              "dateColDataType": "event_date",
+              "dateTimeColDataType": "event_time",
+              "dateTimeType": "DATETIME",
+              "extrapolate": false,
+              "format": "time_series",
+              "intervalFactor": 1,
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', ''), ' ', multiIf(startsWith(metric, 'CASFsckBlobsReachableStoredBytes_'), 'Stored (reachable blobs)', startsWith(metric, 'CASFsckReferencedPayloadBytes_'), 'Referenced payload', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASFsckBlobsReachableStoredBytes_') OR startsWith(metric, 'CASFsckReferencedPayloadBytes_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "rawQuery": "",
+              "refId": "A",
+              "round": "0s",
+              "skip_comments": false,
+              "table": "asynchronous_metric_log"
+            }
+          ],
+          "title": "fsck: stored bytes of reachable blobs against referenced payload bytes",
+          "type": "timeseries"
+        }
+      ],
+      "title": "Pool: fsck",
+      "type": "row"
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 128
+      },
+      "id": 42,
+      "panels": [
+        {
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
           "description": "`CASBlobsWritten` (bodies published), `CASBlobsReused` (a body already present was used; includes a part re-adopting its own blobs), `CASBlobsDeleted` (bodies deleted by GC).",
           "fieldConfig": {
             "defaults": {
@@ -1558,9 +2652,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 79
+            "y": 129
           },
-          "id": 26,
+          "id": 43,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1629,9 +2723,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 79
+            "y": 129
           },
-          "id": 27,
+          "id": 44,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1700,9 +2794,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 79
+            "y": 129
           },
-          "id": 28,
+          "id": 45,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1771,9 +2865,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 87
+            "y": 137
           },
-          "id": 29,
+          "id": 46,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1842,9 +2936,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 87
+            "y": 137
           },
-          "id": 30,
+          "id": 47,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1913,9 +3007,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 87
+            "y": 137
           },
-          "id": 31,
+          "id": 48,
           "interval": "5m",
           "options": {
             "legend": {
@@ -1962,9 +3056,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 95
+        "y": 145
       },
-      "id": 32,
+      "id": 49,
       "panels": [
         {
           "datasource": {
@@ -1998,9 +3092,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 96
+            "y": 146
           },
-          "id": 33,
+          "id": 50,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2069,9 +3163,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 96
+            "y": 146
           },
-          "id": 34,
+          "id": 51,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2140,9 +3234,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 96
+            "y": 146
           },
-          "id": 35,
+          "id": 52,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2211,9 +3305,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 104
+            "y": 154
           },
-          "id": 36,
+          "id": 53,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2282,9 +3376,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 104
+            "y": 154
           },
-          "id": 37,
+          "id": 54,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2330,9 +3424,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 112
+        "y": 162
       },
-      "id": 38,
+      "id": 55,
       "panels": [
         {
           "datasource": {
@@ -2366,9 +3460,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 113
+            "y": 163
           },
-          "id": 39,
+          "id": 56,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2436,9 +3530,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 113
+            "y": 163
           },
-          "id": 40,
+          "id": 57,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2506,9 +3600,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 113
+            "y": 163
           },
-          "id": 41,
+          "id": 58,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -2576,9 +3670,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 121
+            "y": 171
           },
-          "id": 42,
+          "id": 59,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2647,9 +3741,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 121
+            "y": 171
           },
-          "id": 43,
+          "id": 60,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2718,9 +3812,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 121
+            "y": 171
           },
-          "id": 44,
+          "id": 61,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2789,9 +3883,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 129
+            "y": 179
           },
-          "id": 45,
+          "id": 62,
           "interval": "5m",
           "options": {
             "legend": {
@@ -2838,9 +3932,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 137
+        "y": 187
       },
-      "id": 46,
+      "id": 63,
       "panels": [
         {
           "datasource": {
@@ -2944,9 +4038,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 138
+            "y": 188
           },
-          "id": 47,
+          "id": 64,
           "options": {
             "colorMode": "background",
             "graphMode": "none",
@@ -3023,9 +4117,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 138
+            "y": 188
           },
-          "id": 48,
+          "id": 65,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3093,9 +4187,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 138
+            "y": 188
           },
-          "id": 49,
+          "id": 66,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3163,9 +4257,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 146
+            "y": 196
           },
-          "id": 50,
+          "id": 67,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3212,9 +4306,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 154
+        "y": 204
       },
-      "id": 51,
+      "id": 68,
       "panels": [
         {
           "datasource": {
@@ -3248,9 +4342,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 155
+            "y": 205
           },
-          "id": 52,
+          "id": 69,
           "options": {
             "legend": {
               "displayMode": "list",
@@ -3318,9 +4412,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 155
+            "y": 205
           },
-          "id": 53,
+          "id": 70,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3404,9 +4498,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 155
+            "y": 205
           },
-          "id": 54,
+          "id": 71,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -3446,9 +4540,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 163
+        "y": 213
       },
-      "id": 55,
+      "id": 72,
       "panels": [
         {
           "datasource": {
@@ -3497,9 +4591,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 164
+            "y": 214
           },
-          "id": 56,
+          "id": 73,
           "interval": "5m",
           "options": {
             "cellHeight": "sm",
@@ -3577,9 +4671,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 172
+            "y": 222
           },
-          "id": 57,
+          "id": 74,
           "interval": "5m",
           "options": {
             "cellHeight": "sm",
@@ -3620,9 +4714,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 180
+        "y": 230
       },
-      "id": 58,
+      "id": 75,
       "panels": [
         {
           "datasource": {
@@ -3656,9 +4750,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 181
+            "y": 231
           },
-          "id": 59,
+          "id": 76,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3727,9 +4821,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 181
+            "y": 231
           },
-          "id": 60,
+          "id": 77,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3813,9 +4907,9 @@
             "h": 8,
             "w": 24,
             "x": 0,
-            "y": 189
+            "y": 239
           },
-          "id": 61,
+          "id": 78,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -3855,9 +4949,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 197
+        "y": 247
       },
-      "id": 62,
+      "id": 79,
       "panels": [
         {
           "datasource": {
@@ -3891,9 +4985,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 198
+            "y": 248
           },
-          "id": 63,
+          "id": 80,
           "interval": "5m",
           "options": {
             "legend": {
@@ -3940,9 +5034,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 206
+        "y": 256
       },
-      "id": 64,
+      "id": 81,
       "panels": [
         {
           "datasource": {
@@ -3976,9 +5070,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 207
+            "y": 257
           },
-          "id": 65,
+          "id": 82,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4047,9 +5141,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 207
+            "y": 257
           },
-          "id": 66,
+          "id": 83,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4118,9 +5212,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 207
+            "y": 257
           },
-          "id": 67,
+          "id": 84,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4189,9 +5283,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 215
+            "y": 265
           },
-          "id": 68,
+          "id": 85,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4260,9 +5354,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 215
+            "y": 265
           },
-          "id": 69,
+          "id": 86,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4309,9 +5403,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 223
+        "y": 273
       },
-      "id": 70,
+      "id": 87,
       "panels": [
         {
           "datasource": {
@@ -4345,9 +5439,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 224
+            "y": 274
           },
-          "id": 71,
+          "id": 88,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4416,9 +5510,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 224
+            "y": 274
           },
-          "id": 72,
+          "id": 89,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4487,9 +5581,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 224
+            "y": 274
           },
-          "id": 73,
+          "id": 90,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4558,9 +5652,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 232
+            "y": 282
           },
-          "id": 74,
+          "id": 91,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4607,9 +5701,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 240
+        "y": 290
       },
-      "id": 75,
+      "id": 92,
       "panels": [
         {
           "datasource": {
@@ -4643,9 +5737,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 241
+            "y": 291
           },
-          "id": 76,
+          "id": 93,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4714,9 +5808,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 241
+            "y": 291
           },
-          "id": 77,
+          "id": 94,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4785,9 +5879,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 241
+            "y": 291
           },
-          "id": 78,
+          "id": 95,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4856,9 +5950,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 249
+            "y": 299
           },
-          "id": 79,
+          "id": 96,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4927,9 +6021,9 @@
             "h": 8,
             "w": 8,
             "x": 8,
-            "y": 249
+            "y": 299
           },
-          "id": 80,
+          "id": 97,
           "interval": "5m",
           "options": {
             "legend": {
@@ -4998,9 +6092,9 @@
             "h": 8,
             "w": 8,
             "x": 16,
-            "y": 249
+            "y": 299
           },
-          "id": 81,
+          "id": 98,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5047,9 +6141,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 257
+        "y": 307
       },
-      "id": 82,
+      "id": 99,
       "panels": [
         {
           "datasource": {
@@ -5083,9 +6177,9 @@
             "h": 8,
             "w": 8,
             "x": 0,
-            "y": 258
+            "y": 308
           },
-          "id": 83,
+          "id": 100,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5132,9 +6226,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 266
+        "y": 316
       },
-      "id": 84,
+      "id": 101,
       "panels": [
         {
           "datasource": {
@@ -5168,9 +6262,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 267
+            "y": 317
           },
-          "id": 85,
+          "id": 102,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5239,9 +6333,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 267
+            "y": 317
           },
-          "id": 86,
+          "id": 103,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5288,9 +6382,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 275
+        "y": 325
       },
-      "id": 87,
+      "id": 104,
       "panels": [
         {
           "datasource": {
@@ -5339,9 +6433,9 @@
             "h": 12,
             "w": 24,
             "x": 0,
-            "y": 276
+            "y": 326
           },
-          "id": 88,
+          "id": 105,
           "interval": "5m",
           "options": {
             "cellHeight": "sm",
@@ -5382,9 +6476,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 288
+        "y": 338
       },
-      "id": 89,
+      "id": 106,
       "panels": [
         {
           "datasource": {
@@ -5418,9 +6512,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 289
+            "y": 339
           },
-          "id": 90,
+          "id": 107,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5467,9 +6561,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 297
+        "y": 347
       },
-      "id": 91,
+      "id": 108,
       "panels": [
         {
           "datasource": {
@@ -5503,9 +6597,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 298
+            "y": 348
           },
-          "id": 92,
+          "id": 109,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5574,9 +6668,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 298
+            "y": 348
           },
-          "id": 93,
+          "id": 110,
           "interval": "5m",
           "options": {
             "legend": {
@@ -5660,9 +6754,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 306
+            "y": 356
           },
-          "id": 94,
+          "id": 111,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -5702,9 +6796,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 314
+        "y": 364
       },
-      "id": 95,
+      "id": 112,
       "panels": [
         {
           "datasource": {
@@ -5753,9 +6847,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 315
+            "y": 365
           },
-          "id": 96,
+          "id": 113,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -5832,9 +6926,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 315
+            "y": 365
           },
-          "id": 97,
+          "id": 114,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -5911,9 +7005,9 @@
             "h": 4,
             "w": 24,
             "x": 0,
-            "y": 323
+            "y": 373
           },
-          "id": 98,
+          "id": 115,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
@@ -5953,9 +7047,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 327
+        "y": 377
       },
-      "id": 99,
+      "id": 116,
       "panels": [
         {
           "datasource": {
@@ -5989,9 +7083,9 @@
             "h": 8,
             "w": 12,
             "x": 0,
-            "y": 328
+            "y": 378
           },
-          "id": 100,
+          "id": 117,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6060,9 +7154,9 @@
             "h": 8,
             "w": 12,
             "x": 12,
-            "y": 328
+            "y": 378
           },
-          "id": 101,
+          "id": 118,
           "interval": "5m",
           "options": {
             "legend": {
@@ -6109,9 +7203,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 336
+        "y": 386
       },
-      "id": 102,
+      "id": 119,
       "panels": [
         {
           "datasource": {
@@ -6160,9 +7254,9 @@
             "h": 16,
             "w": 24,
             "x": 0,
-            "y": 337
+            "y": 387
           },
-          "id": 103,
+          "id": 120,
           "options": {
             "cellHeight": "sm",
             "showHeader": true,
