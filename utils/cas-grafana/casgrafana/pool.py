@@ -50,17 +50,22 @@ ORDER BY t
         sql, interval="5m", w=8, table="asynchronous_metric_log")
 
 
-def fsck_clean_timeline() -> dict:
+def fsck_status_timeline() -> dict:
     sql = f"""SELECT $timeSeries AS t, concat(hostName(), ' ', {DISK_OF_METRIC}) AS series, max(value)
 FROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)
-WHERE {_where(["CASFsckIsClean"])}
+WHERE {_where(["CASFsckStatus"])}
 GROUP BY t, series ORDER BY t
 {SETTINGS}"""
-    return P.state_timeline(
-        "fsck: last scan clean (1 = clean)",
-        "`CASFsckIsClean` per host: 1 when the last `SYSTEM CAS FSCK` that the host ran on the disk reported status `Ok`. "
-        "Grey while the host has run none since it started. Read the report of the scan for the finding.",
+    panel = P.state_timeline(
+        "fsck: status of the last scan",
+        "`CASFsckStatus` per host: `status` of the last `SYSTEM CAS FSCK` that the host ran on the disk. "
+        "`Failed` is a hard finding or a partial scan: `CASFsckReasonCode` says which. Grey while the host has run none since it started.",
         sql, w=8)
+    names = {"1": ("Ok", "green"), "2": ("Skipped", "yellow"), "3": ("Conflict", "yellow"),
+             "4": ("Deferred", "yellow"), "5": ("Failed", "red")}
+    panel["fieldConfig"]["defaults"]["mappings"] = [{"type": "value", "options": {
+        value: {"text": text, "color": color, "index": int(value)} for value, (text, color) in names.items()}}]
+    return panel
 
 
 def pool_rows() -> list:
@@ -123,5 +128,5 @@ def pool_rows() -> list:
     return [
         P.row("Pool: statistics", [namespaces, namespaces_stuck, roots, ref_log, backlog_blobs, backlog_bytes, backlog_age,
                                    referenced, dedup_ratio_ts(), age, duration]),
-        P.row("Pool: fsck", [fsck_clean_timeline(), fsck_age, fsck_missing, fsck_bytes]),
+        P.row("Pool: fsck", [fsck_status_timeline(), fsck_age, fsck_missing, fsck_bytes]),
     ]

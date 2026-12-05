@@ -11,7 +11,7 @@ WANTED = {
     "CASNamespacesLive", "CASNamespacesCreating", "CASNamespacesRemoving", "CASNamespacesStuckRemoving", "CASNamespacesHeld",
     "CASServerRootsLive", "CASServerRootsFenced", "CASRefLogObjects", "CASBlobsCondemned", "CASBlobsCondemnedBytes",
     "CASBlobsCondemnedOldestAgeRounds", "CASBlobsReferenced", "CASBlobReferences", "CASPoolStatisticsAgeSeconds",
-    "CASGCLastRoundDurationSeconds", "CASFsckIsClean", "CASFsckAgeSeconds", "CASFsckBlobsMissing",
+    "CASGCLastRoundDurationSeconds", "CASFsckStatus", "CASFsckAgeSeconds", "CASFsckBlobsMissing",
     "CASFsckBlobsReachableStoredBytes", "CASFsckReferencedPayloadBytes",
 }
 
@@ -34,6 +34,15 @@ class PoolRows(unittest.TestCase):
         _, prefixes = checks.load_known_names(checks.source_root(ROOT))
         for name in WANTED:
             self.assertIn(name + "_", prefixes)
+
+    def test_fsck_timeline_reads_the_status_and_colours_failed_red(self):
+        panel = next(p for row in pool_rows() for p in row["panels"] if p["title"].startswith("fsck: status"))
+        self.assertIn("'CASFsckStatus_'", panel["targets"][0]["query"])
+        self.assertNotIn("CASFsckIsClean", json.dumps(pool_rows()))
+        mapping = panel["fieldConfig"]["defaults"]["mappings"][0]["options"]
+        self.assertEqual(mapping["1"]["text"], "Ok")
+        self.assertEqual(mapping["5"]["text"], "Failed")
+        self.assertEqual(mapping["5"]["color"], "red")
 
     def test_absent_series_stay_absent(self):
         for title, sql in queries():

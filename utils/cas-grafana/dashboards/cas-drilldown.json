@@ -2326,7 +2326,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASFsckIsClean` per host: 1 when the last `SYSTEM CAS FSCK` that the host ran on the disk reported status `Ok`. Grey while the host has run none since it started. Read the report of the scan for the finding.",
+          "description": "`CASFsckStatus` per host: `status` of the last `SYSTEM CAS FSCK` that the host ran on the disk. `Failed` is a hard finding or a partial scan: `CASFsckReasonCode` says which. Grey while the host has run none since it started.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2336,6 +2336,38 @@
                 "fillOpacity": 70,
                 "lineWidth": 0
               },
+              "mappings": [
+                {
+                  "options": {
+                    "1": {
+                      "color": "green",
+                      "index": 1,
+                      "text": "Ok"
+                    },
+                    "2": {
+                      "color": "yellow",
+                      "index": 2,
+                      "text": "Skipped"
+                    },
+                    "3": {
+                      "color": "yellow",
+                      "index": 3,
+                      "text": "Conflict"
+                    },
+                    "4": {
+                      "color": "yellow",
+                      "index": 4,
+                      "text": "Deferred"
+                    },
+                    "5": {
+                      "color": "red",
+                      "index": 5,
+                      "text": "Failed"
+                    }
+                  },
+                  "type": "value"
+                }
+              ],
               "thresholds": {
                 "mode": "absolute",
                 "steps": [
@@ -2382,7 +2414,7 @@
               "extrapolate": false,
               "format": "time_series",
               "intervalFactor": 1,
-              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASFsckIsClean_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT $timeSeries AS t, concat(hostName(), ' ', replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '')) AS series, max(value)\nFROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\nWHERE hostName() IN ($host) AND (startsWith(metric, 'CASFsckStatus_')) AND replaceRegexpOne(metric, '^CAS[A-Za-z]+_', '') IN ($disk) AND $timeFilter\nGROUP BY t, series ORDER BY t\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -2390,7 +2422,7 @@
               "table": "asynchronous_metric_log"
             }
           ],
-          "title": "fsck: last scan clean (1 = clean)",
+          "title": "fsck: status of the last scan",
           "type": "state-timeline"
         },
         {
