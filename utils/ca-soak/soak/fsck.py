@@ -244,7 +244,7 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
         return ("found",
                 f"fsck stale_edge = {value}: blob(s) whose every source edge names a manifest that "
                 "no longer exists. Their in-degree can never reach zero, so the incremental GC can "
-                "never reclaim them (only a rebuild of the in-degree state can). This is a hard "
+                "never reclaim them. This is a hard "
                 "finding, not GC-pipeline debris.")
     if fsck_result.get("partial"):
         return ("unchecked",
