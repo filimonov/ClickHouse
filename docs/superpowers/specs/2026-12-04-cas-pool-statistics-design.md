@@ -436,3 +436,31 @@ exist then start unknown, as they would today.
 
 **This is the owner's decision**: it narrows his recorded choice (manifest sums for lives folded from their first
 record).
+
+## Decision {#decision}
+
+Version 1 is the smallest useful version: tiers A and C and the reducer counts. The object is the head and one line
+per GC shard. The six manifest sums, `CASNamespacesWithoutStatistics` and the per-life lines are not built now.
+
+The full version follows the repair of `SYSTEM CAS GC REBUILD` (CAS-141, CAS-142, CAS-144, CAS-145). A working
+`REBUILD` folds every live manifest into empty priors, so it is the baseline that makes the sums known on a pool that
+predates them. Planned for that stage:
+
+- the six manifest sums with their per-life lines;
+- **payload bytes of referenced blobs, counted by increments without a size in the runs:** the reducer adds a
+  blob's size to its shard's sum when the blob's in-degree goes from 0 to 1 and subtracts it when the in-degree
+  reaches 0. Both moments have a delta of this round, and the delta's size comes from the manifest body the fold
+  read. The sum lives on the shard line of the statistics object. It is known only on an unbroken chain of objects
+  from a zero baseline (a new pool, or `REBUILD`); a round led by a build without the feature, a lost object or a
+  removal whose manifest body is absent makes the shard unknown until the next `REBUILD`.
+  Study: `tmp/gc-bastille/research/observability/STEP7-BLOB-SIZE-IN-GC-STATE.md` (option b).
+
+Consequences for version 1:
+
+- The shard line and the head are read with `skipUnknown`, so the later fields need no format change.
+- Tier C metrics take the names of the `fsck` fields as renamed with the command output
+  (`blobs_reachable`, `blobs_missing`, `manifests_missing`, `blobs_reachable_stored_bytes`,
+  `referenced_payload_bytes`, `status`, `is_partial`, ...): one metric per field of the `fsck` field table, name
+  `CASFsck` + the field in PascalCase, `_<disk>` suffix.
+- Tests 6, 9 to 12 and 14 of [Tests](#tests) apply only as far as they concern the reducer counts and tier A; the
+  membership contract section is not implemented.
