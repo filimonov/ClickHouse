@@ -748,19 +748,24 @@ Tables are plain `MergeTree` on the first node. Integration counterpart: `tests/
 ### S59: GC rebuild under load
 
 Purpose: `SYSTEM CAS GC REBUILD FORCE` on the GC leader while both servers insert, merge and mutate and a large table
-is dropped; then the same command on the non-leader.
+is dropped; a second rebuild while the follower is down after a `SIGKILL` in the middle of an `INSERT`; then the same
+command on the non-leader. Stand: the `gc_shards8` variant (8 GC shards, 2 s GC interval).
 
 ```bash
 python3 -m scenarios.run --scenario S59 --seed 59 --scale dev
 ```
 
-Phase 1 verdicts: the rebuild round finished `Ok` and committed, its `GCStateRebuild` counters name the live tables, no
-writer statement failed and each server inserted during the round; after the end checkpoint fsck status is `Ok`, with
-no dangling reference and no stale edge; `blobs_unaccounted` reaches 0 within bounded waits of two committed rounds;
-`blobs_listed_stored_bytes <= 1.10 * referenced_payload_bytes` (the dropped table holds at least twice the live bytes,
-so surviving bodies would break it; a run that loses that margin reports it inconclusive); both tables equal an oracle
-computed from `numbers()`. Phase 2 verdicts: the non-leader refuses and names the lease owner, no `Rebuild` round starts
-on either server across two committed regular rounds, fsck stays `Ok` and the data equals the oracle.
+Phase 1 verdicts: the rebuild round finished `Ok` and committed, its `GCStateRebuild` counters name the live tables and
+at least 4 GC shards, and each server inserted during the round. Phase 2 verdicts: the follower's paced `INSERT` was
+precommitted and uploading when it was killed; the second rebuild finished `Ok`, counted the build in `precommits_live`,
+and the leader inserted during it; fsck lists the build's manifest as unreferenced and bodies it uploaded; after the
+restart the follower writes `PrecommitRemove` `WriterSuperseded`, and the manifest and bodies are gone within 6
+committed GC rounds. After the end checkpoint: no writer statement failed; both tables equal an oracle computed from
+`numbers()`; `cas-fsck --detail` is `Ok` with no dangling reference and no stale edge; within bounded waits of two
+committed rounds `SYSTEM CAS FSCK` is `Ok` with `blobs_missing` and `manifests_missing` 0, `blobs_unaccounted` 0, and
+`blobs_listed_stored_bytes` equal to `blobs_reachable_stored_bytes`. Phase 3 verdicts: the non-leader refuses and
+names the lease owner, no `Rebuild` round starts on either server across two committed regular rounds, fsck stays `Ok`
+and the data equals the oracle.
 The command and its answers: `docs/en/antalya/cas/operations/debugging.md#sql-gc-rebuild`; the helper is `soak/gc_rebuild.py`.
 
 ## P2 scenario cards

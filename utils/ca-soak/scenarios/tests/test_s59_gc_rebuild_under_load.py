@@ -1,5 +1,8 @@
 """S59's own logic: the writers' statements, the oracle query, the reclaim check and the size margin of its scales."""
 
+import json
+import threading
+
 import pytest
 
 from scenarios.cards import s59_gc_rebuild_under_load as card
@@ -60,67 +63,163 @@ def test_the_batch_and_the_oracle_derive_the_payload_the_same_way():
     assert card._payload_expr("number", 8) in card.expected_checksum_query(5, 0, 8)
 
 
-@pytest.mark.parametrize("scale", ["dev", "ci", "full"])
-def test_the_dropped_table_outweighs_what_the_writers_can_insert(scale):
-    p = card.S59GcRebuildUnderLoad().resolve_params(scale)
-    live_most = 2 * p["max_batches"] * p["rows"] * p["payload_bytes"]
-    assert p["dropped_rows"] * p["payload_bytes"] >= card._DROPPED_OVER_LIVE * live_most
-
-
 def test_every_scale_sets_every_parameter():
     table = card.S59GcRebuildUnderLoad.param_table
     assert set(table["dev"]) == set(table["ci"]) == set(table["full"])
 
 
 class _Cluster:
+    def __init__(self, node):
+        self.node1 = node
+
     def nodes(self):
-        return [_Node()]
+        return [self.node1]
 
 
-def _drained(monkeypatch, summary):
-    monkeypatch.setattr(card.lifecycle, "fsck_summary", lambda *a, **k: summary)
+class _FsckNode(_Node):
+    """Answers `SYSTEM CAS FSCK` with the given rows, one per call; the last row repeats."""
+
+    def __init__(self, rows):
+        super().__init__()
+        self.rows = list(rows)
+
+    def query(self, sql, timeout=None, settings=None):
+        assert sql == "SYSTEM CAS FSCK ca" and settings == {"default_format": "JSONEachRow"}
+        row = self.rows.pop(0) if len(self.rows) > 1 else self.rows[0]
+        return json.dumps(row) + "\n"
 
 
-def _pool_verdicts(monkeypatch, summary, dropped_bytes):
-    _drained(monkeypatch, summary)
+def _fsck_row(**kw):
+    row = {"status": "Ok", "reason_code": "None", "blobs_missing": 0, "manifests_missing": 0, "blobs_unaccounted": 0,
+           "blobs_unreferenced": 0, "manifests_unreferenced": 0, "blobs_listed_stored_bytes": 1000,
+           "blobs_reachable_stored_bytes": 1000, "intents_stored_bytes": 0}
+    row.update(kw)
+    return row
+
+
+def _pool_verdicts(monkeypatch, rows, waits=0):
+    rounds = []
+    monkeypatch.setattr(card.convergence, "highest_committed_round", lambda nodes: 7)
+    monkeypatch.setattr(card.convergence, "wait_for_committed_rounds",
+                        lambda nodes, above_round, need, timeout_s: rounds.append(above_round) or [8, 9])
     result = ScenarioResult(scenario="S59", title="t", priority="P1", seed=1)
     detail = {"status": "Ok", "reason_code": "None", "dangling": 0, "stale_edge": 0}
-    card.S59GcRebuildUnderLoad()._pool_verdicts(None, result, _Cluster(), {"fsck_detail": detail}, dropped_bytes, 0)
-    return {v.name: v for v in result.verdicts}
+    card.S59GcRebuildUnderLoad()._pool_verdicts(result, _Cluster(_FsckNode(rows)), {"fsck_detail": detail}, waits)
+    return {v.name: v for v in result.verdicts}, rounds
 
 
-def _summary(**kw):
-    s = {"status": "Ok", "unaccounted": 0, "blobs_listed_stored_bytes": 100, "referenced_payload_bytes": 100}
-    s.update(kw)
-    return s
+CLEAN = "SYSTEM CAS FSCK is Ok and nothing referenced is missing"
+BYTES = "stored blob bytes equal the bytes live parts reference"
+UNACCOUNTED = "no unaccounted blob after the orphan sweep and GC rounds"
 
 
-RECLAIMED = "the dropped table's blobs were reclaimed"
+def test_bytes_pass_when_the_stored_bytes_are_the_reachable_ones(monkeypatch):
+    verdicts, rounds = _pool_verdicts(monkeypatch, [_fsck_row()])
+    assert [verdicts[n].status for n in (CLEAN, BYTES, UNACCOUNTED)] == ["pass"] * 3
+    assert rounds == []
 
 
-def test_reclaim_passes_when_stored_bytes_match_the_referenced_ones(monkeypatch):
-    assert _pool_verdicts(monkeypatch, _summary(), 1000)[RECLAIMED].status == "pass"
+def test_bytes_fail_when_an_unreferenced_body_survives_the_rounds(monkeypatch):
+    verdicts, rounds = _pool_verdicts(monkeypatch, [_fsck_row(blobs_listed_stored_bytes=1001)], waits=2)
+    assert verdicts[BYTES].status == "fail"
+    assert rounds == [7, 7]
 
 
-def test_reclaim_fails_when_the_dropped_tables_bodies_survive(monkeypatch):
-    v = _pool_verdicts(monkeypatch, _summary(blobs_listed_stored_bytes=1100), 1000)[RECLAIMED]
-    assert v.status == "fail"
+def test_bytes_pass_once_the_rounds_reclaim_the_rest(monkeypatch):
+    rows = [_fsck_row(blobs_listed_stored_bytes=5000, blobs_unaccounted=3), _fsck_row()]
+    verdicts, rounds = _pool_verdicts(monkeypatch, rows, waits=3)
+    assert verdicts[BYTES].status == "pass" and verdicts[UNACCOUNTED].status == "pass"
+    assert rounds == [7]
 
 
-def test_reclaim_is_inconclusive_when_the_live_data_hides_the_slack(monkeypatch):
-    v = _pool_verdicts(monkeypatch, _summary(referenced_payload_bytes=600, blobs_listed_stored_bytes=700), 1000)[RECLAIMED]
-    assert v.status == "inconclusive"
+def test_a_missing_blob_or_a_failed_scan_fails_the_clean_check(monkeypatch):
+    assert _pool_verdicts(monkeypatch, [_fsck_row(blobs_missing=1)])[0][CLEAN].status == "fail"
+    assert _pool_verdicts(monkeypatch, [_fsck_row(status="Failed", reason_code="StaleEdge")])[0][CLEAN].status == "fail"
 
 
-def test_reclaim_is_inconclusive_when_a_byte_count_was_not_measured(monkeypatch):
-    s = _summary()
-    del s["referenced_payload_bytes"]
-    assert _pool_verdicts(monkeypatch, s, 1000)[RECLAIMED].status == "inconclusive"
+def test_an_unmeasured_byte_count_is_inconclusive(monkeypatch):
+    verdicts, _ = _pool_verdicts(monkeypatch, [_fsck_row(blobs_reachable_stored_bytes=None)])
+    assert verdicts[BYTES].status == "inconclusive"
 
 
 def test_unaccounted_blobs_fail_and_an_unmeasured_count_is_inconclusive(monkeypatch):
-    name = "no unaccounted blob after the orphan sweep and GC rounds"
-    assert _pool_verdicts(monkeypatch, _summary(unaccounted=2), 1000)[name].status == "fail"
-    s = _summary()
-    del s["unaccounted"]
-    assert _pool_verdicts(monkeypatch, s, 1000)[name].status == "inconclusive"
+    assert _pool_verdicts(monkeypatch, [_fsck_row(blobs_unaccounted=2)])[0][UNACCOUNTED].status == "fail"
+    assert _pool_verdicts(monkeypatch, [_fsck_row(blobs_unaccounted=None)])[0][UNACCOUNTED].status == "inconclusive"
+
+
+def test_keys_of_a_build_from_its_cas_log_row():
+    ns = "ca_soak_ch2/store/073/073443fc-6b77-4727-bbb4-826c34c9ecc6@cas@"
+    assert card.manifest_key(ns, "1:26:3") == f"cas/manifests/{ns}/0000000000000001-000000000000001a/000003.zst"
+    assert card.blob_key("ch128:3810ba182e306688e74fb6a903c1cba9") == "blobs/ch128/38/3810ba182e306688e74fb6a903c1cba9"
+
+
+def _detail(*rows):
+    return {"detail": [{"class": c, "key": "soak_pool/" + k, "size": 1} for c, k in rows]}
+
+
+def test_present_keys_ignore_other_objects_and_report_the_class():
+    build = card.AbandonedBuild(namespace="ns", manifest_id="1:1:1", blob_hashes=("ch128:aa11", "ch128:bb22"))
+    detail = _detail(("unreachable", build.manifest_key), ("awaiting-gc", "blobs/ch128/aa/aa11"),
+                     ("reachable", "blobs/ch128/cc/cc33"))
+    assert card.present_keys(detail, build.keys()) == {build.manifest_key: "unreachable",
+                                                        "blobs/ch128/aa/aa11": "awaiting-gc"}
+
+
+def test_a_key_a_live_part_shares_is_not_a_leftover():
+    build = card.AbandonedBuild(namespace="ns", manifest_id="1:1:1", blob_hashes=("ch128:aa11", "ch128:bb22"))
+    present = card.present_keys(_detail(("reachable", "blobs/ch128/aa/aa11"), ("pending-gc", "blobs/ch128/bb/bb22")),
+                                build.keys())
+    assert card.leftovers(present) == ["blobs/ch128/bb/bb22"]
+
+
+def test_shards_verdict_requires_several_shards():
+    result = ScenarioResult(scenario="S59", title="t", priority="P1", seed=1)
+    card.shards_verdict(result, {"gc_shards": 8})
+    card.shards_verdict(result, {"gc_shards": 1})
+    card.shards_verdict(result, {})
+    assert [v.status for v in result.verdicts] == ["pass", "fail", "fail"]
+
+
+class _BlockingNode(_Node):
+    """`command` blocks on `release` for INSERTs, so a test can hold a writer inside a statement."""
+
+    def __init__(self):
+        super().__init__()
+        self.entered = threading.Event()
+        self.release = threading.Event()
+
+    def command(self, sql, timeout=None, settings=None):
+        super().command(sql, timeout, settings)
+        if sql.startswith("INSERT"):
+            self.entered.set()
+            assert self.release.wait(10)
+
+
+def test_pause_waits_for_the_statement_in_flight_and_holds_the_next_until_resume():
+    node = _BlockingNode()
+    w = _writer(node, max_batches=100, merge_every=1000, delete_at=1000)
+    w.start()
+    assert node.entered.wait(10)
+    paused = threading.Event()
+    threading.Thread(target=lambda: (w.pause(), paused.set()), daemon=True).start()
+    assert not paused.wait(0.3)          # the INSERT in flight holds the pause
+    node.release.set()
+    assert paused.wait(10)
+    held = w.batches
+    assert not threading.Event().wait(0.3) and w.batches == held
+    w.resume()
+    deadline = threading.Event()
+    for _ in range(100):
+        if w.batches > held:
+            break
+        deadline.wait(0.05)
+    w.finish()
+    assert w.batches > held and w.errors == []
+
+
+def test_finish_ends_a_paused_writer():
+    w = _writer(_Node(), max_batches=100)
+    w.pause()
+    w.start()
+    w.finish()
+    assert not w.is_alive() and w.batches == 0
