@@ -839,3 +839,4 @@ Every attempted scenario run is appended here (newest at the bottom). `run_dir` 
 | 2026-11-30T07:23:07 | S47 | 20261127 | dev | 2700s | fail | bd0dfbf142b3 | 20261130T062240_S47_seed20261127 |  |
 | 2026-11-30T09:46:20 | S47 | 20261127 | dev | 5400s | fail | 683fbc2ce544 | 20261130T072400_S47_seed20261127 |  |
 | 2026-12-05T19:12:24 | S59 | 59 | dev | 900s | pass | 1dd76e38e6dd | 20261205T191141_S59_seed59 |  |
+| 2026-12-06T20:50:40 | S59 | 59 | dev | 900s | pass | 12facbad38e9 | 20261206T204854_S59_seed59 |  |
