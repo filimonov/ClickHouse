@@ -17,8 +17,10 @@ sweep and `cas-fsck` keep today's exceptions through a throwing wrapper), then w
 **Spec:** `docs/superpowers/specs/2026-12-05-cas-gc-rebuild-aligned-with-regular-round-design.md`, sections
 `#why-own-reader`, `#one-reader`, `#tests`, `#stages`. Stages B, R, C, D are out of scope.
 
-`CAS/` is `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`. Line numbers are at `497e57f2a796`;
-every site the spec cites at `35f00b97455d` in `Gc` below 5893, `Ref` and `Ref.h` is at the same line there.
+`CAS/` is `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`. Line numbers were taken at `497e57f2a796`;
+every site the spec cites at `35f00b97455d` in `Gc` below 5893, `Ref` and `Ref.h` is at the same line there. The base
+moved to `d00f2a65dfd0` (stop checks in the slot and ref listings): `Gc` lines past about 865 sit up to ~17 lower
+there; find each site by the function the plan names.
 
 ## Global constraints {#constraints}
 
@@ -32,7 +34,7 @@ every site the spec cites at `35f00b97455d` in `Gc` below 5893, `Ref` and `Ref.h
   `_ckpt` at the same points, as today.
 - **No stored format change**, no new request, no new setting.
 - **Worktree:** `/home/mfilimonov/workspace/ClickHouse/cas-gc-one-reader`, branch
-  `work/antalya-26.8/cas-gc-one-reader` from `497e57f2a796`. Never touch `cas-pr1`. No PR, no push.
+  `work/antalya-26.8/cas-gc-one-reader` from `d00f2a65dfd0`. Never touch `cas-pr1`. No PR, no push.
 - **Git:** `git add` with exact file paths, never `-A` or a directory; no rebase, no amend. Commit messages: plain
   English, point first, ending with exactly these two lines and nothing after them:
   `Signed-off-by: Mikhail Filimonov <mfilimonov@altinity.com>` and
@@ -69,14 +71,14 @@ Inputs the spec implies that no existing test pinned, most likely to break first
 **Files:** none in the repository.
 
 - [ ] **Step 1: Create the worktree** (several minutes; log it):
-  `cd /home/mfilimonov/workspace/ClickHouse && nohup bash create_subtree_branch.sh cas-gc-one-reader 497e57f2a796 > master/tmp/cas-gc-one-reader-wt.log 2>&1`
+  `cd /home/mfilimonov/workspace/ClickHouse && nohup bash create_subtree_branch.sh cas-gc-one-reader d00f2a65dfd0 > master/tmp/cas-gc-one-reader-wt.log 2>&1`
   then `git -C cas-gc-one-reader branch -m cas-gc-one-reader work/antalya-26.8/cas-gc-one-reader`.
-  Expected: `git -C cas-gc-one-reader rev-parse HEAD` prints `497e57f2a796...`; `build/` is configured.
+  Expected: `git -C cas-gc-one-reader rev-parse HEAD` prints `d00f2a65dfd0...`; `build/` is configured.
 - [ ] **Step 2: Configure `build_asan` and `build_fast`** with the flags of `cas-pr1`'s directories, compiler
   `clang-21`/`clang++-21`, ccache as the script sets it:
   - `build_asan`: `-DSANITIZE=address,undefined -DCMAKE_BUILD_TYPE=None -DENABLE_TESTS=1 -DENABLE_UTILS=0 -DENABLE_RUST=OFF -DENABLE_THINLTO=OFF`
   - `build_fast`: `-DENABLE_LIBRARIES=0 -DENABLE_RUST=0 -DENABLE_TESTS=0 -DENABLE_EMBEDDED_COMPILER=OFF -DENABLE_THINLTO=0 -DENABLE_UTILS=0`
-- [ ] **Step 3: Baseline gate.** Gates 1 and 2 at `497e57f2a796`. Expected: `EXIT=0` in both. A red here is
+- [ ] **Step 3: Baseline gate.** Gates 1 and 2 at `d00f2a65dfd0`. Expected: `EXIT=0` in both. A red here is
   reported before Task 1 starts, never carried as "pre-existing".
 
 ### Task 1: Golden harness and the intake without holds
@@ -314,9 +316,11 @@ request multiset is exact. Manifest hints ahead depend on which bodies have arri
 manifest requests are pinned as bounds, not as a golden: every manifest of an applied record exactly once, and none
 past the point where today's scanner stops: the first body that fails to decode (`Gc:3243-3248`) or the record that
 changes epoch (`Gc:3250-3253`). Readiness is controlled where the scanner looks: manifest hints ahead are issued
-for ref-log bodies that have arrived (`Gc:3247-3251`, `CasGcReadAhead.cpp:293-301`). The test's per-record stop
-poll (`Gc:3530`) blocks until the `CountingBackend` subclass has answered every ref-log GET it has received, so at
-each record the set of arrived bodies is a function of the issued set, which is exact. Manifest GETs are never
+for ref-log bodies whose futures are ready (`Gc:3247-3251`, `CasGcReadAhead.cpp:293-301`). The stop poll runs
+before `topUpLookahead` (`Gc:3547, 3580`), and a backend answer precedes the ready future (`CasGcReadAhead.cpp:74`),
+so neither can synchronize. Task 1 adds a test-only round point `BeforeManifestScan`, called right before
+`hintManifestsAhead`; there the test waits with `waitUntilVisible` (`gtest_cas_gc_read_ahead.cpp:1466`) until every
+issued ref-log future is ready. At each scan the set of ready bodies is then the issued set, which is exact. Manifest GETs are never
 held: the walk takes each record's manifests before it moves on (`Gc:3682-3701, 1783`). Positive control in every
 case: at least one manifest request is issued before the walk takes its record (journal order).
 
@@ -411,6 +415,10 @@ std::expected<CheckedRefRecord, RefRecordFault> checkRefRecord(
 
 - [ ] **Step 1: Failing tests** in `CASRefRecordCheck`, over `birthAt`/`ordinaryAt`/`terminalAt` bytes
   (`gtest_cas_ref_protocol.cpp:125-141`) and a tombstone:
+  - `PropagatesAnErrorThatIsNotMalformed`: the decode probe inside `checkRefRecord`'s guarded block throws
+    `MEMORY_LIMIT_EXCEEDED`, then `TIMEOUT_EXCEEDED`; each propagates with its code, no `Body` fault
+    (`CasRequests.h:66`). Task 9 adds the reader's own probe and keeps this one, so this test still reaches the
+    checker after the move.
   - `DerivesTheSuccessorOfEachKind`: ordinary `{1,2}` → `{1,3}`, no transition; tombstone `{1,3}` naming epoch 2 →
     `{2,1}`, transition `{seal {1,3}, next 2}`; terminal → no successor; `Derive` fills `edges` as
     `manifestEdgesOfTxn` does.
@@ -478,7 +486,10 @@ RefChainWalk walkRefChainOrThrow(CasOperation &, const Layout &, const Namespace
 - `next_key`: the key read absent (`AbsentKey`, `AbsentBelowEnd`), the record's key (`Invalid`, `Rejected`), the
   key not read (`OutsidePlan`), as today for the others. `Rejected` does not count in `records` and keeps
   `open_transition` from before the record.
-- Walker per key, in this order: hints (unchanged); `id == fixed_end` → no read, then today's absent handling, whose
+- Hints skip keys `covered` rejects: a hint starts a fetch (`CasGcKeyReader.h:14`), and the walker hints keys
+  ahead (`Ref:958`), so an unfiltered hint would read a key outside the plan. Test in Task 8:
+  `CoveredFiltersHintsAtWidthFour` with a non-zero-window reader: no request for a key `covered` rejects.
+- Walker per key, in this order: hints (filtered as above); `id == fixed_end` → no read, then today's absent handling, whose
   `old_frontier` test comes first (`Ref:979-981`); else `covered` rejects → `OutsidePlan`; else `fixed_end < id` →
   today's failure. "Passed `fixed_end`" moves after `covered`: a round can cross a seal planning never read into an
   epoch past its stop, which is a key outside its plan, not corruption.
