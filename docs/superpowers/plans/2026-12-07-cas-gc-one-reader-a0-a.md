@@ -235,7 +235,9 @@ Width 1.
   `{WitnessDisappeared, {1,5}}`: the walk folds through `{1,5}` and clears it. `01/stopsbelow@cas@` `{1,1}..{1,3}`,
   seeded cursor `{1,2}` with the hold at `{1,5}`: the stop `{1,4}` has the carried hold as a same-epoch witness, so
   the round holds `GapBelowWitness` at `{1,4}`. `02/carried@cas@` `{1,1}..{1,6}`, seeded cursor `{1,1}` with hold
-  `{WitnessDisappeared, {1,5}}`, the Step 2 clock: pass 1 takes `{1,2}`, pass 2 is cut, the hold rides unchanged.
+  `{WitnessDisappeared, {1,5}}`, in its own round on its own pool with the Step 2 clock (the deadline applies to the
+  whole round, `Gc:2884, 3572-3574`, so sharing a round would also cut `00/through`): pass 1 takes `{1,2}`, pass 2
+  is cut, the hold rides unchanged.
   Golden: carried reason `WitnessDisappeared`, its event (`RefLogWitnessLost`, `CORRUPTED_DATA`; `Gc:3121-3123,
   3851-3865`), retry fields, suppression.
 - [ ] **Step 4: `AMissingManifestHoldsAndPassTwoNeverCommitsTheRecord`.** At width 1 pass 1 takes one record per
@@ -252,8 +254,10 @@ Width 1.
 - [ ] **Step 5a: `AReleaseFoldsWithItsSign`.** `00/release@cas@`, no hold anywhere. R1 folds a committed publish
   of manifest `M` (blob `1010`, one inline file). R2 folds one record removing `M`. Golden of R2: the negative delta
   (blob `1010` at in-degree 0 and condemned as a candidate), the `object` lines of the artifacts R2 PUT, the
-  `ManifestRelease` event with every populated field, `M` in the manifest cleanup (its delete in the request
-  section). A wrong sign to `foldManifestEdges` changes every one of these (`Gc:1806-1826`).
+  `ManifestRelease` event with every populated field. Manifest cleanup runs after adoption in
+  `DeleteRemovedPartManifests` (`Gc:1566-1578, 1608-1638`), outside the golden's request window, so a separate
+  assertion over the whole round's journal requires a delete carrying `M`'s key after the `ReadRefChanges` mark.
+  A wrong sign to `foldManifestEdges` changes the golden; a dropped cleanup entry (`Gc:1843`) fails the assertion.
 - [ ] **Step 6: `EachMissingManifestDecision`.** One round, width 1, each life followed by one more published
   record so the golden shows whether the walk went on:
   - `00/removedprecommit@cas@`: a record removing a precommit whose manifest never existed: skipped, the walk
@@ -309,9 +313,12 @@ the plan and from counts (`topUpLookahead`, `Gc:3185-3206`; `reads.pending()` co
 request multiset is exact. Manifest hints ahead depend on which bodies have arrived (`peekRead`, `Gc:3231`), so
 manifest requests are pinned as bounds, not as a golden: every manifest of an applied record exactly once, and none
 past the point where today's scanner stops: the first body that fails to decode (`Gc:3243-3248`) or the record that
-changes epoch (`Gc:3250-3253`). Readiness is controlled: a `CountingBackend` subclass parks manifest GETs on a latch
-the test opens after the walk's last decode, so which hints were issued does not depend on worker timing. Positive
-control in every case: at least one manifest request is issued before the walk takes its record (journal order).
+changes epoch (`Gc:3250-3253`). Readiness is controlled where the scanner looks: manifest hints ahead are issued
+for ref-log bodies that have arrived (`Gc:3247-3251`, `CasGcReadAhead.cpp:293-301`). The test's per-record stop
+poll (`Gc:3530`) blocks until the `CountingBackend` subclass has answered every ref-log GET it has received, so at
+each record the set of arrived bodies is a function of the issued set, which is exact. Manifest GETs are never
+held: the walk takes each record's manifests before it moves on (`Gc:3682-3701, 1783`). Positive control in every
+case: at least one manifest request is issued before the walk takes its record (journal order).
 
 Each case: the golden holds the ref-log and checkpoint `count` lines, seal, objects, metrics without manifest
 `reads_issued`, report and events; the assertions check the manifest bounds.
