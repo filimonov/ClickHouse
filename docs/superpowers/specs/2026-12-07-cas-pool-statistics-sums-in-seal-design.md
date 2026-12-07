@@ -1,0 +1,124 @@
+# CAS pool statistics: running sums in the fold seal {#cas-pool-statistics-sums-in-seal}
+
+Code base: `cas-pr1` at `497e57f2a796`. `CAS/` = `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`.
+Supersedes `docs/superpowers/specs/2026-12-05-cas-pool-statistics-full-design.md`.
+
+## Decision {#decision}
+
+Six pool figures are running sums stored in the fold seal next to the cursors. New seal sums = parent seal sums + this fold's deltas.
+The fold already reads the parent seal (`discover_ref_seal`, `CAS/Gc/CasGc.cpp:2809`), and the seal is adopted by the same `gc/state` CAS as the cursors.
+So a sum moves exactly when the edges it describes move. It needs no extra request, no re-count, and no leader memory.
+
+| Key | Meaning | Delta source |
+|---|---|---|
+| `blob_references_payload_bytes` | `blob_size` summed over surviving edges | reducer, per blob: `(cur_edges - prior_edges) * size` |
+| `blobs_referenced_payload_bytes` | `blob_size` of blobs with in-degree > 0 | reducer, per blob: `+size` on 0 to >0, `-size` on >0 to 0 |
+| `manifests_owned` | manifests whose activation the fold applied and whose release it has not | intake: `+1` / `-1` per manifest edge |
+| `manifests_owned_stored_bytes` | stored bytes of those manifest objects | intake: `got->bytes.size()` |
+| `inline_files` | `Inline` entries of those manifests | intake: count of `Inline` entries |
+| `inline_payload_bytes` | `ManifestEntry::size` of those entries | intake |
+
+Failure asymmetry: a wrong figure costs a gauge; a throw into the fold stops reclaim for the whole pool.
+So every doubt makes a figure unknown, and no statistics code may throw into the fold.
+
+## Wire format {#wire-format}
+
+- `CasFoldSeal` gets `PoolPayloadSums`: six `std::optional<uint64_t>` (`CAS/Formats/CasFoldSealFormat.h:189`).
+- Encoder: each known figure is one `writeU64StringField` on the meta line (`CasFoldSealFormat.cpp:256-263`); an unknown one is absent. Absent means unknown, never 0.
+- Decoder: the meta loop (`CasFoldSealFormat.cpp:385-390`) reads the six keys as strings and parses them without throwing. Bad digits give unknown. The seal still decodes.
+- Older readers skip the keys (`skipUnknown`, line 389); older leaders write seals without them, which gives unknown.
+
+## Where each delta is computed {#delta-sites}
+
+**Blob sums, in the reducer** (`CAS/Gc/CasBlobInDegree.cpp`, `foldDeltasIntoGeneration`):
+- `BlobDelta` gets `uint64_t size`, filled from `entry.blob_size` at its only producer, `foldManifestEdges` (`CasGc.cpp:1806`).
+  It grows from 64 to 72 bytes (`CasBlobInDegree.h:307`). The size has to travel with the delta through bucketing, sorting and rebuild flushes.
+  A side map keyed by blob would hold every blob of the pool during a rebuild and break its memory bound per flush (`CasGc.cpp:6269`).
+  Measure the `ReduceBlobReferences` phase on the yardstick before and after.
+- `BlobSourceRetirement` gets `size` too, from the body the sweep already decoded (`CasOrphanManifestSweep.cpp:1019-1023`).
+- Per blob, the merge keeps `prior_edges` (incremented where a prior edge row is consumed, line 965) and `cur_size` (from each consumed delta or retirement, lines 966-1002).
+- `closeBlob` (line 870) applies both formulas when `cur_edges != prior_edges`. A missing `cur_size`, two different sizes, or overflow sets `doubt`.
+  The blob key is a content hash, so one blob has one size in every manifest by construction. The check costs one comparison.
+- Set semantics carry over: a duplicate `+1` or an unmatched `-1` changes no edge count, so it changes no bytes.
+- Output: `RetiredMergeResult` gets `{references_added, references_removed, distinct_added, distinct_removed, doubt}` and `retirements_matched` (a retirement that found the edge present).
+
+**Manifest sums, at the ref intake** (`CasGc.cpp`):
+- `foldManifestEdges` (line 1748) returns `sign * {1, got->bytes.size(), inline count, inline bytes}` for the manifest it read.
+- The edge shapes come from `manifestEdgesOfTxn` (`CAS/Pool/CasRefProtocol.cpp:778`):
+
+| Transition | Edge | Sums |
+|---|---|---|
+| `AddPrecommit`, body read | `+1` | add |
+| `AddPrecommit`, body absent, build dead (`CasGc.cpp:3696-3711`) | skipped | none |
+| `Promote`, `Move` | none | none |
+| `RemovePrecommit` / `RemoveCommitted`, body read | `-1` | subtract |
+| `RemovePrecommit`, body absent (line 3686) | skipped | none: the add stays counted, as its edges stay |
+| terminal `remove_namespace` | one `-1` per owner, through the same path (lines 3779-3782) | subtract per owner |
+
+- Staging: manifest deltas join `log_deltas` in the per-log buffer (lines 3675-3677). A mid-log clamp discards them with the log (line 3761).
+  They merge only at the cursor-advance site (lines 3763-3786), next to `++logs_applied`. So each log contributes exactly once, also on the second walk pass.
+- The abort path that clears `deltas` (lines 4046-4051) clears the manifest deltas too.
+
+**Composition** (in `fold`, before `encodeFoldSeal` at line 4876):
+- Per figure: `new = parent + added - removed` over reduced shards; a pure-carry shard adds 0. Underflow or overflow gives unknown.
+- `blobs_referenced_payload_bytes > blob_references_payload_bytes` makes both unknown. Each distinct blob has at least one reference, so this check catches drift.
+
+## Crossings in shards that are not reduced {#unreduced-shards}
+
+The reducer sees every 0-to-1 and 1-to-0 crossing of every shard it reduces: it streams the whole prior run of that shard.
+A shard is pure-carried only with an empty delta bucket and no retirements (`CasGc.cpp:4682-4683`). With `gc_shards == 1` the test is `folded_any`, which every merged log sets (lines 3787, 3907).
+So a carried shard has no crossing this round, and its contribution of 0 is exact. Deltas are never held back for a later round, so nothing can drift.
+
+## Starting values and unknown {#unknown}
+
+| Situation | Result |
+|---|---|
+| `state.snap_generation == 0` (new pool, as at line 4281) | all six start at 0, exact |
+| parent seal lacks a key (older pool, or a seal written by an older leader) | that figure unknown |
+| any `doubt` in a reduced shard | both blob figures unknown |
+| `retirements_matched > 0` | the four manifest figures unknown (see below) |
+| overflow, underflow, failed invariant | that figure (or pair) unknown |
+| a statistics step throws | the figures it feeds unknown |
+| `SYSTEM CAS GC REBUILD` | absolute values |
+
+- Unknown stays unknown: an absent parent key gives an absent new key. Only a rebuild writes a known value again.
+- A matched retirement removes edges of a manifest that has no owner (the sweep never takes an owned one, `CasOrphanManifestSweep.cpp:650`). Its activation was counted and no release ever will be, so the manifest figures can no longer be exact.
+- Determinism: the seal is a deterministic artifact. Each round writes under a fresh attempt (`lease.seq`, `CasGc.cpp:2770-2775`), so a figure made unknown by a caught failure cannot collide with another body under the same key.
+
+## No throw into the fold {#no-throw}
+
+- Reducer statistics are integer arithmetic with `__builtin_*_overflow` and no allocation.
+- The intake step, the shard addition and the composition each run inside `tryStatisticsStep` (`CasGc.cpp:5412`) under a new `StatisticsStepForTest::SealSums`.
+  A failure makes the figures unknown and the fold goes on. As for every statistics step today, a stop request or pool teardown still propagates.
+
+## Rebuild {#rebuild}
+
+- The rebuild calls `foldManifestEdges(+1)` for every committed and precommit owner (`CasGc.cpp:6392-6426`) and refuses on a missing body. The intake sums start at 0, so they are absolute.
+- Each flush folds onto the shard's earlier flushes (`flush_shard`, line 6269), and the first flush starts from an empty run. Summing the byte deltas of every flush (not resetting them, as line 6275 resets `shard_counts`) gives absolute values.
+- The rebuild ignores the parent sums and writes known values into its seal (line 6499).
+
+## Exposure {#exposure}
+
+Reuse the path of the existing figures:
+- Add the six keys to `FoldStatsHead` and `kHeadCounts` (`CAS/Formats/CasFoldStatsFormat.cpp:49-64`), and their descriptions to `CAS/CasDiskMetrics.cpp:20-33`.
+  That gives `Nullable(UInt64)` columns in `system.cas_gc` (`StorageSystemCasGc.cpp:35-40`) and `CASBlobReferencesPayloadBytes` etc. per disk.
+- Fill them from the seal just written, in the collection steps (`CasGc.cpp:1109-1147`, rebuild 6511-6543).
+  The leader publishes them through `adoptStatistics` (line 5533). Followers read `fold_stats.zst` (line 5555) unchanged.
+- The seal is the durable source. `fold_stats.zst` only displays it. A lost statistics object hides the figures for one fold and loses nothing.
+- Update `docs/en/operations/system-tables/cas_gc.md`, `docs/en/antalya/cas/operations/monitoring.md` and `05821_cas_gc_table.reference`. Render the sums in `cas-inspect` (`renderFoldSeal`).
+
+## Tests {#tests}
+
+All of them match the `CAS*` filter. "Oracle" means a count from scratch over the owners' manifest bodies.
+- `CASFoldSealCodec`: `PayloadSumsRoundTrip`, `SealWithoutSumsDecodesUnknown` (golden bytes of a current seal), `MalformedSumValueIsUnknown`.
+- `CASBlobInDegree`, one per transition: `FirstEdgeAddsDistinctAndReferenceBytes`, `SecondEdgeAddsReferenceBytesOnly`, `ReleaseOfOneOfTwoSubtractsReferenceBytesOnly`, `ReleaseOfLastSubtractsDistinctBytes`, `DuplicateAddAndUnmatchedRemoveChangeNoBytes`, `MatchedRetirementSubtractsBytesAndCounts`, `SizeConflictSetsDoubt`.
+- `CASGCPoolStatistics`, one per intake transition: `PrecommitAddCountsManifestAndInline`, `PromoteAndMoveChangeNothing`, `PrecommitRemovalReleases`, `RemovedPrecommitWithoutBodyChangesNothing`, `DeadBuildSkipChangesNothing`, `CommittedRemovalReleases`, `RemoveNamespaceReleasesEveryOwner`, `ClampedLogContributesNothing`, `AbortedRefFoldingContributesNothing`.
+- `CASGCPoolStatistics`, whole rounds: `FreshPoolStartsAtZero`, `PureCarriedShardsStayExact` (`gc_shards = 4`, deltas in one shard, oracle), `SealWithoutSumsGivesNullUntilRebuild`, `NewLeaderContinuesFromSeal`, `ForcedThrowInSealSumsKeepsFoldGoing` (hook throws: the round commits, seal runs and cursors equal a run without the hook, figures `NULL`), `MatchedRetirementMakesManifestFiguresNull`.
+- `CASGCRebuild`: `RebuildWritesAbsoluteSums` (oracle, small `rebuild_edge_budget` so shards flush several times), `RebuildRestoresKnownSums`.
+
+## Limits {#limits}
+
+- The manifest figures trust the ref protocol's rule of one owner per manifest. Edges are a set, but these figures are counters, and the fold does not check the rule again.
+- They describe the fold's view, the same one the edges describe. A counted unfinished build whose body was lost stays counted until a rebuild, as its edges do.
+- Payload bytes exclude the blob envelope; stored blob bytes would add `blob_header_len` per distinct blob.
+- In a pool with mixed versions, one round by an older leader makes the figures `NULL` until `SYSTEM CAS GC REBUILD`.
