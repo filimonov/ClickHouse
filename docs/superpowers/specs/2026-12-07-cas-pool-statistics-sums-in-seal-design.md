@@ -25,8 +25,12 @@ So every doubt makes a figure unknown, and no statistics code may throw into the
 
 - `CasFoldSeal` gets `PoolPayloadSums`: six `std::optional<uint64_t>` (`CAS/Formats/CasFoldSealFormat.h:189`).
 - Encoder: each known figure is one `writeU64StringField` on the meta line (`CasFoldSealFormat.cpp:256-263`); an unknown one is absent. Absent means unknown, never 0.
-- Decoder: the meta loop (`CasFoldSealFormat.cpp:385-390`) reads the six keys as strings and parses them without throwing. Bad digits give unknown. The seal still decodes.
+- Decoder: the meta loop (`CasFoldSealFormat.cpp:385-390`) reads each of the six keys with a helper that consumes any JSON value.
+  A non-string value (`null`, a number) or bad digits give unknown, and the seal still decodes. `readString` alone would throw on a non-string (`CasTextFormat.cpp:230`). Broken JSON stays corruption, as for any key.
 - Older readers skip the keys (`skipUnknown`, line 389); older leaders write seals without them, which gives unknown.
+- Reservation: `foldSealFixedBytes` (`CAS/Formats/CasRefCatalogFormat.cpp:305`) measures a seal with all six sums at `UINT64_MAX`, so catalog admission (line 381) reserves them.
+- A catalog admitted under the old reservation can sit within those ~300 bytes of the object cap. When the seal with sums fails `checkFoldSealObjectBytes` (`CasFoldSealFormat.cpp:214`), the producer encodes it once more without sums.
+  The figures become unknown and the round goes on. The choice depends only on the seal's content, so a replay gives the same bytes.
 
 ## Where each delta is computed {#delta-sites}
 
@@ -110,7 +114,7 @@ Reuse the path of the existing figures:
 ## Tests {#tests}
 
 All of them match the `CAS*` filter. "Oracle" means a count from scratch over the owners' manifest bodies.
-- `CASFoldSealCodec`: `PayloadSumsRoundTrip`, `SealWithoutSumsDecodesUnknown` (golden bytes of a current seal), `MalformedSumValueIsUnknown`.
+- `CASFoldSealCodec`: `PayloadSumsRoundTrip`, `SealWithoutSumsDecodesUnknown` (golden bytes of a current seal), `MalformedSumValueIsUnknown`, `NonStringSumValueIsUnknown`, `FixedReservationCoversSums`; `CASGCPoolStatistics.SealOverCapWithSumsIsWrittenWithout`.
 - `CASBlobInDegree`, one per transition: `FirstEdgeAddsDistinctAndReferenceBytes`, `SecondEdgeAddsReferenceBytesOnly`, `ReleaseOfOneOfTwoSubtractsReferenceBytesOnly`, `ReleaseOfLastSubtractsDistinctBytes`, `DuplicateAddAndUnmatchedRemoveChangeNoBytes`, `MatchedRetirementSubtractsBytesAndCounts`, `SizeConflictSetsDoubt`.
 - `CASGCPoolStatistics`, one per intake transition: `PrecommitAddCountsManifestAndInline`, `PromoteAndMoveChangeNothing`, `PrecommitRemovalReleases`, `RemovedPrecommitWithoutBodyChangesNothing`, `DeadBuildSkipChangesNothing`, `CommittedRemovalReleases`, `RemoveNamespaceReleasesEveryOwner`, `ClampedLogContributesNothing`, `AbortedRefFoldingContributesNothing`.
 - `CASGCPoolStatistics`, whole rounds: `FreshPoolStartsAtZero`, `PureCarriedShardsStayExact` (`gc_shards = 4`, deltas in one shard, oracle), `SealWithoutSumsGivesNullUntilRebuild`, `NewLeaderContinuesFromSeal`, `ForcedThrowInSealSumsKeepsFoldGoing` (hook throws: the round commits, seal runs and cursors equal a run without the hook, figures `NULL`), `MatchedRetirementMakesManifestFiguresNull`.
