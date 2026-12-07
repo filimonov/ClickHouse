@@ -107,7 +107,7 @@ round <report.round>
 -- planning
   GET p/cas/...<key, every life id replaced by <ns>>
   HEAD|LIST|PUT create|PUT replace|DELETE|BULKDELETE <keys...>
--- walk                                   (pass 1 and pass 2; `-- pass 2` before the first pass-2 walk)
+-- walk                                   (pass 1 and pass 2; `-- pass 2` before the first pass-2 request)
   GET ...
 seal <every line of the fold seal `gc/state` names, ids named, `ref_life` rows sorted>
 object <key> <cityHash128 hex of the bytes>   (every object the round PUT under `gc/gen/`, by key)
@@ -115,12 +115,15 @@ metric <name>=<value>                    (ReadRefChanges row, sorted; no `*_micr
 report proven=<namespaces_proven>/<namespaces_in_frontier> suppressed=<0|1> unproven=<deficit note or ->
 anomaly <ns> <reason>                    (report.anomalies, in order)
 event <type> <status> <reason_code> <ns> <manifest_id> <ref_log_id> error_code=<n> attempts=<n> error=<text>
+      life=<ns> round=<n> gen=<n> version=<object_version> stored=<n> blobs=<blob_files>:<sorted blob_hashes>
+      payload=<blob_payload_bytes> inline=<inline_files>:<inline_payload_bytes>   (every populated field, `Gc:1814-1822, 3774-3776`)
 polls clock=<n> stop=<n>                 (only when the test supplies counting functions)
 ```
 
 - Requests: the journal between the `LoadFoldState` mark and the `ReadRefChanges` mark (the phase sink writes both,
   as `runRoundReadingRows` does at `gtest_cas_gc_read_ahead.cpp:1730`); the `AfterDiscovery` round point writes
-  `-- walk`, the first `AfterNamespaceWalk` of pass 2 writes `-- pass 2`. Width 1: in issue order.
+  `-- walk`; the last pass-1 `AfterNamespaceWalk` (`Gc:4000-4002`, the hook that already names the first pass-2
+  life) writes `-- pass 2`, so it precedes every pass-2 request. Width 1: in issue order.
 - Ids: fixture lives have deterministic incarnations, so nothing needs normalizing for stability; for reading, each
   life's `fixture::fixtureLife(ns).incarnation` is shown as `<ns>` in keys, seal lines and events (both
   `u128ToHex` and `renderIncarnation` forms, as `normalizeIds` at `gtest_cas_gc_read_ahead.cpp:878`).
@@ -187,8 +190,11 @@ All width 1, goldens generated at the base as in Task 1 Step 2.
   - `00/terminal@cas@`: `{1,1},{1,2}`, `RemoveNamespace` at `{1,3}`, a publish at `{1,4}`. Proven, cursor `{1,3}`,
     the walk section never requests `{1,4}`.
   - `01/malformed@cas@`: `{1,1}`, garbage at `{1,2}` (planning ends there without a stop). Hold `BodyUndecodable`.
-  - `02/backward@cas@`: `{1,1},{1,2}`, `writeSealNaming({1,3}, 1)`. Record in a comment what the round does (from
-    the first run); if the decoder rejects the seal this case equals `01`, say so.
+  - `02/backward@cas@`: `{1,1},{1,2}`, a seal at `{1,3}` naming epoch 1. The encoder refuses `next_epoch <=
+    writer_epoch` (`CasRefLogFormat.cpp:254-257`), so `writeSealNaming` cannot build it: encode the seal with
+    `next_epoch` 7, replace the one-byte value of `!next_epoch` with `1` (a decimal string field, no checksum,
+    `CasRefLogFormat.cpp:134-142`) and PUT the bytes raw. Record in a comment what the round does (from the first
+    run); if the decoder rejects the seal this case equals `01`, say so.
   - `03/sealbelow@cas@`: `{1,1},{1,2}`, `writeSealAt({1,3})`, publishes at `{1,4},{1,5}`, `{2,1}` with
     `prev_epoch_seal {1,3}`. Planning reads `{1,5}` and stops at `{1,6}`; the walk crosses at `{1,3}`. Unproven
     (`discovery_incomplete=1` in the unproven note), no hold, cursor `{1,3}`, `{2,1}` never requested.
@@ -228,7 +234,10 @@ Width 1.
   a round carries it. `00/through@cas@` `{1,1}..{1,6}`, seeded cursor `{1,2}` with hold
   `{WitnessDisappeared, {1,5}}`: the walk folds through `{1,5}` and clears it. `01/stopsbelow@cas@` `{1,1}..{1,3}`,
   seeded cursor `{1,2}` with the hold at `{1,5}`: the stop `{1,4}` has the carried hold as a same-epoch witness, so
-  the round holds `GapBelowWitness` at `{1,4}`.
+  the round holds `GapBelowWitness` at `{1,4}`. `02/carried@cas@` `{1,1}..{1,6}`, seeded cursor `{1,1}` with hold
+  `{WitnessDisappeared, {1,5}}`, the Step 2 clock: pass 1 takes `{1,2}`, pass 2 is cut, the hold rides unchanged.
+  Golden: carried reason `WitnessDisappeared`, its event (`RefLogWitnessLost`, `CORRUPTED_DATA`; `Gc:3121-3123,
+  3851-3865`), retry fields, suppression.
 - [ ] **Step 4: `AMissingManifestHoldsAndPassTwoNeverCommitsTheRecord`.** At width 1 pass 1 takes one record per
   life, so the hold sits at the first record. `00/held@cas@`: `{1,1}` the birth op and `publishCommittedOps` for a
   manifest that is not written, `{1,2}` published. `01/clean@cas@`: `{1,1},{1,2}`. The `AfterNamespaceWalk` point
@@ -240,6 +249,11 @@ Width 1.
   second life `01/tworemovals@cas@` folds two committed publishes in R1, then gets one record removing both where the
   second manifest was deleted: R2 holds `ManifestBodyMissing` with event `ReleasedManifestMissing`, `Failed`,
   `error_code` `CORRUPTED_DATA`, and no `ManifestRelease` event and no manifest delete for the first.
+- [ ] **Step 5a: `AReleaseFoldsWithItsSign`.** `00/release@cas@`, no hold anywhere. R1 folds a committed publish
+  of manifest `M` (blob `1010`, one inline file). R2 folds one record removing `M`. Golden of R2: the negative delta
+  (blob `1010` at in-degree 0 and condemned as a candidate), the `object` lines of the artifacts R2 PUT, the
+  `ManifestRelease` event with every populated field, `M` in the manifest cleanup (its delete in the request
+  section). A wrong sign to `foldManifestEdges` changes every one of these (`Gc:1806-1826`).
 - [ ] **Step 6: `EachMissingManifestDecision`.** One round, width 1, each life followed by one more published
   record so the golden shows whether the walk went on:
   - `00/removedprecommit@cas@`: a record removing a precommit whose manifest never existed: skipped, the walk
@@ -293,19 +307,24 @@ and assertions name lives by role ("the life pass 2 walks first"), not by name.
 **Interfaces:** Consumes Task 1's harness at width 4 (window 16). Ref-log and checkpoint hints are decided from
 the plan and from counts (`topUpLookahead`, `Gc:3185-3206`; `reads.pending()` counts untaken slots), so their
 request multiset is exact. Manifest hints ahead depend on which bodies have arrived (`peekRead`, `Gc:3231`), so
-manifest requests are pinned as bounds, not as a golden: every manifest of an applied record exactly once, and
-nothing else outside the manifests of records above the hold up to `last_present` of that epoch.
+manifest requests are pinned as bounds, not as a golden: every manifest of an applied record exactly once, and none
+past the point where today's scanner stops: the first body that fails to decode (`Gc:3243-3248`) or the record that
+changes epoch (`Gc:3250-3253`). Readiness is controlled: a `CountingBackend` subclass parks manifest GETs on a latch
+the test opens after the walk's last decode, so which hints were issued does not depend on worker timing. Positive
+control in every case: at least one manifest request is issued before the walk takes its record (journal order).
 
 Each case: the golden holds the ref-log and checkpoint `count` lines, seal, objects, metrics without manifest
 `reads_issued`, report and events; the assertions check the manifest bounds.
 
 - [ ] **Step 1: `AHoldWithReadAheadOutstanding`.** `00/held@cas@` `{1,1}..{1,30}` with garbage at `{1,8}`; a
-  `CountingBackend` subclass fails the read of `{1,12}` with a transport error on the worker. Hold
-  `BodyUndecodable` at `{1,8}`; the round does not fail (the abandoned read's error is dropped,
-  `CasGcReadAhead.cpp:191`); `{1,9}..` requested at most once each.
+  `CountingBackend` subclass throws `Exception(CORRUPTED_DATA)` from the worker read of `{1,12}`. A transport error
+  would enter the retry loop with random backoff (`CasRequests.h:644-699`, `CasRetry.cpp:11-17`) and make the
+  attempt count depend on timing; a non-transport error is not reissued. Positive control: the subclass threw
+  exactly once and the journal has exactly one attempt at `{1,12}`. Hold `BodyUndecodable` at `{1,8}`; the round
+  does not fail (the abandoned read's error is dropped, `CasGcReadAhead.cpp:191`); no manifest of `{1,8}` or above.
 - [ ] **Step 2: `ASealBelowThePlanBoundWithReadAheadOutstanding`.** The `03/sealbelow` shape with ten ordinary
   records after the seal in epoch 1: hinted keys above the seal are dropped at the crossing
-  (`Gc:3798-3802`), each requested at most once, `{2,1}` never.
+  (`Gc:3798-3802`), each requested at most once, `{2,1}` never, no manifest of a record above the seal.
 - [ ] **Step 3: `AStopWithReadAheadOutstanding`.** `00/long@cas@` `{1,1}..{1,60}`; the stop is set at the walk's
   10th decode. No key requested twice; cursor and unproven note pinned.
 - [ ] **Step 4: Determinism (`--gtest_repeat=50` in `build` and `build_asan`), gates 1-2, commit** the test file:
