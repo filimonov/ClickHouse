@@ -10,11 +10,11 @@
   answer inside `Exception::SuppressErrorCodesScope`, and skips its buffer counter.
 - Declaration: the scope for a GET 404; a new `WriteSettings` flag for writes. CAS sets the flag.
 
-**Tech Stack:** C++ (ClickHouse), AWS SDK for C++, gtest with the `ScriptedResponseServer` mock in
-`src/IO/S3/tests/gtest_aws_s3_client.cpp`.
+**Tech Stack:** C++ (ClickHouse), AWS SDK for C++, gtest. New tests live in a new file with its own scripted HTTP
+server, so they cherry-pick onto upstream unchanged.
 
 **Spec:** `/home/mfilimonov/workspace/ClickHouse/master/docs/superpowers/specs/2026-12-08-s3-expected-answers-not-errors-design.md`
-(commit `32f55fddd407`). Acceptance case numbers below are the spec's.
+(commit `32f55fddd407`). Acceptance case numbers below are the spec's; the mapping is at the end of this plan.
 
 ## Global Constraints
 
@@ -33,6 +33,8 @@
   `<Code>` name.
 - Builds: `flock /home/mfilimonov/workspace/ClickHouse/master/tmp/ninja.lock ninja -C build <targets> > build/<log> 2>&1`,
   no `-j`. Check `df -h /home` first; stop below 120G free. Test output goes to `build/test_<name>.log`.
+- Test assertions outside CAS tests use only portable checks: `e.code() == ErrorCodes::S3_ERROR` and
+  `e.message().contains("PreconditionFailed")` (the shape Iceberg matches), never `isPreconditionFailed`.
 - Unit tests: run `--gtest_filter='S3ExpectedAnswers*:IOTestAwsS3Client*'` per task, plus the gate filter, exactly
   `CAS*`, before each commit.
 - Code style: Allman braces. Comments explain why, one or two lines, no history. Write functions as `f`, not `f()`.
@@ -61,18 +63,27 @@
 - Modify: `src/IO/Expect404ResponseScope.h`: class comment.
 - Modify: `src/Common/ProfileEvents.cpp`: descriptions of `S3ReadRequestsErrors`, `S3WriteRequestsErrors`,
   `DiskS3ReadRequestsErrors`, `DiskS3WriteRequestsErrors`.
-- Test: `src/IO/S3/tests/gtest_aws_s3_client.cpp`
+- Create: `src/IO/S3/tests/gtest_s3_expected_answers.cpp`. Register it the way the other files in
+  `src/IO/S3/tests/` are picked up by `unit_tests_dbms` (glob or explicit list; check `src/CMakeLists.txt`).
 
 **Interfaces:**
-- Produces: `ScriptedResponse` gains `std::string body;`, so a scripted answer can carry an XML error body. Later
-  tasks use it.
+- Produces, in the new file: a self-contained scripted server built only on Poco (`Poco::Net::ServerSocket`,
+  `Poco::Net::HTTPServer`, keep-alive off, a dedicated `Poco::ThreadPool`, as `TestPocoHTTPServer.h` explains).
+  `struct ScriptedAnswer { int status; std::string body; };` and
+  `class ScriptedS3Server { explicit ScriptedS3Server(std::vector<ScriptedAnswer>); std::string getUrl(); size_t requestCount() const; };`
+  Answers are served in order; the last one repeats. Do not reuse the fork's `ScriptedResponseServer` or
+  `TestPocoHTTPServer`: the first is absent upstream and the second differs between the trees.
+- Produces: `std::shared_ptr<DB::S3::Client> makeExpectedAnswersClient(const std::string & url, bool for_disk_s3, unsigned sdk_retries);`
+  built through `DB::S3::ClientFactory` with the same calls in both trees. Every request-counter test runs in both
+  modes (`for_disk_s3` false and true, `TEST_P` or a loop), so the `DiskS3*` counters are exercised.
 - Produces: a test helper in the same file:
   `struct S3ErrorCounters { UInt64 request_read, request_write, disk_read, disk_write, buffer_read, buffer_write, s3_error, changed_during_read; }`
   with `static S3ErrorCounters snapshotS3ErrorCounters();`. It reads `ProfileEvents::global_counters` and
   `DB::ErrorCodes::values[code].get().local.count` (precedent: `gtest_cas_blob_indegree.cpp:977`).
 
 - [ ] **Step 1: Write the failing tests** in suite `S3ExpectedAnswers`. Each one scripts one answer and compares
-  counter deltas.
+  counter deltas, in both client modes. In disk mode the `DiskS3*` counter moves together with the `S3*` one; in
+  plain mode it stays 0.
   - `ConditionalDeleteAnswered412IsNotARequestError`: DELETE with `If-Match`, 412 → request write delta 0 (case 7).
   - `UnconditionalPutAnswered412IsARequestError`: PUT, no condition header, 412 → request write delta 1 (case 5).
   - `ConditionalGetAnswered412IsARequestError`: GET with `If-Match`, 412 → request read delta 1 (case 9, request
@@ -82,8 +93,8 @@
   - `GcsGenerationMatchAnswered412IsNotARequestError`: PUT carrying `x-goog-if-generation-match: 0`, 412 → delta 0.
   - `ServerErrorIsARequestError`: PUT with `If-None-Match: *`, 500 → delta 1.
 
-- [ ] **Step 2: Build `unit_tests_dbms` and run the filter.** Expected: the five "IsNotARequestError" tests fail with
-  delta 1; the others pass.
+- [ ] **Step 2: Build `unit_tests_dbms` and run the filter.** Expected: the three "IsNotARequestError" tests fail with
+  delta 1; the other four pass and are the positive controls.
 
 - [ ] **Step 3: Implement.** In the `>= 300` branch, skip `addMetric(request, S3MetricType::Errors)` when the answer
   is expected:
@@ -97,7 +108,7 @@
 
 - [ ] **Step 4: Run the filter and `CAS*`.** Expected: all pass.
 
-- [ ] **Step 5: Commit** the four files: `Skip expected S3 answers in the request error counters`.
+- [ ] **Step 5: Commit** the five files: `Skip expected S3 answers in the request error counters`.
 
 ### Task 2: Declared answers to writes
 
@@ -109,10 +120,10 @@
 - Modify: `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasObjectStorageBackend.cpp`:
   `conditionalWriteSettings` (about line 731).
 - Modify: `src/Common/ProfileEvents.cpp`: `WriteBufferFromS3RequestsErrors` description.
-- Test: `src/IO/S3/tests/gtest_aws_s3_client.cpp`, `src/Disks/tests/gtest_cas_backend.cpp`
+- Test: `src/IO/S3/tests/gtest_s3_expected_answers.cpp`, `src/Disks/tests/gtest_cas_backend.cpp`
 
 **Interfaces:**
-- Consumes: `ScriptedResponse::body`, `snapshotS3ErrorCounters` from Task 1.
+- Consumes: `ScriptedS3Server`, `makeExpectedAnswersClient`, `snapshotS3ErrorCounters` from Task 1.
 - Produces, in `namespace DB::S3`:
   - `bool isDeclaredWriteAnswer(const Aws::S3::S3Error & error, const WriteSettings & settings);` true only when
     `settings.object_storage_write_condition_failure_is_expected` is set and either:
@@ -129,19 +140,27 @@
   server, `max_single_part_upload_size` above the payload unless stated; deltas as in the spec table):
   - `DeclaredSinglePartPreconditionFailedIsSilent`: `If-None-Match: *`, flag set, 412 with
     `<Code>PreconditionFailed</Code>` → request 0, buffer 0, `S3_ERROR` 0. `finalize` throws `S3Exception`, and
-    `isPreconditionFailed` is true (case 2).
+    its message contains `PreconditionFailed` (case 2).
   - `DeclaredIfMatchNoSuchKeyIsSilent`: `If-Match`, flag set, under the scope, 404 `NoSuchKey`, one attempt → all 0,
     exception thrown (case 3).
   - `UndeclaredSinglePartPreconditionFailedCounts`: as case 2 without the flag → request 0, buffer 1, `S3_ERROR` 1
     (case 4).
+  - `UnconditionalPutAnswered412CountsEverywhere`: no condition, flag set, 412 `PreconditionFailed` → request 1,
+    buffer 1, `S3_ERROR` 1 (case 5; the flag alone declares nothing without a condition, so `isDeclaredWriteAnswer`
+    also requires `object_storage_write_if_match` or `object_storage_write_if_none_match` to be set).
+  - `SinglePartServerErrorCounts`: flag set, `If-None-Match: *`, SDK retries 2, every answer 500 → request delta =
+    SDK attempts, buffer 1, `S3_ERROR` 1. The SDK retries the 500; the `WriteBufferFromS3` loop retries only
+    `NO_SUCH_KEY` and throws on the 500 at once.
   - `DeclaredMultipartCompletionPreconditionFailedIsSilent`: payload over the single-part limit, flag set,
     `CompleteMultipartUpload` answered 412 → all 0 (case 6).
   - `SdkRetried500ThenDeclared412IsSilentAtTheOperationLayer`: client with SDK retries ≥ 2; script 500 then 412 →
     request 1, buffer 0, `S3_ERROR` 0 (case 12).
   - `Unparsable412BodyCounts`: flag set, 412 with a plain-text body without `PreconditionFailed` → request 0,
     buffer 1, `S3_ERROR` 1 (case 13).
-  - `CompletionExhaustedOnTransientErrorsCounts`: flag set, completion answered `NoSuchKey` then `InvalidPart` until
-    the loop gives up → buffer delta = attempts, `S3_ERROR` 1 (case 14).
+  - `CompletionExhaustedOnTransientErrorsCounts`: flag set, no `If-Match`, completion answered `NoSuchKey` then
+    `InvalidPart` until the loop gives up → buffer delta = attempts, `S3_ERROR` 1 (case 14).
+  - `CompletionExhaustedOnDeclaredNoSuchKeyIsSilent`: flag set, `If-Match`, completion answered `NoSuchKey` on every
+    attempt → buffer 0, `S3_ERROR` 0. `NoSuchKey` to an `If-Match` write is declared even though the loop retries it.
   - `CompletionTransientThenDeclared412IsSilent`: flag set, `If-Match`, `InvalidPart` then 412 → request 1 for
     `InvalidPart`, buffer 1 for `InvalidPart` only, `S3_ERROR` 0 (case 15).
 
@@ -149,8 +168,10 @@
   builds for a conditional write have the flag set. `StoredCause412IsRethrown` asserts that `finalizeConditionalWrite`
   still rethrows a 412 that is the query's stored cause (Review Focus 2).
 
-- [ ] **Step 2: Build and run the filter.** Expected: cases 2, 3, 6, 12, 15 fail (`S3_ERROR` 1 or buffer 1). The
-  flag test fails to compile until Step 3 adds the field. Cases 4, 13 and 14 pass, pinning today's behavior.
+- [ ] **Step 2: Build and run the filter.** Add the `WriteSettings` field first, with no code reading it, so the
+  tests compile. Expected: cases 2, 3, 6, 12, 15 and the declared
+  `NoSuchKey` exhaustion fail (`S3_ERROR` 1 or buffer 1). Cases 4, 5, 13, 14 and the 500 case pass, pinning today's
+  behavior.
 
 - [ ] **Step 3: Implement.**
   - Add the flag and the two `S3Common` functions.
@@ -158,7 +179,8 @@
     attempt. Increment `WriteBufferFromS3RequestsErrors` only when not declared. Build the in-loop exception with
     `makeNotCountedS3Exception` when declared. Keep a `bool last_answer_declared`. The post-loop `NO_SUCH_KEY`
     throw uses the factory when it is set.
-  - Same in `completeMultipartUpload`, with the transient branch keeping `last_answer_declared = false`.
+  - Same in `completeMultipartUpload`. Every attempt, transient or not, sets `last_answer_declared` from its own
+    answer; the post-loop throw uses the factory when the last answer was declared.
   - CAS: set the flag in `conditionalWriteSettings`. Delete comments there that only explain log muting.
 
 - [ ] **Step 4: Run the filter, `gtest_cas_backend` tests and `CAS*`.** Expected: all pass.
@@ -172,12 +194,15 @@
 - Modify: `src/Storages/MergeTree/DataPartStorageOnDiskBase.cpp`: the `throw;` at about line 1584.
 - Modify: `src/Storages/MergeTree/DataPartStorageOnDiskPacked.cpp`: the matching rethrow, about line 753.
 - Modify: `src/Common/ProfileEvents.cpp`: `ReadBufferFromS3RequestsErrors` description.
-- Test: `src/IO/S3/tests/gtest_aws_s3_client.cpp`; an archive test next to the existing skip-index archive tests
-  (find them with `grep -rln SKIP_INDICES_PACKED src/Storages/MergeTree/tests`; if none exists, create
-  `src/Storages/MergeTree/tests/gtest_skip_indices_packed_rethrow.cpp`).
+- Test: `src/IO/S3/tests/gtest_s3_expected_answers.cpp`; an archive test for each of the two archive readers
+  (`DataPartStorageOnDiskBase` and `DataPartStorageOnDiskPacked`), next to their existing tests
+  (`grep -rln "skp_idx\|SKIP_INDICES_PACKED" src/Storages/MergeTree/tests src/Disks/tests`). If neither reader has a
+  unit fixture, drive each through a part on an S3 disk backed by `ScriptedS3Server`, where the archive GET answers
+  404 and the existence check answers 200.
 
 **Interfaces:**
-- Consumes: `makeNotCountedS3Exception`, `snapshotS3ErrorCounters`, `ScriptedResponse::body`.
+- Consumes: `makeNotCountedS3Exception` (Task 2), `ScriptedS3Server`, `makeExpectedAnswersClient`,
+  `snapshotS3ErrorCounters` (Task 1).
 
 - [ ] **Step 1: Write the failing tests** (suite `S3ExpectedAnswers`, real `ReadBufferFromS3`):
   - `Scoped404ReadIsSilent` / `Unscoped404ReadCounts`: GET 404 `NoSuchKey` → request, buffer and `S3_ERROR` all
@@ -187,11 +212,13 @@
     (case 10).
   - `MissingBucketHeadProbeIsInvisible`: `S3::objectExists` against a 404 HEAD for a missing bucket → returns false,
     all deltas 0 (case 11, pins the accepted gap).
-  - `RethrownArchive404CountsOnce`: the archive read throws a scoped 404 while `existsFile` stays true → the
-    exception propagates; `S3_ERROR` delta 1, buffer delta 0 (case 16).
+  - `RethrownArchive404CountsOnce`, once per archive reader: the archive read throws a scoped 404 while `existsFile`
+    stays true → the exception propagates; `S3_ERROR` delta 1, buffer delta 0 (case 16).
 
-- [ ] **Step 2: Build and run.** Expected: `Scoped404ReadIsSilent` fails (buffer and `S3_ERROR` 1). The other read
-  cases pass. `RethrownArchive404CountsOnce` passes before Step 3 and must still pass after it.
+- [ ] **Step 2: Build and run.** Expected: `Scoped404ReadIsSilent` fails (buffer and `S3_ERROR` 1), and
+  `RethrownArchive404CountsOnce` fails on buffer (1, not 0). The other read cases pass.
+- [ ] **Step 2a: Order check.** Apply only the `ReadBufferFromS3` part of Step 3 and rerun
+  `RethrownArchive404CountsOnce`: it must now fail on `S3_ERROR` (0). This proves the rethrow recording is needed.
 
 - [ ] **Step 3: Implement.**
   - In `ReadBufferFromS3`, after the 412 mapping: when the error type is `NO_SUCH_KEY` or `RESOURCE_NOT_FOUND` and
@@ -218,15 +245,42 @@
   moving from errors to successes. Explain each change in the report.
 - [ ] **Step 2: Run the integration test** `test_checking_s3_blobs_paranoid` with
   `python -m ci.praktika run "integration" --test test_checking_s3_blobs_paranoid`. Expected: pass.
-- [ ] **Step 3: Measure on a local stand** (spec acceptance 1 and 17). Use the yardstick with its local object
-  store; no cloud run. For 10 minutes of GC on an idle pool, before (`9c45adf55715` build) and after:
-  - `system.errors` `S3_ERROR` on the GC leader;
-  - the six ProfileEvents;
-  - `system.blob_storage_log` errors by `event_type` and object kind;
-  - `cas_requests_total` by verb and outcome.
+- [ ] **Step 3: Measure on a local stand** (spec acceptance 1 and the 10-minute GC item). No cloud run.
+  - Stand: `utils/cas-yardstick` with its local object store (see its README for the start command), two servers on
+    one CAS pool, GC enabled.
+  - Workload: the yardstick's default insert mix for 5 minutes, then 10 minutes idle with GC rounds running.
+  - Run it twice, on a release build of the commit before Task 1 and on the final commit.
+  - Collect at the end of each phase, from every server: `system.errors` where `name = 'S3_ERROR'` (`value`,
+    `last_error_message`); `system.events` for the six ProfileEvents; `system.blob_storage_log` grouped by
+    `event_type`, `error_code` and the object kind taken from `remote_path` (blobs, manifests, refs, gc);
+    `cas_requests_total` by verb and outcome.
+  - Report: a table per run in the task report, before and after side by side. Call site comes from the object kind
+    plus the CAS verb. HTTP status is not available after the change and is not required by the spec.
 
-  Write the table to the report. Expected: `S3_ERROR` after is near zero. Every remaining count is named by call
-  site.
+  Expected: `S3_ERROR` on the GC leader in the idle phase is near zero after the change (spec baseline: 16,400 in 10
+  minutes). Every remaining count is named by object kind and verb.
 - [ ] **Step 4: Gates on the final tree.** Run `CAS*` on release, `CAS*` on `build_asan` (ASan+UBSan), and a
   compile of `build_fast`. Record the three results in the report.
 - [ ] **Step 5: Commit** any reference changes: `Update S3 error references for expected answers`.
+
+## Acceptance mapping
+
+| Spec case | Task | Test |
+|---|---|---|
+| 1 | 4 | stand measurement, Step 3 |
+| 2 | 2 | `DeclaredSinglePartPreconditionFailedIsSilent` |
+| 3 | 2 | `DeclaredIfMatchNoSuchKeyIsSilent` |
+| 4 | 2 | `UndeclaredSinglePartPreconditionFailedCounts` |
+| 5 | 1, 2 | `UnconditionalPutAnswered412IsARequestError`, `UnconditionalPutAnswered412CountsEverywhere` |
+| 6 | 2 | `DeclaredMultipartCompletionPreconditionFailedIsSilent` |
+| 7 | 1 | `ConditionalDeleteAnswered412IsNotARequestError` |
+| 8 | 1, 3 | `Scoped404IsNotARequestError`, `Unscoped404IsARequestError`, `Scoped404ReadIsSilent`, `Unscoped404ReadCounts` |
+| 9 | 1, 3 | `ConditionalGetAnswered412IsARequestError`, `ConditionalGet412Counts` |
+| 10 | 3 | `ScopedNoSuchBucketReadCounts` |
+| 11 | 3 | `MissingBucketHeadProbeIsInvisible` |
+| 12 | 2 | `SdkRetried500ThenDeclared412IsSilentAtTheOperationLayer` |
+| 13 | 2 | `Unparsable412BodyCounts` |
+| 14 | 2 | `CompletionExhaustedOnTransientErrorsCounts` |
+| 15 | 2 | `CompletionTransientThenDeclared412IsSilent` |
+| 16 | 3 | `RethrownArchive404CountsOnce` (both readers) |
+| 17 | 4 | stand measurement, Step 3 |
