@@ -61,7 +61,7 @@ def tile_writes() -> dict:
 def tile_gc() -> dict:
     a = f"""SELECT if(count() = 0, NULL, dateDiff('minute', max(event_time), now())) AS "Minutes since last success" /* now */
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status IN ('Ok', 'Deferred') AND event_date >= today() - 7
+WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status IN ('Ok', 'TooFewChanges') AND event_date >= today() - 7
 {SETTINGS}"""
     b = f"""SELECT countIf(status = 'Failed') AS "Failed rounds"
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
@@ -114,8 +114,8 @@ WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND $timeFilter
     d = f"""SELECT if(count() = 0, NULL, max(v)) AS "Wedged lanes"
 FROM (SELECT hostName() AS host, argMax(value, event_time) AS v
       FROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)
-      WHERE hostName() IN ($host) AND metric LIKE 'CASGCWedgedNamespaces_%'
-        AND replaceOne(metric, 'CASGCWedgedNamespaces_', '') IN ($disk) AND $timeFilter
+      WHERE hostName() IN ($host) AND metric LIKE 'CASNamespacesWedged_%'
+        AND replaceOne(metric, 'CASNamespacesWedged_', '') IN ($disk) AND $timeFilter
       GROUP BY host)
 {SETTINGS}"""
     return P.stat(
@@ -168,16 +168,16 @@ FROM (
     FROM clusterAllReplicas('$cluster', system.cas_log)
     WHERE disk_name IN ($disk) AND event_type IN {INTEGRITY_EVENTS} AND $timeFilter
     UNION ALL
-    SELECT event_time, hostName() AS host, concat('GC round ', toString(round_number), ': ', toString(status), ' ', toString(reason_code)) AS what, error AS detail
+    SELECT event_time, hostName() AS host, concat('GC round ', toString(gc_round_number), ': ', status, ' ', errorCodeToName(error_code)) AS what, error AS detail
     FROM clusterAllReplicas('$cluster', system.cas_gc_log)
     WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status = 'Failed' AND $timeFilter
     UNION ALL
     SELECT event_time, hostName() AS host, concat('Storage lease: ', toString(event_type), ' ', toString(status)) AS what,
-           concat(toString(reason_code), ' ', error) AS detail
+           concat(reason, ' ', error) AS detail
     FROM clusterAllReplicas('$cluster', system.cas_log)
     WHERE disk_name IN ($disk) AND event_type IN ('MountRemount', 'MountLeaseRenew') AND status = 'Failed' AND $timeFilter
     UNION ALL
-    SELECT event_time, hostName() AS host, 'GC fenced out an expired host' AS what, concat(toString(reason_code), ' ', target_server_root_id) AS detail
+    SELECT event_time, hostName() AS host, 'GC fenced out an expired host' AS what, concat(reason, ' ', server_root_id) AS detail
     FROM clusterAllReplicas('$cluster', system.cas_log)
     WHERE disk_name IN ($disk) AND event_type = 'MountFence' AND $timeFilter
 )
@@ -211,7 +211,7 @@ def rows() -> list:
         unit="ms")
     rounds = P.raw_ts(
         "GC rounds per 30 minutes, by status",
-        "How many garbage-collection rounds finished, colored by status. Ok and Deferred are healthy (Deferred = "
+        "How many garbage-collection rounds finished, colored by status. Ok and TooFewChanges are healthy (TooFewChanges = "
         "nothing to do). Failed bars need a look at Needs attention.",
         f"""SELECT $timeSeries AS t, toString(status) AS status, count()
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
@@ -253,10 +253,17 @@ ORDER BY t
         "What the shared storage holds right now, as counted by the last garbage-collection round. Tables: tables with "
         "data in the storage. Write-log entries: records of inserts and deletes not yet compacted away. "
         "The total counts of data objects, parts and part descriptions are not available yet.",
-        [P.target(f"""SELECT {pm_latest('namespaces_with_ref_objects')} AS "Tables", {pm_latest('ref_log_keys_listed')} AS "Write-log entries" /* now */
+        [P.target(f"""SELECT {pm_latest('ref_log_keys_listed')} AS "Write-log entries" /* now */
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE {PHASE_WHERE} AND event_date >= today() - 7
-{SETTINGS}""", fmt="table", table="cas_gc_log")],
+{SETTINGS}""", fmt="table", table="cas_gc_log"),
+         P.target(f"""SELECT if(count() = 0, NULL, max(v)) AS "Tables"
+FROM (SELECT hostName() AS host, argMax(value, event_time) AS v
+      FROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)
+      WHERE hostName() IN ($host) AND startsWith(metric, 'CASNamespacesLive_')
+        AND replaceOne(metric, 'CASNamespacesLive_', '') IN ($disk) AND $timeFilter
+      GROUP BY host)
+{SETTINGS}""", fmt="table", ref="B", table="asynchronous_metric_log")],
         {"Tables": {"fixed": "blue"}, "Write-log entries": {"fixed": "blue"}},
         links=[DRILLDOWN_LINK], w=6, h=8)
     data_objects = P.metric_ts(

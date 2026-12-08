@@ -8,7 +8,7 @@ BLOB_EVENTS = ("BlobWrite", "BlobReuse", "BlobIntentObserve", "BlobCondemn", "Bl
                "BlobIntentAdopt", "BlobIntentDelete", "BlobHeaderValidate")
 MANIFEST_EVENTS = ("ManifestWrite", "ManifestRead", "ManifestActivate", "ManifestRelease", "ManifestDelete",
                    "RefPublish", "RefRepoint", "RefMove", "RefDrop")
-REF_EVENTS = ("PrecommitAdd", "PrecommitRemove", "PrecommitSkip", "NamespaceFoldHold", "GCStateRebuild")
+REF_EVENTS = ("PrecommitAdd", "PrecommitRemove", "PrecommitSkip", "NamespaceFoldHold")
 COUNTERS_ROW = "All CAS counters, nonzero in range"
 
 def gc_finish_ts(title, desc, cols: dict, *, status="Ok", unit="short", w=8, h=8, draw="line") -> dict:
@@ -32,21 +32,23 @@ def pm_latest(key: str) -> str:
 
 
 def pm_round(key: str) -> str:
-    """Value of a phase_metrics key within one round (rows grouped by round_attempt_id)."""
+    """Value of a phase_metrics key within one round (rows grouped by gc_round_attempt_id)."""
     return f"maxIf(phase_metrics['{key}'], mapContains(phase_metrics, '{key}'))"
 
 
-INVENTORY_LATEST_SQL = f"""SELECT {pm_latest('namespaces_with_ref_objects')} AS "Namespaces",
-       {pm_latest('seal_namespaces')} AS "Namespaces in seal", {pm_latest('ref_log_keys_listed')} AS "Ref-log keys",
+INVENTORY_LATEST_SQL = f"""SELECT {pm_latest('ref_log_keys_listed')} AS "Ref-log keys",
        {pm_latest('ref_keys_listed')} - {pm_latest('ref_log_keys_listed')} AS "Snapshots + checkpoints" /* now */
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE {PHASE_WHERE} AND event_date >= today() - 7
 {SETTINGS}"""
 
-# Requests a GC round issues, as the phases count them (`phase_metrics` keys, each written by one phase).
-ROUND_REQUESTS_GET = " + ".join(pm_round(k) for k in ("ref_log_reads_issued", "checkpoint_reads_issued", "manifest_reads_issued"))
-ROUND_REQUESTS_HEAD = " + ".join(pm_round(k) for k in ("candidate_head_requests_issued", "pending_head_requests_issued"))
-ROUND_REQUESTS_DELETE = pm_round("delete_requests")
+# Requests a GC round issues: reads started ahead plus reads made inline, as the phases count them in `phase_metrics`,
+# and the `DiskS3DeleteObjects` of the phase rows.
+GET_FAMILIES = ("ref_log", "checkpoint", "manifest")
+HEAD_FAMILIES = ("candidate_head", "pending_head")
+ROUND_REQUESTS_GET = " + ".join(pm_round(f + s) for f in GET_FAMILIES for s in ("_reads_ahead", "_reads_inline"))
+ROUND_REQUESTS_HEAD = " + ".join(pm_round(f + s) for f in HEAD_FAMILIES for s in ("_reads_ahead", "_reads_inline"))
+ROUND_REQUESTS_DELETE = "sumIf(ProfileEvents['DiskS3DeleteObjects'], event_type = 'PhaseFinish')"
 ROUND_REQUESTS = {"GET": ROUND_REQUESTS_GET, "HEAD": ROUND_REQUESTS_HEAD, "DELETE requests": ROUND_REQUESTS_DELETE}
 
 
@@ -59,20 +61,14 @@ def per_round_cols_sql(cols: dict) -> str:
     return f"""SELECT toUInt64(max(event_time)) * 1000 AS t, {sel}
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE {PHASE_WHERE} AND $timeFilter
-GROUP BY round_attempt_id ORDER BY t
+GROUP BY gc_round_attempt_id ORDER BY t
 {SETTINGS}"""
 
 
 
 
-NAMESPACES_PER_ROUND_SQL = f"""SELECT t, seen - lagInFrame(seen, 1, seen) OVER (ORDER BY t) + removed AS "Added", removed AS "Removed", changed AS "Changed"
-FROM (SELECT toUInt64(max(event_time)) * 1000 AS t, {pm_round('namespaces_with_ref_objects')} AS seen,
-             {pm_round('namespace_removals_folded')} AS removed, {pm_round('namespaces_with_folded_logs')} AS changed
-      FROM clusterAllReplicas('$cluster', system.cas_gc_log)
-      WHERE {PHASE_WHERE} AND $timeFilter
-      GROUP BY round_attempt_id)
-ORDER BY t
-{SETTINGS}"""
+NAMESPACES_PER_ROUND_SQL = per_round_cols_sql({"Removed": pm_round("namespace_removals_folded"),
+                                               "Changed": pm_round("namespaces_with_folded_logs")})
 
 UPLOAD_CLASS = ("multiIf(p2 = 'blobs', 'blobs', p2 = 'cas' AND p3 = 'manifests', 'manifests', p2 = 'cas' AND p3 = 'ns', 'refs (cas/ns)', "
                 "p2 = 'gc', 'gc', 'other')")
@@ -137,10 +133,9 @@ GROUP BY t ORDER BY t
 
 def object_rows() -> list:
     latest = P.stat("Inventory, latest round",
-                    "Population counts the fold records in `phase_metrics` of the newest round: `namespaces_with_ref_objects`, `seal_namespaces` (namespaces in the new fold seal), `ref_log_keys_listed` and `ref_keys_listed − ref_log_keys_listed` (snapshot and checkpoint keys). Blob and manifest totals are not recorded anywhere (CAS-289.6).",
+                    "Ref key counts the fold records in `phase_metrics` of the newest round: `ref_log_keys_listed` and `ref_keys_listed − ref_log_keys_listed` (snapshot and checkpoint keys). Namespace counts are in Pool: statistics. Blob and manifest totals are not recorded anywhere.",
                     [P.target(INVENTORY_LATEST_SQL, fmt="table", table="cas_gc_log")],
-                    {"Namespaces": {"fixed": "blue"}, "Namespaces in seal": {"fixed": "blue"},
-                     "Ref-log keys": {"fixed": "blue"}, "Snapshots + checkpoints": {"fixed": "blue"}}, w=8, h=8)
+                    {"Ref-log keys": {"fixed": "blue"}, "Snapshots + checkpoints": {"fixed": "blue"}}, w=8, h=8)
     # blobs
     blob_counters = P.metric_ts("Blobs per 5 minutes: written, reused, deleted",
                                 "`CASBlobsWritten` (bodies published), `CASBlobsReused` (a body already present was used; includes a part re-adopting its own blobs), `CASBlobsDeleted` (bodies deleted by GC).",
@@ -171,22 +166,18 @@ def object_rows() -> list:
                           per_round_total_sql(pm_round("ref_log_keys_listed"), "Ref-log keys"), w=8)
     snaps_total = P.raw_ts("Snapshots and checkpoints per round (total)", "`ref_keys_listed − ref_log_keys_listed`: ref keys that are not log entries.",
                            per_round_total_sql(f"{pm_round('ref_keys_listed')} - {pm_round('ref_log_keys_listed')}", "Snapshots + checkpoints"), w=8)
-    lives_total = P.raw_ts("Namespaces in seal per round (total)", "`seal_namespaces`: namespaces recorded in the round's fold seal.",
-                           per_round_total_sql(pm_round("seal_namespaces"), "Namespaces in seal"), w=8)
     ref_counters = P.metric_ts("Ref commits per 5 minutes: batches, mutations, snapshots",
                                "`CASRefBatchFlushes` (committed ref-log batches), `CASRefBatchedMutations` (ref mutations committed through them) and `CASRefSnapshotPublishDispatched` (background snapshot publications started).",
                                {"Batches committed": c("CASRefBatchFlushes"), "Mutations committed": c("CASRefBatchedMutations"),
                                 "Snapshots published": c("CASRefSnapshotPublishDispatched")})
     ref_events = cas_log_events_ts("Ref events per 5 minutes (cas_log)",
-                                   "Ref-plane rows of `cas_log`: `PrecommitAdd`, `PrecommitRemove`, `PrecommitSkip`, `NamespaceFoldHold`, `GCStateRebuild`.", REF_EVENTS)
+                                   "Ref-plane rows of `cas_log`: `PrecommitAdd`, `PrecommitRemove`, `PrecommitSkip`, `NamespaceFoldHold`.", REF_EVENTS)
     snapshot_bytes = P.metric_ts("Snapshot bytes per 5 minutes", "`CASRefSnapshotPutBytes`: bytes of ref snapshots written (a byte volume exposed as an event counter).",
                                  {"Snapshot bytes": c("CASRefSnapshotPutBytes")}, unit="bytes")
     ref_uploaded = bytes_under_prefix_ts("Bytes uploaded under cas/ns per 5 minutes", "`blob_storage_log` uploads whose key starts with `cas/ns` (ref logs, snapshots, checkpoints).", "p2 = 'cas' AND p3 = 'ns'")
     # namespaces
-    ns_total = P.raw_ts("Namespaces per round (total)", "`namespaces_with_ref_objects` in each round: live namespaces that have listed ref objects.",
-                        per_round_total_sql(pm_round("namespaces_with_ref_objects"), "Namespaces"), w=8)
-    ns_changes = P.raw_ts("Namespaces per round: added, removed, changed",
-                          "Added = `namespaces_with_ref_objects` minus the previous round's plus `namespace_removals_folded`; Removed = `namespace_removals_folded`; Changed = `namespaces_with_folded_logs` (namespaces with at least one ref log folded).",
+    ns_changes = P.raw_ts("Namespaces per round: removed, changed",
+                          "Removed = `namespace_removals_folded`; Changed = `namespaces_with_folded_logs` (namespaces with at least one ref log folded). Namespace counts by state are in Pool: statistics.",
                           NAMESPACES_PER_ROUND_SQL, draw="bars")
     ns_cleanup = P.metric_ts("Namespace cleanup leaks per 5 minutes", "`CASGCNamespaceCleanupLeaks`: dead-life namespace objects the janitor could not reclaim; must stay at zero.",
                              {"Cleanup leaks": c("CASGCNamespaceCleanupLeaks")})
@@ -201,8 +192,8 @@ def object_rows() -> list:
     return [
         P.row("Objects: blobs", [blob_counters, blob_events, blob_bytes, blob_uploaded, blob_net, blob_dedup]),
         P.row("Objects: manifests", [manifest_counters, manifest_events, manifest_uploaded, manifest_net, manifest_per_round]),
-        P.row("Objects: refs", [logs_total, snaps_total, lives_total, ref_counters, ref_events, snapshot_bytes, ref_uploaded]),
-        P.row("Objects: namespaces", [latest, ns_total, ns_changes, ns_cleanup]),
+        P.row("Objects: refs", [logs_total, snaps_total, ref_counters, ref_events, snapshot_bytes, ref_uploaded]),
+        P.row("Objects: namespaces", [latest, ns_changes, ns_cleanup]),
         P.row("Objects: GC state", [seal_bytes, gc_state_bytes, uploads_table]),
     ]
 
@@ -210,8 +201,8 @@ def object_rows() -> list:
 def gc_rows() -> list:
     rounds = P.raw_ts(
         "Rounds per interval, by status and host",
-        "Finished rounds per bucket. `Skipped` on a host is normal: only the leader runs the fold. Recurring "
-        "`Failed` is not; `Deferred` is a cheap round that found too few changes to fold.",
+        "Finished rounds per bucket. `NotLeader` on a host is normal: only the leader runs the fold. Recurring "
+        "`Failed` is not; `TooFewChanges` is a cheap round that found too few changes to fold.",
         f"""SELECT $timeSeries AS t, concat(hostName(), ' ', toString(status)) AS series, count()
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE {GC_WHERE}
@@ -233,7 +224,7 @@ GROUP BY t, series ORDER BY t
     last_rounds = P.table(
         "Last 50 rounds",
         "`RoundFinish` rows, newest first, with counts and the error text. `error_code` is the structured twin of `error`.",
-        f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", round_number AS "Round", toString(trigger) AS "Trigger", toString(status) AS "Status", toString(reason_code) AS "Reason",
+        f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", gc_round_number AS "Round", toString(trigger) AS "Trigger", status AS "Status", errorCodeToName(error_code) AS "Error name",
        intDiv(duration_microseconds, 1000) AS "ms", blobs_condemned AS "Condemned",
        blobs_scheduled_for_deletion AS "Scheduled", blobs_deleted AS "Deleted", anomalies AS "Anomalies", mounts_fenced AS "Fence-outs",
        error_code AS "Code", error AS "Error"
@@ -252,7 +243,7 @@ ORDER BY event_time DESC LIMIT 50
                              {"Manifests": "manifests_deleted"})
     cumulative = P.raw_ts(
         "Cumulative stage differences over the period",
-        "Running sums of condemned − scheduled and scheduled − deleted. These are the durable backlog between stages and cannot go negative. `CASBlobsCondemned` and `CASBlobsCondemnedBytes` show the pool-wide backlog in the Pool row.",
+        "Running sums of condemned − scheduled and scheduled − deleted. These are the durable backlog between stages and cannot go negative. `CASBlobsCondemned` and `CASBlobsCondemnedStoredBytes` show the pool-wide backlog in the Pool row.",
         f"""SELECT t, sum(cg) OVER (ORDER BY t) AS "Condemned − scheduled", sum(gr) OVER (ORDER BY t) AS "Scheduled − deleted"
 FROM (SELECT toUInt64(event_time) * 1000 AS t, toInt64(blobs_condemned) - toInt64(blobs_scheduled_for_deletion) AS cg,
              toInt64(blobs_scheduled_for_deletion) - toInt64(blobs_deleted) AS gr
@@ -270,18 +261,18 @@ GROUP BY t, phase ORDER BY t
 {SETTINGS}""", unit="s", stack=True, draw="bars", interval="30m", w=12)
     phases_table = P.table(
         "Phases: duration and requests per phase",
-        "Per phase over the selected range. Requests are the ones the phase counts itself in `phase_metrics`: ref-log, checkpoint and manifest reads (`*_reads_issued`), blob HEADs (`candidate_head_requests_issued`, `pending_head_requests_issued`) and batch DELETE requests (`delete_requests`). PUT and LIST requests are not counted per phase; see S3: who makes requests for the totals.",
+        "Per phase over the selected range. GET and HEAD are the reads the phase counts in `phase_metrics`, started ahead plus made inline: ref-log, checkpoint and manifest reads, and candidate and pending blob HEADs. DELETE requests are `DiskS3DeleteObjects` of the phase rows. PUT and LIST requests are not counted per phase; see S3: who makes requests for the totals.",
         f"""SELECT toString(phase) AS "Phase", count() AS "Rounds",
        round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS "p50 s", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS "p99 s",
-       sum(phase_metrics['ref_log_reads_issued'] + phase_metrics['checkpoint_reads_issued'] + phase_metrics['manifest_reads_issued']) AS "GET issued",
-       sum(phase_metrics['candidate_head_requests_issued'] + phase_metrics['pending_head_requests_issued']) AS "HEAD issued",
-       sum(phase_metrics['delete_requests']) AS "DELETE requests"
+       sum({" + ".join(f"phase_metrics['{f}{s}']" for f in GET_FAMILIES for s in ("_reads_ahead", "_reads_inline"))}) AS "GET issued",
+       sum({" + ".join(f"phase_metrics['{f}{s}']" for f in HEAD_FAMILIES for s in ("_reads_ahead", "_reads_inline"))}) AS "HEAD issued",
+       sum(ProfileEvents['DiskS3DeleteObjects']) AS "DELETE requests"
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter
 GROUP BY phase ORDER BY "p99 s" DESC
 {SETTINGS}""", table="cas_gc_log", w=12)
     cost = P.raw_ts("Requests issued per round, by verb",
-                    "Requests each round issued, summed from the `phase_metrics` counters of its phases: GET = ref-log, checkpoint and manifest reads; HEAD = candidate and pending blob HEADs; DELETE requests = batch deletes of part manifests. PUT and LIST requests are not counted per round. A round is far more expensive than one insert, driven by GET and HEAD verification, not PUT.",
+                    "Requests each round issued: GET = ref-log, checkpoint and manifest reads and HEAD = candidate and pending blob HEADs, each started ahead plus made inline, from `phase_metrics`; DELETE requests = `DiskS3DeleteObjects` of the phase rows. PUT and LIST requests are not counted per round. A round is far more expensive than one insert, driven by GET and HEAD verification, not PUT.",
                     per_round_cols_sql(ROUND_REQUESTS), unit="short")
     per_object = P.raw_ts("Requests issued per deleted object",
                           "GET + HEAD + DELETE requests the phases counted for a round, divided by blobs condemned + scheduled + deleted of the same round.",
@@ -291,7 +282,7 @@ FROM (SELECT toUInt64(max(event_time)) * 1000 AS t,
              maxIf(blobs_condemned + blobs_scheduled_for_deletion + blobs_deleted, event_type = 'RoundFinish') AS items
       FROM clusterAllReplicas('$cluster', system.cas_gc_log)
       WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('PhaseFinish', 'RoundFinish') AND $timeFilter
-      GROUP BY round_attempt_id)
+      GROUP BY gc_round_attempt_id)
 ORDER BY t
 {SETTINGS}""")
     memory = P.metric_ts("Memory tracking per host",
@@ -301,10 +292,10 @@ ORDER BY t
                       "`ref_objects_planned` and `ref_objects_deleted` of the ref-cleanup phase (`DeleteFoldedRefObjects`). Deleted staying below planned means cleanup stopped early.",
                       per_round_cols_sql({"Planned": pm_round("ref_objects_planned"), "Deleted": pm_round("ref_objects_deleted")}), w=8)
     sweeps = P.raw_ts("Stale precommits reclaimed per 5 minutes",
-                      "`cas_log` `PrecommitRemove` rows with status `Ok` and reason code `WriterSuperseded`: one row per ref reclaimed from a superseded writer.",
+                      "`cas_log` `PrecommitRemove` rows with status `Ok` and reason `WriterSuperseded`: one row per ref reclaimed from a superseded writer.",
                       f"""SELECT $timeSeries AS t, count() AS "Stale precommits reclaimed"
 FROM clusterAllReplicas('$cluster', system.cas_log)
-WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PrecommitRemove' AND status = 'Ok' AND reason_code = 'WriterSuperseded' AND $timeFilter
+WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PrecommitRemove' AND status = 'Ok' AND reason = 'WriterSuperseded' AND $timeFilter
 GROUP BY t ORDER BY t
 {SETTINGS}""", table="cas_log", interval="5m", draw="bars", w=8)
     anomalies = gc_finish_ts("Anomalies per round", "`anomalies`: fold clamps surfaced and survived. Steady > 0 across rounds warrants reading the round log.",
@@ -316,7 +307,7 @@ GROUP BY t ORDER BY t
                             "Stuck removals": c("CASGCStuckRemovals"), "Namespace cleanup leaks": c("CASGCNamespaceCleanupLeaks")})
     anomaly_table = P.table("Fold holds and fence-outs from cas_log",
                             "`NamespaceFoldHold` and `MountFence` rows with their reason and error.",
-                            f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", toString(event_type) AS "Event", namespace AS "Namespace", round_number AS "Round", toString(status) AS "Status", toString(reason) AS "Reason", error AS "Detail"
+                            f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", event_type AS "Event", namespace AS "Namespace", gc_round_number AS "Round", toString(status) AS "Status", reason AS "Reason", error AS "Detail"
 FROM clusterAllReplicas('$cluster', system.cas_log)
 WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('NamespaceFoldHold', 'MountFence') AND $timeFilter
 ORDER BY event_time DESC LIMIT 200
@@ -334,21 +325,21 @@ ORDER BY event_time DESC LIMIT 200
 def writes_rows() -> list:
     mounts = P.table(
         "Mounts now",
-        "Live view from `system.cas_mounts`: one row per mount slot of the pool, including other hosts' slots (one store listing per query, hence the 5-minute refresh). `State` is the slot as the store holds it.",
+        "Live view from `system.cas_pool_members`: one row per mount slot of the pool, including other hosts' slots (one store listing per query, hence the 5-minute refresh). `State` is the slot as the store holds it.",
         f"""SELECT hostName() AS "Host", disk_name AS "Disk", hostname AS "Slot owner", state AS "State",
        dateDiff('second', now(), lease_expiration_time) AS "Expires in (s)", writer_epoch AS "Epoch",
-       renewal_sequence_number AS "Renewals", is_fenced AS "Fenced"
-FROM clusterAllReplicas('$cluster', system.cas_mounts)
+       lease_renewal_number AS "Renewals", is_fenced AS "Fenced"
+FROM clusterAllReplicas('$cluster', system.cas_pool_members)
 WHERE disk_name IN ($disk)
 ORDER BY "Host", "Disk", "Slot owner"
-{SETTINGS}""", table="cas_mounts", interval="5m")
+{SETTINGS}""", table="cas_pool_members", interval="5m")
     disks = P.table(
         "Disks now",
-        "Live view from `system.cas_disks` and `system.cas_gc`: this host's own state of each disk, with no store request. `State` and `Reason` say whether the disk serves requests and why not. `GC leader` is 1 if the host held the GC lease at its last round.",
-        f"""SELECT hostName() AS "Host", disk_name AS "Disk", state AS "State", reason_code AS "Reason", state_detail AS "Detail",
+        "Live view from `system.cas_disks` and `system.cas_gc`: this host's own state of each disk, with no store request. `State` and `Detail` say whether the disk serves requests and why not. `GC leader` is 1 if the host held the GC lease at its last round.",
+        f"""SELECT hostName() AS "Host", disk_name AS "Disk", state AS "State", state_detail AS "Detail",
        writer_epoch AS "Epoch", namespaces_wedged AS "Wedged lanes", is_leader AS "GC leader"
 FROM clusterAllReplicas('$cluster', view(
-    SELECT d.disk_name AS disk_name, d.state AS state, d.reason_code AS reason_code, d.state_detail AS state_detail,
+    SELECT d.disk_name AS disk_name, d.state AS state, d.state_detail AS state_detail,
            d.writer_epoch AS writer_epoch, d.namespaces_wedged AS namespaces_wedged, g.is_leader AS is_leader
     FROM system.cas_disks AS d LEFT JOIN system.cas_gc AS g ON d.disk_name = g.disk_name))
 WHERE disk_name IN ($disk)
@@ -361,10 +352,10 @@ ORDER BY "Host", "Disk"
                            "`CASMountLeasesLost` (once per Live → TransientNotLive generation), `CASMountRemountsFailed` (whole-chain remounts that did not restore Live) and `CASRemountHeldTransient` (remounts held because the pool's identity could not be decided). Every remount attempt has a `MountRemount` row in the table.",
                            {"Lease lost": c("CASMountLeasesLost"), "Remount failed": c("CASMountRemountsFailed"), "Remount held transient": c("CASRemountHeldTransient")})
     lease_events = P.table("Renewal and remount events",
-                           "`MountLeaseRenew` (only renewals that needed a retry or ended without the lease) and `MountRemount` rows from `cas_log`, with `reason_code`, `attempts` and `duration_microseconds`.",
+                           "`MountLeaseRenew` (only renewals that needed a retry or ended without the lease) and `MountRemount` rows from `cas_log`, with `reason`, `attempts` and `duration_microseconds`.",
                            f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", toString(event_type) AS "Event", toString(status) AS "Status",
-       toString(reason_code) AS "Reason code", attempts AS "Attempts", intDiv(duration_microseconds, 1000) AS "Elapsed ms",
-       error AS "Error", reason AS "Reason"
+       reason AS "Reason", attempts AS "Attempts", intDiv(duration_microseconds, 1000) AS "Elapsed ms",
+       error AS "Error"
 FROM clusterAllReplicas('$cluster', system.cas_log)
 WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type IN ('MountLeaseRenew', 'MountRemount') AND $timeFilter
 ORDER BY event_time DESC LIMIT 200
@@ -486,12 +477,12 @@ FROM clusterAllReplicas('$cluster', system.part_log)
 WHERE hostName() IN ($host) AND event_type != 'NewPart' AND $timeFilter
 GROUP BY event_type ORDER BY "Parts" DESC
 {SETTINGS}""", table="part_log", w=12)
-    per_round = P.table("Requests issued per GC round", "From `cas_gc_log` `PhaseFinish` rows of rounds in the range: average per round of the requests the phases count in `phase_metrics` (GET = ref-log, checkpoint and manifest reads; HEAD = candidate and pending blob HEADs; DELETE requests = batch deletes of part manifests). PUT and LIST requests are not counted per round.",
+    per_round = P.table("Requests issued per GC round", "From `cas_gc_log` `PhaseFinish` rows of rounds in the range: average per round of the requests the phases count in `phase_metrics` (GET = ref-log, checkpoint and manifest reads and HEAD = candidate and pending blob HEADs, each started ahead plus made inline; DELETE requests = `DiskS3DeleteObjects` of the phase rows). PUT and LIST requests are not counted per round.",
                         f"""SELECT count() AS "Rounds", round(avg(get_n)) AS "GET/round", round(avg(head_n)) AS "HEAD/round", round(avg(del_n)) AS "DELETE requests/round"
 FROM (SELECT {ROUND_REQUESTS_GET} AS get_n, {ROUND_REQUESTS_HEAD} AS head_n, {ROUND_REQUESTS_DELETE} AS del_n
       FROM clusterAllReplicas('$cluster', system.cas_gc_log)
       WHERE {PHASE_WHERE} AND $timeFilter
-      GROUP BY hostName(), round_attempt_id)
+      GROUP BY hostName(), gc_round_attempt_id)
 {SETTINGS}""", table="cas_gc_log", w=24, h=4)
     latency = P.metric_ts("Average S3 request time (ms)", "`S3ReadMicroseconds / S3ReadRequestsCount` and the write pair, per 5-minute bucket.",
                           {"Read": "sum(ProfileEvent_S3ReadMicroseconds) / greatest(sum(ProfileEvent_S3ReadRequestsCount), 1) / 1000",

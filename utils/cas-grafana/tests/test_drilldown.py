@@ -23,7 +23,9 @@ class GcRows(unittest.TestCase):
     def test_rounds_panel_colors_outcomes(self):
         p = panel(drilldown.gc_rows(), "Rounds per interval, by status and host")
         regexps = {o["matcher"]["options"] for o in p["fieldConfig"]["overrides"] if o["matcher"]["id"] == "byRegexp"}
-        self.assertIn(".*Deferred$", regexps)
+        self.assertIn(".*TooFewChanges$", regexps)
+        self.assertIn(".*NotLeader$", regexps)
+        self.assertNotIn(".*Deferred$", regexps)
 
     def test_leader_timeline_uses_async_metric(self):
         sql = panel(drilldown.gc_rows(), "GC leader (1 = this host leads)")["targets"][0]["query"]
@@ -32,14 +34,19 @@ class GcRows(unittest.TestCase):
 
     def test_phase_table_reads_profile_events_map(self):
         sql = panel(drilldown.gc_rows(), "Phases: duration and requests per phase")["targets"][0]["query"]
-        for k in ("phase_metrics['delete_requests']", "phase_metrics['candidate_head_requests_issued']", "quantile(0.99)(duration_microseconds)"):
+        for k in ("ProfileEvents['DiskS3DeleteObjects']", "phase_metrics['candidate_head_reads_ahead']",
+                  "phase_metrics['candidate_head_reads_inline']", "quantile(0.99)(duration_microseconds)"):
             self.assertIn(k, sql)
+        for k in ("_issued", "delete_requests"):
+            self.assertNotIn(k, sql)
         self.assertNotIn("ProfileEvents['S3ListObjects']", sql)
 
     def test_round_cost_uses_phase_metrics_counters(self):
         sql = panel(drilldown.gc_rows(), "Requests issued per round, by verb")["targets"][0]["query"]
-        self.assertIn("phase_metrics['ref_log_reads_issued']", sql)
-        self.assertIn("phase_metrics['delete_requests']", sql)
+        self.assertIn("phase_metrics['ref_log_reads_ahead']", sql)
+        self.assertIn("phase_metrics['ref_log_reads_inline']", sql)
+        self.assertIn("sumIf(ProfileEvents['DiskS3DeleteObjects'], event_type = 'PhaseFinish')", sql)
+        self.assertIn("GROUP BY gc_round_attempt_id", sql)
         self.assertIn("event_type = 'PhaseFinish'", sql)
         self.assertNotIn("ProfileEvents['S3PutObject']", sql)
 
@@ -71,7 +78,7 @@ class ObjectRows(unittest.TestCase):
 
     def test_refs_row_has_totals_and_snapshot_bytes(self):
         titles = [p["title"] for p in next(r for r in drilldown.object_rows() if r["title"] == "Objects: refs")["panels"]]
-        for t in ("Ref-log keys per round (total)", "Snapshots and checkpoints per round (total)", "Namespaces in seal per round (total)",
+        for t in ("Ref-log keys per round (total)", "Snapshots and checkpoints per round (total)",
                   "Ref commits per 5 minutes: batches, mutations, snapshots", "Snapshot bytes per 5 minutes"):
             self.assertIn(t, titles)
         sql = panel(drilldown.object_rows(), "Snapshot bytes per 5 minutes")["targets"][0]["query"]
@@ -79,29 +86,44 @@ class ObjectRows(unittest.TestCase):
 
     def test_namespaces_and_gc_state_rows(self):
         ns = [p["title"] for p in next(r for r in drilldown.object_rows() if r["title"] == "Objects: namespaces")["panels"]]
-        self.assertIn("Namespaces per round (total)", ns)
-        self.assertIn("Namespaces per round: added, removed, changed", ns)
+        self.assertIn("Namespaces per round: removed, changed", ns)
         gc = [p["title"] for p in next(r for r in drilldown.object_rows() if r["title"] == "Objects: GC state")["panels"]]
         self.assertIn("GC state: seal bytes per round", gc)
         self.assertIn("GC state bytes uploaded per 5 minutes, by sub-prefix", gc)
 
     def test_latest_round_inventory_reads_phase_metrics(self):
         sql = panel(drilldown.object_rows(), "Inventory, latest round")["targets"][0]["query"]
-        for key in ("namespaces_with_ref_objects", "seal_namespaces", "ref_log_keys_listed", "ref_keys_listed"):
+        for key in ("ref_log_keys_listed", "ref_keys_listed"):
             self.assertIn(f"mapContains(phase_metrics, '{key}')", sql)
         self.assertIn("/* now */", sql)
-        self.assertIn('AS "Namespaces in seal"', sql)
 
     def test_no_system_parts_anywhere(self):
         for p, _ in checks.iter_panels(drilldown.build()):
             for t in p["targets"]:
                 self.assertNotIn("system.parts", t["query"], p["title"])
 
-    def test_namespaces_per_round_derives_added(self):
-        sql = panel(drilldown.object_rows(), "Namespaces per round: added, removed, changed")["targets"][0]["query"]
-        self.assertIn("lagInFrame", sql)
+    def test_namespaces_per_round_reads_published_keys(self):
+        sql = panel(drilldown.object_rows(), "Namespaces per round: removed, changed")["targets"][0]["query"]
         self.assertIn("namespace_removals_folded", sql)
-        self.assertIn("GROUP BY round_attempt_id", sql)
+        self.assertIn("namespaces_with_folded_logs", sql)
+        self.assertIn("GROUP BY gc_round_attempt_id", sql)
+
+
+class PublishedPhaseKeys(unittest.TestCase):
+    """`cas_gc_log` writes only the keys its doc table lists; any other key reads as absent, i.e. zero or NULL."""
+
+    def test_every_phase_key_the_boards_read_is_published(self):
+        import json
+        import re
+        from casgrafana import overview
+        doc = os.path.join(checks.source_root(ROOT), "docs/en/operations/system-tables/cas_gc_log.md")
+        with open(doc) as f:
+            published = set(re.findall(r"^\| `[A-Za-z]+` \| `([a-z_0-9]+)`", f.read(), re.M))
+        self.assertIn("ref_logs_applied", published)
+        text = json.dumps([drilldown.build(), overview.build()])
+        used = set(re.findall(r"phase_metrics(?:\[|, )'([a-z_0-9]+)'", text.replace("\\'", "'")))
+        self.assertTrue(used)
+        self.assertEqual(used - published, set())
 
 
 class WritesRows(unittest.TestCase):
@@ -114,7 +136,8 @@ class WritesRows(unittest.TestCase):
         p = panel(drilldown.writes_rows(), "Mounts now")
         self.assertEqual(p["interval"], "5m")
         sql = p["targets"][0]["query"]
-        self.assertIn("system.cas_mounts", sql)
+        self.assertIn("system.cas_pool_members", sql)
+        self.assertIn("lease_renewal_number", sql)
         self.assertNotIn("$timeFilter", sql)
         self.assertIn("dateDiff('second', now(), lease_expiration_time)", sql)
 
@@ -122,7 +145,8 @@ class WritesRows(unittest.TestCase):
         p = panel(drilldown.writes_rows(), "Disks now")
         self.assertEqual(p["interval"], "5m")
         sql = p["targets"][0]["query"]
-        for needle in ("system.cas_disks", "system.cas_gc ", "reason_code", "namespaces_wedged", "is_leader"):
+        self.assertNotIn("reason_code", sql)
+        for needle in ("system.cas_disks", "system.cas_gc ", "state_detail", "namespaces_wedged", "is_leader"):
             self.assertIn(needle, sql)
         self.assertNotIn("$timeFilter", sql)
 

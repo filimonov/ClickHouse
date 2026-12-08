@@ -30,9 +30,9 @@ class Tiles(unittest.TestCase):
         steps = next(x for x in age["properties"] if x["id"] == "thresholds")["value"]["steps"]
         self.assertEqual([s["value"] for s in steps], [None, 120, 600])
 
-    def test_gc_tile_counts_deferred_as_success(self):
+    def test_gc_tile_counts_too_few_changes_as_success(self):
         sql = sql_of(tile("GC: last success"), "A")
-        self.assertIn("status IN ('Ok', 'Deferred')", sql)
+        self.assertIn("status IN ('Ok', 'TooFewChanges')", sql)
         self.assertIn("/* now */", sql)
 
     def test_garbage_tile_uses_last_10_success_rounds(self):
@@ -56,19 +56,28 @@ class Tiles(unittest.TestCase):
         p = next(p for r in overview.rows() for p in r["panels"] if p["title"] == "GC rounds per 30 minutes, by status")
         colors = {o["matcher"]["options"]: next(x["value"]["fixedColor"] for x in o["properties"] if x["id"] == "color")
                   for o in p["fieldConfig"]["overrides"] if o["matcher"]["id"] == "byRegexp"}
-        self.assertEqual(colors[".*Deferred$"], "blue")
+        self.assertEqual(colors[".*TooFewChanges$"], "blue")
         self.assertEqual(colors[".*Ok$"], "green")
         self.assertEqual(colors[".*Failed$"], "red")
-        self.assertEqual(colors[".*Skipped$"], "#8e8e8e")
+        self.assertEqual(colors[".*NotLeader$"], "#8e8e8e")
+        self.assertEqual(colors[".*Cancelled$"], "orange")
 
     def test_every_tile_links_to_drilldown_and_passes_checks(self):
         d = overview.build()
         known = {"CASMountLeasesLost", "CASRequestGaveUp", "CASRequestRefused",
                  "CASRefNeedsRecovery", "S3ReadRequestsThrottling", "S3WriteRequestsThrottling"} | overview.METRICS_USED
-        self.assertEqual([p for p in checks.check_dashboards([d], known, {"CASGCWedgedNamespaces_", "CASGCIsLeader_"}) if "variables" not in p], [])
+        self.assertEqual([p for p in checks.check_dashboards([d], known, {"CASNamespacesWedged_", "CASNamespacesLive_", "CASGCIsLeader_"}) if "variables" not in p], [])
 
 
 class Rows(unittest.TestCase):
+    def test_needs_attention_reads_the_renamed_columns(self):
+        sql = overview.NEEDS_ATTENTION_SQL
+        for old in ("reason_code", "round_number)", "target_server_root_id"):
+            self.assertNotIn(old, sql.replace("gc_round_number)", ""))
+        self.assertIn("toString(gc_round_number)", sql)
+        self.assertIn("errorCodeToName(error_code)", sql)
+        self.assertIn("server_root_id) AS detail", sql)
+
     def test_rows_present_and_expanded(self):
         rows = overview.rows()
         self.assertEqual([r["title"] for r in rows], ["Needs attention", "Storage and writes", "Garbage collection", "Objects", "S3 requests"])
@@ -88,8 +97,10 @@ class Rows(unittest.TestCase):
                                   "Data uploaded per second, by kind"])
         stat = row["panels"][0]
         self.assertEqual(stat["type"], "stat")
-        self.assertIn("mapContains(phase_metrics, 'namespaces_with_ref_objects')", stat["targets"][0]["query"])
-        self.assertEqual(len(stat["targets"]), 1)
+        self.assertIn("mapContains(phase_metrics, 'ref_log_keys_listed')", stat["targets"][0]["query"])
+        self.assertIn("startsWith(metric, 'CASNamespacesLive_')", stat["targets"][1]["query"])
+        self.assertIn('AS "Tables"', stat["targets"][1]["query"])
+        self.assertEqual(len(stat["targets"]), 2)
         uploaded = row["panels"][4]["targets"][0]["query"]
         self.assertIn("'GC state'", uploaded)
         self.assertNotIn("Collector state", uploaded)

@@ -9,10 +9,15 @@ from casgrafana.pool import pool_rows
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 WANTED = {
     "CASNamespacesLive", "CASNamespacesCreating", "CASNamespacesRemoving", "CASNamespacesStuckRemoving", "CASNamespacesHeld",
-    "CASServerRootsLive", "CASServerRootsFenced", "CASRefLogObjects", "CASBlobsCondemned", "CASBlobsCondemnedBytes",
+    "CASServerRootsLive", "CASServerRootsFenced", "CASRefLogObjects", "CASBlobsCondemned", "CASBlobsCondemnedStoredBytes",
     "CASBlobsCondemnedOldestAgeRounds", "CASBlobsReferenced", "CASBlobReferences", "CASPoolStatisticsAgeSeconds",
-    "CASGCLastRoundDurationSeconds", "CASFsckStatus", "CASFsckAgeSeconds", "CASFsckBlobsMissing",
-    "CASFsckBlobsReachableStoredBytes", "CASFsckReferencedPayloadBytes",
+    "CASGCLastSuccessfulRoundDurationSeconds",
+}
+# Every `fsck` metric the server publishes.
+WANTED_FSCK = {
+    "CASFsckStatus", "CASFsckIsPartial", "CASFsckBlobsMissing", "CASFsckManifestsMissingOrMismatched",
+    "CASFsckNamespacesChainBroken", "CASFsckGCRunsCorrupted", "CASFsckBlobsUnaccounted", "CASFsckBlobsUnreferenced",
+    "CASFsckBlobsListedStoredBytes", "CASFsckAgeSeconds",
 }
 
 
@@ -28,12 +33,13 @@ class PoolRows(unittest.TestCase):
 
     def test_every_wanted_metric_is_read(self):
         used = set(re.findall(r"'(CAS[A-Za-z]+)_'", " ".join(sql for _, sql in queries())))
-        self.assertEqual(WANTED - used, set())
+        self.assertEqual((WANTED | WANTED_FSCK) - used, set())
 
     def test_metric_names_exist_in_the_source_tree(self):
         _, prefixes = checks.load_known_names(checks.source_root(ROOT))
-        for name in WANTED:
+        for name in WANTED | WANTED_FSCK:
             self.assertIn(name + "_", prefixes)
+        self.assertEqual({p for p in prefixes if p.startswith("CASFsck")}, {n + "_" for n in WANTED_FSCK})
 
     def test_fsck_timeline_reads_the_status_and_colours_failed_red(self):
         panel = next(p for row in pool_rows() for p in row["panels"] if p["title"].startswith("fsck: status"))
@@ -43,6 +49,7 @@ class PoolRows(unittest.TestCase):
         self.assertEqual(mapping["1"]["text"], "Ok")
         self.assertEqual(mapping["5"]["text"], "Failed")
         self.assertEqual(mapping["5"]["color"], "red")
+        self.assertEqual(sorted(mapping), ["1", "5"])
 
     def test_absent_series_stay_absent(self):
         for title, sql in queries():

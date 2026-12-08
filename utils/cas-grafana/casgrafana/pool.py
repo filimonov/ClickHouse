@@ -59,10 +59,9 @@ GROUP BY t, series ORDER BY t
     panel = P.state_timeline(
         "fsck: status of the last scan",
         "`CASFsckStatus` per host: `status` of the last `SYSTEM CAS FSCK` that the host ran on the disk. "
-        "`Failed` is a hard finding or a partial scan: `CASFsckReasonCode` says which. Grey while the host has run none since it started.",
+        "`Failed` is a hard finding or a partial scan: `first_failure_reason` of the statement says which. Grey while the host has run none since it started.",
         sql, w=8)
-    names = {"1": ("Ok", "green"), "2": ("Skipped", "yellow"), "3": ("Conflict", "yellow"),
-             "4": ("Deferred", "yellow"), "5": ("Failed", "red")}
+    names = {"1": ("Ok", "green"), "5": ("Failed", "red")}
     panel["fieldConfig"]["defaults"]["mappings"] = [{"type": "value", "options": {
         value: {"text": text, "color": color, "index": int(value)} for value, (text, color) in names.items()}}]
     return panel
@@ -92,8 +91,8 @@ def pool_rows() -> list:
         {"CASBlobsCondemned": "Condemned blobs"})
     backlog_bytes = pool_ts(
         "Deletion backlog: stored bytes",
-        "`CASBlobsCondemnedBytes`: stored bytes of the blobs in the deletion pipeline, header included. Standing rows add nothing, their body is gone.",
-        {"CASBlobsCondemnedBytes": "Condemned bytes"}, unit="bytes")
+        "`CASBlobsCondemnedStoredBytes`: stored bytes of the blobs in the deletion pipeline, header included. Standing rows add nothing, their body is gone.",
+        {"CASBlobsCondemnedStoredBytes": "Condemned bytes"}, unit="bytes")
     backlog_age = pool_ts(
         "Deletion backlog: age of the oldest candidate, in rounds",
         "`CASBlobsCondemnedOldestAgeRounds`: GC rounds since the oldest candidate, a blob without a confirmed deletion intent, was condemned. A value that keeps growing means the queue is stuck. No point when there is no candidate.",
@@ -107,9 +106,9 @@ def pool_rows() -> list:
         "`CASPoolStatisticsAgeSeconds`: seconds since the GC leader wrote the statistics this host shows. A line that keeps rising means the numbers on this board are stale: no fold has written statistics since.",
         {"CASPoolStatisticsAgeSeconds": "Statistics age"}, unit="s", per_host=True)
     duration = pool_ts(
-        "Last GC round duration per host",
-        "`CASGCLastRoundDurationSeconds`: duration of the last round attempt the host led, `Ok` or `Deferred`. Absent until the host has led one.",
-        {"CASGCLastRoundDurationSeconds": "Last round"}, unit="s", per_host=True)
+        "Last successful GC round duration per host",
+        "`CASGCLastSuccessfulRoundDurationSeconds`: duration of the last `Ok` round the host led. Absent until the host has led one.",
+        {"CASGCLastSuccessfulRoundDurationSeconds": "Last Ok round"}, unit="s", per_host=True)
 
     fsck_age = pool_ts(
         "fsck: age of the last scan per host",
@@ -119,14 +118,31 @@ def pool_rows() -> list:
         "fsck: blobs missing",
         "`CASFsckBlobsMissing` of the last scan per host: blobs that are referenced but missing from the store, which is data loss. Should be 0.",
         {"CASFsckBlobsMissing": "Blobs missing"}, per_host=True)
+    fsck_hard = pool_ts(
+        "fsck: other hard findings",
+        "Of the last scan per host: `CASFsckManifestsMissingOrMismatched` (committed refs whose manifest body is absent or "
+        "is not the ref's own), `CASFsckNamespacesChainBroken` (namespaces whose ref-log chain has a proven hole) and "
+        "`CASFsckGCRunsCorrupted` (GC source-edge runs and fold seals a GC round refuses as corrupt). Each should be 0.",
+        {"CASFsckManifestsMissingOrMismatched": "Manifests missing or mismatched",
+         "CASFsckNamespacesChainBroken": "Namespaces chain broken", "CASFsckGCRunsCorrupted": "GC runs corrupted"},
+        per_host=True)
+    fsck_partial = pool_ts(
+        "fsck: partial scan",
+        "`CASFsckIsPartial` of the last scan per host: 1 when the scan did not cover the pool.",
+        {"CASFsckIsPartial": "Partial"}, per_host=True)
+    fsck_unreferenced = pool_ts(
+        "fsck: unreferenced and unaccounted blobs",
+        "Of the last scan per host: `CASFsckBlobsUnreferenced` (present blobs no ref names) and "
+        "`CASFsckBlobsUnaccounted` (blobs outside the GC view).",
+        {"CASFsckBlobsUnreferenced": "Unreferenced", "CASFsckBlobsUnaccounted": "Unaccounted"}, per_host=True)
     fsck_bytes = pool_ts(
-        "fsck: stored bytes of reachable blobs against referenced payload bytes",
-        "`CASFsckBlobsReachableStoredBytes`: bytes the reachable blobs occupy. `CASFsckReferencedPayloadBytes`: payload bytes of the references (`referenced_payload_bytes` of the scan result). The gap is the saving from deduplication, at the time of the scan.",
-        {"CASFsckBlobsReachableStoredBytes": "Stored (reachable blobs)", "CASFsckReferencedPayloadBytes": "Referenced payload"},
-        unit="bytes", per_host=True)
+        "fsck: stored bytes of listed blobs",
+        "`CASFsckBlobsListedStoredBytes`: stored bytes of the blob bodies the last scan found, unreferenced ones included.",
+        {"CASFsckBlobsListedStoredBytes": "Stored (listed blobs)"}, unit="bytes", per_host=True)
 
     return [
         P.row("Pool: statistics", [namespaces, namespaces_stuck, roots, ref_log, backlog_blobs, backlog_bytes, backlog_age,
                                    referenced, dedup_ratio_ts(), age, duration]),
-        P.row("Pool: fsck", [fsck_status_timeline(), fsck_age, fsck_missing, fsck_bytes]),
+        P.row("Pool: fsck", [fsck_status_timeline(), fsck_age, fsck_missing, fsck_hard, fsck_partial, fsck_unreferenced,
+                             fsck_bytes]),
     ]

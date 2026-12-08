@@ -31,25 +31,33 @@ def load_known_names(repo_root: str):
 
 CAS_DISK_SOURCES = "src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed"
 LITERAL_RE = re.compile(r'"([A-Za-z0-9_]+)"')
+FSCK_FIELDS_RE = re.compile(r"kFsckMetricFields\s*\{(.*?)\};", re.S)
+POOL_KEYS_RE = re.compile(r"poolMetricDescription\(.*?descriptions\s*\{\{(.*?)\}\};", re.S)
+POOL_KEY_RE = re.compile(r'\{\s*"([a-z0-9_]+)"\s*,')
+CAS_LITERAL_RE = re.compile(r'"(CAS[A-Za-z0-9]+)"')
 
 
 def _pascal_case(snake: str) -> str:
-    return "".join(word[:1].upper() + word[1:] for word in snake.split("_"))
+    """The server's `pascalCase`: the word `gc` becomes `GC`."""
+    return "".join("GC" if word == "gc" else word[:1].upper() + word[1:] for word in snake.split("_"))
 
 
 def _pool_metric_prefixes(repo_root: str) -> set:
-    """Prefixes (`CASName_`) of the pool statistics and `fsck` metrics, from the string literals that produce them.
+    """Prefixes (`CASName_`) of the per-disk asynchronous metrics `CasDiskMetrics.cpp` publishes.
 
-    A name is `CAS` + a key of the fold statistics, `CASFsck` + a field of the `fsck` result, or a literal `CAS...`
-    name in `CasDiskMetrics.cpp`. The check is that the name's source literal exists, not that it is emitted.
+    A name is `CASFsck` + a field of `kFsckMetricFields`, `CAS` + a key of the `poolMetricDescription` table, or a
+    whole `CAS...` literal. Raises `ValueError` when either list is not found: the source changed shape.
     """
-    def literals(rel: str) -> set:
-        with open(os.path.join(repo_root, CAS_DISK_SOURCES, rel)) as f:
-            return set(LITERAL_RE.findall(f.read()))
-
-    prefixes = {name + "_" for name in literals("CasDiskMetrics.cpp") if name.startswith("CAS")}
-    prefixes |= {"CAS" + _pascal_case(key) + "_" for key in literals("Formats/CasFoldStatsFormat.cpp")}
-    prefixes |= {"CASFsck" + _pascal_case(key) + "_" for key in literals("Tools/CasFsck.cpp")}
+    with open(os.path.join(repo_root, CAS_DISK_SOURCES, "CasDiskMetrics.cpp")) as f:
+        text = f.read()
+    fsck = FSCK_FIELDS_RE.search(text)
+    pool = POOL_KEYS_RE.search(text)
+    if not fsck or not pool:
+        raise ValueError(f"CasDiskMetrics.cpp in {repo_root}: `kFsckMetricFields` or the `poolMetricDescription` table "
+                         "is not where the check reads it")
+    prefixes = {"CASFsck" + _pascal_case(field) + "_" for field in LITERAL_RE.findall(fsck.group(1))}
+    prefixes |= {"CAS" + _pascal_case(key) + "_" for key in POOL_KEY_RE.findall(pool.group(1))}
+    prefixes |= {name + "_" for name in CAS_LITERAL_RE.findall(text) if name != "CASFsck"}
     return prefixes
 
 
@@ -89,7 +97,7 @@ def _check_query(where: str, sql: str, known, async_prefixes, out: list):
         if b in sql:
             out.append(f"{where}: banned metric {b}")
     is_now = "/* now */" in sql
-    is_live_view = any(t in sql for t in ("system.cas_mounts", "system.cas_disks", "system.cas_gc ", "system.dimensional_metrics"))
+    is_live_view = any(t in sql for t in ("system.cas_pool_members", "system.cas_disks", "system.cas_gc ", "system.dimensional_metrics"))
     if "$timeFilter" not in sql and not is_now and not is_live_view:
         out.append(f"{where}: query lacks $timeFilter")
     if "clusterAllReplicas('$cluster'" not in sql and "system.clusters" not in sql:

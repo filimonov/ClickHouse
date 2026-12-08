@@ -4,7 +4,7 @@ import unittest
 from casgrafana import checks, panels as P
 
 KNOWN = {"S3PutObject", "CASBlobsWritten", "CASMountLeasesLost", "MemoryTracking", "CASRequestGaveUp"}
-ASYNC = {"CASGCIsLeader_", "CASGCWedgedNamespaces_", "CASGCLastSuccessAgeSeconds_"}
+ASYNC = {"CASGCIsLeader_", "CASNamespacesWedged_", "CASGCLastSuccessAgeSeconds_"}
 
 
 def good_overview():
@@ -120,6 +120,59 @@ class KnownNames(unittest.TestCase):
         self.assertIn("CASBlobsWritten", known)
         self.assertIn("MemoryTracking", known)
         self.assertIn("CASGCIsLeader_", async_prefixes)
+
+    def test_repo_metric_names_are_the_published_ones(self):
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        _, async_prefixes = checks.load_known_names(checks.source_root(root))
+        fsck = {p for p in async_prefixes if p.startswith("CASFsck")}
+        self.assertEqual(len(fsck), 10, sorted(fsck))
+        for name in ("CASFsckGCRunsCorrupted_", "CASFsckManifestsMissingOrMismatched_", "CASFsckAgeSeconds_",
+                     "CASNamespacesWedged_", "CASGCLastSuccessfulRoundDurationSeconds_", "CASBlobsCondemnedStoredBytes_"):
+            self.assertIn(name, async_prefixes)
+        for name in ("CASFsck_", "CAS_", "CASFsckBlobsReachableStoredBytes_", "CASFsckGcRunsCorrupted_"):
+            self.assertNotIn(name, async_prefixes)
+
+
+FAKE_METRICS_CPP = """
+const char * poolMetricDescription(std::string_view key)
+{
+    static constexpr std::array<std::pair<std::string_view, const char *>, 2> descriptions{{
+        {"blobs_condemned", "Blobs."},
+        {"gc_shards_counted", "Shards."},
+    }};
+}
+constexpr std::array<std::string_view, 2> kFsckMetricFields{
+    "status", "gc_runs_corrupted"};
+void f()
+{
+    metrics.push_back({"CASPoolStatisticsAgeSeconds", 1, ""});
+    metrics.push_back({"CASFsck" + pascalCase(field), value, fsckFieldDescription(field)});
+    std::string unrelated = "blobs_reachable_stored_bytes";
+}
+"""
+
+
+class PoolMetricNames(unittest.TestCase):
+    def write(self, text):
+        import tempfile
+        root = tempfile.mkdtemp(dir=os.path.join(os.path.dirname(__file__), ".."))
+        self.addCleanup(__import__("shutil").rmtree, root)
+        path = os.path.join(root, checks.CAS_DISK_SOURCES, "CasDiskMetrics.cpp")
+        os.makedirs(os.path.dirname(path))
+        with open(path, "w") as f:
+            f.write(text)
+        return root
+
+    def test_names_come_from_the_allowlists_and_the_literals(self):
+        got = checks._pool_metric_prefixes(self.write(FAKE_METRICS_CPP))
+        self.assertEqual(got, {"CASBlobsCondemned_", "CASGCShardsCounted_", "CASFsckStatus_", "CASFsckGCRunsCorrupted_",
+                               "CASPoolStatisticsAgeSeconds_"})
+
+    def test_a_missing_allowlist_raises(self):
+        with self.assertRaises(ValueError):
+            checks._pool_metric_prefixes(self.write(FAKE_METRICS_CPP.replace("kFsckMetricFields", "kOther")))
+        with self.assertRaises(ValueError):
+            checks._pool_metric_prefixes(self.write(FAKE_METRICS_CPP.replace("poolMetricDescription", "other")))
 
 
 if __name__ == "__main__":

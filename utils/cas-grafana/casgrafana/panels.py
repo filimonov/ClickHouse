@@ -82,7 +82,8 @@ def raw_ts(title, desc, sql, *, unit="short", stack=False, draw="line", interval
     return p
 
 
-OUTCOME_COLORS = ((".*Ok$", "green"), (".*Deferred$", "blue"), (".*Failed$", "red"), (".*Skipped$", "#8e8e8e"))
+OUTCOME_COLORS = ((".*Ok$", "green"), (".*TooFewChanges$", "blue"), (".*Failed$", "red"), (".*NotLeader$", "#8e8e8e"),
+                  (".*Cancelled$", "orange"))
 
 
 def outcome_color_overrides() -> list:

@@ -589,7 +589,7 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT if(count() = 0, NULL, dateDiff('minute', max(event_time), now())) AS \"Minutes since last success\" /* now */\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status IN ('Ok', 'Deferred') AND event_date >= today() - 7\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT if(count() = 0, NULL, dateDiff('minute', max(event_time), now())) AS \"Minutes since last success\" /* now */\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status IN ('Ok', 'TooFewChanges') AND event_date >= today() - 7\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -1000,7 +1000,7 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT if(count() = 0, NULL, max(v)) AS \"Wedged lanes\"\nFROM (SELECT hostName() AS host, argMax(value, event_time) AS v\n      FROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\n      WHERE hostName() IN ($host) AND metric LIKE 'CASGCWedgedNamespaces_%'\n        AND replaceOne(metric, 'CASGCWedgedNamespaces_', '') IN ($disk) AND $timeFilter\n      GROUP BY host)\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT if(count() = 0, NULL, max(v)) AS \"Wedged lanes\"\nFROM (SELECT hostName() AS host, argMax(value, event_time) AS v\n      FROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\n      WHERE hostName() IN ($host) AND metric LIKE 'CASNamespacesWedged_%'\n        AND replaceOne(metric, 'CASNamespacesWedged_', '') IN ($disk) AND $timeFilter\n      GROUP BY host)\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "D",
           "round": "0s",
@@ -1263,7 +1263,7 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", host AS \"Host\", what AS \"What happened\", detail AS \"Details\"\nFROM (\n    SELECT event_time, hostName() AS host, concat('Integrity: ', toString(event_type)) AS what,\n           concat(namespace, ' ', ref_name, ' ', toString(reason)) AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_log)\n    WHERE disk_name IN ($disk) AND event_type IN ('ManifestRead') AND $timeFilter\n    UNION ALL\n    SELECT event_time, hostName() AS host, concat('GC round ', toString(round_number), ': ', toString(status), ' ', toString(reason_code)) AS what, error AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n    WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status = 'Failed' AND $timeFilter\n    UNION ALL\n    SELECT event_time, hostName() AS host, concat('Storage lease: ', toString(event_type), ' ', toString(status)) AS what,\n           concat(toString(reason_code), ' ', error) AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_log)\n    WHERE disk_name IN ($disk) AND event_type IN ('MountRemount', 'MountLeaseRenew') AND status = 'Failed' AND $timeFilter\n    UNION ALL\n    SELECT event_time, hostName() AS host, 'GC fenced out an expired host' AS what, concat(toString(reason_code), ' ', target_server_root_id) AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_log)\n    WHERE disk_name IN ($disk) AND event_type = 'MountFence' AND $timeFilter\n)\nORDER BY \"Time\" DESC LIMIT 100\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", host AS \"Host\", what AS \"What happened\", detail AS \"Details\"\nFROM (\n    SELECT event_time, hostName() AS host, concat('Integrity: ', toString(event_type)) AS what,\n           concat(namespace, ' ', ref_name, ' ', toString(reason)) AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_log)\n    WHERE disk_name IN ($disk) AND event_type IN ('ManifestRead') AND $timeFilter\n    UNION ALL\n    SELECT event_time, hostName() AS host, concat('GC round ', toString(gc_round_number), ': ', status, ' ', errorCodeToName(error_code)) AS what, error AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_gc_log)\n    WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status = 'Failed' AND $timeFilter\n    UNION ALL\n    SELECT event_time, hostName() AS host, concat('Storage lease: ', toString(event_type), ' ', toString(status)) AS what,\n           concat(reason, ' ', error) AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_log)\n    WHERE disk_name IN ($disk) AND event_type IN ('MountRemount', 'MountLeaseRenew') AND status = 'Failed' AND $timeFilter\n    UNION ALL\n    SELECT event_time, hostName() AS host, 'GC fenced out an expired host' AS what, concat(reason, ' ', server_root_id) AS detail\n    FROM clusterAllReplicas('$cluster', system.cas_log)\n    WHERE disk_name IN ($disk) AND event_type = 'MountFence' AND $timeFilter\n)\nORDER BY \"Time\" DESC LIMIT 100\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
@@ -1518,7 +1518,7 @@
         "type": "vertamedia-clickhouse-datasource",
         "uid": "${datasource}"
       },
-      "description": "How many garbage-collection rounds finished, colored by status. Ok and Deferred are healthy (Deferred = nothing to do). Failed bars need a look at Needs attention.",
+      "description": "How many garbage-collection rounds finished, colored by status. Ok and TooFewChanges are healthy (TooFewChanges = nothing to do). Failed bars need a look at Needs attention.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1558,7 +1558,7 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".*Deferred$"
+              "options": ".*TooFewChanges$"
             },
             "properties": [
               {
@@ -1588,13 +1588,28 @@
           {
             "matcher": {
               "id": "byRegexp",
-              "options": ".*Skipped$"
+              "options": ".*NotLeader$"
             },
             "properties": [
               {
                 "id": "color",
                 "value": {
                   "fixedColor": "#8e8e8e",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*Cancelled$"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
                   "mode": "fixed"
                 }
               }
@@ -1983,12 +1998,31 @@
           "extrapolate": false,
           "format": "table",
           "intervalFactor": 1,
-          "query": "SELECT if(countIf(mapContains(phase_metrics, 'namespaces_with_ref_objects')) = 0, NULL, argMaxIf(phase_metrics['namespaces_with_ref_objects'], event_time, mapContains(phase_metrics, 'namespaces_with_ref_objects'))) AS \"Tables\", if(countIf(mapContains(phase_metrics, 'ref_log_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_log_keys_listed'], event_time, mapContains(phase_metrics, 'ref_log_keys_listed'))) AS \"Write-log entries\" /* now */\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND event_date >= today() - 7\nSETTINGS skip_unavailable_shards = 1",
+          "query": "SELECT if(countIf(mapContains(phase_metrics, 'ref_log_keys_listed')) = 0, NULL, argMaxIf(phase_metrics['ref_log_keys_listed'], event_time, mapContains(phase_metrics, 'ref_log_keys_listed'))) AS \"Write-log entries\" /* now */\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND event_date >= today() - 7\nSETTINGS skip_unavailable_shards = 1",
           "rawQuery": "",
           "refId": "A",
           "round": "0s",
           "skip_comments": false,
           "table": "cas_gc_log"
+        },
+        {
+          "database": "system",
+          "datasource": {
+            "type": "vertamedia-clickhouse-datasource",
+            "uid": "${datasource}"
+          },
+          "dateColDataType": "event_date",
+          "dateTimeColDataType": "event_time",
+          "dateTimeType": "DATETIME",
+          "extrapolate": false,
+          "format": "table",
+          "intervalFactor": 1,
+          "query": "SELECT if(count() = 0, NULL, max(v)) AS \"Tables\"\nFROM (SELECT hostName() AS host, argMax(value, event_time) AS v\n      FROM clusterAllReplicas('$cluster', system.asynchronous_metric_log)\n      WHERE hostName() IN ($host) AND startsWith(metric, 'CASNamespacesLive_')\n        AND replaceOne(metric, 'CASNamespacesLive_', '') IN ($disk) AND $timeFilter\n      GROUP BY host)\nSETTINGS skip_unavailable_shards = 1",
+          "rawQuery": "",
+          "refId": "B",
+          "round": "0s",
+          "skip_comments": false,
+          "table": "asynchronous_metric_log"
         }
       ],
       "title": "Tables and write logs",
