@@ -548,14 +548,14 @@ If neither window passes W3 and W4, stop and report; do not tune further.
 - **Evidence:** the September figures, the S3 figures of PR 3000 and the cancellation result come from reports in this
   repository, not from the PR tree. The A/B above re-measures what the decision rests on.
 
-## Open questions {#open-questions}
+## Owner decisions {#owner-decisions}
 
-1. **`create_window`: `width` or `max(1, 4 × width)` (1 at width 1)?** The owner's direction keeps `width`. W3 and W4
-   decide.
-2. **Budget charged at send.** Accept the over-charge on absent, undecodable and rejected fresh transitions? It matters
-   only when `cas_gc_round_intent_create_budget` is set.
-3. **`IndegZero` after the `HEAD`.** Accept, or emit it at send and keep the other two at take?
-4. **Observability branch.** `work/antalya-26.8/cas-observability` (`eec0e755fb71`) publishes
-   `candidate_head_reads_ahead`, `_reads_ahead_used`, `_reads_inline` and `_wait_microseconds`. After this change a
-   candidate `HEAD` is neither a hint nor a take of one. Publish `candidate_head_reads_issued` and
-   `candidate_head_takes` there instead, or map onto the old names? Decided when that branch merges.
+Decided 2026-12-08.
+
+1. **`create_window` stays `width`.** Raise it to `max(1, 4 × width)` only if W3 or W4 shows a time gain.
+2. **The create budget is charged at send.** Absent, undecodable and rejected fresh transitions use budget, so a
+   bounded round creates fewer intents, never more. It matters only when `cas_gc_round_intent_create_budget` is set.
+3. **`IndegZero` is emitted when the answer is taken**, after the `HEAD`, in send order, only for decided blobs.
+4. **Key names.** `work/antalya-26.8/cas-observability` (`eec0e755fb71`) publishes `candidate_head_reads_ahead`,
+   `_reads_ahead_used`, `_reads_inline` and `_wait_microseconds`. Whichever of the two branches merges second adopts
+   the other's names and adds the rows to `docs/superpowers/specs/2026-12-03-cas-observability-remap.tsv`.
