@@ -75,8 +75,11 @@ server, so they cherry-pick onto upstream unchanged.
   `Poco::Net::HTTPServer`, keep-alive off, a dedicated `Poco::ThreadPool`, as `TestPocoHTTPServer.h` explains).
   `struct ScriptedAnswer { int status; std::string body; std::vector<std::pair<std::string, std::string>> headers; };`
   and `class ScriptedS3Server { explicit ScriptedS3Server(std::vector<ScriptedAnswer>); std::string getUrl(); size_t requestCount() const; std::vector<std::string> methods() const; };`
-  Answers are served in order. A request past the end of the script gets 500 and marks the server, and the test
-  asserts the script was consumed exactly. Multipart scripts are complete: `CreateMultipartUpload` 200 with an
+  Answers to non-HEAD requests are served in order. A request past the end of the script gets 500 and marks the
+  server, and the test asserts the script was consumed exactly. HEAD requests are not scripted: they get 404 and are
+  counted separately. Upstream answers a `PreconditionFailed` on `PutObject` / `CompleteMultipartUpload` with a HEAD
+  probe for its idempotency id (`s3_use_idempotency_id`); a 404 there leaves the original answer standing, so the same
+  script works on both trees. Multipart scripts are complete: `CreateMultipartUpload` 200 with an
   `<UploadId>` body, each `UploadPart` 200 with an `ETag` header, the completion answers under test, then
   `AbortMultipartUpload` 204 for the buffer's cleanup. Do not reuse the fork's `ScriptedResponseServer` or
   `TestPocoHTTPServer`: the first is absent upstream and the second differs between the trees.
@@ -101,6 +104,8 @@ server, so they cherry-pick onto upstream unchanged.
     `Expect404ResponseScope` → request read delta 0 / 1 (case 8, request column).
   - `GcsGenerationMatchAnswered412IsNotARequestError`: PUT carrying `x-goog-if-generation-match: 0`, 412 → delta 0.
   - `ServerErrorIsARequestError`: PUT with `If-None-Match: *`, 500 → delta 1.
+  - `ConditionFromExtraHeadersIsSeen`: the client's configured `extra_headers` carry `If-None-Match: *` and the SDK
+    request carries no condition; PUT answered 412 → delta 0. Proves the check reads the assembled `poco_request`.
 
 - [ ] **Step 2: Build `unit_tests_dbms` and run the filter.** Expected: the three "IsNotARequestError" tests fail with
   delta 1; the other four pass and are the positive controls.
@@ -135,7 +140,8 @@ server, so they cherry-pick onto upstream unchanged.
 - Consumes: `ScriptedS3Server`, `makeExpectedAnswersClient`, `snapshotS3ErrorCounters` from Task 1.
 - Produces, in `namespace DB::S3`:
   - `bool isDeclaredWriteAnswer(const Aws::S3::S3Error & error, const WriteSettings & settings);` true only when
-    `settings.object_storage_write_condition_failure_is_expected` is set and either:
+    `settings.object_storage_write_condition_failure_is_expected` is set, at least one of
+    `object_storage_write_if_match` / `object_storage_write_if_none_match` is not empty, and either:
     - `error.GetExceptionName() == "PreconditionFailed"` or `error.GetMessage()` contains `PreconditionFailed`
       (the same test as `S3Exception::isPreconditionFailed`, made on the raw error); or
     - `error.GetErrorType() == NO_SUCH_KEY` and `settings.object_storage_write_if_match` is not empty.
@@ -210,39 +216,45 @@ server, so they cherry-pick onto upstream unchanged.
 - Modify: `src/Common/ProfileEvents.cpp`: `ReadBufferFromS3RequestsErrors` description.
 - Test: `src/IO/S3/tests/gtest_s3_expected_answers.cpp`; create
   `src/Storages/MergeTree/tests/gtest_skip_indices_archive_rethrow.cpp` for the two archive readers.
-  - Fixture: a `DiskLocal` subclass whose `readFile` throws, for one chosen path, an `S3Exception(NO_SUCH_KEY)` built
-    through `S3::constructNotCounted` while `Expect404ResponseScope` is open, exactly what `ReadBufferFromS3`
-    produces after Task 3. The file itself stays on disk, so the existence recheck finds it.
+  - Fixture: a `DiskLocal` subclass that overrides the virtual `prepareRead` (`IDisk::readFile` is a non-virtual
+    wrapper over it, `IDisk.h:246-253`). For one chosen path it throws an `S3Exception(NO_SUCH_KEY)` built through
+    `S3::constructNotCounted`, which is what `ReadBufferFromS3` throws for a scoped 404 after this task. The file
+    stays on disk, so the existence recheck finds it.
   - `DataPartStorageOnDiskFull` over that disk (construction as in `gtest_reader_mixed_codecs.cpp:87`): write
-    `skp_idx.packed`, fail its read, call `getSkipIndicesPackedReader`.
+    `skp_idx.packed`, fail its read, call the public `hasSkipIndicesPackedArchive` (`DataPartStorageOnDiskBase.h:82`),
+    which reaches the rethrow site.
   - `DataPartStorageOnDiskPacked` (construction as in `gtest_projection_borrowed_transaction.cpp:135`): write a
     packed part whose `data.packed` contains `skp_idx.packed`; fail the read of `data.packed` that opens the inner
-    file (the outer index read before it succeeds; count reads per path in the subclass), call
-    `getSkipIndicesPackedReader`.
-  - The test file needs no S3 server, so no helper is shared with Task 1's file.
+    file (the outer index read before it succeeds; count reads per path in the subclass); call
+    `hasSkipIndicesPackedArchive`.
+  - The test file needs no S3 server, so no helper is shared with Task 1's file. It is an isolated test of the
+    rethrow recording; buffer-counter behavior on reads is covered by the HTTP tests in this task.
 
 **Interfaces:**
 - Consumes: `constructNotCounted` (Task 2), `ScriptedS3Server`, `makeExpectedAnswersClient`,
   `snapshotS3ErrorCounters` (Task 1).
 
 - [ ] **Step 1: Write the failing tests** (suite `S3ExpectedAnswers`, real `ReadBufferFromS3`):
-  - `Scoped404ReadIsSilent` / `Unscoped404ReadCounts`: GET 404 `NoSuchKey` → request, buffer and `S3_ERROR` all
-    0 / all 1 (case 8). The scoped case also asserts exactly one GET reached the server (Review Focus 3).
-  - `ScopedResourceNotFoundReadIsSilent` / `UnscopedResourceNotFoundReadCounts`: a GET 404 with a body the SDK maps
-    to `RESOURCE_NOT_FOUND` (no `<Code>`, or an unmodeled one; verify the mapping in the test with
-    `getS3ErrorCode`) → all 0 / all 1, and the server's request count pins how many attempts each makes.
+  Every read test sets the buffer's retry limit explicitly (`max_single_read_retries` in the S3 request settings)
+  and scripts exactly as many answers as attempts.
+  - `Scoped404ReadIsSilent` / `Unscoped404ReadCounts`: GET 404 `NoSuchKey`, retry limit 4 → request, buffer and
+    `S3_ERROR` all 0 / all 1 (case 8). The scoped case asserts exactly one GET reached the server: `NO_SUCH_KEY` is
+    not retried even with retries allowed (Review Focus 3).
+  - `ScopedResourceNotFoundReadIsSilent` / `UnscopedResourceNotFoundReadCounts`: a GET 404 whose body has no `<Code>`
+    (verify in the test with `getS3ErrorCode` that the SDK maps it to `RESOURCE_NOT_FOUND`), retry limit 1. That
+    error is retryable (`S3Exception::isRetryableError`), so the script carries one answer per attempt the buffer
+    makes; assert the GET count. Scoped → all 0; unscoped → buffer and `S3_ERROR` 1 per thrown exception as today.
   - `ConditionalGet412Counts`: `If-Match` GET, 412 → request 1, buffer 1, `S3_OBJECT_CHANGED_DURING_READ` 1 (case 9).
   - `ScopedNoSuchBucketReadCounts`: GET 404 `NoSuchBucket` under the scope → request 0, buffer 1, `S3_ERROR` 1
     (case 10).
   - `MissingBucketHeadProbeIsInvisible`: `S3::objectExists` against a 404 HEAD for a missing bucket → returns false,
     all deltas 0 (case 11, pins the accepted gap).
-  - `RethrownArchive404CountsOnce`, once per archive reader: the archive read throws a scoped 404 while `existsFile`
-    stays true → the exception propagates; `S3_ERROR` delta 1, buffer delta 0 (case 16).
+  - `RethrownArchive404CountsOnce`, once per archive reader: the read throws the not-counted exception while the
+    file stays present → the exception propagates and `S3_ERROR` delta is 1 (case 16).
 
-- [ ] **Step 2: Build and run.** Expected: `Scoped404ReadIsSilent` fails (buffer and `S3_ERROR` 1), and
-  `RethrownArchive404CountsOnce` fails on buffer (1, not 0). The other read cases pass.
-- [ ] **Step 2a: Order check.** Apply only the `ReadBufferFromS3` part of Step 3 and rerun
-  `RethrownArchive404CountsOnce`: it must now fail on `S3_ERROR` (0). This proves the rethrow recording is needed.
+- [ ] **Step 2: Build and run.** Expected: `Scoped404ReadIsSilent` and `ScopedResourceNotFoundReadIsSilent` fail
+  (buffer and `S3_ERROR` 1); `RethrownArchive404CountsOnce` fails with `S3_ERROR` delta 0, since the fixture's
+  exception was never counted and nothing records it yet. The other read cases pass.
 
 - [ ] **Step 3: Implement.**
   - In `ReadBufferFromS3`, after the 412 mapping: when the error type is `NO_SUCH_KEY` or `RESOURCE_NOT_FOUND` and
@@ -259,7 +271,7 @@ server, so they cherry-pick onto upstream unchanged.
 
 - [ ] **Step 6: Commit** the listed files: `Do not count a declared S3 404 on read as an error`.
 
-### Task 4: Upstream tests, integration test and stand measurement
+### Task 4: Upstream tests, integration test and upstream conflict check
 
 **Files:** none changed, unless a reference needs updating. Then: the `.reference` files of the tests named below.
 
@@ -267,35 +279,56 @@ server, so they cherry-pick onto upstream unchanged.
   `02675_profile_events_from_query_log_and_client` against the release build, through the praktika stateless job
   with the S3 storage config. Expected: pass. If a reference changes, the only difference allowed is expected answers
   moving from errors to successes. Explain each change in the report.
-- [ ] **Step 2: Run the integration test** `test_checking_s3_blobs_paranoid` with
-  `python -m ci.praktika run "integration" --test test_checking_s3_blobs_paranoid`. Expected: pass.
-- [ ] **Step 3: Measure on a local stand** (spec acceptance 1 and the 10-minute GC item). No cloud run.
-  - Harness: `/home/mfilimonov/workspace/ClickHouse/master/utils/cas-yardstick` (master worktree, branch
-    `cas-gc-rebuild`; it is not in `cas-pr1`). Read its `yardstick/config.py` and entry point for the stand start
-    command, the local object store and the workload knobs; use two servers on one CAS pool with GC enabled.
-  - Workload: 5 minutes of inserts at the harness's default rate into one table on each server, then 10 minutes idle
-    with GC rounds running. The GC leader is the server whose `system.cas_gc` shows it holds leadership at the end of
-    the idle phase.
-  - Deltas: snapshot every counter at the start and end of each phase and report end minus start.
-  - Run it twice, on a release build of the commit before Task 1 and on the final commit.
-  - Collect at the end of each phase, from every server: `system.errors` where `name = 'S3_ERROR'` (`value`,
-    `last_error_message`); `system.events` for the six ProfileEvents; `system.blob_storage_log` grouped by
-    `event_type`, `error_code` and the object kind taken from `remote_path` (blobs, manifests, refs, gc);
-    `cas_requests_total` by verb and outcome.
-  - Report: a table per run in the task report, before and after side by side. Call site comes from the object kind
-    plus the CAS verb. HTTP status is not available after the change and is not required by the spec.
-
-  Expected: `S3_ERROR` on the GC leader in the idle phase is near zero after the change (spec baseline: 16,400 in 10
-  minutes). Every remaining count is named by object kind and verb.
-- [ ] **Step 4: Gates on the final tree.** Run `CAS*` on release, `CAS*` on `build_asan` (ASan+UBSan), and a
+- [ ] **Step 2: Run the integration test** `test_checking_s3_blobs_paranoid` with native pytest from
+  `tests/integration`, `DISABLE_CLEANUP=1`, never `PYTEST_CLEANUP_CONTAINERS=1`, never through local praktika (it
+  sets that variable, and the harness then kills every container on the host). Expected: pass.
+- [ ] **Step 2a: Upstream conflict check.** In a scratch worktree of upstream/master `edfd65e7be73` (create with
+  `git worktree add`, no build directory), `git cherry-pick --no-commit` the commits of Tasks 1-3. Expected:
+  conflicts only on the two known lines (Global Constraints). Record the result, then remove the scratch worktree
+  by its exact path.
+- [ ] **Step 3: Gates on the final tree.** Run `CAS*` on release, `CAS*` on `build_asan` (ASan+UBSan), and a
   compile of `build_fast`. Record the three results in the report.
-- [ ] **Step 5: Commit** any reference changes: `Update S3 error references for expected answers`.
+- [ ] **Step 4: Commit** any reference changes: `Update S3 error references for expected answers`.
+
+### Task 5: Stand measurement
+
+**Files:** none in the repository. Stand scripts and results go under `cas-pr1/tmp/s3-expected-stand/`.
+
+- [ ] **Step 1: Object store.** Start RustFS with the yardstick's own script,
+  `master/utils/cas-yardstick/rustfs.sh start` (container `cas-yardstick-rustfs`, data in a host directory; endpoint
+  and credential variable names in `yardstick/config.py`, never print their values). No other docker command. Use
+  bucket prefix `s3-expected-stand/`.
+- [ ] **Step 2: Two servers on one pool.** Release build. Each server has its own config dir and data dir under the
+  stand directory, one CAS disk over that bucket prefix, background GC enabled, and:
+  - server A: `cas_server_root_id` `stand-a`, TCP 19581, HTTP 19591, interserver 19601;
+  - server B: `cas_server_root_id` `stand-b`, TCP 19582, HTTP 19592, interserver 19602.
+
+  These ports avoid every port reserved on this machine. Model the CAS disk config on
+  `tests/config/config.d/` CAS storage files; keep `system.blob_storage_log` enabled.
+- [ ] **Step 3: Workload.** On each server: `CREATE TABLE t (k UInt64, v String) ENGINE = MergeTree ORDER BY k
+  SETTINGS storage_policy = '<the CAS policy>'`. For 5 minutes, every 2 seconds, `INSERT INTO t SELECT number,
+  randomString(100) FROM numbers(10000)`. Then 10 minutes idle. GC runs throughout.
+- [ ] **Step 4: Collect.** At the start and end of each phase, on both servers, snapshot:
+  - `system.errors` where `name = 'S3_ERROR'` (`value`, `last_error_message`);
+  - `system.events` for the six ProfileEvents;
+  - `system.blob_storage_log` grouped by `event_type`, `error_code` and object kind from `remote_path` (blobs,
+    manifests, refs, gc);
+  - `cas_requests_total` by verb and outcome;
+  - `system.cas_gc` leadership, to name the GC leader of the idle phase.
+
+  Report end minus start per phase.
+- [ ] **Step 5: Run twice.** First on a release build of the commit before Task 1, then on the final commit. Stop
+  both servers between runs and drop the prefix with `rustfs.sh rm-prefix`.
+- [ ] **Step 6: Report.** One table per run, before and after side by side, in the task report. Call site comes from
+  the object kind and the CAS verb; HTTP status is not available and the spec does not require it. Expected:
+  `S3_ERROR` on the GC leader in the idle phase is near zero after the change (spec baseline: 16,400 in 10 minutes),
+  and every remaining count is named by object kind and verb. Stop the servers, then `rustfs.sh stop`.
 
 ## Acceptance mapping
 
 | Spec case | Task | Test |
 |---|---|---|
-| 1 | 4 | stand measurement, Step 3 |
+| 1 | 5 | stand measurement |
 | 2 | 2 | `DeclaredSinglePartPreconditionFailedIsSilent` |
 | 3 | 2 | `DeclaredIfMatchNoSuchKeyIsSilent` |
 | 4 | 2 | `UndeclaredSinglePartPreconditionFailedCounts` |
@@ -311,4 +344,4 @@ server, so they cherry-pick onto upstream unchanged.
 | 14 | 2 | `CompletionExhaustedOnTransientErrorsCounts`, `CompletionDeclaredThenRealFailureCounts` |
 | 15 | 2 | `CompletionTransientThenDeclared412IsSilent` |
 | 16 | 3 | `RethrownArchive404CountsOnce` (both readers) |
-| 17 | 4 | stand measurement, Step 3 |
+| 17 | 5 | stand measurement |
