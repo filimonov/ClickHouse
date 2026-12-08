@@ -47,7 +47,7 @@ decisions" section is binding. Line references to code below are at `20c90ab6db3
 **Git.**
 - Add new commits only: no rebase, no amend.
 - `git add` exact file paths, never a directory or `-A`.
-- Commit with `-s`. The message ends with the `Co-Authored-By` line from the session's attribution rule.
+- Commit without `-s`. The message ends with two trailer lines typed by hand, in this order: `Signed-off-by: Mikhail Filimonov <mfilimonov@altinity.com>`, then `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. No other trailer.
 - Nothing is pushed. No GitHub comment is posted. Both wait for the owner.
 
 **Gates.** Every code task ends with all three; all are run in `$PR1`.
