@@ -559,3 +559,6 @@ Decided 2026-12-08.
 4. **Key names.** `work/antalya-26.8/cas-observability` (`eec0e755fb71`) publishes `candidate_head_reads_ahead`,
    `_reads_ahead_used`, `_reads_inline` and `_wait_microseconds`. Whichever of the two branches merges second adopts
    the other's names and adds the rows to `docs/superpowers/specs/2026-12-03-cas-observability-remap.tsv`.
+5. **Run volume, trimmed.** This replaces "three runs per arm" in [measurement](#measurement). Treatment and control A
+   get 2 runs per cell, with a third run when the two differ by more than 5 %. Control B gets 1 run per cell. Cloud runs
+   past 30 need the owner's go-ahead.
