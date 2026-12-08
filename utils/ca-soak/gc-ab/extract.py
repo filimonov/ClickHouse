@@ -34,6 +34,15 @@ RUN_WIDE_EVENTS = [
 ]
 JANITOR_METRICS = ["removed_namespace_objects_listed", "removed_namespace_objects_deleted",
                    "removed_namespace_objects_leaked"]
+# The phase that publishes each `phase_metrics` key read here (phase-metrics table of `system.cas_gc_log`).
+PHASE_OF_KEY = {
+    **{f"{f}{s}": "ReadRefChanges" for f in ("ref_log", "checkpoint", "manifest") for s in READ_AHEAD_SUFFIXES},
+    **{f"{f}{s}": "ReduceBlobReferences" for f in ("candidate_head", "pending_head") for s in READ_AHEAD_SUFFIXES},
+    "ref_logs_applied": "ReadRefChanges",
+    "ref_objects_planned": "DeleteFoldedRefObjects",
+    "ref_objects_deleted": "DeleteFoldedRefObjects",
+    **{k: "DeleteRemovedNamespaceObjects" for k in JANITOR_METRICS},
+}
 PE_RE = re.compile(r"'(\w+)':(-?\d+)")
 
 
@@ -47,10 +56,17 @@ def pe(s):
 
 
 def round_metrics(phases):
-    """Sum every `phase_metrics` key over one round's `PhaseFinish` rows."""
-    out = defaultdict(int)
+    """Sum every `phase_metrics` key over one round's `PhaseFinish` rows. Every key of PHASE_OF_KEY is present: 0 when
+    the round has no row of its phase. Raises KeyError when an `Ok` row lacks a key of its phase, so a renamed key
+    does not read as 0; a phase that threw lacks the keys it had not recorded."""
+    out = defaultdict(int, dict.fromkeys(PHASE_OF_KEY, 0))
     for ph in phases:
-        for k, v in pe(ph["phase_metrics"]).items():
+        m = pe(ph["phase_metrics"])
+        if ph["status"] == "Ok":
+            missing = [k for k, p in PHASE_OF_KEY.items() if p == ph["phase"] and k not in m]
+            if missing:
+                raise KeyError(f"{ph['phase']} row of round {ph['gc_round_attempt_id']} lacks {missing}")
+        for k, v in m.items():
             out[k] += v
     return out
 
@@ -153,12 +169,12 @@ def main():
         f = d["finish"]
         cls = classify(d, lo, hi)
         p = pe(f["ProfileEvents"])
-        jd = 0
         rm = round_metrics(d["phases"])
+        jd = rm["removed_namespace_objects_deleted"]
         ra = read_ahead_totals(rm)
         for k in ROUND_PHASE_METRICS:
-            pm_tot[cls][k] += rm.get(k, 0)
-            pm_tot["ALL"][k] += rm.get(k, 0)
+            pm_tot[cls][k] += rm[k]
+            pm_tot["ALL"][k] += rm[k]
         for key, v in zip(("ra_ahead", "ra_used", "ra_inline"), ra):
             pm_tot[cls][key] += v
             pm_tot["ALL"][key] += v
@@ -168,12 +184,9 @@ def main():
             phase_max[cls][ph["phase"]] = max(phase_max[cls][ph["phase"]], ms)
             phase_ms["ALL"][ph["phase"]] += ms
             phase_max["ALL"][ph["phase"]] = max(phase_max["ALL"][ph["phase"]], ms)
-            if ph["phase"] == "DeleteRemovedNamespaceObjects":
-                m = pe(ph["phase_metrics"])
-                jd += m.get("removed_namespace_objects_deleted", 0)
-                for k in JANITOR_METRICS:
-                    jan[cls][k] += m.get(k, 0)
-                    jan["ALL"][k] += m.get(k, 0)
+        for k in JANITOR_METRICS:
+            jan[cls][k] += rm[k]
+            jan["ALL"][k] += rm[k]
         for ev in ROUND_EVENTS:
             tot[cls][ev] += p.get(ev, 0)
             tot["ALL"][ev] += p.get(ev, 0)
@@ -184,8 +197,8 @@ def main():
         print("\t".join(str(x) for x in [
             d["node"].replace("ca-soak-", ""), f["gc_round_number"], f["trigger"], cls, int(f["duration_microseconds"] or 0) // 1000,
             f["blobs_deleted"], f["manifests_deleted"],
-            rm.get("ref_log_reads_ahead", 0) + rm.get("ref_log_reads_inline", 0),
-            rm.get("manifest_reads_ahead", 0) + rm.get("manifest_reads_inline", 0),
+            rm["ref_log_reads_ahead"] + rm["ref_log_reads_inline"],
+            rm["manifest_reads_ahead"] + rm["manifest_reads_inline"],
             *ra, p.get("DiskS3DeleteObjects", 0), jd]))
 
     win = defaultdict(lambda: [0, 0, 0, 0])   # class -> head, list, get, delete over the round windows
