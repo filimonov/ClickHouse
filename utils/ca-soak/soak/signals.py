@@ -273,8 +273,8 @@ DETECTOR_METRICS = (
 # reading them back out of a summed map, whose zero-key behaviour we would be depending on.
 _DETECTOR_COLUMNS = ("ref_logs_applied",)
 
-# Why the `ref_logs_accounted - ref_logs_applied` identity is no longer checked.
-INTAKE_MISMATCH_UNAVAILABLE = "not published since the observability schema"
+# Why the `ref_logs_accounted - ref_logs_applied` identity is not checked.
+INTAKE_MISMATCH_UNAVAILABLE = "`cas_gc_log` does not publish `ref_logs_accounted`"
 
 
 def phase_summary_sql(since_ts: int) -> str:

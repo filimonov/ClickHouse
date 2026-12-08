@@ -236,7 +236,7 @@ def test_summarize_surfaces_the_detector_values():
     assert s["intake_mismatch"] is None
     line = format_phase_summary(s)
     assert "ReadRefChanges.ref_logs_applied=7" in line
-    assert "ref_logs_accounted-ref_logs_applied=n/a (not published since the observability schema)" in line
+    assert "ref_logs_accounted-ref_logs_applied=n/a (`cas_gc_log` does not publish `ref_logs_accounted`)" in line
 
 
 def test_a_renamed_phase_metric_fails_closed_instead_of_reading_zero():
