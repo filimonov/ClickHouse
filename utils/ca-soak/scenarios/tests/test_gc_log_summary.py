@@ -5,6 +5,16 @@ import pytest
 from scenarios.framework import observe
 
 
+def _split_top_level(select):
+    cols, depth, start = [], 0, 0
+    for i, ch in enumerate(select):
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if depth == 0 and select.startswith(", ", i):
+            cols.append(select[start:i])
+            start = i + 2
+    return cols + [select[start:]]
+
+
 class _Node:
     def __init__(self, container, rows):
         self.container = container
@@ -16,7 +26,8 @@ class _Node:
 
     def query(self, sql):
         self.sql.append(sql)
-        cols = sql.split("SELECT ", 1)[1].split(" FROM ", 1)[0].split(", ")
+        select = sql.split("SELECT ", 1)[1].split(" FROM ", 1)[0]
+        cols = _split_top_level(select)
         return "\n".join("\t".join(str(r[c.split(" AS ")[-1]]) for c in cols) for r in self.rows)
 
 
@@ -28,9 +39,9 @@ class _Cluster:
         return list(self._nodes)
 
 
-def _row(status, error_name="OK", error="", **counts):
+def _row(status, error_name="", error="", **counts):
     row = {"event_time": "2026-12-08 10:00:00", "gc_id": "gc-1", "trigger": "Scheduled", "gc_round_number": 7,
-           "status": status, "error_code": 0 if error_name == "OK" else 1, "error_name": error_name, "error": error}
+           "status": status, "error_code": 0 if error_name == "" else 1, "error_name": error_name, "error": error}
     for c in ("blobs_deleted", "blobs_already_absent", "blobs_replaced", "blobs_spared", "manifests_deleted",
               "blobs_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered", "blob_delete_failures",
               "mounts_fenced", "anomalies", "duration_microseconds"):
@@ -43,6 +54,13 @@ def test_rows_carry_the_round_number_and_status_without_a_reason_code():
     rows = observe.gc_log_rows(node)
     assert rows[0]["gc_round_number"] == 7 and rows[0]["status"] == "Ok" and rows[0]["blobs_deleted"] == 3
     assert "reason_code" not in node.sql[0]
+
+
+def test_error_name_is_empty_for_code_zero():
+    # A refused rebuild ends `Failed` with `error_code` 0, which `errorCodeToName` names `OK`.
+    node = _Node("ch1", [_row("Failed")])
+    observe.gc_log_rows(node)
+    assert "if(error_code = 0, '', errorCodeToName(error_code)) AS error_name" in node.sql[0]
 
 
 def test_summary_classifies_each_status():

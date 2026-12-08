@@ -531,7 +531,7 @@ def gc_log_rows(node, since_event_time: str | None = None, *,
     # observation in the suite was empty again (S42 smoke run 20260725T164254). Any change to
     # `ContentAddressedGarbageCollectionLog`'s columns must be mirrored here in the same commit.
     cols = ("event_time", "gc_id", "trigger", "gc_round_number", "status", "error_code",
-            "errorCodeToName(error_code) AS error_name",
+            "if(error_code = 0, '', errorCodeToName(error_code)) AS error_name",
             "blobs_deleted", "blobs_already_absent", "blobs_replaced", "blobs_spared",
             "manifests_deleted", "blobs_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered",
             "blob_delete_failures",
