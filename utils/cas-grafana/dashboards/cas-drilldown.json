@@ -444,7 +444,7 @@
               "extrapolate": false,
               "format": "table",
               "intervalFactor": 1,
-              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", gc_round_number AS \"Round\", toString(trigger) AS \"Trigger\", status AS \"Status\", errorCodeToName(error_code) AS \"Error name\",\n       intDiv(duration_microseconds, 1000) AS \"ms\", blobs_condemned AS \"Condemned\",\n       blobs_scheduled_for_deletion AS \"Scheduled\", blobs_deleted AS \"Deleted\", anomalies AS \"Anomalies\", mounts_fenced AS \"Fence-outs\",\n       error_code AS \"Code\", error AS \"Error\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter\nORDER BY event_time DESC LIMIT 50\nSETTINGS skip_unavailable_shards = 1",
+              "query": "SELECT toUInt64(event_time) * 1000 AS \"Time\", hostName() AS \"Host\", gc_round_number AS \"Round\", toString(trigger) AS \"Trigger\", status AS \"Status\", if(error_code = 0, '', errorCodeToName(error_code)) AS \"Error name\",\n       intDiv(duration_microseconds, 1000) AS \"ms\", blobs_condemned AS \"Condemned\",\n       blobs_scheduled_for_deletion AS \"Scheduled\", blobs_deleted AS \"Deleted\", anomalies AS \"Anomalies\", mounts_fenced AS \"Fence-outs\",\n       error_code AS \"Code\", error AS \"Error\"\nFROM clusterAllReplicas('$cluster', system.cas_gc_log)\nWHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'RoundFinish' AND $timeFilter\nORDER BY event_time DESC LIMIT 50\nSETTINGS skip_unavailable_shards = 1",
               "rawQuery": "",
               "refId": "A",
               "round": "0s",
@@ -1002,7 +1002,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "GET + HEAD + DELETE requests the phases counted for a round, divided by blobs condemned + scheduled + deleted of the same round.",
+          "description": "GET and HEAD requests from `phase_metrics` plus DELETE requests from `DiskS3DeleteObjects` of the phase rows of a round, divided by blobs condemned + scheduled + deleted of the same round.",
           "fieldConfig": {
             "defaults": {
               "color": {
@@ -2256,7 +2256,7 @@
             "type": "vertamedia-clickhouse-datasource",
             "uid": "${datasource}"
           },
-          "description": "`CASGCLastSuccessfulRoundDurationSeconds`: duration of the last `Ok` round the host led. Absent until the host has led one.",
+          "description": "`CASGCLastSuccessfulRoundDurationSeconds`: duration of the last round the host led that ended `Ok` or `TooFewChanges`. Absent until the host has led one.",
           "fieldConfig": {
             "defaults": {
               "color": {

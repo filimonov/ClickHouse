@@ -3,6 +3,8 @@ import itertools
 
 DS = {"type": "vertamedia-clickhouse-datasource", "uid": "${datasource}"}
 SETTINGS = "SETTINGS skip_unavailable_shards = 1"
+# A refused `SYSTEM CAS GC REBUILD` ends `Failed` with `error_code` 0, which `errorCodeToName` names `OK`.
+ERROR_NAME = "if(error_code = 0, '', errorCodeToName(error_code))"
 DRILLDOWN_LINK = {"title": "Open CAS / Drilldown", "url": "/d/cas-drilldown/cas-drilldown?${__url_time_range}&${__all_variables}",
                   "targetBlank": False}
 OVERVIEW_LINK = {"title": "Open CAS / Overview", "url": "/d/cas-overview/cas-overview?${__url_time_range}&${__all_variables}",

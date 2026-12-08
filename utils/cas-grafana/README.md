@@ -34,6 +34,8 @@ python3 verify_on_grafana.py --range 7d         # runs every panel query through
 python3 export_dashboards.py                    # downloads what Grafana stores into dashboards/*.exported.json for diffing
 ```
 
+The tests and `check_dashboards.py` check names against the server sources of this checkout. Set `CAS_SOURCE_ROOT=<path>` to check against another checkout, for example a branch with a newer schema.
+
 `local.env` (gitignored; copy `local.env.example`) holds `GRAFANA_URL`, `GRAFANA_DS_UID`, `GRAFANA_CLUSTER` and, if the Grafana needs auth, `GRAFANA_TOKEN` or `GRAFANA_NETRC`. The scripts never print these values.
 
 Edits made in the Grafana UI are experiments: port them into `casgrafana/overview.py` or `casgrafana/drilldown.py`, rebuild, push.
@@ -42,7 +44,7 @@ Edits made in the Grafana UI are experiments: port them into `casgrafana/overvie
 
 - Every `ProfileEvent_*` / `CurrentMetric_*` name exists in `src/Common/ProfileEvents.cpp` or `src/Common/CurrentMetrics.cpp`.
 - Never used: `S3ReadRequestsErrors` (counts blob HEADs that found no object on a CAS disk), `CASGCPendingReclaim_*` (no longer emitted; use `CASBlobsCondemned_*` and `CASBlobsCondemnedStoredBytes_*`), `CASGCLastSuccessAgeSeconds_*` (0 means both "just now" and "never").
-- The `Pool:` rows read asynchronous metrics `CAS<Name>_<disk>` from `asynchronous_metric_log`. Metric names are checked against the string literals in `CasDiskMetrics.cpp`, `CasFoldStatsFormat.cpp` and `CasFsck.cpp`; the check does not prove a metric is emitted. A metric that is absent shows no data, never 0.
+- The `Pool:` rows read asynchronous metrics `CAS<Name>_<disk>` from `asynchronous_metric_log`. Metric names are checked against `CasDiskMetrics.cpp`: the `kFsckMetricFields` list, the `poolMetricDescription` keys and whole `CAS...` string literals. The check does not prove a metric is emitted. A metric that is absent shows no data, never 0.
 - Every query reads through `clusterAllReplicas('$cluster', …)`, uses `$timeFilter` (except `/* now */` queries and the live views `system.cas_pool_members`, `system.cas_disks` and `system.cas_gc`) and ends with `SETTINGS skip_unavailable_shards = 1`.
 - Every panel has a description; Overview descriptions use no CAS-internal terms; every Overview tile links to the Drilldown.
 - Tile sums are NULL-guarded so an empty range shows grey "no data", not green.

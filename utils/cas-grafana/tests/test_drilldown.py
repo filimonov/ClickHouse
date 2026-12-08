@@ -27,6 +27,14 @@ class GcRows(unittest.TestCase):
         self.assertIn(".*NotLeader$", regexps)
         self.assertNotIn(".*Deferred$", regexps)
 
+    def test_last_rounds_shows_no_error_name_for_code_zero(self):
+        sql = panel(drilldown.gc_rows(), "Last 50 rounds")["targets"][0]["query"]
+        self.assertIn("if(error_code = 0, '', errorCodeToName(error_code)) AS \"Error name\"", sql)
+
+    def test_requests_per_deleted_object_names_the_delete_source(self):
+        p = panel(drilldown.gc_rows(), "Requests issued per deleted object")
+        self.assertIn("`DiskS3DeleteObjects`", p["description"])
+
     def test_leader_timeline_uses_async_metric(self):
         sql = panel(drilldown.gc_rows(), "GC leader (1 = this host leads)")["targets"][0]["query"]
         self.assertIn("metric LIKE 'CASGCIsLeader_%'", sql)

@@ -224,7 +224,7 @@ GROUP BY t, series ORDER BY t
     last_rounds = P.table(
         "Last 50 rounds",
         "`RoundFinish` rows, newest first, with counts and the error text. `error_code` is the structured twin of `error`.",
-        f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", gc_round_number AS "Round", toString(trigger) AS "Trigger", status AS "Status", errorCodeToName(error_code) AS "Error name",
+        f"""SELECT toUInt64(event_time) * 1000 AS "Time", hostName() AS "Host", gc_round_number AS "Round", toString(trigger) AS "Trigger", status AS "Status", {P.ERROR_NAME} AS "Error name",
        intDiv(duration_microseconds, 1000) AS "ms", blobs_condemned AS "Condemned",
        blobs_scheduled_for_deletion AS "Scheduled", blobs_deleted AS "Deleted", anomalies AS "Anomalies", mounts_fenced AS "Fence-outs",
        error_code AS "Code", error AS "Error"
@@ -275,7 +275,7 @@ GROUP BY phase ORDER BY "p99 s" DESC
                     "Requests each round issued: GET = ref-log, checkpoint and manifest reads and HEAD = candidate and pending blob HEADs, each started ahead plus made inline, from `phase_metrics`; DELETE requests = `DiskS3DeleteObjects` of the phase rows. PUT and LIST requests are not counted per round. A round is far more expensive than one insert, driven by GET and HEAD verification, not PUT.",
                     per_round_cols_sql(ROUND_REQUESTS), unit="short")
     per_object = P.raw_ts("Requests issued per deleted object",
-                          "GET + HEAD + DELETE requests the phases counted for a round, divided by blobs condemned + scheduled + deleted of the same round.",
+                          "GET and HEAD requests from `phase_metrics` plus DELETE requests from `DiskS3DeleteObjects` of the phase rows of a round, divided by blobs condemned + scheduled + deleted of the same round.",
                           f"""SELECT t, req / greatest(items, 1) AS "Requests per item"
 FROM (SELECT toUInt64(max(event_time)) * 1000 AS t,
              {" + ".join(f"({e})" for e in ROUND_REQUESTS.values())} AS req,

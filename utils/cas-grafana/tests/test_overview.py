@@ -75,7 +75,8 @@ class Rows(unittest.TestCase):
         for old in ("reason_code", "round_number)", "target_server_root_id"):
             self.assertNotIn(old, sql.replace("gc_round_number)", ""))
         self.assertIn("toString(gc_round_number)", sql)
-        self.assertIn("errorCodeToName(error_code)", sql)
+        # A refused rebuild ends `Failed` with `error_code` 0, which `errorCodeToName` names `OK`.
+        self.assertIn("if(error_code = 0, '', errorCodeToName(error_code))", sql)
         self.assertIn("server_root_id) AS detail", sql)
 
     def test_rows_present_and_expanded(self):

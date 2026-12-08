@@ -51,6 +51,10 @@ class PoolRows(unittest.TestCase):
         self.assertEqual(mapping["5"]["color"], "red")
         self.assertEqual(sorted(mapping), ["1", "5"])
 
+    def test_round_duration_names_both_statuses_that_set_it(self):
+        panel = next(p for row in pool_rows() for p in row["panels"] if p["title"].startswith("Last successful GC round duration"))
+        self.assertIn("`Ok` or `TooFewChanges`", panel["description"])
+
     def test_absent_series_stay_absent(self):
         for title, sql in queries():
             self.assertNotIn("ifNull", sql, title)

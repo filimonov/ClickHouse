@@ -1,6 +1,6 @@
 """CAS / Overview: six status tiles and four rows, in plain language."""
 from . import panels as P
-from .panels import SETTINGS, DRILLDOWN_LINK, guarded, c
+from .panels import SETTINGS, DRILLDOWN_LINK, ERROR_NAME, guarded, c
 
 INTEGRITY_EVENTS = "('ManifestRead')"
 METRICS_USED = set()  # filled by _m() so tests can hand the checker exactly the names this module uses
@@ -168,7 +168,7 @@ FROM (
     FROM clusterAllReplicas('$cluster', system.cas_log)
     WHERE disk_name IN ($disk) AND event_type IN {INTEGRITY_EVENTS} AND $timeFilter
     UNION ALL
-    SELECT event_time, hostName() AS host, concat('GC round ', toString(gc_round_number), ': ', status, ' ', errorCodeToName(error_code)) AS what, error AS detail
+    SELECT event_time, hostName() AS host, concat('GC round ', toString(gc_round_number), ': ', status, ' ', {ERROR_NAME}) AS what, error AS detail
     FROM clusterAllReplicas('$cluster', system.cas_gc_log)
     WHERE disk_name IN ($disk) AND event_type = 'RoundFinish' AND status = 'Failed' AND $timeFilter
     UNION ALL

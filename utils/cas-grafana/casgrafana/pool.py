@@ -107,8 +107,8 @@ def pool_rows() -> list:
         {"CASPoolStatisticsAgeSeconds": "Statistics age"}, unit="s", per_host=True)
     duration = pool_ts(
         "Last successful GC round duration per host",
-        "`CASGCLastSuccessfulRoundDurationSeconds`: duration of the last `Ok` round the host led. Absent until the host has led one.",
-        {"CASGCLastSuccessfulRoundDurationSeconds": "Last Ok round"}, unit="s", per_host=True)
+        "`CASGCLastSuccessfulRoundDurationSeconds`: duration of the last round the host led that ended `Ok` or `TooFewChanges`. Absent until the host has led one.",
+        {"CASGCLastSuccessfulRoundDurationSeconds": "Last led round"}, unit="s", per_host=True)
 
     fsck_age = pool_ts(
         "fsck: age of the last scan per host",
