@@ -85,7 +85,8 @@ server, so they cherry-pick onto upstream unchanged.
   `TestPocoHTTPServer`: the first is absent upstream and the second differs between the trees.
 - Produces: `std::shared_ptr<DB::S3::Client> makeExpectedAnswersClient(const std::string & url, bool for_disk_s3, unsigned sdk_retries);`
   built through `DB::S3::ClientFactory` with the same calls in both trees. Every request-counter test runs in both
-  modes (`for_disk_s3` false and true, `TEST_P` or a loop), so the `DiskS3*` counters are exercised.
+  modes (`for_disk_s3` false and true, as a loop inside the test, not `TEST_P`, whose instance prefix would escape
+  the filter), so the `DiskS3*` counters are exercised. Each run checks the output lists the expected test count.
 - Counter snapshots: take the first right before the call under test (`finalize`, the read), the second right after
   catching its exception and destroying the buffer. Abort succeeds, so it adds no error count.
 - Produces: a test helper in the same file:
@@ -107,8 +108,8 @@ server, so they cherry-pick onto upstream unchanged.
   - `ConditionFromExtraHeadersIsSeen`: the client's configured `extra_headers` carry `If-None-Match: *` and the SDK
     request carries no condition; PUT answered 412 → delta 0. Proves the check reads the assembled `poco_request`.
 
-- [ ] **Step 2: Build `unit_tests_dbms` and run the filter.** Expected: the three "IsNotARequestError" tests fail with
-  delta 1; the other four pass and are the positive controls.
+- [ ] **Step 2: Build `unit_tests_dbms` and run the filter.** Expected: the three "IsNotARequestError" tests and
+  `ConditionFromExtraHeadersIsSeen` fail with delta 1; the other four pass and are the positive controls.
 
 - [ ] **Step 3: Implement.** In the `>= 300` branch, skip `addMetric(request, S3MetricType::Errors)` when the answer
   is expected:
@@ -169,12 +170,12 @@ server, so they cherry-pick onto upstream unchanged.
     SDK attempts, buffer 1, `S3_ERROR` 1. The SDK retries the 500; the `WriteBufferFromS3` loop retries only
     `NO_SUCH_KEY` and throws on the 500 at once.
   - `DeclaredMultipartCompletionPreconditionFailedIsSilent`: payload over the single-part limit, flag set,
-    `CompleteMultipartUpload` answered 412 → all 0 (case 6).
-  - `SdkRetried500ThenDeclared412IsSilentAtTheOperationLayer`: client with SDK retries ≥ 2; script 500 then 412 →
-    request 1, buffer 0, `S3_ERROR` 0 (case 12).
-  - `Unparsable412BodyCounts`: flag set, 412 with a plain-text body without `PreconditionFailed` → request 0,
-    buffer 1, `S3_ERROR` 1 (case 13).
-  - `CompletionExhaustedOnTransientErrorsCounts`: flag set, no `If-Match`, completion answered `NoSuchKey` then
+    `If-None-Match: *`, `CompleteMultipartUpload` answered 412 → all 0 (case 6).
+  - `SdkRetried500ThenDeclared412IsSilentAtTheOperationLayer`: flag set, `If-None-Match: *`, client with SDK
+    retries ≥ 2; script 500 then 412 → request 1, buffer 0, `S3_ERROR` 0 (case 12).
+  - `Unparsable412BodyCounts`: flag set, `If-None-Match: *`, 412 with a plain-text body without
+    `PreconditionFailed` → request 0, buffer 1, `S3_ERROR` 1 (case 13).
+  - `CompletionExhaustedOnTransientErrorsCounts`: flag set, `If-None-Match: *` (no `If-Match`), completion answered `NoSuchKey` then
     `InvalidPart` until the loop gives up → buffer delta = attempts, `S3_ERROR` 1 (case 14).
   - `CompletionDeclaredThenRealFailureCounts`: flag set, `If-Match`, completion answered `NoSuchKey` (declared) and
     then `InvalidPart` until the loop gives up → `S3_ERROR` 1, buffer delta = number of `InvalidPart` answers. Proves
@@ -205,7 +206,9 @@ server, so they cherry-pick onto upstream unchanged.
 
 - [ ] **Step 4: Run the filter, `gtest_cas_backend` tests and `CAS*`.** Expected: all pass.
 
-- [ ] **Step 5: Commit** the listed files: `Do not count declared answers to conditional S3 writes as errors`.
+- [ ] **Step 5: Commit in two commits.** First everything outside CAS: `Do not count declared answers to conditional
+  S3 writes as errors`. Then `CasObjectStorageBackend.cpp` and `gtest_cas_backend.cpp` alone: `Declare CAS
+  conditional-write failures as expected`. Only the first goes to upstream.
 
 ### Task 3: Declared 404 on reads, and scope users that rethrow
 
@@ -283,7 +286,8 @@ server, so they cherry-pick onto upstream unchanged.
   `tests/integration`, `DISABLE_CLEANUP=1`, never `PYTEST_CLEANUP_CONTAINERS=1`, never through local praktika (it
   sets that variable, and the harness then kills every container on the host). Expected: pass.
 - [ ] **Step 2a: Upstream conflict check.** In a scratch worktree of upstream/master `edfd65e7be73` (create with
-  `git worktree add`, no build directory), `git cherry-pick --no-commit` the commits of Tasks 1-3. Expected:
+  `git worktree add`, no build directory), `git cherry-pick --no-commit` the commits of Tasks 1-3 except the CAS commit of Task 2 (those files do not exist
+  upstream). Expected:
   conflicts only on the two known lines (Global Constraints). Record the result, then remove the scratch worktree
   by its exact path.
 - [ ] **Step 3: Gates on the final tree.** Run `CAS*` on release, `CAS*` on `build_asan` (ASan+UBSan), and a
@@ -297,7 +301,7 @@ server, so they cherry-pick onto upstream unchanged.
 - [ ] **Step 1: Object store.** Start RustFS with the yardstick's own script,
   `master/utils/cas-yardstick/rustfs.sh start` (container `cas-yardstick-rustfs`, data in a host directory; endpoint
   and credential variable names in `yardstick/config.py`, never print their values). No other docker command. Use
-  bucket prefix `s3-expected-stand/`.
+  one bucket prefix per run under `s3-expected-stand/` (Step 5).
 - [ ] **Step 2: Two servers on one pool.** Release build. Each server has its own config dir and data dir under the
   stand directory, one CAS disk over that bucket prefix, background GC enabled, and:
   - server A: `cas_server_root_id` `stand-a`, TCP 19581, HTTP 19591, interserver 19601;
@@ -317,8 +321,10 @@ server, so they cherry-pick onto upstream unchanged.
   - `system.cas_gc` leadership, to name the GC leader of the idle phase.
 
   Report end minus start per phase.
-- [ ] **Step 5: Run twice.** First on a release build of the commit before Task 1, then on the final commit. Stop
-  both servers between runs and drop the prefix with `rustfs.sh rm-prefix`.
+- [ ] **Step 5: Run twice.** First on a release build of the commit before Task 1, then on the final commit, with
+  identical configs. Each run gets fresh server data and config directories (`run-before/`, `run-after/` under the
+  stand directory) and its own bucket prefix (`s3-expected-stand/before/`, `.../after/`), so no table metadata or
+  remote data carries over. Drop each prefix with `rustfs.sh rm-prefix` after its run.
 - [ ] **Step 6: Report.** One table per run, before and after side by side, in the task report. Call site comes from
   the object kind and the CAS verb; HTTP status is not available and the spec does not require it. Expected:
   `S3_ERROR` on the GC leader in the idle phase is near zero after the change (spec baseline: 16,400 in 10 minutes),
