@@ -24,7 +24,11 @@ server, so they cherry-pick onto upstream unchanged.
   `Signed-off-by: Mikhail Filimonov <mfilimonov@altinity.com>` and
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - Every change outside CAS code must cherry-pick onto upstream/master `edfd65e7be73` with conflicts only on lines that
-  already differ between the trees (the fork passes the `<Code>` name to `S3Exception` in `WriteBufferFromS3`). New
+  already differ between the trees. Two are known: the fork passes the `<Code>` name to `S3Exception` in
+  `WriteBufferFromS3`, and `ClientFactory::createClientConfiguration` takes `bool for_disk_s3` here but
+  `HTTPConnectionGroupType` upstream (only `makeExpectedAnswersClient` touches it). Task 4 checks conflicts with a
+  `git cherry-pick --no-commit` onto upstream/master in a scratch worktree, without building it; the upstream compile
+  happens when the upstream PR is prepared. New
   code uses only APIs present in both trees: `S3Exception(const std::string &, Aws::S3::S3Errors)`, `getS3ErrorCode`, `Aws::S3::S3Error`,
   `Expect404ResponseScope::is404Expected`, `Exception::SuppressErrorCodesScope`, `recordToSystemErrors`,
   `WriteSettings::object_storage_write_if_match` / `object_storage_write_if_none_match`.
@@ -69,13 +73,18 @@ server, so they cherry-pick onto upstream unchanged.
 **Interfaces:**
 - Produces, in the new file: a self-contained scripted server built only on Poco (`Poco::Net::ServerSocket`,
   `Poco::Net::HTTPServer`, keep-alive off, a dedicated `Poco::ThreadPool`, as `TestPocoHTTPServer.h` explains).
-  `struct ScriptedAnswer { int status; std::string body; };` and
-  `class ScriptedS3Server { explicit ScriptedS3Server(std::vector<ScriptedAnswer>); std::string getUrl(); size_t requestCount() const; };`
-  Answers are served in order; the last one repeats. Do not reuse the fork's `ScriptedResponseServer` or
+  `struct ScriptedAnswer { int status; std::string body; std::vector<std::pair<std::string, std::string>> headers; };`
+  and `class ScriptedS3Server { explicit ScriptedS3Server(std::vector<ScriptedAnswer>); std::string getUrl(); size_t requestCount() const; std::vector<std::string> methods() const; };`
+  Answers are served in order. A request past the end of the script gets 500 and marks the server, and the test
+  asserts the script was consumed exactly. Multipart scripts are complete: `CreateMultipartUpload` 200 with an
+  `<UploadId>` body, each `UploadPart` 200 with an `ETag` header, the completion answers under test, then
+  `AbortMultipartUpload` 204 for the buffer's cleanup. Do not reuse the fork's `ScriptedResponseServer` or
   `TestPocoHTTPServer`: the first is absent upstream and the second differs between the trees.
 - Produces: `std::shared_ptr<DB::S3::Client> makeExpectedAnswersClient(const std::string & url, bool for_disk_s3, unsigned sdk_retries);`
   built through `DB::S3::ClientFactory` with the same calls in both trees. Every request-counter test runs in both
   modes (`for_disk_s3` false and true, `TEST_P` or a loop), so the `DiskS3*` counters are exercised.
+- Counter snapshots: take the first right before the call under test (`finalize`, the read), the second right after
+  catching its exception and destroying the buffer. Abort succeeds, so it adds no error count.
 - Produces: a test helper in the same file:
   `struct S3ErrorCounters { UInt64 request_read, request_write, disk_read, disk_write, buffer_read, buffer_write, s3_error, changed_during_read; }`
   with `static S3ErrorCounters snapshotS3ErrorCounters();`. It reads `ProfileEvents::global_counters` and
@@ -130,9 +139,11 @@ server, so they cherry-pick onto upstream unchanged.
     - `error.GetExceptionName() == "PreconditionFailed"` or `error.GetMessage()` contains `PreconditionFailed`
       (the same test as `S3Exception::isPreconditionFailed`, made on the raw error); or
     - `error.GetErrorType() == NO_SUCH_KEY` and `settings.object_storage_write_if_match` is not empty.
-  - `template <typename... Args> S3Exception makeNotCountedS3Exception(Args &&... args);` constructs
-    `S3Exception(std::forward<Args>(args)...)` inside `Exception::SuppressErrorCodesScope` and returns it by value.
-    Guaranteed copy elision constructs it once, inside the scope. Nothing inside the scope can suspend.
+  - `template <typename Make> S3Exception constructNotCounted(Make && make);` opens
+    `Exception::SuppressErrorCodesScope`, returns `make()` by value, and nothing inside can suspend. Call sites pass a
+    lambda holding the exact constructor call they have today, e.g.
+    `throw S3::constructNotCounted([&] { return S3Exception(Aws::S3::S3Errors::NO_SUCH_KEY, "Message: ...", max_retry, key, bucket); });`.
+    The format literal stays in the lambda, so the `consteval` format check and the message are unchanged.
 - Produces: `bool WriteSettings::object_storage_write_condition_failure_is_expected = false;` with the comment "The
   caller handles a failed `If-Match` / `If-None-Match`: such an answer does not count as an error."
 
@@ -159,6 +170,9 @@ server, so they cherry-pick onto upstream unchanged.
     buffer 1, `S3_ERROR` 1 (case 13).
   - `CompletionExhaustedOnTransientErrorsCounts`: flag set, no `If-Match`, completion answered `NoSuchKey` then
     `InvalidPart` until the loop gives up → buffer delta = attempts, `S3_ERROR` 1 (case 14).
+  - `CompletionDeclaredThenRealFailureCounts`: flag set, `If-Match`, completion answered `NoSuchKey` (declared) and
+    then `InvalidPart` until the loop gives up → `S3_ERROR` 1, buffer delta = number of `InvalidPart` answers. Proves
+    the declaration does not stick from an earlier attempt.
   - `CompletionExhaustedOnDeclaredNoSuchKeyIsSilent`: flag set, `If-Match`, completion answered `NoSuchKey` on every
     attempt → buffer 0, `S3_ERROR` 0. `NoSuchKey` to an `If-Match` write is declared even though the loop retries it.
   - `CompletionTransientThenDeclared412IsSilent`: flag set, `If-Match`, `InvalidPart` then 412 → request 1 for
@@ -177,7 +191,7 @@ server, so they cherry-pick onto upstream unchanged.
   - Add the flag and the two `S3Common` functions.
   - In `makeSinglepartUpload`, compute `declared = isDeclaredWriteAnswer(outcome.GetError(), write_settings)` per
     attempt. Increment `WriteBufferFromS3RequestsErrors` only when not declared. Build the in-loop exception with
-    `makeNotCountedS3Exception` when declared. Keep a `bool last_answer_declared`. The post-loop `NO_SUCH_KEY`
+    `constructNotCounted` when declared. Keep a `bool last_answer_declared`. The post-loop `NO_SUCH_KEY`
     throw uses the factory when it is set.
   - Same in `completeMultipartUpload`. Every attempt, transient or not, sets `last_answer_declared` from its own
     answer; the post-loop throw uses the factory when the last answer was declared.
@@ -194,19 +208,29 @@ server, so they cherry-pick onto upstream unchanged.
 - Modify: `src/Storages/MergeTree/DataPartStorageOnDiskBase.cpp`: the `throw;` at about line 1584.
 - Modify: `src/Storages/MergeTree/DataPartStorageOnDiskPacked.cpp`: the matching rethrow, about line 753.
 - Modify: `src/Common/ProfileEvents.cpp`: `ReadBufferFromS3RequestsErrors` description.
-- Test: `src/IO/S3/tests/gtest_s3_expected_answers.cpp`; an archive test for each of the two archive readers
-  (`DataPartStorageOnDiskBase` and `DataPartStorageOnDiskPacked`), next to their existing tests
-  (`grep -rln "skp_idx\|SKIP_INDICES_PACKED" src/Storages/MergeTree/tests src/Disks/tests`). If neither reader has a
-  unit fixture, drive each through a part on an S3 disk backed by `ScriptedS3Server`, where the archive GET answers
-  404 and the existence check answers 200.
+- Test: `src/IO/S3/tests/gtest_s3_expected_answers.cpp`; create
+  `src/Storages/MergeTree/tests/gtest_skip_indices_archive_rethrow.cpp` for the two archive readers.
+  - Fixture: a `DiskLocal` subclass whose `readFile` throws, for one chosen path, an `S3Exception(NO_SUCH_KEY)` built
+    through `S3::constructNotCounted` while `Expect404ResponseScope` is open, exactly what `ReadBufferFromS3`
+    produces after Task 3. The file itself stays on disk, so the existence recheck finds it.
+  - `DataPartStorageOnDiskFull` over that disk (construction as in `gtest_reader_mixed_codecs.cpp:87`): write
+    `skp_idx.packed`, fail its read, call `getSkipIndicesPackedReader`.
+  - `DataPartStorageOnDiskPacked` (construction as in `gtest_projection_borrowed_transaction.cpp:135`): write a
+    packed part whose `data.packed` contains `skp_idx.packed`; fail the read of `data.packed` that opens the inner
+    file (the outer index read before it succeeds; count reads per path in the subclass), call
+    `getSkipIndicesPackedReader`.
+  - The test file needs no S3 server, so no helper is shared with Task 1's file.
 
 **Interfaces:**
-- Consumes: `makeNotCountedS3Exception` (Task 2), `ScriptedS3Server`, `makeExpectedAnswersClient`,
+- Consumes: `constructNotCounted` (Task 2), `ScriptedS3Server`, `makeExpectedAnswersClient`,
   `snapshotS3ErrorCounters` (Task 1).
 
 - [ ] **Step 1: Write the failing tests** (suite `S3ExpectedAnswers`, real `ReadBufferFromS3`):
   - `Scoped404ReadIsSilent` / `Unscoped404ReadCounts`: GET 404 `NoSuchKey` → request, buffer and `S3_ERROR` all
     0 / all 1 (case 8). The scoped case also asserts exactly one GET reached the server (Review Focus 3).
+  - `ScopedResourceNotFoundReadIsSilent` / `UnscopedResourceNotFoundReadCounts`: a GET 404 with a body the SDK maps
+    to `RESOURCE_NOT_FOUND` (no `<Code>`, or an unmodeled one; verify the mapping in the test with
+    `getS3ErrorCode`) → all 0 / all 1, and the server's request count pins how many attempts each makes.
   - `ConditionalGet412Counts`: `If-Match` GET, 412 → request 1, buffer 1, `S3_OBJECT_CHANGED_DURING_READ` 1 (case 9).
   - `ScopedNoSuchBucketReadCounts`: GET 404 `NoSuchBucket` under the scope → request 0, buffer 1, `S3_ERROR` 1
     (case 10).
@@ -222,7 +246,7 @@ server, so they cherry-pick onto upstream unchanged.
 
 - [ ] **Step 3: Implement.**
   - In `ReadBufferFromS3`, after the 412 mapping: when the error type is `NO_SUCH_KEY` or `RESOURCE_NOT_FOUND` and
-    `Expect404ResponseScope::is404Expected()`, throw `makeNotCountedS3Exception(error.GetMessage(), error.GetErrorType())`.
+    `Expect404ResponseScope::is404Expected()`, throw `constructNotCounted` with today's `S3Exception(error.GetMessage(), error.GetErrorType())`.
   - In `processException`, increment `ReadBufferFromS3RequestsErrors` unless the current exception is an
     `S3Exception` meeting that same condition.
   - In both archive rethrow sites: `catch (Exception & e)`, then `e.recordToSystemErrors(); throw;`.
@@ -246,9 +270,13 @@ server, so they cherry-pick onto upstream unchanged.
 - [ ] **Step 2: Run the integration test** `test_checking_s3_blobs_paranoid` with
   `python -m ci.praktika run "integration" --test test_checking_s3_blobs_paranoid`. Expected: pass.
 - [ ] **Step 3: Measure on a local stand** (spec acceptance 1 and the 10-minute GC item). No cloud run.
-  - Stand: `utils/cas-yardstick` with its local object store (see its README for the start command), two servers on
-    one CAS pool, GC enabled.
-  - Workload: the yardstick's default insert mix for 5 minutes, then 10 minutes idle with GC rounds running.
+  - Harness: `/home/mfilimonov/workspace/ClickHouse/master/utils/cas-yardstick` (master worktree, branch
+    `cas-gc-rebuild`; it is not in `cas-pr1`). Read its `yardstick/config.py` and entry point for the stand start
+    command, the local object store and the workload knobs; use two servers on one CAS pool with GC enabled.
+  - Workload: 5 minutes of inserts at the harness's default rate into one table on each server, then 10 minutes idle
+    with GC rounds running. The GC leader is the server whose `system.cas_gc` shows it holds leadership at the end of
+    the idle phase.
+  - Deltas: snapshot every counter at the start and end of each phase and report end minus start.
   - Run it twice, on a release build of the commit before Task 1 and on the final commit.
   - Collect at the end of each phase, from every server: `system.errors` where `name = 'S3_ERROR'` (`value`,
     `last_error_message`); `system.events` for the six ProfileEvents; `system.blob_storage_log` grouped by
@@ -280,7 +308,7 @@ server, so they cherry-pick onto upstream unchanged.
 | 11 | 3 | `MissingBucketHeadProbeIsInvisible` |
 | 12 | 2 | `SdkRetried500ThenDeclared412IsSilentAtTheOperationLayer` |
 | 13 | 2 | `Unparsable412BodyCounts` |
-| 14 | 2 | `CompletionExhaustedOnTransientErrorsCounts` |
+| 14 | 2 | `CompletionExhaustedOnTransientErrorsCounts`, `CompletionDeclaredThenRealFailureCounts` |
 | 15 | 2 | `CompletionTransientThenDeclared412IsSilent` |
 | 16 | 3 | `RethrownArchive404CountsOnce` (both readers) |
 | 17 | 4 | stand measurement, Step 3 |

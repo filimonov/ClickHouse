@@ -115,7 +115,7 @@ code. "+1" means the counter changes as today.
 | 12 | single-part PUT, SDK retries a 500 then gets a 412, flag set (SDK retry layer) | +1 for the 500 | 0 | `S3_ERROR` 0 |
 | 13 | conditional single-part PUT, 412 with a body that does not parse, flag set | 0 | +1 | `S3_ERROR` +1 |
 | 14 | `CompleteMultipartUpload`, flag set: `NO_SUCH_KEY` then `InvalidPart` exhausts the `WriteBufferFromS3` loop | +1 per non-declared answer | +1 | `S3_ERROR` +1 |
-| 15 | `CompleteMultipartUpload`, flag set, `If-Match`: `InvalidPart` then a declared 412 | +1 for `InvalidPart` | 0 | `S3_ERROR` 0 |
+| 15 | `CompleteMultipartUpload`, flag set, `If-Match`: `InvalidPart` then a declared 412 | +1 for `InvalidPart` | +1 for `InvalidPart` | `S3_ERROR` 0 |
 | 16 | skip-index archive read rethrows a scoped 404 (unit test near `DataPartStorageOnDiskBase`) | 0 | 0 | `S3_ERROR` +1, once |
 
 17. On an idle healthy stand with GC running, `S3_ERROR` on the GC leader stays near zero over 10 minutes (before:
