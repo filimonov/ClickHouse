@@ -759,9 +759,9 @@ def fsck_online(srv, tag):
 
 
 def last_fold_row(srv):
-    """The latest committed `Ok` round of server srv whose fold `system.cas_gc` still shows: pending + standing rows
-    (`blobs_pending_delete`), condemned rows (`blobs_condemned` of the pool statistics, `NULL` when unknown) and
-    its age. Empty when this server's last fold is not the one the statistics show."""
+    """The `Ok` round of server srv that wrote the GC generation `system.cas_gc` shows: its pending + standing rows
+    (`blobs_pending_delete`), the condemned rows of the pool statistics (`blobs_condemned`, None when unknown) and its
+    time. Empty when another server or no round wrote that generation."""
     r = q(srv, "SELECT toFloat64(toUnixTimestamp64Micro(f.event_time_microseconds)) / 1e6 AS ts, "
                "f.blobs_pending_delete AS pending_rows, g.blobs_condemned AS condemned_rows "
                "FROM system.cas_gc_log AS f "
@@ -806,8 +806,9 @@ def fsck_loop(srv, deadline, every=60):
         except (ConnErr, QueryErr):
             g = {}
         rec = {"ts": time.time(), "t": time.strftime("%F %T"), "server": srv}
+        # The fsck parser drops a count the scan did not measure; record it as None, never as 0.
         for k in ("intents_listed", "reachable", "unreachable", "dangling", "pending_gc", "awaiting_gc"):
-            rec[k] = int(row.get(k, 0))
+            rec[k] = row.get(k)
         rec["gc_pending_rows"] = int(g["pending_rows"]) if g else None
         rec["gc_condemned_rows"] = int(g["condemned_rows"]) if g and g["condemned_rows"] is not None else None
         rec["gc_row_age_s"] = round(time.time() - g["ts"], 1) if g else None

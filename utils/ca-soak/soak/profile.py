@@ -315,7 +315,7 @@ def run_profile(args):
             node.query("SYSTEM FLUSH LOGS", timeout=300)
         stand.copy_evidence()
         with open(os.path.join(run_dir, "faults_summary.txt"), "w") as f:
-            f.write(evidence.fault_summary(run_dir, nodes, journal))
+            f.write(evidence.fault_summary(run_dir, nodes, journal, disk=DISK))
         overlap, short = evidence.overlap_summary(nodes, dict(intents.CNT))
         with open(os.path.join(run_dir, "overlap.txt"), "w") as f:
             f.write(overlap)

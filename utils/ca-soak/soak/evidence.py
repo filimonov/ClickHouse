@@ -34,7 +34,7 @@ def _hms(ts):
     return time.strftime("%H:%M:%S", time.localtime(ts))
 
 
-def fault_summary(run_dir, nodes, journal_path):
+def fault_summary(run_dir, nodes, journal_path, disk="ca"):
     """Fault list with recovery, GC rounds by status per server (leadership changes, rounds suppressed with
     `is_parent_unconfirmed`, failed rounds), pending + standing rows over time, rounds around each freeze, and the
     intents curve."""
@@ -62,12 +62,14 @@ def fault_summary(run_dir, nodes, journal_path):
                           "FROM system.cas_gc_log WHERE event_type = 'RoundFinish' ORDER BY event_time_microseconds", out)
         ph = _rows(node, "SELECT gc_round_attempt_id, phase, phase_metrics FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' "
                          "AND phase = 'ReduceBlobReferences' AND status = 'Ok'", out)
-        rounds[srv] = (fin, ph or [])
+        condemned = _rows(node, "SELECT intDiv(toUInt32(event_time), 300) AS bucket, max(value) AS condemned "
+                                "FROM system.asynchronous_metric_log WHERE metric = 'CASBlobsCondemned_%s' GROUP BY bucket" % disk, out)
+        rounds[srv] = (fin, ph or [], {int(r["bucket"]): int(r["condemned"]) for r in condemned or []})
 
     out.append("")
     out.append("== GC rounds per server (system.cas_gc_log, RoundFinish rows; both triggers)")
     for srv in nodes:
-        fin, ph = rounds[srv]
+        fin, ph, _ = rounds[srv]
         if fin is None:
             continue
         by = Counter(r["status"] for r in fin)
@@ -97,9 +99,10 @@ def fault_summary(run_dir, nodes, journal_path):
             out.append("    %s code %s x%d, e.g. round %s: %s" % (o, code, n, ex["gc_round_number"], ex["error"].replace("\n", " ")[:160]))
 
     out.append("")
-    out.append("== pending + standing rows over time (RoundFinish `blobs_pending_delete` of rounds with a `ReduceBlobReferences` row, per 5 minutes)")
+    out.append("== pending + standing rows over time (RoundFinish `blobs_pending_delete` of rounds with a `ReduceBlobReferences` row, "
+               "`CASBlobsCondemned_%s` of system.asynchronous_metric_log, per 5 minutes)" % disk)
     for srv in nodes:
-        fin, ph = rounds[srv]
+        fin, ph, condemned = rounds[srv]
         if fin is None:
             continue
         ts = {r["gc_round_attempt_id"]: r["ts"] for r in fin}
@@ -110,8 +113,8 @@ def fault_summary(run_dir, nodes, journal_path):
                 b[int(ts[m["gc_round_attempt_id"]] // 300)].append(pending[m["gc_round_attempt_id"]])
         for k in sorted(b):
             v = b[k]
-            out.append("  server %d %s  rounds_with_fold=%d pending_rows avg=%.0f max=%d" % (
-                srv, _hms(k * 300), len(v), sum(v) / len(v), max(v)))
+            out.append("  server %d %s  rounds_with_fold=%d pending_rows avg=%.0f max=%d  condemned_rows max=%s" % (
+                srv, _hms(k * 300), len(v), sum(v) / len(v), max(v), condemned.get(k)))
 
     out.append("")
     out.append("== around each long freeze (RoundFinish rows of both servers)")
@@ -119,14 +122,14 @@ def fault_summary(run_dir, nodes, journal_path):
         s, e, fs = f["start"], f["end"], f["server"]
         other = 3 - fs
         out.append("freeze of server %d (%s) %s..%s" % (fs, f["why"], _hms(s), _hms(e)))
-        fo = rounds.get(other, (None, []))[0] or []
+        fo = rounds.get(other, (None, [], {}))[0] or []
         took = [r for r in fo if s <= r["ts"] <= e + 5 and r["status"] != "NotLeader"]
         out.append("  server %d led %d round(s) while server %d was stopped; first led Finish %s s after the stop: %s" % (
             other, len(took), fs, ("%.0f" % (took[0]["ts"] - s)) if took else "-",
             ("round %s %s" % (took[0]["gc_round_number"], took[0]["status"])) if took else "NO TAKEOVER"))
         pre = [r for r in fo if s - 60 <= r["ts"] < s and r["status"] != "NotLeader"]
         out.append("  server %d led %d round(s) in the 60 s before the stop (it was %s)" % (other, len(pre), "the leader already" if pre else "a follower"))
-        ff, fp = rounds.get(fs, (None, []))
+        ff, fp, _ = rounds.get(fs, (None, [], {}))
         mt = {m["gc_round_attempt_id"]: m for m in fp}
         after = [r for r in (ff or []) if r["ts"] >= e][:8]
         out.append("  server %d: first RoundFinish rows after the resume (is_parent_unconfirmed, body deletes by this round):" % fs)
@@ -149,13 +152,15 @@ def fault_summary(run_dir, nodes, journal_path):
     out.append("== intents curve (intents_curve.jsonl, one online fsck per server per minute)")
     curve = os.path.join(run_dir, "intents_curve.jsonl")
     rows = [json.loads(line) for line in open(curve)] if os.path.exists(curve) else []
-    out.append("  samples: %d; max intents_listed=%s; max dangling=%s" % (
-        len(rows), max((r["intents_listed"] for r in rows), default="-"), max((r["dangling"] for r in rows), default="-")))
+    out.append("  samples: %d; max intents_listed=%s; max dangling=%s (unmeasured samples skipped)" % (
+        len(rows), max((r["intents_listed"] for r in rows if r["intents_listed"] is not None), default="-"),
+        max((r["dangling"] for r in rows if r["dangling"] is not None), default="-")))
     for r in rows:
         out.append("  %s server %d intents_listed=%s pending_rows=%s condemned_rows=%s intents_minus_pending_rows=%s dangling=%s "
                    "reachable=%s unreachable=%s (gc row age %s s)" % (
                        r["t"], r["server"], r["intents_listed"], r["gc_pending_rows"], r["gc_condemned_rows"],
-                       (r["intents_listed"] - r["gc_pending_rows"]) if r["gc_pending_rows"] is not None else None,
+                       (r["intents_listed"] - r["gc_pending_rows"])
+                       if r["intents_listed"] is not None and r["gc_pending_rows"] is not None else None,
                        r["dangling"], r["reachable"], r["unreachable"], r["gc_row_age_s"]))
 
     out.append("")
