@@ -25,10 +25,13 @@ CAT = """multiIf(
     remote_path LIKE '%/mounts/%' OR remote_path LIKE '%mount%', 'mount', 'other')"""
 ERR = """multiIf(error = '', '', error ILIKE '%timeout%', 'timeout', error ILIKE '%404%' OR error ILIKE '%NoSuchKey%' OR error ILIKE '%not found%' OR error ILIKE '%does not exist%', '404', error ILIKE '%precondition%' OR error ILIKE '%412%', '412', substring(error, 1, 40))"""
 THR = "replaceRegexpAll(thread_name, '[0-9]+', '')"
-# The old round outcome names, derived from `status` and `reason_code` of a `RoundFinish` row; `render.py` and
+# The old round outcome names, derived from `status` and `error_code` of a `RoundFinish` row; a `Failed` round
+# with a transient code is `Aborted`; `render.py` and
 # the other tools of this directory group by them.
-OUTCOME = ("multiIf(status = 'Ok', 'Success', status = 'Skipped', 'NotALeader', status = 'Deferred', 'Deferred', "
-           "reason_code = 'TransientError', 'Aborted', reason_code = 'Cancelled', 'Stopped', 'Error')")
+OUTCOME = ("multiIf(status = 'Ok', 'Success', status = 'NotLeader', 'NotALeader', status = 'TooFewChanges', 'Deferred', "
+           "status = 'Cancelled', 'Stopped', status = 'Failed' AND errorCodeToName(error_code) IN "
+           "('S3_ERROR', 'NETWORK_ERROR', 'ABORTED', 'TIMEOUT_EXCEEDED', 'SOCKET_TIMEOUT', 'MEMORY_LIMIT_EXCEEDED'), 'Aborted', "
+           "'Error')")
 
 
 def q(port, sql):
@@ -51,18 +54,18 @@ Q["rounds"] = f"""SELECT {OUTCOME} outcome, count() n, sum(duration_microseconds
     max(duration_microseconds)/1e6 max_s, toString(min(event_time)) t0, toString(max(event_time)) t1
     FROM system.cas_gc_log WHERE event_type='RoundFinish' GROUP BY outcome"""
 Q["round_pe"] = f"""SELECT {OUTCOME} outcome, sumMap(ProfileEvents) pe FROM system.cas_gc_log WHERE event_type='RoundFinish' GROUP BY outcome"""
-Q["phases"] = f"""WITH r AS (SELECT round_attempt_id, anyIf({OUTCOME}, event_type='RoundFinish') o FROM system.cas_gc_log GROUP BY round_attempt_id)
+Q["phases"] = f"""WITH r AS (SELECT gc_round_attempt_id, anyIf({OUTCOME}, event_type='RoundFinish') o FROM system.cas_gc_log GROUP BY gc_round_attempt_id)
     SELECT o outcome, phase, count() n, sum(duration_microseconds)/1e6 s, max(duration_microseconds)/1e6 max_s, sumMap(ProfileEvents) pe
-    FROM system.cas_gc_log g INNER JOIN r USING round_attempt_id WHERE event_type='PhaseFinish' GROUP BY o, phase"""
-Q["phase_x_blob"] = f"""WITH r AS (SELECT round_attempt_id, anyIf({OUTCOME}, event_type='RoundFinish') o FROM system.cas_gc_log GROUP BY round_attempt_id HAVING o IN ('Success','Aborted')),
+    FROM system.cas_gc_log g INNER JOIN r USING gc_round_attempt_id WHERE event_type='PhaseFinish' GROUP BY o, phase"""
+Q["phase_x_blob"] = f"""WITH r AS (SELECT gc_round_attempt_id, anyIf({OUTCOME}, event_type='RoundFinish') o FROM system.cas_gc_log GROUP BY gc_round_attempt_id HAVING o IN ('Success','Aborted')),
     ph AS (SELECT phase, event_time_microseconds - toIntervalMicrosecond(duration_microseconds) AS ps, event_time_microseconds AS pe, 1 AS k
-       FROM system.cas_gc_log g INNER JOIN r USING round_attempt_id WHERE event_type='PhaseFinish' AND duration_microseconds > 200000),
+       FROM system.cas_gc_log g INNER JOIN r USING gc_round_attempt_id WHERE event_type='PhaseFinish' AND duration_microseconds > 200000),
     b AS (SELECT event_time_microseconds AS t, 1 AS k, {CAT} AS cat, event_type AS et, {THR} AS thr, elapsed_microseconds AS el, {ERR} AS err
        FROM system.blob_storage_log WHERE query_id = '')
     SELECT phase, thr, cat, et, err, count() n, sum(el)/1e6 el_s, quantile(0.5)(el)/1e3 p50_ms, quantile(0.99)(el)/1e3 p99_ms
     FROM b ASOF INNER JOIN ph p ON b.k = p.k AND b.t >= p.ps WHERE b.t <= p.pe GROUP BY phase, thr, cat, et, err"""
-Q["phase_long"] = f"""WITH r AS (SELECT round_attempt_id, anyIf({OUTCOME}, event_type='RoundFinish') o FROM system.cas_gc_log GROUP BY round_attempt_id HAVING o IN ('Success','Aborted'))
-    SELECT phase, count() n, sum(duration_microseconds)/1e6 s FROM system.cas_gc_log g INNER JOIN r USING round_attempt_id
+Q["phase_long"] = f"""WITH r AS (SELECT gc_round_attempt_id, anyIf({OUTCOME}, event_type='RoundFinish') o FROM system.cas_gc_log GROUP BY gc_round_attempt_id HAVING o IN ('Success','Aborted'))
+    SELECT phase, count() n, sum(duration_microseconds)/1e6 s FROM system.cas_gc_log g INNER JOIN r USING gc_round_attempt_id
     WHERE event_type='PhaseFinish' AND duration_microseconds > 200000 GROUP BY phase"""
 Q["blob_all"] = f"""SELECT {CAT} cat, event_type et, query_id = '' bg, {THR} thr, {ERR} err, count() n, sum(el)/1e6 el_s, quantile(0.5)(el)/1e3 p50_ms, quantile(0.99)(el)/1e3 p99_ms
     FROM (SELECT *, elapsed_microseconds el FROM system.blob_storage_log) GROUP BY cat, et, bg, thr, err"""

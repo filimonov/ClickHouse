@@ -75,7 +75,7 @@ docker exec gcbench-$NAME-ch1-1 grep 'Conditional batch delete' /var/log/clickho
   minus `duration_microseconds`) to `system.blob_storage_log` by time. Columns: round, phase, phase seconds,
   background flag, thread, object class, request type, error class, count, summed request time, seconds with
   activity, requests per second of the phase.
-- `system.cas_disks` shows whether the disk is live (`state`, `reason_code`, `last_renewal_error`).
+- `system.cas_disks` shows whether the disk is live (`state`, `state_detail`, `last_lease_renewal_error`).
 - The collector writes `events.tsv`, `gc_log.jsonl`, `cas_log_agg.tsv`, `blob_agg.tsv`, `parts.tsv` into
   `$D/collect`. The harness drops old `system.cas_log` partitions during the run; `cas_log_agg.tsv` keeps the counts.
 

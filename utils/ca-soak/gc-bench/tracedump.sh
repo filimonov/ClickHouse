@@ -5,7 +5,7 @@ curl -s "http://127.0.0.1:$P/" --data-binary "SYSTEM FLUSH LOGS" > /dev/null
 n=$(curl -s "http://127.0.0.1:$P/" --data-binary "SELECT count() FROM system.cas_gc_log WHERE event_type='PhaseFinish' AND phase='ReduceBlobReferences' AND duration_microseconds>300000")
 [ "${n:-0}" -gt 0 ] || { echo "$NAME:$P not the leader"; exit 0; }
 curl -s --max-time 600 "http://127.0.0.1:$P/?allow_introspection_functions=1" --data-binary "
-WITH ph AS (SELECT phase, round_number AS round, event_time_microseconds - toIntervalMicrosecond(duration_microseconds) AS ps, event_time_microseconds AS pe, 1 AS k
+WITH ph AS (SELECT phase, gc_round_number AS round, event_time_microseconds - toIntervalMicrosecond(duration_microseconds) AS ps, event_time_microseconds AS pe, 1 AS k
             FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' AND duration_microseconds > 300000),
      t AS (SELECT event_time_microseconds AS ts, 1 AS k, trace, trace_type, thread_id, replaceRegexpAll(thread_name, '[0-9]+', '') AS thr
            FROM system.trace_log WHERE trace_type IN ('Real', 'CPU') AND (thread_name LIKE 'CasGc%' OR thread_name LIKE 'ThreadPool%' OR thread_name = ''))

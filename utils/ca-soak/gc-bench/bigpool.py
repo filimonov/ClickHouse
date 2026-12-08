@@ -80,13 +80,16 @@ def rss_gb():
     return out
 
 
-# The old round outcome names, derived from `status` and `reason_code` of a `RoundFinish` row.
-OUTCOME_SQL = ("multiIf(status = 'Ok', 'Success', status = 'Skipped', 'NotALeader', status = 'Deferred', 'Deferred', "
-               "reason_code = 'TransientError', 'Aborted', reason_code = 'Cancelled', 'Stopped', 'Error')")
+# The old round outcome names, derived from `status` and `error_code` of a `RoundFinish` row; a `Failed` round
+# with a transient code is `Aborted`.
+OUTCOME_SQL = ("multiIf(status = 'Ok', 'Success', status = 'NotLeader', 'NotALeader', status = 'TooFewChanges', 'Deferred', "
+               "status = 'Cancelled', 'Stopped', status = 'Failed' AND errorCodeToName(error_code) IN "
+               "('S3_ERROR', 'NETWORK_ERROR', 'ABORTED', 'TIMEOUT_EXCEEDED', 'SOCKET_TIMEOUT', 'MEMORY_LIMIT_EXCEEDED'), 'Aborted', "
+               "'Error')")
 ROUND_SQL = f"""
 WITH (SELECT max(event_time_microseconds) FROM system.cas_gc_log WHERE event_type = 'RoundStart' AND trigger = 'Manual') AS t0
 SELECT
-  (SELECT ({OUTCOME_SQL}, duration_microseconds, blobs_condemned, blob_deletes_answered, manifests_deleted, round_number, error,
+  (SELECT ({OUTCOME_SQL}, duration_microseconds, blobs_condemned, blob_deletes_answered, manifests_deleted, gc_round_number, error,
            ProfileEvents['S3GetObject'], ProfileEvents['S3HeadObject'], ProfileEvents['S3ListObjects'], ProfileEvents['S3PutObject'])
    FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND trigger = 'Manual' AND event_time_microseconds >= t0
    ORDER BY event_time_microseconds DESC LIMIT 1) AS fin,
@@ -114,7 +117,7 @@ def gc_round(step, n):
             continue
         fin = rec["fin"]
         cur = {"step": step, "n": n, "port": p, "wall_s": round(time.time() - t, 2), "outcome": fin[0], "duration_s": fin[1] / 1e6,
-               "condemned": int(fin[2]), "deleted": int(fin[3]), "manifests_deleted": int(fin[4]), "round": int(fin[5]), "error": fin[6][:200],
+               "condemned": int(fin[2]), "deleted": int(fin[3]), "manifests_deleted": int(fin[4]), "round": None if fin[5] is None else int(fin[5]), "error": fin[6][:200],
                "rt_get": int(fin[7]), "rt_head": int(fin[8]), "rt_list": int(fin[9]), "rt_put": int(fin[10]),
                "phases": {ph[0]: round(int(ph[1]) / 1e6, 2) for ph in rec["phases"]},
                "metrics": {ph[0]: ph[2] for ph in rec["phases"] if ph[0] in ("ReduceBlobReferences", "ReadRefChanges", "PlanFold", "DeleteRemovedNamespaceObjects", "DeleteScheduledBlobs")},
@@ -262,7 +265,7 @@ if "restart" in steps:
         tryq(p, "SYSTEM CAS GC STOP ca")
     log(f"restart: a GC leader ({leader}) {time.time() - t_lead:.0f} s after the scheduler was started")
     open(f"{D}/bigpool.jsonl", "a").write(json.dumps({"step": "restart", "n": 0, "takeover_s": round(time.time() - t_lead, 1)}) + "\n")
-    bg = tryq(leader or P1, "SELECT count(), sum(duration_microseconds) / 1e6 FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND trigger != 'Manual' AND status != 'Skipped' AND event_time > now() - 900")
+    bg = tryq(leader or P1, "SELECT count(), sum(duration_microseconds) / 1e6 FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND trigger != 'Manual' AND status != 'NotLeader' AND event_time > now() - 900")
     log(f"restart: background rounds while the scheduler ran (count, seconds): {bg}")
     gc_round("restart", 1)
     gc_round("restart", 2)

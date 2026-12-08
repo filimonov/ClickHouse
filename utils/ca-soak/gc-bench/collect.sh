@@ -2,7 +2,7 @@
 # Periodic collector for a soak stand: per server, every PERIOD seconds, appends to OUT/
 #   events.tsv        snapshot of system.events (ts, srv, event, value)
 #   gc_log.jsonl      new rows of system.cas_gc_log
-#   cas_log_agg.tsv   system.cas_log of the window, grouped by `event_type`, `status`, `reason_code` and `query_id = ''`
+#   cas_log_agg.tsv   system.cas_log of the window, grouped by `event_type`, `status`, `reason` and `query_id = ''`
 #   blob_agg.tsv      system.blob_storage_log of the window, grouped by path class
 #   parts.tsv         active/outdated part counts and pool size
 # Usage: collect.sh OUT PERIOD HTTP_PORT_1 HTTP_PORT_2 ; stops when OUT/stop exists.
@@ -41,7 +41,7 @@ while [ ! -e "$OUT/stop" ]; do
                    WHERE event_time >= $last AND event_time < $upto ORDER BY event_time_microseconds
                    FORMAT JSONEachRow" >> "$OUT/gc_log.jsonl"
 
-        q "$port" "SELECT $upto, $srv, event_type, status, reason_code, query_id = '' AS background, count()
+        q "$port" "SELECT $upto, $srv, event_type, status, reason, query_id = '' AS background, count()
                    FROM system.cas_log WHERE event_time >= $last AND event_time < $upto
                    GROUP BY ALL FORMAT TSV" >> "$OUT/cas_log_agg.tsv"
 

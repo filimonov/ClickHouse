@@ -1,6 +1,6 @@
-WITH r AS (SELECT round_attempt_id, max(round_number) rnd, anyIf(status, event_type='RoundFinish') o, maxIf(duration_microseconds, event_type='RoundFinish') d FROM system.cas_gc_log GROUP BY round_attempt_id HAVING o='Ok' AND d > 20000000),
+WITH r AS (SELECT gc_round_attempt_id, max(gc_round_number) rnd, anyIf(status, event_type='RoundFinish') o, maxIf(duration_microseconds, event_type='RoundFinish') d FROM system.cas_gc_log GROUP BY gc_round_attempt_id HAVING o='Ok' AND d > 20000000),
 ph AS (SELECT rnd, phase, event_time_microseconds - toIntervalMicrosecond(duration_microseconds) AS ps, event_time_microseconds AS pe, duration_microseconds/1e6 AS psec
-       FROM system.cas_gc_log g INNER JOIN r USING round_attempt_id WHERE event_type='PhaseFinish' AND duration_microseconds > 500000),
+       FROM system.cas_gc_log g INNER JOIN r USING gc_round_attempt_id WHERE event_type='PhaseFinish' AND duration_microseconds > 500000),
 b AS (SELECT event_time_microseconds AS t, 1 AS k,
     multiIf(
     remote_path LIKE '%/blob-intents/%', 'blob_intent',
