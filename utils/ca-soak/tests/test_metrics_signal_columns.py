@@ -64,7 +64,8 @@ def test_gc_phase_rows_persist(tmp_path):
     rows = metrics_mod.gc_phase_rows(conn)
     by_phase = {r["phase"]: r for r in rows}
     assert by_phase["ReadRefChanges"]["ref_logs_applied"] == 1
-    assert "ref_logs_accounted" not in by_phase["ReadRefChanges"]
+    assert by_phase["ReadRefChanges"]["ref_logs_accounted"] is None
+    assert by_phase["GroupRefObjects"]["is_ref_folding_aborted"] is None
     assert by_phase["GroupRefObjects"]["checkpoint"] == "GC checkpoint"
     # The whole maps survive the run: the load study does not yet know which key it will need.
     assert '"namespaces_with_ref_objects": 10' in by_phase["GroupRefObjects"]["metrics_json"]

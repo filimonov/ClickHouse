@@ -230,8 +230,13 @@ def test_summarize_surfaces_the_detector_values():
     ])
     s = summarize_phases(parse_phase_summary(text))
     assert s["detector"] == {"ReadRefChanges.ref_logs_applied": 7}
-    assert "intake_mismatch" not in s
-    assert "ReadRefChanges.ref_logs_applied=7" in format_phase_summary(s)
+    # `ref_logs_accounted` and `is_ref_folding_aborted` are no longer in `cas_gc_log`: the identity cannot be checked.
+    assert "ReadRefChanges.ref_logs_accounted" not in s["detector"]
+    assert "GroupRefObjects.is_ref_folding_aborted" not in s["detector"]
+    assert s["intake_mismatch"] is None
+    line = format_phase_summary(s)
+    assert "ReadRefChanges.ref_logs_applied=7" in line
+    assert "ref_logs_accounted-ref_logs_applied=n/a (not published since the observability schema)" in line
 
 
 def test_a_renamed_phase_metric_fails_closed_instead_of_reading_zero():
@@ -258,6 +263,7 @@ def test_a_phase_cut_short_by_an_exception_is_absent_not_a_renamed_metric():
     ])
     s = summarize_phases(parse_phase_summary(text))
     assert s["detector"] == {}
+    assert s["intake_mismatch"] is None
 
 
 def test_a_phase_that_never_ran_is_absent_not_zero():
@@ -265,6 +271,7 @@ def test_a_phase_that_never_ran_is_absent_not_zero():
     the probe never ran would be a claim the data does not support."""
     s = summarize_phases(parse_phase_summary(_phase_row("AcquireLease")))
     assert s["detector"] == {}
+    assert s["intake_mismatch"] is None
 
 
 def test_read_phase_summary_tolerates_an_unmaterialized_log():

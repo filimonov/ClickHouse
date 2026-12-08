@@ -273,6 +273,9 @@ DETECTOR_METRICS = (
 # reading them back out of a summed map, whose zero-key behaviour we would be depending on.
 _DETECTOR_COLUMNS = ("ref_logs_applied",)
 
+# Why the `ref_logs_accounted - ref_logs_applied` identity is no longer checked.
+INTAKE_MISMATCH_UNAVAILABLE = "not published since the observability schema"
+
 
 def phase_summary_sql(since_ts: int) -> str:
     """Per-phase aggregate over the GC log rows written since `since_ts` (unix seconds).
@@ -348,6 +351,8 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
     * `detector` — the `DETECTOR_METRICS` values, summed over the window, keyed `<phase>.<metric>`.
       Absent (not zero) when the owning phase never ran in the window: a round that never led emits no
       fold phase at all, and calling that "0" would be a claim the data does not support.
+    * `intake_mismatch` — always None: it was `ref_logs_accounted - ref_logs_applied`, and `cas_gc_log` no longer
+      writes `ref_logs_accounted`.
 
     Raises `SignalsUnsupported` when a phase that RAN did not carry one of its own detector metrics —
     see the presence check below.
@@ -394,6 +399,7 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
             for r in slowest
         ],
         "detector": detector,
+        "intake_mismatch": None,
     }
 
 
@@ -405,7 +411,8 @@ def format_phase_summary(summary: dict) -> str:
         for s in summary["slowest"])
     det = " ".join(f"{k}={v}" for k, v in sorted(summary["detector"].items())) or "(no fold phase ran)"
     return (f"GC PHASES rounds={summary['rounds']} phases={summary['phases']} "
-            f"total={summary['total_us'] / 1000.0:.1f}ms | slowest: {slow} | detector: {det}")
+            f"total={summary['total_us'] / 1000.0:.1f}ms | slowest: {slow} | detector: {det} "
+            f"| ref_logs_accounted-ref_logs_applied=n/a ({INTAKE_MISMATCH_UNAVAILABLE})")
 
 
 def read_phase_summary(node, since_ts: int, *, timeout: float = 120.0, flush: bool = True):

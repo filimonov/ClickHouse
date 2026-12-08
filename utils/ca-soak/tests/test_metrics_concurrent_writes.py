@@ -13,7 +13,7 @@ def _snap(ts, node="node1"):
 
 def _phase_rows(ts):
     return [dict(ts=ts, checkpoint="t", node="n", phase="p%d" % i, rounds=1, calls=1, total_us=1, max_us=1,
-                 ref_logs_applied=0,
+                 ref_logs_accounted=None, ref_logs_applied=0, is_ref_folding_aborted=None,
                  metrics_json="{}", events_json="{}") for i in range(3)]
 
 

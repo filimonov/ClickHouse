@@ -99,12 +99,14 @@ def test_phase_summary_is_logged_and_persisted(tmp_path):
     assert coverage.captured == 1
     rows = {r["phase"]: r for r in metrics_mod.gc_phase_rows(conn)}
     assert rows["ReadRefChanges"]["ref_logs_applied"] == 9
-    assert "is_ref_folding_aborted" not in rows["GroupRefObjects"]
+    assert rows["GroupRefObjects"]["is_ref_folding_aborted"] is None
+    assert rows["ReadRefChanges"]["ref_logs_accounted"] is None
     assert rows["GroupRefObjects"]["ts"] == 555
     assert rows["GroupRefObjects"]["checkpoint"] == "GC checkpoint"
     # The slowest phase and the detector values are both on the checkpoint's log line.
     assert "GroupRefObjects=5.0ms" in lines[0]
     assert "ReadRefChanges.ref_logs_applied=9" in lines[0]
+    assert "ref_logs_accounted-ref_logs_applied=n/a" in lines[0]
 
 
 def test_a_node_that_is_down_is_a_counted_gap_not_an_empty_summary(tmp_path):

@@ -28,7 +28,8 @@ _COLS = ["ts", "node", "parts_active", "parts_inactive", "table_rows", "bytes_on
 # values have their own columns because they are asserted-on, and the maps are kept whole because the
 # load study that comes next does not know yet which key it will need.
 _PHASE_COLS = ["ts", "checkpoint", "node", "phase", "rounds", "calls", "total_us", "max_us",
-               "ref_logs_applied", "metrics_json", "events_json"]
+               "ref_logs_accounted", "ref_logs_applied",
+               "is_ref_folding_aborted", "metrics_json", "events_json"]
 
 _PHASE_TEXT_COLS = ("checkpoint", "node", "phase", "metrics_json", "events_json")
 
@@ -141,7 +142,10 @@ def phase_row_dicts(ts: int, checkpoint: str, node: str, parsed_rows) -> list:
             "calls": r["calls"],
             "total_us": r["total_us"],
             "max_us": r["max_us"],
+            # `cas_gc_log` no longer writes these two keys; the columns stay so old and new rows share one table.
+            "ref_logs_accounted": None,
             "ref_logs_applied": r["ref_logs_applied"],
+            "is_ref_folding_aborted": None,
             "metrics_json": json.dumps(r["metrics"], sort_keys=True),
             "events_json": json.dumps(r["events"], sort_keys=True),
         })
