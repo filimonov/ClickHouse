@@ -117,7 +117,7 @@ def gc_round(step, n):
             continue
         fin = rec["fin"]
         cur = {"step": step, "n": n, "port": p, "wall_s": round(time.time() - t, 2), "outcome": fin[0], "duration_s": fin[1] / 1e6,
-               "condemned": int(fin[2]), "deleted": int(fin[3]), "manifests_deleted": int(fin[4]), "round": None if fin[5] is None else int(fin[5]), "error": fin[6][:200],
+               "condemned": int(fin[2]), "deleted": int(fin[3]), "manifests_deleted": int(fin[4]), "round": int(fin[5]), "error": fin[6][:200],
                "rt_get": int(fin[7]), "rt_head": int(fin[8]), "rt_list": int(fin[9]), "rt_put": int(fin[10]),
                "phases": {ph[0]: round(int(ph[1]) / 1e6, 2) for ph in rec["phases"]},
                "metrics": {ph[0]: ph[2] for ph in rec["phases"] if ph[0] in ("ReduceBlobReferences", "ReadRefChanges", "PlanFold", "DeleteRemovedNamespaceObjects", "DeleteScheduledBlobs")},
