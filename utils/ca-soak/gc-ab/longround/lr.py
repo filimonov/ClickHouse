@@ -44,7 +44,7 @@ def figs(label):
     f["ref objects deleted"] = g("pm_ref_objects_deleted")
     mx = 0
     for d in C.X.load_rounds("runs/" + label):
-        mx = max(mx, C.X.round_metrics(d["phases"]).get("ref_logs_applied", 0))
+        mx = max(mx, C.X.round_metrics(d["phases"])["ref_logs_applied"])
     f["max ref logs applied in one round"] = mx
     f.update({k: v for k, v in checkpoint(label).items()})
     return f
