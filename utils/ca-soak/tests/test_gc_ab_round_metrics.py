@@ -36,3 +36,9 @@ def test_a_phase_that_threw_may_lack_keys():
     rm = extract.round_metrics([_phase("ReadRefChanges", {"ref_log_reads_ahead": 1}, status="Failed")])
     assert rm["ref_log_reads_ahead"] == 1
     assert rm["ref_log_reads_inline"] == 0
+
+
+def test_reading_a_key_outside_the_published_set_raises():
+    rm = extract.round_metrics([_phase("ReadRefChanges", dict.fromkeys(READ_REF_CHANGES_KEYS, 2))])
+    with pytest.raises(KeyError):
+        rm["ref_log_reads_issued"]

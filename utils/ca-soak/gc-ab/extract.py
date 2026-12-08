@@ -59,7 +59,7 @@ def round_metrics(phases):
     """Sum every `phase_metrics` key over one round's `PhaseFinish` rows. Every key of PHASE_OF_KEY is present: 0 when
     the round has no row of its phase. Raises KeyError when an `Ok` row lacks a key of its phase, so a renamed key
     does not read as 0; a phase that threw lacks the keys it had not recorded."""
-    out = defaultdict(int, dict.fromkeys(PHASE_OF_KEY, 0))
+    out = dict.fromkeys(PHASE_OF_KEY, 0)
     for ph in phases:
         m = pe(ph["phase_metrics"])
         if ph["status"] == "Ok":
@@ -67,7 +67,7 @@ def round_metrics(phases):
             if missing:
                 raise KeyError(f"{ph['phase']} row of round {ph['gc_round_attempt_id']} lacks {missing}")
         for k, v in m.items():
-            out[k] += v
+            out[k] = out.get(k, 0) + v
     return out
 
 
