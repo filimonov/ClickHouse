@@ -50,11 +50,16 @@ Backlog: CAS-76. Research with file:line evidence for both trees: `master/tmp/gc
 
 A 412 to a GET (`ReadBufferFromS3` sends `If-Match` for read consistency) still counts.
 
-**Missing bucket.** This layer sees only the status, and a HEAD answer has no body, so a scoped 404 for a missing
-bucket stops counting here. The operation layer parses the code, so `NoSuchBucket` on GET still counts in `S3_ERROR`.
-The existence helpers (`getObjectInfoIfExists`, `objectExists`) already return absence for `NO_SUCH_BUCKET` without an
-exception. After this change, a missing bucket under them shows in no counter. Accepted: the scope already mutes the
-log line for it, and a missing bucket fails every unconditional PUT and LIST, which still count.
+**Missing bucket.** This layer sees only the status, so a scoped 404 for a missing bucket stops counting here. Two
+paths reach it without an exception:
+- HEAD. The answer has no body. The existence helpers (`getObjectInfoIfExists`, `objectExists`) already return absence
+  for `NO_SUCH_BUCKET`.
+- DELETE. `S3::Client::DeleteObject` and `S3::Client::DeleteObjects` open the scope themselves, so every DELETE 404 is
+  skipped, `NoSuchBucket` included. A caller that treats `S3::isNotFoundError` as success drops it.
+
+The operation layer parses the code, so `NoSuchBucket` on GET still counts in `S3_ERROR`. After this change, a missing
+bucket on these two paths shows in no counter. Accepted: the scope already mutes the log line for it, and a missing
+bucket fails every unconditional PUT and LIST, which still count.
 
 ## Operation layer
 
@@ -117,6 +122,7 @@ code. "+1" means the counter changes as today.
 | 14 | `CompleteMultipartUpload`, flag set: `NO_SUCH_KEY` then `InvalidPart` exhausts the `WriteBufferFromS3` loop | +1 per non-declared answer | +1 | `S3_ERROR` +1 |
 | 15 | `CompleteMultipartUpload`, flag set, `If-Match`: `InvalidPart` then a declared 412 | +1 for `InvalidPart` | +1 for `InvalidPart` | `S3_ERROR` 0 |
 | 16 | skip-index archive read rethrows a scoped 404 (unit test near `DataPartStorageOnDiskBase`) | 0 | 0 | `S3_ERROR` +1, once |
+| 17 | `DeleteObject` answered `404 NoSuchBucket` (the client opens `Expect404ResponseScope` itself) | 0 | n/a | unchanged: the caller decides |
 
 17. On an idle healthy stand with GC running, `S3_ERROR` on the GC leader stays near zero over 10 minutes (before:
     16,400).
@@ -161,6 +167,7 @@ AC #2 of CAS-76 is reworded: the stack-trace clause goes (see Options).
 - Dashboards that alert on `S3_ERROR` or the six ProfileEvents stop firing on healthy CAS pools.
 - The request ProfileEvents stop counting correct answers to conditions and scoped 404s for every caller. `Count -
   Errors` now counts them as successful requests.
-- A missing bucket probed only through the existence helpers shows in no counter.
+- A missing bucket probed only through the existence helpers, or met by a DELETE whose caller accepts not-found,
+  shows in no counter.
 - The change ships as its own commits on the observability branch. They are written to cherry-pick cleanly onto
   upstream/master for a separate upstream PR.
