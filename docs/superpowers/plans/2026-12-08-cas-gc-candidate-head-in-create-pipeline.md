@@ -80,7 +80,7 @@ decisions" section is binding. Line references to code below are at `20c90ab6db3
   (`$H/gc-bench/prof/`).
 - W2 stands run with defaults. 48 is already the default width in T and A, and W2 has no time or occupancy figure:
   the spec calls W2 "the gate and health", "not speed".
-- **Runs per cell** (owner decision, "trimmed"; a cell is one workload, store and mode):
+- **Runs per cell** (owner decision 5, "trimmed"; a cell is one workload, store and mode):
   - T and A get two runs. A third run is added only if the first two differ by more than 5 % on the cell's main
     figure: `blobs_per_s` for W3 and W4, `fold_reduce_s` for W1, and the ratio for W2.
   - B gets one run.
@@ -120,15 +120,15 @@ No code. This produces the build dirs on the PR branch and the control A binary.
 **Files:**
 - Create: `$W/bin/LEDGER.md`, `$W/bin/A/clickhouse`, `$W/bin/B/clickhouse` (a copy)
 
-- [ ] **Step 1: Record the observability head.** `$PR1` is free to switch: every observability commit is
+- [x] **Step 1 (done by the controller): Record the observability head.** `$PR1` is free to switch: every observability commit is
   committed, and stashes and untracked files survive a branch switch.
   - Run `git -C $PR1 rev-parse HEAD`. Expected: `2f0112ad4a09…` on `work/antalya-26.8/cas-observability`.
   - Write it as the first line of `$W/bin/LEDGER.md`.
-- [ ] **Step 2: Check that it is clean.**
+- [x] **Step 2 (done by the controller): Check that it is clean.**
   - `git -C $PR1 status --porcelain --untracked-files=no` prints nothing.
   - `pgrep -x ninja` prints nothing.
   - If either check fails, stop and report.
-- [ ] **Step 3: Switch the branch.**
+- [x] **Step 3 (done by the controller): Switch the branch.**
   - Run `git -C $PR1 switch work/antalya-26.8/cas-gc-reduce-speed`. Never `-f`: if the switch refuses, stop and
     report.
   - Expected: `git -C $PR1 rev-parse HEAD` is `20c90ab6db33…`.
@@ -187,7 +187,8 @@ Tests only. This task adds the gate, which is red at width 8 on the PR head, and
   - Expected for the gate: FAIL. At width 8 `stale_heads` is 496 and `heads_by_key` differs. Width-1 counts,
     calibration (512 at width 8), fresh counts and decision equality pass.
   - Expected for the golden: PASS. If the journal differs from the prediction, the recorded journal is the golden.
-    Paste it into the test and quote the difference in the commit message.
+    Paste it into the test and quote the difference in the commit message. The controller reviews any change to
+    the golden against the prediction above before it is accepted.
   - If the gate fails anywhere else, its fixture is wrong: fix it before moving on.
 - [ ] **Step 4: Gates.**
   - Run G-rel, G-asan and G-fast (`N=1`).
@@ -228,7 +229,8 @@ const JobWaits & jobWaits() const;
 ```
 
 - Removed: `startCreate`, `untakenCreates`, `WaitStats` and `waitStats`.
-- `discard` still waits, now through `clock_ns`, and records nothing.
+- `discard` still waits, now through `clock_ns`, and adds that wait to the `wait_ns` of the slot's family. The spec
+  lists the shard-end discard as a blocking point, so `reduce_wait_us` counts it.
 - The pool submission, the first-failure rule and the registration the destructor waits on
   (`GcReadAhead.cpp:237-280`) stay in one non-template function shared by every `Answer` type.
 - `fold_reduce` key `reduce_wait_us` =
@@ -258,9 +260,15 @@ IntentCreateResult createIntentOnWorker(CasOperation & worker, const Layout & la
     - `jobWaits().taken == 1` and `jobWaits().wait_ns == 7000`.
     - `untakenJobs() == 0` before and after the take.
   - `CASGCReadAhead.APoolJobWaitIsReadThroughTheClockSeam`.
-    - Concurrency 4. The body adds 9000 to `fake_now_ns`.
-    - After the take: `taken == 1`, and `wait_ns` is 0 or 9000.
+    - Concurrency 4. The body parks on a `ManualBarrier`, then adds 9000 to `fake_now_ns`. The barrier is released
+      by the test's clock function at the owner's first clock read inside the take, so the owner is waiting when the
+      clock moves.
+    - After the take: `taken == 1` and `wait_ns == 9000` exactly.
     - `untakenJobs()` is 1 before the take and 0 after it.
+  - `CASGCReadAhead.ADiscardWaitIsChargedToItsFamily`.
+    - Concurrency 4. A `PendingHead` hint parks on a `ManualBarrier`, released the same way at the owner's first
+      clock read inside `discardRead`, then adds 5000 to `fake_now_ns`.
+    - After `discardRead`: `familyStats(PendingHead).wait_ns == 5000`.
   - `CASGCReadAhead.ReduceWaitAtWidthOneIsTheTimeOfTheExecutorRequests`.
     - `RequestClockBackend`, a `CandidateHeadBackend`, advances `fake_now_ns` by `kTick` = 1 ms on every blob
       `HEAD` and intent `PUT`. `runStaleRun` takes it optionally and then installs `fakeClockNs` as the GC clock.
@@ -275,7 +283,7 @@ IntentCreateResult createIntentOnWorker(CasOperation & worker, const Layout & la
 - [ ] **Step 3: Implement** the interfaces above.
   - `create_request` in `CasGc.cpp` calls `createIntentOnWorker` and `reads.startJob<IntentCreateResult>`.
   - The metrics block emits `reduce_wait_us` and stops emitting the three removed keys.
-- [ ] **Step 4: Run the three new tests and `CASGCReadAhead.*`.** Expected: PASS, except the gate (still red).
+- [ ] **Step 4: Run the four new tests and `CASGCReadAhead.*`.** Expected: PASS, except the gate (still red).
 - [ ] **Step 5: Gates.** Run G-rel, G-asan and G-fast (`N=2`). Expected: only the allowed failure.
 - [ ] **Step 6: Commit.**
   - Files: the three sources and the test.
@@ -293,10 +301,15 @@ emitted before its create starts.
   - `takeOldestAnswer` at 591-604, `emit` at 605-616 and `createAndRecord` at 618-632;
   - `observedRow`, `noteTokenRejected`, `noteUndecodable` and `carryUndecodable` at 635-665;
   - `settleBlob` at 689-833, `adoptOrphan` at 836-874 and `closeBlob` at 876-901.
+- Modify: `$CA/Gc/CasBlobInDegree.h`. Move `kHeldRunRecords` here from `CasBlobInDegree.cpp:69`, as
+  `inline constexpr size_t kHeldRunRecords = 16384;` with the comment "Run records the fold holds per shard
+  behind the oldest unanswered request, after each drain.", so tests can assert the bound.
 - Test: `src/Disks/tests/gtest_cas_blob_indegree.cpp`, next to
   `CASThreeCursorMerge.OutstandingCreatesWriteTheSameRunAndBoundWhatIsHeld` (1529).
 
 **Interfaces (fold-local, consumed by Task 4):**
+- One id counter numbers every entry of `outstanding`, and one emission sequence numbers every entry of `held`.
+  Task 4's fresh jobs draw from the same two counters as row creates.
 - `struct WithRow { RetiredEntry row; std::optional<PersistedEtag> replaced_token; std::optional<uint64_t> create; };`
   `create` is the id of the row create whose answer sets `delete_pending`.
 - `struct WithoutRow { SourceEdgeRecord record; };`
@@ -323,6 +336,7 @@ emitted before its create starts.
 - An answer finds its record by emission sequence number: `held[seq - first_held_seq]`.
 
 - [ ] **Step 1: Write the characterization test** `CASThreeCursorMerge.HeldRowsKeepRunOrderAcrossEveryRowKind`.
+  Move `kHeldRunRecords` to the header in the same step, so the test compiles on the unchanged fold.
   - One shard, interleaved in merge order:
     - row creates (confirmed and unconfirmed);
     - a `pending` row replaced by another incarnation (`HEAD` shows a canonical other token);
@@ -345,7 +359,7 @@ emitted before its create starts.
 - [ ] **Step 4: Run** `--gtest_filter='CASThreeCursorMerge.*:CASBlobInDegree*:CASGcIntents*'`. Expected: PASS.
 - [ ] **Step 5: Gates.** Run G-rel, G-asan and G-fast (`N=3`). Expected: only the allowed failure.
 - [ ] **Step 6: Commit.**
-  - Files: `CasBlobInDegree.cpp` and the test.
+  - Files: `CasBlobInDegree.h`, `CasBlobInDegree.cpp` and the test.
   - Message: `Write GC fold rows into still_retired when their record is written`.
 
 ### Task 4: The fresh transition becomes a job
@@ -355,7 +369,9 @@ candidate hint machinery. The gate turns green here.
 
 **Files:**
 - Create: `$CA/Gc/CasRetiredEntry.h`. It holds `RetiredEntry` and `BlobHead`, moved verbatim from
-  `CasBlobInDegree.h:34-62`.
+  `CasBlobInDegree.h:34-62`, and `classifyBlobBody`. It includes what those types use:
+  `Formats/CasBlobEnvelopeFormat.h` (`ObjectKind`), `Primitives/CasBlobDigest.h` (`BlobRef`), `Backend/CasEtag.h`
+  (`PersistedEtag`) and `Backend/CasWriteResult.h` (`Meta`).
 - Modify:
   - `$CA/Gc/CasIntentRules.h`: include `CasRetiredEntry.h` instead of `CasBlobInDegree.h`, which breaks the include
     cycle; add `decideFreshTransition`.
@@ -365,14 +381,18 @@ candidate hint machinery. The gate turns green here.
     - include `CasIntentRules.h`;
     - add `FreshTransitionAnswer` and `FoldJobs`;
     - remove `IntentCreates`;
-    - move `kHeldRunRecords` here from `CasBlobInDegree.cpp:69`, so tests can assert the bound;
-    - in `ShardFoldOptions` (558-579), replace `head_blob` and `create_intent` with `jobs`;
+    - in `ShardFoldOptions` (558-579), replace `head_blob` and `create_intent` with `jobs`, at the position of
+      `head_blob`, so the designated initializers at `CasGc.cpp:4653-4667` and in the tests keep their order;
     - rewrite the contract at 581-607.
-  - `$CA/Gc/CasBlobInDegree.cpp`: the fresh-transition branch of `settleBlob` and the take handling.
+  - `$CA/Gc/CasBlobInDegree.cpp`: the fresh-transition branch in `closeBlob` (`settleBlob` returns a decided row and
+    cannot report a started job) and the take handling.
   - `$CA/Gc/CasGcReadAhead.h`: drop `ReadFamily::CandidateHead`.
   - `$CA/Gc/CasGc.cpp`:
     - remove `head_candidates` and the hint helpers at 2558-2591;
-    - remove `head_blob` (2634-2676), leaving `blobHeadOf`'s pure half;
+    - remove `head_blob` (2634-2676);
+    - `blobHeadOf` (2624-2632) calls `classifyBlobBody` and keeps only its side effects (`undecodableHead`). Peek,
+      pending, spare and the fresh job all classify through `classifyBlobBody`; no second copy of the envelope
+      arithmetic;
     - add the fresh job and its take closure;
     - in the read-ahead sets at 4469-4503:
       - drop the push into `head_candidates`;
@@ -383,11 +403,11 @@ candidate hint machinery. The gate turns green here.
     - drop `discardLiveHeadHints` from `discardReservedReads` at 4577-4586;
     - change the metrics.
 - Test:
-  - `src/Disks/tests/gtest_cas_blob_indegree.cpp`: every `.head_blob` and `.create_intent` use, plus new tests;
+  - `src/Disks/tests/gtest_cas_blob_indegree.cpp`: the 13 designated-initializer uses of `.head_blob` and
+    `.create_intent` (lines 428, 624, 660, 702, 703, 730, 1286, 1437, 1515, 1556, 1616, 1697, 1725), plus new tests;
   - `src/Disks/tests/gtest_cas_gc_read_ahead.cpp`: 2796-2876, and 2956-2975;
-  - `src/Disks/tests/gtest_cas_gc_intents.cpp`;
-  - `src/Disks/tests/gtest_cas_observability.cpp`;
-  - `src/Disks/tests/gtest_cas_gc_rebuild.cpp`.
+  - `src/Disks/tests/gtest_cas_gc_intents.cpp`, the rebuild test included, since the request journal lives there;
+  - `src/Disks/tests/gtest_cas_observability.cpp`: new tests only.
 - Includers: every file that includes `CasBlobInDegree.h` or `CasIntentRules.h` recompiles. Build failures in
   files not listed above are fixed in this task, with an include only.
 
@@ -400,15 +420,17 @@ candidate hint machinery. The gate turns green here.
 /// The decision of a blob with no row that reached zero in a touched key; nullopt for an undecodable body.
 std::optional<IntentDecision> decideFreshTransition(const BlobHead & head, IntentRuleInput input);
 
-// CasBlobInDegree.h
-/// Run records the fold holds behind an unanswered job, per shard, after each drain.
-inline constexpr size_t kHeldRunRecords = 16384;
+// CasRetiredEntry.h
+/// The fold's view of a blob `HEAD`: absent, undecodable when shorter than the envelope, else the payload size.
+BlobHead classifyBlobBody(std::optional<Meta> observed, uint64_t blob_header_len);
 
+// CasBlobInDegree.h
 struct FreshTransitionAnswer
 {
     BlobHead head;
     std::optional<IntentDecision> decision;     /// unset when `head.undecodable`
     std::optional<IntentCreateResult> created;  /// set iff `decision->step == IntentStep::Create`
+    uint64_t heads_issued = 0;                  /// blob `HEAD`s this job sent, counted on the worker
 };
 using FreshTransitionTake = std::function<FreshTransitionAnswer()>;
 
@@ -439,18 +461,20 @@ struct FoldJobs
 - **The Gc job** (`CasGc.cpp`) is a lambda that captures only values, the `Gc` object and the `Layout`. It holds no
   fold local, `ShardFoldOptions` or held record. Steps:
   1. `op.head(blob key, Retry::standard())`;
-  2. build `BlobHead` (undecodable if `size < blob_header_len`);
+  2. `classifyBlobBody`, and `heads_issued = 1`;
   3. call `decideFreshTransition`;
   4. on `Create`, call `createIntentOnWorker`. That keeps the log line and the three outcome counters on the worker
      thread, as creates do today;
   5. return the raw `std::optional<Meta>` and the `FreshTransitionAnswer`.
 - **The Gc take closure** runs on the round thread, in this order:
-  1. `IndegZero`;
-  2. `GcRetireObserve` (raw token);
-  3. if undecodable: `CorruptDecode` and `CASGCUndecodableBlobBody`;
-  4. if the decision is `Create` or `Candidate`: `report.candidates`, `report.condemned`, `CASGCRetiredCondemned`,
+  1. take the job's answer first. It rethrows a failed job, so a failed job emits nothing;
+  2. `IndegZero`;
+  3. `GcRetireObserve` (raw token);
+  4. if undecodable: `CorruptDecode` and `CASGCUndecodableBlobBody`;
+  5. if the decision is `Create` or `Candidate`: `report.candidates`, `report.condemned`, `CASGCRetiredCondemned`,
      `BlobRetire`;
-  5. then `++candidate_head_reads_issued` and `++candidate_head_takes`.
+  6. then `candidate_head_reads_issued += answer.heads_issued` and `++candidate_head_takes`. Issued and takes come
+     from different places, so their equality is a check, not a tautology.
 - **`fold_reduce`:**
   - `candidate_head_reads_issued` and `candidate_head_takes` come from those counters;
   - `candidate_head_awaited`, `_unhinted`, `_discarded` and `_wait_us` are removed;
@@ -490,7 +514,8 @@ struct FoldJobs
     - `TheCandidateAtTheMergeKeepsItsHintedSlot` becomes `EveryFreshCandidateIsReadOnceOnAWorker` and loses line 2863.
     - `PassedCandidateHintsAreDrainedAtEachShardEnd` becomes `NoCandidateHeadCrossesAShardEnd`. Line 2875 changes
       from `EXPECT_GT(…)` to `EXPECT_EQ(eight.stale_heads, 0u)`.
-  - **Interleaved test (2956-2975).**
+  - **Interleaved test (2956-2975).** Rename `PendingRowsAreHintedWhileUnmergedCandidatesFillTheirOwnWindow` to
+    `PendingRowsAreReadAheadBesideFreshTransitionJobs`: candidates are no longer hinted.
     - Width 1: `pending_head_hinted_at_settle == 0` and `pending_head_reads_issued == pending_head_takes`.
     - Width 8: `pending_head_hinted_at_settle <= 1` and `pending_head_reads_issued >= pending_head_takes`.
     - No `candidate_head_discarded`.
@@ -501,11 +526,13 @@ struct FoldJobs
   - **Failed job, `CASObservability.AFailedFreshTransitionJobLeavesNoTrail`.**
     - A backend that throws on `head` of one fresh key. Separately, one that throws on `write` of that key's intent.
     - The round fails, and no event names that blob.
-  - **Rebuild, `CASGcRebuild.RebuildSendsNoCandidateHeadAndNoIntentWrite`.** On a pool with a fresh transition, the
-    journal during the rebuild holds no `Head` on `/blobs/` and no `Write` on `/blob-intents/`.
+  - **Rebuild, `CASGcRebuild.RebuildSendsNoCandidateHeadAndNoIntentWrite`**, in `gtest_cas_gc_intents.cpp` next to
+    the request journal. On a pool with a fresh transition, the journal during the rebuild holds no `Head` on
+    `/blobs/` and no `Write` on `/blob-intents/`.
 - [ ] **Step 2: Run them on the unchanged fold.**
   - Run G-rel (`N=4`) with the filter
-    `CASGcIntents*:CASGCReadAhead.*:CASObservability*:CASGcRebuild*`, logged to `build/test_t4_red.log`.
+    `CASGcIntents*:CASGCReadAhead.*:CASObservability*:CASGCRebuild*:CASGcRebuild*`, logged to
+    `build/test_t4_red.log`.
   - Expected red:
     - the cap-1 trace: `b`'s `PUT` is sent;
     - the failed-job trail: the old code emits `IndegZero`;
@@ -522,7 +549,7 @@ struct FoldJobs
 - [ ] **Step 3: Write the fold tests** in `gtest_cas_blob_indegree.cpp`. They need `FoldJobs` and do not compile
   yet.
   - **Test helpers:** `headOnlyJobs`, `createOnlyJobs` and `bothJobs` build a `FoldJobs` whose `start_fresh` calls
-    `decideFreshTransition`. Port the 24 existing `.head_blob` / `.create_intent` uses to them.
+    `decideFreshTransition`. Port the 13 existing `.head_blob` / `.create_intent` uses to them.
   - **`CASThreeCursorMerge.FreshTransitionJobsAreAnsweredInSendOrder`.**
     - **Fixture:** Task 3's fixture plus fresh transitions of every outcome in the spec's "Outcomes" table. It
       includes a nominated fresh blob with an absent body and one with a present body.
@@ -544,8 +571,7 @@ struct FoldJobs
       - an overflow drain happens only once `held` exceeds `kHeldRunRecords`, not earlier.
     - **Fixture:** more than `kHeldRunRecords` records behind one unanswered job, with a window too large to drain
       first.
-    - **Mutation probes, not committed:** change the bound check in `emit` from `>` to `>=`, and separately add 1 to
-      the bound. The test must FAIL on each.
+    - Mutation probes: Step 8.
   - **`CASThreeCursorMerge.FoldCapabilitiesAreIndependent`.** The four rows of the spec's "Capabilities" table:
     - with `start_fresh` only, the decision is `Candidate` and `start_create` is never called;
     - with `start_create` only, no fresh job starts, and the blob gets its `Zero` marker or an adoption;
@@ -558,7 +584,7 @@ struct FoldJobs
   - **`CASThreeCursorMerge.ASuppressedRoundStillCreatesForAFreshTransition`.** With `suppress_destructive`, a present
     fresh blob gives a `Create` and a `pending` row on confirm.
 - [ ] **Step 4: Implement** the interfaces above.
-- [ ] **Step 5: Run** `--gtest_filter='CASGCReadAhead.*:CASThreeCursorMerge.*:CASGcIntents*:CASObservability*:CASGcRebuild*'`.
+- [ ] **Step 5: Run** `--gtest_filter='CASGCReadAhead.*:CASThreeCursorMerge.*:CASGcIntents*:CASObservability*:CASGCRebuild*:CASGcRebuild*'`.
   - Expected: PASS, the gate test included. At width 8 the gate gives `stale_heads == 0` and
     `candidate_head_reads_issued == 16`.
 - [ ] **Step 6: Gates.** Run G-rel, G-asan and G-fast (`N=4`). Expected: all green. The allowed failure is gone.
@@ -566,6 +592,11 @@ struct FoldJobs
   - Files: every file above, including the new header.
   - Message: `Send the candidate HEAD in the intent-create job`.
   - The body lists the red and green results of Step 2.
+- [ ] **Step 8: Mutation probes, not committed**, on the Step 7 commit.
+  - In `emit`, change the bound check from `>` to `>=`; separately, add 1 to the bound.
+    `HeldRecordsStayWithinTheBoundBehindAnUnansweredJob` must FAIL on each.
+  - Restore each probe with `git -C $PR1 checkout -- $CA/Gc/CasBlobInDegree.cpp`, which returns the file to the
+    Step 7 commit, and rebuild.
 
 ### Task 5: `fold_reduce` key surface and width identity
 
@@ -638,8 +669,13 @@ These are new coverage tests for the job path. Each one gets a mutation probe, b
   - (e) the next round, with the fault removed, gives the rows of a clean run.
 
   The tests:
-  - **`CASGcIntents.ThrowingRoundDrainsItsFreshTransitionJobsBeforeReturning`.** Width 8. A fresh blob's `HEAD` is
-    blocked on the `ManualBarrier`. A corrupt prior-run row throws in the same shard.
+  - **`CASGcIntents.ThrowingRoundDrainsItsFreshTransitionJobsBeforeReturning`.** Width 8.
+    - `commitThenDrop({f, z})`, with `f` before `z` in run order (`inRunOrder`) and in one shard.
+    - Then overwrite one byte inside `z`'s record of the committed run of that shard (`blobTargetRunKey` of the
+      generation and attempt in `gc/state`). The merge reaches `f` first, so `f`'s job starts. The round throws
+      `CORRUPTED_DATA` later, when `z`'s record fails to decode or the run's checksum is verified at its end
+      (`CasBlobInDegree.cpp:114`).
+    - `f`'s `HEAD` is blocked on the `ManualBarrier`. Positive control: it arrived before the round threw.
   - **`CASGcIntents.APoolRefusalOfAFreshTransitionJobFailsTheRound`.**
     - Width 2. The `on_blob_head` hook enables `CannotAllocateThreadFaultInjector` (probability 1) at the first
       fresh `HEAD`.
@@ -665,6 +701,11 @@ These are new coverage tests for the job path. Each one gets a mutation probe, b
     `APoolFreshTransitionJobThatThrowsFailsTheRound` must FAIL.
   - Probe 3: in `startJob`'s inline branch, catch and drop the request's exception.
     `AnInlineFreshTransitionJobThatThrowsFailsTheRound` must FAIL.
+  - Probe 4: in `startJob`'s pool submission, catch the scheduling exception and run the request inline.
+    `APoolRefusalOfAFreshTransitionJobFailsTheRound` must FAIL: the round's exception is not the injector's.
+  - Probe 5: in the job body, drop the `failure->failed` guard. `AJobStartedAfterAFailureSendsNothing` must FAIL.
+  - Probe 6: in `settleBlob`, skip the decision of a `pending` row whose `HEAD` shows another incarnation, and
+    carry the row unchanged. `AReplacementCreateInAFailedRoundIsDecidedAgain` must FAIL.
   - Restore each file with `git -C $PR1 checkout -- <file>` and rebuild.
 - [ ] **Step 4: Gates.** Run G-rel, G-asan and G-fast (`N=6`). Expected: green.
 - [ ] **Step 5: Commit.** Message: `Test failure paths of GC fresh-transition jobs`.
@@ -771,8 +812,15 @@ GC-window `HEAD` count. Task 18 Step 5 names it in `$W/RESULTS.md` as that merge
     in `users.d`, sets it to 10 ms. Scheduled rounds sample at the global period: `prof/global_profiler.xml` sets
     100 ms. A worker that joins the query takes the query period (`ThreadStatusExt.cpp:733-740` at
     `20c90ab6db33`).
-  - Set `query_profiler_real_time_period_ns` and `query_profiler_cpu_time_period_ns` in `$H/configs/profiling.xml`
-    to 100000000, the global value.
+  - Local stands: set `query_profiler_real_time_period_ns` and `query_profiler_cpu_time_period_ns` in
+    `$H/configs/profiling.xml` to 100000000, the global value.
+  - Cloud stands: `docker-compose-awss3.yml` and `docker-compose-gcs.yml` mount no `users.d` file. Create
+    `$H/gc-bench/prof/profiler_period_users.xml`, a `<profiles><default>` block with the same two periods and nothing
+    else. It is not a copy of `profiling.xml`, whose `s3_max_connections` of 192 is a RustFS cap. In
+    `drainseries.sh`, for stores `s3` and `gcs`, the generated `extra.compose.yml` mounts it at
+    `/etc/clickhouse-server/users.d/zz_profiler_period.xml` on both servers.
+  - The periods come from server config only, never from per-query settings.
+  - The first cloud drain (Task 14, S3 run 1) is the cloud check: `pooldump.sh` refuses a period mismatch.
 - [ ] **Step 3: Smoke.**
   - `export GCB_WORK=$W`, then
     `$H/gc-bench/drainseries.sh s0 rustfs 27000 2000 A=$W/bin/A/clickhouse:conc48+global_profiler`.
@@ -869,6 +917,7 @@ GC-window `HEAD` count. Task 18 Step 5 names it in `$W/RESULTS.md` as that merge
 
 **Interfaces:**
 - `pooldump.sh NAME PORT` writes `$GCB_WORK/profiles/NAME.pool_PORT.tsv`, with one row per (`round`, `thread_id`).
+  It skips a run dir without `drain.json`: such a run has no measured windows, so no occupancy.
   - **Phases:** `fold_reduce` `Phase` rows that end inside a `drain.json` window. Each phase spans from its end time
     minus its duration to its end time, as in `tracedump.sh`.
   - **Samples:** `Real` samples of any thread name inside those phases. GC workers run under
@@ -984,7 +1033,7 @@ GC-window `HEAD` count. Task 18 Step 5 names it in `$W/RESULTS.md` as that merge
   The launcher keeps the stand (`--keep-stand`), so finish each run before the next one starts:
   `GCB_WORK=$W $H/gc-bench/finish.sh w2main-X-r<n> 25200`. This writes `cas_gc_log_25211.jsonl` and
   `cas_gc_log_25221.jsonl` into the run dir, stops the collector, and removes the stand with its volumes.
-- `pooldump.sh` skips a run dir without `drain.json`. `heads.py` uses every `fold_reduce` row of such a run: a soak
+- `pooldump.sh` skips these run dirs (Task 12). `heads.py` uses every `fold_reduce` row of such a run: a soak
   has no setup rounds to exclude.
 - W2 stands run with defaults (Global Constraints, Bench). The S11 wrapper mounts only `gc-long-interval.xml`.
 - Control B is not run: the accept rule names only treatment and control A, and B has no candidate keys.
@@ -1058,13 +1107,14 @@ RustFS drain runs at cloud rates.
 - [ ] **Step 4: Decide.**
   - **T4 shows a time gain over T:** in some W3 or W4 cell, the lowest `blobs_per_s` of T4 is above the highest
     `blobs_per_s` of T. Then:
-    1. apply the change again, and add a test that asserts the width-1 trace of Task 1 under it;
+    1. apply the change again, and add a Gc-level test that asserts `create_window == reads.window()` at width 8.
+       It is red on T, where the window is 8. A width-1 test cannot be red: both windows are 1 there;
     2. run G-rel, G-asan and G-fast (`N=18`). Expected: green;
     3. update the bound on outstanding jobs in `docs/en/antalya/cas/architecture/garbage-collection.md` (Task 7
        Step 2) to `4 × cas_gc_io_concurrency`, and the same sentence in `$W/pr/body.md`;
     4. commit the code, the test and the doc as `Raise the GC create window to the read-ahead window`;
     5. rebuild T from that commit;
-    6. rerun W1-W4 (Tasks 14-17) for T.
+    6. rerun W1-W4 (Tasks 14-17) for T. This matches the spec: the variant reruns W1-W4 only once it is chosen.
   - **Neither window passes W3 and W4:** stop and report to the owner. Do not tune further (spec).
 - [ ] **Step 5: Report.**
   - Write `$W/RESULTS.md`:
@@ -1091,7 +1141,7 @@ RustFS drain runs at cloud rates.
 
 ## Run budget
 
-**Owner decision: trimmed volume, about 25-30 cloud runs.**
+**Owner decision 5: trimmed volume, about 25-30 cloud runs.**
 - T and A get two runs per cell, and B gets one. A third run is added only under the 5 % rule.
 - **Planned: 29 cloud runs** (S3 19, GCS 10) and 19 local runs.
 - The 5 % rule can add up to 12 cloud runs. A third run that would take the cloud total past 30 needs the lead's
