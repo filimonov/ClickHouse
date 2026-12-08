@@ -28,26 +28,24 @@ def figs(label):
     m = C.metrics("runs/" + label)
     a = C.derived(m, "ALL")
     g = lambda k: m.get(("ALL", k), 0.0)
-    e = g("pm_deltas_emitted")
+    e = g("pm_ref_logs_applied")
     f = {}
     f["working rounds"] = a["working rounds (>=20 ms)"]
-    f["deltas"] = e
-    f["deltas / working round"] = e / f["working rounds"] if f["working rounds"] else 0
-    f["max deltas in one round"] = None
-    f["manifest reads issued"] = g("pm_manifest_reads_issued")
-    f["manifest reads issued / 1000 deltas"] = 1000 * f["manifest reads issued"] / e if e else 0
+    f["ref logs applied"] = e
+    f["ref logs applied / working round"] = e / f["working rounds"] if f["working rounds"] else 0
+    f["manifest reads issued"] = a["manifest reads issued"]
+    f["manifest reads issued / 1000 ref logs applied"] = 1000 * f["manifest reads issued"] / e if e else 0
     for ph in ("ReadRefChanges", "ReduceBlobReferences", "PlanFold", "DeleteFoldedRefObjects", "DeleteRemovedPartManifests", "DeleteRemovedNamespaceObjects"):
         f[ph + " ms"] = g("ph_" + ph)
-    f["ReadRefChanges ms / 1000 deltas"] = 1000 * g("ph_ReadRefChanges") / e if e else 0
+    f["ReadRefChanges ms / 1000 ref logs applied"] = 1000 * g("ph_ReadRefChanges") / e if e else 0
     f["round ms total"] = g("round_ms")
-    f["round ms / 1000 deltas"] = 1000 * g("round_ms") / e if e else 0
-    f["read-ahead takes"] = g("pm_ra_takes"); f["read-ahead unhinted"] = g("pm_ra_unhinted"); f["read-ahead discarded"] = g("pm_ra_discarded")
+    f["round ms / 1000 ref logs applied"] = 1000 * g("round_ms") / e if e else 0
+    f["reads started ahead"] = g("pm_ra_ahead"); f["reads ahead used"] = g("pm_ra_used"); f["reads made inline"] = g("pm_ra_inline")
     f["ref objects deleted"] = g("pm_ref_objects_deleted")
-    # largest single round
     mx = 0
     for d in C.X.load_rounds("runs/" + label):
-        mx = max(mx, C.X.round_metrics(d["phases"]).get("deltas_emitted", 0))
-    f["max deltas in one round"] = mx
+        mx = max(mx, C.X.round_metrics(d["phases"]).get("ref_logs_applied", 0))
+    f["max ref logs applied in one round"] = mx
     f.update({k: v for k, v in checkpoint(label).items()})
     return f
 

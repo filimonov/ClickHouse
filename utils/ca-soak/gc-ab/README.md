@@ -100,9 +100,9 @@ S11 does not reach the janitor or the carried marker.
 
 - Round class (S11): `before`, `during` or `after` the delete phase, by round start and end against the `MutatePart*` window in `part_log` (`extract.py` prints the window length). Both nodes are pooled. `ALL` is every round.
 - Working round: a `RoundFinish` row with `duration_microseconds >= 20000`. Follower no-op rounds take 0 to 1 ms and would dilute per-round means.
-- Normalisation: rounds are timer-driven (`gc_interval_sec` 10), so counts and emitted deltas differ between runs. Compare `per 1000 deltas` for manifest reads and round time, `per 1000 ref objects deleted` for delete counters.
+- Normalisation: rounds are timer-driven (`gc_interval_sec` 10), so counts and applied ref logs differ between runs. Compare `per 1000 ref logs applied` for manifest reads and round time, `per 1000 ref objects deleted` for delete counters.
 - Spread: min..max over the runs of one side. Call an effect real only when the two ranges are disjoint.
-- Reads and deltas per round come from the `phase_metrics` of the `PhaseFinish` rows (`manifest_reads_issued`, `ref_log_reads_issued`, `deltas_emitted`, `delete_requests`, `ref_objects_deleted`; read-ahead takes, unhinted and discarded are the sums of the `*_takes`, `*_unhinted`, `*_discarded` keys). They count issued reads and emitted deltas, not decoded bodies or edges. A binary that predates a key shows 0.
+- Reads per round come from the `phase_metrics` of the `PhaseFinish` rows: reads issued are `*_reads_ahead` plus `*_reads_inline`, and `ref_logs_applied` and `ref_objects_deleted` are read as they are. Delete requests are `DiskS3DeleteObjects` of the round row. A round that did not reach a phase shows 0 for its keys.
 - Distinct manifests per round are not exposed.
 - The `gc/` LIST, GET and DELETE counts per round are not exposed: `cas_requests_total` has them only server-wide.
 

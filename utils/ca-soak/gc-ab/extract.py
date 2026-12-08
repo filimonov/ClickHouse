@@ -20,20 +20,20 @@ ROUND_EVENTS = [
     "DiskS3ListObjects", "DiskS3HeadObject", "DiskS3GetObject", "DiskS3DeleteObjects",
     "CASBlobsDeleted", "CASManifestsDeleted",
 ]
-# Per-round counts the server no longer exports as ProfileEvents: sums of `phase_metrics` keys over the
-# round's `PhaseFinish` rows. Reads and deltas are issued counts, not decoded bodies or edges.
-ROUND_PHASE_METRICS = [
-    "ref_log_reads_issued", "checkpoint_reads_issued", "manifest_reads_issued", "deltas_emitted",
-    "candidate_head_requests_issued", "pending_head_requests_issued", "delete_requests",
+# Per-round counts the server does not export as ProfileEvents: sums of `phase_metrics` keys over the round's
+# `PhaseFinish` rows. A round that did not reach a phase has none of its keys. Reads issued are the reads started
+# ahead plus the reads made inline.
+READ_FAMILIES = ["ref_log", "checkpoint", "manifest", "candidate_head", "pending_head"]
+ROUND_PHASE_METRICS = [f"{f}{s}" for f in READ_FAMILIES for s in ("_reads_ahead", "_reads_inline")] + [
     "ref_objects_planned", "ref_objects_deleted",
 ]
-READ_AHEAD_SUFFIXES = ("_takes", "_unhinted", "_discarded")
+READ_AHEAD_SUFFIXES = ("_reads_ahead", "_reads_ahead_used", "_reads_inline")
 RUN_WIDE_EVENTS = [
     "DiskS3ListObjects", "DiskS3HeadObject", "DiskS3GetObject", "DiskS3DeleteObjects",
     "CASBlobsDeleted", "CASManifestsDeleted",
 ]
-JANITOR_METRICS = ["removed_namespace_objects_listed", "removed_namespace_pages",
-                   "removed_namespace_objects_deleted", "removed_namespace_objects_leaked"]
+JANITOR_METRICS = ["removed_namespace_objects_listed", "removed_namespace_objects_deleted",
+                   "removed_namespace_objects_leaked"]
 PE_RE = re.compile(r"'(\w+)':(-?\d+)")
 
 
@@ -56,7 +56,7 @@ def round_metrics(phases):
 
 
 def read_ahead_totals(m):
-    """(takes, unhinted, discarded) of the read-ahead families in a round's summed `phase_metrics`."""
+    """(started ahead, of them used, made inline) over the read families in a round's summed `phase_metrics`."""
     return tuple(sum(v for k, v in m.items() if k.endswith(sfx)) for sfx in READ_AHEAD_SUFFIXES)
 
 
@@ -84,7 +84,7 @@ def load_rounds(run):
         node = os.path.basename(path)[len("gc_log_"):-len(".tsv")]
         by_id = defaultdict(lambda: {"phases": []})
         for r in read_tsv(path):
-            d = by_id[r["round_attempt_id"] or r["gc_id"]]
+            d = by_id[r["gc_round_attempt_id"] or r["gc_id"]]
             if r["event_type"] == "RoundStart":
                 d["start"] = ts(r["event_time_microseconds"])
             elif r["event_type"] == "PhaseFinish":
@@ -140,9 +140,9 @@ def main():
     rounds = load_rounds(run)
     print(f"gc rounds: {len(rounds)}\n")
 
-    hdr = ["node", "rnd", "trigger", "class", "dur_ms", "objs_del", "mf_del", "deltas", "ref_log_reads",
-           "mf_reads", "ra_takes", "ra_unhinted", "ra_discarded", "delobj", "jan_del"]
-    print("== per round (round-total ProfileEvents from the RoundFinish row; reads and deltas from PhaseFinish phase_metrics)")
+    hdr = ["node", "rnd", "trigger", "class", "dur_ms", "objs_del", "mf_del", "ref_log_reads",
+           "mf_reads", "ra_ahead", "ra_used", "ra_inline", "delobj", "jan_del"]
+    print("== per round (round-total ProfileEvents from the RoundFinish row; reads from PhaseFinish phase_metrics)")
     print("\t".join(hdr))
     tot = defaultdict(lambda: defaultdict(int))     # class -> event -> sum
     phase_ms = defaultdict(lambda: defaultdict(float))   # class -> phase -> ms
@@ -155,11 +155,11 @@ def main():
         p = pe(f["ProfileEvents"])
         jd = 0
         rm = round_metrics(d["phases"])
-        ra_takes, ra_unhinted, ra_discarded = read_ahead_totals(rm)
+        ra = read_ahead_totals(rm)
         for k in ROUND_PHASE_METRICS:
             pm_tot[cls][k] += rm.get(k, 0)
             pm_tot["ALL"][k] += rm.get(k, 0)
-        for key, v in zip(("ra_takes", "ra_unhinted", "ra_discarded"), (ra_takes, ra_unhinted, ra_discarded)):
+        for key, v in zip(("ra_ahead", "ra_used", "ra_inline"), ra):
             pm_tot[cls][key] += v
             pm_tot["ALL"][key] += v
         for ph in d["phases"]:
@@ -182,10 +182,11 @@ def main():
         tot[cls]["rounds"] += 1
         tot["ALL"]["rounds"] += 1
         print("\t".join(str(x) for x in [
-            d["node"].replace("ca-soak-", ""), f["round_number"], f["trigger"], cls, int(f["duration_microseconds"] or 0) // 1000,
-            f["blobs_deleted"], f["manifests_deleted"], rm.get("deltas_emitted", 0),
-            rm.get("ref_log_reads_issued", 0), rm.get("manifest_reads_issued", 0),
-            ra_takes, ra_unhinted, ra_discarded, p.get("DiskS3DeleteObjects", 0), jd]))
+            d["node"].replace("ca-soak-", ""), f["gc_round_number"], f["trigger"], cls, int(f["duration_microseconds"] or 0) // 1000,
+            f["blobs_deleted"], f["manifests_deleted"],
+            rm.get("ref_log_reads_ahead", 0) + rm.get("ref_log_reads_inline", 0),
+            rm.get("manifest_reads_ahead", 0) + rm.get("manifest_reads_inline", 0),
+            *ra, p.get("DiskS3DeleteObjects", 0), jd]))
 
     win = defaultdict(lambda: [0, 0, 0, 0])   # class -> head, list, get, delete over the round windows
     ml = {}
@@ -217,7 +218,7 @@ def main():
         print("\t".join([ev] + [str(tot[c][ev]) for c in classes]))
     print("\n== phase_metrics summed over rounds, by round class (PhaseFinish rows)")
     print("\t".join(["metric"] + classes))
-    for k in ROUND_PHASE_METRICS + ["ra_takes", "ra_unhinted", "ra_discarded"]:
+    for k in ROUND_PHASE_METRICS + ["ra_ahead", "ra_used", "ra_inline"]:
         print("\t".join([k] + [str(pm_tot[c][k]) for c in classes]))
     if ml and any(ml.values()):
         print("\n== process-wide DiskS3 calls during GC round windows (metric_log, 1 s buckets, +-1 s; includes any insert/merge traffic in the window)")
