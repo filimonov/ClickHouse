@@ -20,8 +20,8 @@ _TIMEOUT_STDERR = ("cas-fsck: listing - 5 objects, 1 pages\n"
 
 def _summary(*, partial=False, dangling=0, corrupted=0):
     """The verdict is what the product derives: the first hard finding, else `ScanPartial` on a partial scan."""
-    reason = "BlobMissing" if dangling else "GcRunCorrupted" if corrupted else "ScanPartial" if partial else "None"
-    return fsck_line(status="Ok" if reason == "None" else "Failed", reason_code=reason, is_partial=int(partial),
+    reason = "BlobMissing" if dangling else "GCRunCorrupted" if corrupted else "ScanPartial" if partial else ""
+    return fsck_line(status="Ok" if reason == "" else "Failed", first_failure_reason=reason, is_partial=int(partial),
                      blobs_reachable=7, blobs_missing=dangling, gc_runs_corrupted=corrupted) + "\n"
 
 

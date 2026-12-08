@@ -260,33 +260,26 @@ def preflight_signals(cluster, events=CAS_SIGNAL_EVENTS, *, timeout: float = 30.
 # The per-phase GC log
 # ---------------------------------------------------------------------------
 
-# The values the 2026-07-25 detector work made observable, addressed as (phase, metric). They are
-# emitted UNCONDITIONALLY on every folding round precisely so that "healthy" has a printed value and
-# the one round that is not healthy stands out — which only helps if something reads them, hence this.
-#   ReadRefChanges.ref_logs_accounted — ref logs the new fold seal declares folded …
-#   ReadRefChanges.ref_logs_applied   — … versus ref logs folded whole. Inequality means the cursor
-#                                       advanced over unapplied work.
-# The third detector value, the folded transactions whose blob deltas never reached a shard reducer, has
-# no phase metric any more; `CASGCUnappliedFoldedTransactions` in `CAS_SIGNAL_EVENT_NOTES` carries it.
+# Phase metrics printed on every checkpoint, addressed as (phase, metric). Only keys `system.cas_gc_log`
+# publishes belong here: the server records more keys than it writes to the log, and an unwritten key reads
+# zero. The folded transactions whose blob deltas never reached a shard reducer have no phase metric;
+# `CASGCUnappliedFoldedTransactions` in `CAS_SIGNAL_EVENT_NOTES` carries them.
 DETECTOR_METRICS = (
-    ("ReadRefChanges", "ref_logs_accounted"),
     ("ReadRefChanges", "ref_logs_applied"),
-    # Not a detector value but the verdict the detectors drive: the round refused to fold.
-    ("GroupRefObjects", "is_ref_folding_aborted"),
 )
 
 # Scalar columns pulled out of `phase_metrics` by name. `map['absent']` is a DEFINED zero for a
 # ClickHouse Map, so these columns are exact whatever the aggregate does with absent keys — unlike
 # reading them back out of a summed map, whose zero-key behaviour we would be depending on.
-_DETECTOR_COLUMNS = ("ref_logs_accounted", "ref_logs_applied", "is_ref_folding_aborted")
+_DETECTOR_COLUMNS = ("ref_logs_applied",)
 
 
 def phase_summary_sql(since_ts: int) -> str:
     """Per-phase aggregate over the GC log rows written since `since_ts` (unix seconds).
 
     One row per phase, ordered slowest-first, carrying: how many distinct round attempts touched the
-    phase (`round_attempt_id`, which exists even for a round that never led or never committed —
-    `round_number` does not), the wall-clock the phase spent, its worst single occurrence, the detector
+    phase (`gc_round_attempt_id`, which exists even for a round that never led or never committed —
+    `gc_round_number` does not), the wall-clock the phase spent, its worst single occurrence, the detector
     values as exact scalars, and the whole summed `phase_metrics` / `ProfileEvents` maps for the load study.
     A `Failed` phase row carries only the keys set before its exception, so the detector scalars and the
     `metrics` map sum the `Ok` rows only; durations and `ProfileEvents` sum every row.
@@ -297,7 +290,7 @@ def phase_summary_sql(since_ts: int) -> str:
     detectors = ", ".join(
         f"sumIf(phase_metrics['{c}'], status = 'Ok') AS {c}" for c in _DETECTOR_COLUMNS)
     return (
-        "SELECT phase, uniqExact(round_attempt_id) AS rounds, count() AS calls, "
+        "SELECT phase, uniqExact(gc_round_attempt_id) AS rounds, count() AS calls, "
         "sum(duration_microseconds) AS total_us, max(duration_microseconds) AS max_us, "
         f"{detectors}, "
         "sumMapIf(CAST(phase_metrics, 'Map(String, UInt64)'), status = 'Ok') AS metrics, "
@@ -346,19 +339,15 @@ def parse_phase_summary(text: str) -> list:
 def summarize_phases(rows, *, top_n: int = 5) -> dict:
     """Shape the per-phase rows into the per-checkpoint summary that gets logged and stored.
 
-    * `rounds` — the largest per-phase distinct-`round_attempt_id` count, i.e. how many round attempts the
+    * `rounds` — the largest per-phase distinct-`gc_round_attempt_id` count, i.e. how many round attempts the
       window saw at all. Taken as a max rather than a sum because every phase of one round shares the
       id, and as a max rather than off one named phase because a deferred or non-leader round emits
       only the phases it reached.
     * `slowest` — the `top_n` phases by total time, each with its worst single occurrence. This is the
       thing that was unanswerable before `d412f85f749`: "where did round 33 spend 39 minutes".
-    * `detector` — the detector values plus `is_ref_folding_aborted`, summed over the window, keyed
-      `<phase>.<metric>`. Absent (not zero) when the owning phase never ran in the window: a round
-      that never led emits no fold phase at all, and calling that "0 holes" would be a claim the
-      data does not support.
-    * `intake_mismatch` — `ref_logs_accounted - ref_logs_applied`, the one derived value worth naming, because
-      the identity it checks (every position the sealed cut covers reached the single cursor-advance
-      site) is the whole reason the pair is emitted.
+    * `detector` — the `DETECTOR_METRICS` values, summed over the window, keyed `<phase>.<metric>`.
+      Absent (not zero) when the owning phase never ran in the window: a round that never led emits no
+      fold phase at all, and calling that "0" would be a claim the data does not support.
 
     Raises `SignalsUnsupported` when a phase that RAN did not carry one of its own detector metrics —
     see the presence check below.
@@ -374,9 +363,9 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
         # FAIL-CLOSED ON A RENAMED PHASE METRIC — the `system.events` discipline at the top of this
         # module, applied to the other half of the reader. `sum(phase_metrics['x'])` is a DEFINED zero
         # for an absent key, so a metric that gets renamed in the server does not raise here: it
-        # reports 0 forever, and `intake_mismatch` silently becomes `-ref_logs_applied` on every healthy
-        # round. That is exactly the silent-degradation failure this module exists to avoid, and it
-        # already happened twice (`logs_intended` -> `logs_accounted` -> `ref_logs_accounted`). The summed `metrics` map carries
+        # reports 0 forever. That is exactly the silent-degradation failure this module exists to avoid,
+        # and it already happened three times (`logs_intended` -> `logs_accounted` -> `ref_logs_accounted`,
+        # then the key stopped being written to the log at all). The summed `metrics` map carries
         # only keys some row actually had, so it is the presence oracle the scalar column cannot be:
         # a phase that RAN emits its own detector metrics unconditionally, so an absent key means the
         # name moved, not that the value was zero.
@@ -395,10 +384,6 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
                 f"column would read a permanent silent zero. Known keys on this phase: "
                 f"{sorted(r['metrics'])}")
         detector[f"{phase}.{metric}"] = r[metric]
-    intake = by_phase.get("ReadRefChanges")
-    mismatch = None
-    if intake is not None:
-        mismatch = intake["ref_logs_accounted"] - intake["ref_logs_applied"]
     return {
         "phases": len(rows),
         "rounds": max((r["rounds"] for r in rows), default=0),
@@ -409,7 +394,6 @@ def summarize_phases(rows, *, top_n: int = 5) -> dict:
             for r in slowest
         ],
         "detector": detector,
-        "intake_mismatch": mismatch,
     }
 
 
@@ -420,11 +404,8 @@ def format_phase_summary(summary: dict) -> str:
         f"r={s['rounds']})"
         for s in summary["slowest"])
     det = " ".join(f"{k}={v}" for k, v in sorted(summary["detector"].items())) or "(no fold phase ran)"
-    mm = summary["intake_mismatch"]
-    mm_s = "n/a" if mm is None else str(mm)
     return (f"GC PHASES rounds={summary['rounds']} phases={summary['phases']} "
-            f"total={summary['total_us'] / 1000.0:.1f}ms | slowest: {slow} | detector: {det} "
-            f"| ref_logs_accounted-ref_logs_applied={mm_s}")
+            f"total={summary['total_us'] / 1000.0:.1f}ms | slowest: {slow} | detector: {det}")
 
 
 def read_phase_summary(node, since_ts: int, *, timeout: float = 120.0, flush: bool = True):
@@ -433,7 +414,7 @@ def read_phase_summary(node, since_ts: int, *, timeout: float = 120.0, flush: bo
     Returns the parsed rows, or `None` on a legitimate gap: the node is unreachable (chaos) or the GC
     log has never been materialized on it (`SystemLog` creates its table lazily, and a replica that
     has never held the GC lease genuinely has no rows). Any other failure RAISES — in particular
-    `UNKNOWN_IDENTIFIER` on `phase`/`round_attempt_id`/`duration_microseconds`, which means the server
+    `UNKNOWN_IDENTIFIER` on `phase`/`gc_round_attempt_id`/`duration_microseconds`, which means the server
     predates the typed `cas_gc_log` columns and cannot produce this signal at all. Silently reporting an empty summary for that
     is exactly the vacuous-observation bug of 2026-07-25.
 

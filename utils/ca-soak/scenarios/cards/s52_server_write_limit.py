@@ -6,8 +6,8 @@ that limit. Renewals of the mount lease are never paced, so the lease must stay 
 through the whole upload.
 
 Hard verdicts: the wall time of the inserts is at least 90 % and at most 200 % of (bytes minus one second of
-the limit) over the limit, `bytes` being the size of the committed parts; the mount row of `system.cas_mounts`
-sampled at least every 5 s keeps its epoch and state, its renewal sequence never goes back and advances, and
+the limit) over the limit, `bytes` being the size of the committed parts; the mount row of `system.cas_pool_members`
+sampled at least every 5 s keeps its epoch and state, its lease renewal number never goes back and advances, and
 its expiry stays in the future; no `<Error>` line about a lease in the server log; every `INSERT` commits and
 the table equals the oracle; the common end checkpoint.
 """
@@ -29,10 +29,10 @@ _INSERT_SETTINGS = {
     "min_insert_block_size_bytes": 4000000000, "max_insert_block_size": 2000000, "max_block_size": 65536,
 }
 _LOG = "/var/log/clickhouse-server/clickhouse-server.log"
-_MOUNT_SQL = ("SELECT server_root_id, writer_epoch, renewal_sequence_number, toString(state), "
+_MOUNT_SQL = ("SELECT server_root_id, writer_epoch, lease_renewal_number, toString(state), "
               "(SELECT toString(state) FROM system.cas_disks WHERE server_root_id = '{root}'), "
               "dateDiff('millisecond', now64(3), lease_expiration_time) "
-              "FROM system.cas_mounts WHERE server_root_id = '{root}'")
+              "FROM system.cas_pool_members WHERE server_root_id = '{root}'")
 
 
 def _gen(seed, rows):

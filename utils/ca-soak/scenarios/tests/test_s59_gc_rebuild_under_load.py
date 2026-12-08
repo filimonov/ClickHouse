@@ -90,7 +90,8 @@ class _FsckNode(_Node):
 
 
 def _fsck_row(**kw):
-    row = {"status": "Ok", "reason_code": "None", "blobs_missing": 0, "manifests_missing": 0, "blobs_unaccounted": 0,
+    row = {"status": "Ok", "first_failure_reason": "", "blobs_missing": 0, "manifests_missing_or_mismatched": 0,
+           "blobs_unaccounted": 0,
            "blobs_unreferenced": 0, "manifests_unreferenced": 0, "blobs_listed_stored_bytes": 1000,
            "blobs_reachable_stored_bytes": 1000, "intents_stored_bytes": 0}
     row.update(kw)
@@ -103,7 +104,7 @@ def _pool_verdicts(monkeypatch, rows, waits=0):
     monkeypatch.setattr(card.convergence, "wait_for_committed_rounds",
                         lambda nodes, above_round, need, timeout_s: rounds.append(above_round) or [8, 9])
     result = ScenarioResult(scenario="S59", title="t", priority="P1", seed=1)
-    detail = {"status": "Ok", "reason_code": "None", "dangling": 0, "stale_edge": 0}
+    detail = {"status": "Ok", "first_failure_reason": "", "dangling": 0, "stale_edge": 0}
     card.S59GcRebuildUnderLoad()._pool_verdicts(result, _Cluster(_FsckNode(rows)), {"fsck_detail": detail}, waits)
     return {v.name: v for v in result.verdicts}, rounds
 
@@ -134,7 +135,11 @@ def test_bytes_pass_once_the_rounds_reclaim_the_rest(monkeypatch):
 
 def test_a_missing_blob_or_a_failed_scan_fails_the_clean_check(monkeypatch):
     assert _pool_verdicts(monkeypatch, [_fsck_row(blobs_missing=1)])[0][CLEAN].status == "fail"
-    assert _pool_verdicts(monkeypatch, [_fsck_row(status="Failed", reason_code="StaleEdge")])[0][CLEAN].status == "fail"
+    assert _pool_verdicts(monkeypatch, [_fsck_row(status="Failed", first_failure_reason="StaleReferences")])[0][CLEAN].status == "fail"
+
+
+def test_a_missing_or_mismatched_manifest_fails_the_clean_check(monkeypatch):
+    assert _pool_verdicts(monkeypatch, [_fsck_row(manifests_missing_or_mismatched=1)])[0][CLEAN].status == "fail"
 
 
 def test_an_unmeasured_byte_count_is_inconclusive(monkeypatch):

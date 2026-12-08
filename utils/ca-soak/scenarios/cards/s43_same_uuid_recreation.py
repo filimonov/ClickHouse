@@ -206,16 +206,14 @@ class S43(Scenario):
             try:
                 node.command(f"SYSTEM CAS FORGET '{_DISK}'")
                 forgotten[repr(node)] = node.scalar(
-                    f"SELECT toString(state) || '(' || toString(reason_code) || ')' "
-                    f"FROM system.cas_disks WHERE disk_name = '{_DISK}'") or "(no row)"
+                    f"SELECT state FROM system.cas_disks WHERE disk_name = '{_DISK}'") or "(no row)"
             except QueryError as e:
                 forgotten[repr(node)] = f"ERROR: {str(e)[:160]}"
         result.observations["forget"] = forgotten
-        # `system.cas_disks` reports a forgotten disk as `Vanished` with reason code `PoolForgotten`.
-        all_vanished = all(v == "Vanished(PoolForgotten)" for v in forgotten.values())
+        all_vanished = all(v == "PoolForgotten" for v in forgotten.values())
         result.add(Verdict.check(
             "both mounts FORGOT the pool before its prefix was reused",
-            "system.cas_disks reports Vanished(PoolForgotten) on every node",
+            "system.cas_disks reports PoolForgotten on every node",
             forgotten, all_vanished,
             "" if all_vanished else "a mount still holds the pool, so emptying the prefix would be "
                                     "pulling bytes out from under it rather than recreating a pool"))

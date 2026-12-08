@@ -77,7 +77,7 @@ print(f"REAL fsck summary line: {summary_line!r}")
 r = run_fsck("ca-soak-ch1-1")
 print(f"run_fsck result: reachable={r.get('reachable')} dangling={r.get('dangling')} "
       f"unreachable={r.get('unreachable')} distinct_blobs={r.get('distinct_blobs')} "
-      f"status={r.get('status')} reason_code={r.get('reason_code')} exit_code={r.get('exit_code')}")
+      f"status={r.get('status')} first_failure_reason={r['first_failure_reason']!r} exit_code={r.get('exit_code')}")
 
 d = run_dryrun("ca-soak-ch1-1")
 print(f"run_dryrun result: blobs_previewed={d['blobs_previewed']} entries={len(d['entries'])}")
@@ -87,7 +87,7 @@ if r.get("dangling", -1) != 0:
     print(f"FAIL: dangling={r.get('dangling')}, expected 0 (INV-NO-LOSS violated)")
     ok = False
 if r.get("status") != "Ok":
-    print(f"FAIL: fsck status={r.get('status')} reason_code={r.get('reason_code')}, expected Ok")
+    print(f"FAIL: fsck status={r.get('status')} first_failure_reason={r['first_failure_reason']!r}, expected Ok")
     ok = False
 if r.get("exit_code", -1) != 0:
     print(f"FAIL: fsck exit_code={r.get('exit_code')}, expected 0")

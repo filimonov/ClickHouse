@@ -2,7 +2,7 @@
 
 The command only queues: it answers one `Queued` row and the scheduler runs the rebuild as its next round
 (`trigger = 'Rebuild'`). The outcome is that round's `RoundFinish` row in `system.cas_gc_log`; the figures of the
-new baseline are the `counters` of the round's `GCStateRebuild` row in `system.cas_log`. A refusal raises, a
+new baseline are the `phase_metrics` of the round's `ReplayOwners` row there. A refusal raises, a
 round that does not finish within the bound raises `RebuildTimeout`; nothing here falls back to another path.
 Formats: docs `antalya/cas/operations/debugging.md#sql-gc-rebuild`.
 """
@@ -40,12 +40,12 @@ class Queued:
 
 @dataclass(frozen=True)
 class RebuildOutcome:
-    """The `RoundFinish` row of the rebuild round, and the figures of its `GCStateRebuild` row."""
+    """The `RoundFinish` row of the rebuild round, and the `phase_metrics` of its `ReplayOwners` row: empty when the
+    round ended before that phase."""
     leader_container: str
     gc_id: str
     round_attempt_id: str
     status: str
-    reason_code: str
     error: str
     is_committed: bool
     counters: dict = field(default_factory=dict)
@@ -60,12 +60,12 @@ _OWNER_RE = re.compile(r"the GC lease is held by (\S+)")
 
 
 def parse_queued(text: str, disk: str, *, force: bool) -> Queued:
-    """The one-row answer of the command, as `TabSeparated`: `disk_name status reason_code gc_id is_forced`."""
+    """The one-row answer of the command, as `TabSeparated`: `disk_name gc_id status is_forced`."""
     fields = text.strip().split("\t")
-    if len(fields) != 5:
-        raise RebuildError(f"SYSTEM CAS GC REBUILD answered {len(fields)} fields, expected 5: {text!r}")
-    got_disk, status, reason_code, gc_id, is_forced = fields
-    if (got_disk, status, reason_code) != (disk, "Queued", "None") or is_forced != ("1" if force else "0"):
+    if len(fields) != 4:
+        raise RebuildError(f"SYSTEM CAS GC REBUILD answered {len(fields)} fields, expected 4: {text!r}")
+    got_disk, gc_id, status, is_forced = fields
+    if (got_disk, status) != (disk, "Queued") or is_forced != ("1" if force else "0"):
         raise RebuildError(f"SYSTEM CAS GC REBUILD did not answer Queued for {disk!r} (force={force}): {text!r}")
     return Queued(gc_id=gc_id, is_forced=force)
 
@@ -129,25 +129,29 @@ def find_leader(nodes, disk: str, *, timeout_s: float = 30.0, poll_s: float = 1.
 
 
 def _rebuild_round_row(node, disk: str, since: str):
-    """`(round_attempt_id, status, reason_code, error, is_committed)` of the first finished `Rebuild` round on
-    `node` after `since`, or None."""
+    """`(gc_round_attempt_id, status, error, is_committed)` of the first finished `Rebuild` round on `node` after
+    `since`, or None. The round committed when it wrote a GC generation."""
     node.query("SYSTEM FLUSH LOGS", timeout=120)
     out = node.query(
-        "SELECT round_attempt_id, toString(status), toString(reason_code), error, is_committed "
+        "SELECT gc_round_attempt_id, status, error, gc_generation "
         "FROM system.cas_gc_log "
         f"WHERE disk_name = '{disk}' AND trigger = 'Rebuild' AND event_type = 'RoundFinish' "
         f"AND event_time_microseconds >= toDateTime64('{since}', 6) "
         "ORDER BY event_time_microseconds LIMIT 1", timeout=120).strip("\n")
     if not out:
         return None
-    attempt, status, reason_code, error, committed = out.split("\t")
-    return attempt, status, reason_code, error, committed == "1"
+    fields = out.split("\t")
+    if len(fields) != 4:
+        raise RebuildError(f"the Rebuild round row has {len(fields)} fields, expected 4: {out!r}")
+    attempt, status, error, gc_generation = fields
+    return attempt, status, error, gc_generation != "\\N"
 
 
 def _rebuild_counters(node, disk: str, round_attempt_id: str) -> dict:
     out = node.query(
-        "SELECT toJSONString(counters) FROM system.cas_log "
-        f"WHERE disk_name = '{disk}' AND event_type = 'GCStateRebuild' AND round_attempt_id = '{round_attempt_id}' "
+        "SELECT toJSONString(phase_metrics) FROM system.cas_gc_log "
+        f"WHERE disk_name = '{disk}' AND event_type = 'PhaseFinish' AND phase = 'ReplayOwners' "
+        f"AND gc_round_attempt_id = '{round_attempt_id}' "
         "ORDER BY event_time_microseconds LIMIT 1", timeout=120).strip()
     return json.loads(out) if out else {}
 
@@ -159,10 +163,10 @@ def wait_rebuild_round(node, disk: str, since: str, *, timeout_s: float, poll_s:
     while True:
         row = _rebuild_round_row(node, disk, since)
         if row is not None:
-            attempt, status, reason_code, error, committed = row
+            attempt, status, error, committed = row
             gc_id = _gc_row(node, disk)[1]
             return RebuildOutcome(leader_container=node.container, gc_id=gc_id, round_attempt_id=attempt, status=status,
-                                  reason_code=reason_code, error=error, is_committed=committed,
+                                  error=error, is_committed=committed,
                                   counters=_rebuild_counters(node, disk, attempt))
         if now_fn() >= deadline:
             raise RebuildTimeout(f"no finished Rebuild round on {node.container} within {timeout_s:.0f} s after {since}")

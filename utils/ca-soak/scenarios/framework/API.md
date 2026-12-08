@@ -76,8 +76,8 @@ class S0X(Scenario):
   `blobs/blob_intents/legacy_meta/roots/_manifests/refs/_files/gc/_pool_meta/other` (`refs` = `cas/ns/`
   and `cas/ref_catalog`; `legacy_meta` = a `.meta` object under `blobs/`, which a generation 4 pool never holds).
 - `cluster_events_snapshot(cluster)` / `cluster_events_delta(before, after)` — `Cas*`/`DiskS3*`/`S3*`.
-- `gc_log_all(cluster, since)` -> `{per_node, summary{failed,not_a_leader,success,deleted_total,...}}`.
-- `ca_event_counts_all(cluster, since)` -> `{per_node, bad_total}` (bad = `observe.VIOLATION_ROWS`, keyed `<event_type>/<reason_code>`).
+- `gc_log_all(cluster, since)` -> `{per_node, summary{failed,failed_benign,not_a_leader,success,too_few_changes,cancelled,deleted_total,...}}`.
+- `ca_event_counts_all(cluster, since)` -> `{per_node, bad_total}` (bad = `observe.VIOLATION_ROWS`, keyed `<event_type>/<reason>`).
 - `server_memory(node)`, `cluster_memory(cluster)`, `container_samples()`, `object_lifetime(node,
   object_hash=, object_version=)`.
 

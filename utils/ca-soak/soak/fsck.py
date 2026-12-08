@@ -105,11 +105,11 @@ def _docker_exec_failed(returncode: int, stderr: str) -> bool:
 _HARNESS_NAMES = {
     "reachable": "blobs_reachable",
     "unreachable": "blobs_unreferenced",
-    "pending_gc": "blobs_pending_delete",
+    "pending_gc": "blobs_unreferenced_scheduled_for_deletion",
     "awaiting_gc": "blobs_awaiting_fold",
     "unaccounted": "blobs_unaccounted",
-    "stale_edge": "blobs_stale_edge",
-    "stale_edge_superseded": "blobs_stale_edge_superseded",
+    "stale_edge": "blobs_with_stale_references",
+    "stale_edge_superseded": "blobs_with_stale_references_superseded",
     "corrupted_runs": "gc_runs_corrupted",
     "chain_broken": "namespaces_chain_broken",
     "lifeless_keys": "keys_unparsable",
@@ -117,18 +117,18 @@ _HARNESS_NAMES = {
     "intent_replaced": "intents_replaced",
     "intent_body_gone": "intents_body_gone",
     "intent_malformed": "intents_malformed",
-    "intent_unread": "intents_unread",
+    "intent_unread": "checks_failed",
     "pending_without_intent": "blobs_pending_without_intent",
     "pending_intent_absent": "blobs_pending_intent_absent",
     "pending_token_rejected": "blobs_pending_token_rejected",
     "standing_present": "blobs_standing_present",
     "intents_verified": "is_intents_verified",
     "legacy_marker": "legacy_markers",
-    "janitor_pending": "namespace_objects_janitor_pending",
-    "janitor_pending_bytes": "namespace_objects_janitor_pending_stored_bytes",
-    "janitor_pending_lives": "namespaces_janitor_pending",
+    "janitor_pending": "namespace_objects_pending_cleanup",
+    "janitor_pending_bytes": "namespace_objects_pending_cleanup_stored_bytes",
+    "janitor_pending_lives": "namespace_lives_pending_cleanup",
     "unchecked": "namespaces_unchecked",
-    "referenced_logical_bytes": "referenced_payload_bytes",
+    "referenced_logical_bytes": "blob_references_payload_bytes",
     "distinct_blobs": "blobs_referenced",
     "total_blob_refs": "blob_references",
     "partial": "is_partial",
@@ -141,7 +141,8 @@ def measured(result: dict, key: str) -> int:
     if value is None:
         raise FsckNotMeasured(
             f"`{key}` is absent from the fsck result (status={result.get('status')!r} "
-            f"reason_code={result.get('reason_code')!r} is_partial={result.get('partial')!r}): the scan did not measure it")
+            f"first_failure_reason={result.get('first_failure_reason')!r} is_partial={result.get('partial')!r}): "
+            "the scan did not measure it")
     return value
 
 
@@ -161,14 +162,14 @@ def parse_fsck_summary(line: str) -> dict:
 
     The line is `name=value` pairs, led by the verdict::
 
-        status=Ok reason_code=None is_partial=0 blobs_reachable=N blobs_missing=N manifests_missing=N ...
+        status=Ok first_failure_reason= is_partial=0 blobs_missing=N manifests_missing_or_mismatched=N ...
 
-    The result holds every pair under its product name (`status`, `reason_code` and enum labels as text,
+    The result holds every pair under its product name (`status`, `first_failure_reason` and enum labels as text,
     the rest `int`), plus the harness names of `_HARNESS_NAMES`. A value the scan did not measure has no
     pair, so its key is absent here too; read it with `measured`. Two harness values are derived:
-    `dangling` is `blobs_missing + manifests_missing`, and `physical_bytes` is
+    `dangling` is `blobs_missing + manifests_missing_or_mismatched`, and `physical_bytes` is
     `blobs_listed_stored_bytes + intents_stored_bytes`. A derived value is absent when a part is absent.
-    On a partial scan `reason` is the `reason_code`. A literal `NULL` raises `FsckOldFormat`.
+    On a partial scan `reason` is the `first_failure_reason`. A literal `NULL` raises `FsckOldFormat`.
     Unknown pairs are kept, so that future fields do not break the parser.
     """
     raw: dict = {}
@@ -181,12 +182,12 @@ def parse_fsck_summary(line: str) -> dict:
     for harness, product in _HARNESS_NAMES.items():
         if product in raw:
             out[harness] = raw[product]
-    if "blobs_missing" in raw and "manifests_missing" in raw:
-        out["dangling"] = raw["blobs_missing"] + raw["manifests_missing"]
+    if "blobs_missing" in raw and "manifests_missing_or_mismatched" in raw:
+        out["dangling"] = raw["blobs_missing"] + raw["manifests_missing_or_mismatched"]
     if "blobs_listed_stored_bytes" in raw and "intents_stored_bytes" in raw:
         out["physical_bytes"] = raw["blobs_listed_stored_bytes"] + raw["intents_stored_bytes"]
     if raw.get("is_partial"):
-        out["reason"] = raw.get("reason_code")
+        out["reason"] = raw["first_failure_reason"]
     return out
 
 
@@ -275,7 +276,7 @@ def parse_dryrun(text: str) -> dict:
 
         blobs_previewed=N
         is_snapshot_adopted=0|1
-        gc_shard=S [blobs_previewed=N] status=Ok|Failed reason_code=None|GcRunCorrupted [detail=<text>]
+        gc_shard=S [blobs_previewed=N] status=Ok|Failed reason_code=None|GCRunCorrupted [detail=<text>]
         <blob_state>\\t<object_key>\\t<stored_bytes>
         ...
 
@@ -391,7 +392,7 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     if res.get("partial") and not any(res.get(k) for k in _FINDING_COUNTS):
         raise FsckPartialScan(
             f"cas-fsck (detail={detail}) scan was cut short on {container} (is_partial=1 "
-            f"reason_code={res.get('reason', 'unstated')!r}): exit={p.returncode} stderr={stderr_tail(p.stderr)!r}", res)
+            f"first_failure_reason={res['reason']!r}): exit={p.returncode} stderr={stderr_tail(p.stderr)!r}", res)
 
     if detail:
         # Detail rows: TSV with the object class in column 0. pending-gc / awaiting-gc are the

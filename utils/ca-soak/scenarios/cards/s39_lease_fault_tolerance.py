@@ -141,9 +141,9 @@ def _profile_events(node):
         "SELECT "
         "sumIf(ifNull(attempts, 0), event_type = 'MountLeaseRenew'), "
         "sumIf(greatest(ifNull(attempts, 0), 1) - 1, event_type = 'MountLeaseRenew'), "
-        "countIf(event_type = 'MountLeaseRenew' AND reason_code = 'OutcomeReadBack'), "
+        "countIf(event_type = 'MountLeaseRenew' AND reason = 'OutcomeReadBack'), "
         "countIf(event_type = 'MountLeaseRenew' AND status = 'Ok' "
-        "AND reason_code IN ('AttemptRetried', 'OutcomeReadBack')), "
+        "AND reason IN ('AttemptRetried', 'OutcomeReadBack')), "
         "countIf(event_type = 'MountRemount'), "
         "countIf(event_type = 'MountRemount' AND status = 'Ok') "
         f"FROM system.cas_log WHERE disk_name = '{_DISK}' AND server_root_id = '{_SERVER_ROOT_ID}' "
@@ -159,13 +159,13 @@ def _event_delta(before, after):
 
 
 def _mount_lifecycle(node):
-    """(disk state, slot state, renewal sequence number): the disk state is this server's own view in
-    `system.cas_disks`, the slot is the stored lease in `system.cas_mounts`."""
+    """(disk state, slot state, lease renewal number): the disk state is this server's own view in
+    `system.cas_disks`, the slot is the stored lease in `system.cas_pool_members`."""
     disk_state = node.query(
         f"SELECT toString(state) FROM system.cas_disks WHERE disk_name = '{_DISK}' LIMIT 1 FORMAT TabSeparated"
     ).strip()
     row = node.query(
-        f"SELECT toString(state), renewal_sequence_number FROM system.cas_mounts "
+        f"SELECT toString(state), lease_renewal_number FROM system.cas_pool_members "
         f"WHERE disk_name = '{_DISK}' AND server_root_id = '{_SERVER_ROOT_ID}' "
         "LIMIT 1 FORMAT TabSeparated"
     ).strip()
@@ -175,15 +175,20 @@ def _mount_lifecycle(node):
     return disk_state or "missing", state, int(sequence)
 
 
+# `system.cas_disks.state_detail` of a `WritesPaused` disk whose remaining lease is too short for a write.
+_LEASE_TOO_SHORT_DETAIL = "the remaining mount lease is too short for a write; writes resume when a renewal restores it"
+
+
 def _mount_epoch_reason(node):
+    """(writer epoch, `state_detail`) of the disk in `system.cas_disks`."""
     row = node.query(
-        f"SELECT writer_epoch, toString(reason_code) FROM system.cas_disks "
-        f"WHERE disk_name = '{_DISK}' LIMIT 1 FORMAT TabSeparated"
-    ).strip()
+        f"SELECT writer_epoch, state_detail FROM system.cas_disks "
+        f"WHERE disk_name = '{_DISK}' LIMIT 1 FORMAT TSVRaw"
+    ).rstrip("\n")
     if not row:
         return None, ""
-    epoch, reason = row.split("\t")
-    return (None if epoch == "\\N" else int(epoch)), ("" if reason == "None" else reason)
+    epoch, detail = row.split("\t")
+    return (None if epoch == "\\N" else int(epoch)), detail
 
 
 def _renewal_outcomes(node, since):
@@ -535,8 +540,8 @@ class S39(Scenario):
                 if _mount_lifecycle(node)[0] == "WritesPaused":
                     saw_reason = _mount_epoch_reason(node)[1]
 
-                # A mount whose lease ran out while renewal retries reads `WritesPaused` with reason
-                # `InsufficientLeaseBudget` in `system.cas_disks`.
+                # A mount whose lease ran out while renewal retries reads `WritesPaused` in `system.cas_disks`,
+                # with `_LEASE_TOO_SHORT_DETAIL` as its `state_detail`.
                 saw_paused = saw_paused or _mount_lifecycle(node)[0] == "WritesPaused"
             except Exception:
                 pass
@@ -639,11 +644,11 @@ class S39(Scenario):
             {"writer_epoch_before": epoch_before, "writer_epoch_after": epoch_after,
              "not_live_reason": saw_reason})
         # mounts-and-leases.md, "An expired lease is a pause": the background renewal has no deadline,
-        # so an outage past the TTL pauses writes (`WritesPaused` / `InsufficientLeaseBudget`) and nothing is lost
+        # so an outage past the TTL pauses writes (`WritesPaused`, lease too short) and nothing is lost
         # or remounted; the first confirmed renewal resumes writes under the same writer epoch.
         pause_ok = (
             saw_paused
-            and saw_reason == "InsufficientLeaseBudget"
+            and saw_reason == _LEASE_TOO_SHORT_DETAIL
             and long_fault_stats["faults"] > 0
             and long_delta["CASMountLeasesLost"] == 0
             and long_delta["CASMountRenewalDeadlineExceeded"] == 0
@@ -652,7 +657,7 @@ class S39(Scenario):
         result.add(
             Verdict.check(
                 "leg B: an outage past the TTL pauses writes and loses no lease",
-                "WritesPaused/InsufficientLeaseBudget seen, lease_lost=0, deadline_exceeded=0, remount_attempts=0, "
+                "WritesPaused with a too-short lease seen, lease_lost=0, deadline_exceeded=0, remount_attempts=0, "
                 "targeted faults>0",
                 f"delta={long_delta} outcomes={long_outcomes} faults={long_fault_stats['faults']} "
                 f"saw_paused={saw_paused} reason={saw_reason!r}",

@@ -68,7 +68,7 @@ def _gc_leader(cluster, since, log_fn):
     per_node = observe.gc_log_all(cluster, since).get("per_node", {})
     for container, rows in per_node.items():
         for r in rows:
-            if r.get("status") in ("Ok", "Deferred"):
+            if r["status"] in ("Ok", "TooFewChanges"):
                 log_fn(f"S46 GC leader is {container}")
                 return container
     return None
@@ -79,8 +79,7 @@ def _gc_outcomes(cluster, since):
     out = []
     for node_rows in rows.values():
         for r in node_rows:
-            if r.get("status"):
-                out.append(f"{r['status']}/{r.get('reason_code', '')}")
+            out.append(f"{r['status']}/{r['error_name']}" if r["status"] == "Failed" else r["status"])
     return out
 
 

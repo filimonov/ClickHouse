@@ -54,7 +54,7 @@ def test_gc_phase_rows_persist(tmp_path):
     db = str(tmp_path / "m.db")
     conn = metrics_mod.open_db(db)
     parsed = parse_phase_summary("\n".join([
-        _phase_row("GroupRefObjects", total_us="900", is_ref_folding_aborted="2",
+        _phase_row("GroupRefObjects", total_us="900",
                    metrics={"namespaces_with_ref_objects": "10"}, events={"S3ListObjects": "4"}),
         _phase_row("ReadRefChanges", total_us="100", ref_logs_applied="1"),
     ]))
@@ -63,7 +63,8 @@ def test_gc_phase_rows_persist(tmp_path):
     assert written == 2
     rows = metrics_mod.gc_phase_rows(conn)
     by_phase = {r["phase"]: r for r in rows}
-    assert by_phase["GroupRefObjects"]["is_ref_folding_aborted"] == 2
+    assert by_phase["ReadRefChanges"]["ref_logs_applied"] == 1
+    assert "ref_logs_accounted" not in by_phase["ReadRefChanges"]
     assert by_phase["GroupRefObjects"]["checkpoint"] == "GC checkpoint"
     # The whole maps survive the run: the load study does not yet know which key it will need.
     assert '"namespaces_with_ref_objects": 10' in by_phase["GroupRefObjects"]["metrics_json"]

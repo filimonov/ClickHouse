@@ -82,7 +82,7 @@ def catalog_snapshot(label, node, incarnation_ids):
 
 def gc_log_rows_for_window(node, since_s=600):
     q = f"""
-    SELECT event_type, phase, round_number, status, reason_code, phase_metrics, error
+    SELECT event_type, phase, gc_round_number, status, phase_metrics, error
     FROM system.cas_gc_log
     WHERE event_time >= now() - {since_s}
     ORDER BY event_time

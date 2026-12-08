@@ -135,7 +135,7 @@ def shards_verdict(result, counters):
     shards = counters.get("gc_shards")
     result.add(Verdict.check(
         "the rebuild ran over several GC shards", f"gc_shards >= {_MIN_GC_SHARDS}", shards,
-        shards is not None and shards >= _MIN_GC_SHARDS, "the GCStateRebuild row's counters; the stand sets cas_gc_shards"))
+        shards is not None and shards >= _MIN_GC_SHARDS, "the ReplayOwners phase metrics; the stand sets cas_gc_shards"))
 
 
 class _Writer(threading.Thread):
@@ -249,7 +249,7 @@ def _abandoned_build(node, query_id):
     """The build of `query_id` from the node's flushed `system.cas_log`, or None when it wrote no manifest."""
     node.query("SYSTEM FLUSH LOGS", timeout=120)
     row = node.query(
-        "SELECT namespace, manifest_id, arrayStringConcat(blob_hashes, ',') FROM system.cas_log "
+        "SELECT namespace, manifest_id, arrayStringConcat(files.blob_hash, ',') FROM system.cas_log "
         f"WHERE query_id = '{query_id}' AND event_type = 'ManifestWrite' "
         f"AND (SELECT count() FROM system.cas_log WHERE query_id = '{query_id}' AND event_type = 'PrecommitAdd') > 0 "
         "ORDER BY event_time_microseconds LIMIT 1").strip("\n")
@@ -343,16 +343,16 @@ class S59GcRebuildUnderLoad(Scenario):
     def _rebuild_verdicts(self, result, outcome, window, label, key):
         result.observations[key] = {
             "leader": outcome.leader_container, "round_attempt_id": outcome.round_attempt_id,
-            "status": outcome.status, "reason_code": outcome.reason_code, "counters": outcome.counters}
+            "status": outcome.status, "error": outcome.error, "counters": outcome.counters}
         result.add(Verdict.check(
             f"the rebuild round succeeded ({label})", "RoundFinish Ok, committed",
-            f"status={outcome.status} reason={outcome.reason_code} committed={outcome.is_committed}",
+            f"status={outcome.status} committed={outcome.is_committed}",
             outcome.succeeded and outcome.is_committed, outcome.error))
         counters = outcome.counters
         result.add(Verdict.check(
             f"the rebuild counted the live tables ({label})", "namespaces_read >= 2 and refs_committed > 0",
             counters, counters.get("namespaces_read", 0) >= 2 and counters.get("refs_committed", 0) > 0,
-            "the GCStateRebuild row's counters"))
+            "the ReplayOwners phase metrics"))
         shards_verdict(result, counters)
         result.add(Verdict.check(
             f"inserts completed between the request and the end of the round ({label})", "> 0 on each live server",
@@ -441,7 +441,7 @@ class S59GcRebuildUnderLoad(Scenario):
     def _abandoned_build_reclaimed(self, result, cl, leader, follower, build, bound):
         follower.query("SYSTEM FLUSH LOGS", timeout=120)
         removed = follower.scalar(
-            "SELECT toString(reason_code) FROM system.cas_log WHERE event_type = 'PrecommitRemove' "
+            "SELECT reason FROM system.cas_log WHERE event_type = 'PrecommitRemove' "
             f"AND namespace = '{build.namespace}' AND manifest_id = '{build.manifest_id}' LIMIT 1")
         result.add(Verdict.check("the restarted server removed the abandoned build's precommit",
                                  "PrecommitRemove WriterSuperseded", removed or "no row", removed == "WriterSuperseded"))
@@ -480,7 +480,7 @@ class S59GcRebuildUnderLoad(Scenario):
             result.add(Verdict.inconclusive("fsck of the drained pool", "status Ok", "the final detailed fsck is unavailable"))
         else:
             result.add(Verdict.check("fsck status after the drain", "Ok", detail.get("status"), detail.get("status") == "Ok",
-                                     f"reason_code={detail.get('reason_code')}"))
+                                     f"first_failure_reason={detail['first_failure_reason']}"))
             result.add(Verdict.check("no dangling reference", "0", detail.get("dangling"), detail.get("dangling") == 0))
             kind, why = fsck_mod.stale_edge_verdict(detail, detail=True)
             result.add(Verdict.check("no stale edge", "clean", kind, kind == "clean", why))
@@ -507,9 +507,10 @@ class S59GcRebuildUnderLoad(Scenario):
         result.observations["sql_fsck_final"] = row
 
         result.add(Verdict.check(
-            "SYSTEM CAS FSCK is Ok and nothing referenced is missing", "status Ok, blobs_missing 0, manifests_missing 0",
-            {k: row.get(k) for k in ("status", "reason_code", "blobs_missing", "manifests_missing")},
-            row.get("status") == "Ok" and row.get("blobs_missing") == 0 and row.get("manifests_missing") == 0))
+            "SYSTEM CAS FSCK is Ok and nothing referenced is missing",
+            "status Ok, blobs_missing 0, manifests_missing_or_mismatched 0",
+            {k: row[k] for k in ("status", "first_failure_reason", "blobs_missing", "manifests_missing_or_mismatched")},
+            row["status"] == "Ok" and row["blobs_missing"] == 0 and row["manifests_missing_or_mismatched"] == 0))
         unaccounted = row.get("blobs_unaccounted")
         if unaccounted is None:
             result.add(Verdict.inconclusive("no unaccounted blob after the orphan sweep and GC rounds", "0",

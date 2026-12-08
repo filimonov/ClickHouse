@@ -143,7 +143,7 @@ def _victim_catalog(node) -> list:
 
 def _victim_mount_rows(node) -> list:
     out = node.query(f"SELECT toString(state) AS state, is_retirement_verified AS retirement_verified, server_uuid, writer_epoch "
-                     f"FROM system.cas_mounts WHERE disk_name = '{_DISK}' AND server_root_id = '{_VICTIM_SRID}' FORMAT JSONEachRow")
+                     f"FROM system.cas_pool_members WHERE disk_name = '{_DISK}' AND server_root_id = '{_VICTIM_SRID}' FORMAT JSONEachRow")
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
@@ -348,14 +348,14 @@ class S47(Scenario):
         if step is None:
             report = self._decommission(executor)
             c.obs["report"] = report
-            c.check("the decommission under load reports is_member_retired = 1", "1",
-                    report, report.get("is_member_retired") == 1 and not report.get("warnings"))
+            c.check("the decommission under load reports status = Ok", "Ok",
+                    report, report["status"] == "Ok" and not report["warnings"])
         else:
             self._killed_decommission(c, step, lives)
             self._recover_after_kill(c, step)
 
         rows = _victim_mount_rows(observer)
-        c.check("no victim row in system.cas_mounts other than Retired and verified", "Retired/1",
+        c.check("no victim row in system.cas_pool_members other than Retired and verified", "Retired/1",
                 rows, bool(rows) and all(r["state"] == "Retired" and r["retirement_verified"] == 1 for r in rows))
         c.check("survivor content shared with the victim is intact", self.shared_checksum,
                 _checksum(observer, _SHARED_TABLE), _checksum(observer, _SHARED_TABLE) == self.shared_checksum)
@@ -479,8 +479,8 @@ class S47(Scenario):
                     c.obs["victim_state_before_rerun"], c.obs["victim_state_before_rerun"] == "Fenced")
             report = self._decommission(executor)
             c.obs["rerun_report"] = report
-            c.check("a new decommission after the kill retires the member", "is_member_retired=1",
-                    report, report.get("is_member_retired") == 1 and not report.get("warnings"))
+            c.check("a new decommission after the kill retires the member", "status=Ok",
+                    report, report["status"] == "Ok" and not report["warnings"])
         elif step == 6:
             c.check("after a kill past the verified mark the rule says no rerun", "Retired, verified",
                     f"state={c.obs['victim_state_before_rerun']} verified={verified}", retired and not rule_holds)
@@ -489,8 +489,8 @@ class S47(Scenario):
                     f"state={c.obs['victim_state_before_rerun']} owner={owner}", rule_holds)
             report = self._decommission(executor)
             c.obs["rerun_report"] = report
-            c.check("the rerun converges", "is_member_retired=1, no warnings", report,
-                    report.get("is_member_retired") == 1 and not report.get("warnings"))
+            c.check("the rerun converges", "status=Ok, no warnings", report,
+                    report["status"] == "Ok" and not report["warnings"])
         owner_now = _owner(observer)
         c.obs["owner_after_rerun"] = owner_now
         c.check("the owner carries a verified retirement", "retirement_verified=true", owner_now,
@@ -542,7 +542,7 @@ class S47(Scenario):
         rows = _victim_mount_rows(observer)
         c.obs["victim_after_rejoin"] = rows
         uuid_now = rows[0]["server_uuid"] if rows else None
-        c.check("system.cas_mounts shows the rejoined victim live", "Live", rows,
+        c.check("system.cas_pool_members shows the rejoined victim live", "Live", rows,
                 len(rows) == 1 and rows[0]["state"] == "Live")
         c.check("the rejoin keeps or replaces the uuid as configured",
                 "new uuid" if new_uuid else f"same uuid {old_uuid}", f"{old_uuid} -> {uuid_now}",

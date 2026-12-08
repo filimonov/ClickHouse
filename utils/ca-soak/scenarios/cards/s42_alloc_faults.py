@@ -436,8 +436,8 @@ class S42(Scenario):
             if rep.get("stale_edge") is None:
                 result.add(Verdict.inconclusive(
                     f"fsck {label}: stale_edge == 0", "0",
-                    "`blobs_stale_edge` is absent: the product did not measure it on this detail scan "
-                    f"(status={rep.get('status')} reason_code={rep.get('reason_code')}), "
+                    "`blobs_with_stale_references` is absent: the product did not measure it on this detail scan "
+                    f"(status={rep.get('status')} first_failure_reason={rep.get('first_failure_reason')}), "
                     "so the pool is not proven free of permanently unreclaimable blobs"))
             else:
                 result.add(Verdict.check(
@@ -450,7 +450,7 @@ class S42(Scenario):
                 result.add(Verdict.inconclusive(
                     f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",
                     f"dangling={rep.get('dangling')} unaccounted={rep.get('unaccounted')}: absent means not measured "
-                    f"(status={rep.get('status')} reason_code={rep.get('reason_code')})"))
+                    f"(status={rep.get('status')} first_failure_reason={rep.get('first_failure_reason')})"))
             else:
                 result.add(Verdict.check(
                     f"fsck {label}: dangling == 0 and unaccounted == 0", "0 / 0",

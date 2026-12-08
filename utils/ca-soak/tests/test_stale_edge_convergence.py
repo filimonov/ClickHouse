@@ -64,18 +64,26 @@ class _FakeNode:
 
 def test_wait_counts_only_led_non_deferred_rounds_above_the_bound():
     node = _FakeNode([
-        [{"status": "Ok", "reason_code": "None", "round_number": 5}],     # at or below the bound
-        [{"status": "Deferred", "reason_code": "TooFewChanges", "round_number": 9}],     # deferred
-        [{"status": "Skipped", "reason_code": "NotLeader", "round_number": 0}],     # not the leader
-        [{"status": "Ok", "reason_code": "None", "round_number": 8}],
-        [{"status": "Ok", "reason_code": "None", "round_number": 9}],
+        [{"status": "Ok", "gc_round_number": 5}],                # at or below the bound
+        [{"status": "TooFewChanges", "gc_round_number": 7}],     # the round it attempted, not committed
+        [{"status": "NotLeader", "gc_round_number": None}],      # not the leader
+        [{"status": "Ok", "gc_round_number": 8}],
+        [{"status": "Ok", "gc_round_number": 9}],
     ])
-    assert convergence.wait_for_committed_rounds([node], above_round=5, need=2, sleep_fn=lambda s: None) == [8, 9]
+    clock = iter(range(1000))
+    assert convergence.wait_for_committed_rounds([node], above_round=5, need=2, timeout_s=100,
+                                                 now_fn=lambda: next(clock), sleep_fn=lambda s: None) == [8, 9]
+
+
+def test_wait_fails_loudly_on_a_row_without_the_round_column():
+    node = _FakeNode([[{"status": "Ok", "round_number": 8}]])
+    with pytest.raises(KeyError, match="gc_round_number"):
+        convergence.wait_for_committed_rounds([node], above_round=5, need=1, sleep_fn=lambda s: None)
 
 
 def test_wait_times_out():
     clock = iter(range(0, 1000, 100))
-    node = _FakeNode([[{"status": "Skipped", "reason_code": "NotLeader", "round_number": 0}]] * 20)
+    node = _FakeNode([[{"status": "NotLeader", "gc_round_number": None}]] * 20)
     with pytest.raises(RoundWaitTimeout):
         convergence.wait_for_committed_rounds([node], above_round=0, timeout_s=250, now_fn=lambda: next(clock),
                                               sleep_fn=lambda s: None)

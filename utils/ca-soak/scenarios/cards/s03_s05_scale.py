@@ -4,7 +4,7 @@ These three cards target the scale risks called out in the README §"Code-review
 for the ref snapshot-log protocol. Ref state for a table lives as one `_log` object per ref-publish
 CAS plus an occasional full-state `_snap`; regular `GC` discovers the whole ref population with a
 single global `LIST` per round and each table's fold reads only the logs newer than its own persisted
-cursor (`ref_log_reads_issued` in the `ReadRefChanges` phase metrics). The cards prove that GC cost (duration,
+cursor (`ref_log_reads_ahead` plus `ref_log_reads_inline` in the `ReadRefChanges` phase metrics). The cards prove that GC cost (duration,
 memory, S3 GET/LIST counts) tracks *new logs since the per-table fold cursor* rather than the total
 number of live blob objects, idle namespaces, or the removed `namespaces * root_shards` RootShard
 discovery baseline.
@@ -41,6 +41,13 @@ def _make_table(node, name, *, columns="id UInt64, payload String", order_by="id
                 partition_by=None):
     sql.create_ca_table(node, name, columns=columns, order_by=order_by,
                         partition_by=partition_by, wide=True)
+
+
+def _ref_log_reads_issued(cl, ctx):
+    """Ref-log reads the GC folds issued: those started ahead, used or not, plus those made inline."""
+    since = ctx.extra.get("since_event_time") or None
+    return (observe.gc_phase_metric_total(cl, "ref_log_reads_ahead", since)
+            + observe.gc_phase_metric_total(cl, "ref_log_reads_inline", since))
 
 
 def _gc_log_since(ctx):
@@ -216,8 +223,7 @@ class S03(Scenario):
         # --- ref LIST and GET counters (record; bounded by changed/new logs) ----------------
         list_counters = {
             "ref_list_calls": observe.request_count(delta, "ref", "list"),
-            "ref_log_reads_issued": observe.gc_phase_metric_total(cl, "ref_log_reads_issued",
-                                                                    ctx.extra.get("since_event_time") or None),
+            "ref_log_reads_issued": _ref_log_reads_issued(cl, ctx),
             "gc_dir_get_calls": _gc_dir_calls(delta, "get"), "gc_dir_put_calls": _gc_dir_calls(delta, "put"),
             "blob_head_calls": observe.request_count(delta, "blob", "head"),
             "blob_delete_calls": observe.request_count(delta, "blob", "delete")}
@@ -372,8 +378,7 @@ class S04(Scenario):
             "gc_dir_put_calls": _gc_dir_calls(delta, "put"), "gc_dir_delete_calls": _gc_dir_calls(delta, "delete"),
             "gc_dir_get_calls": _gc_dir_calls(delta, "get"), "blob_list_calls": observe.request_count(delta, "blob", "list"),
             "ref_list_calls": observe.request_count(delta, "ref", "list"),
-            "ref_log_reads_issued": observe.gc_phase_metric_total(cl, "ref_log_reads_issued",
-                                                                    ctx.extra.get("since_event_time") or None),
+            "ref_log_reads_issued": _ref_log_reads_issued(cl, ctx),
             "ref_repoint_rows": _repoints(ctx)}
 
         # --- deleted/round, durations, replaced/spared from the GC log --------------------
@@ -544,7 +549,7 @@ class S05(Scenario):
         result.observations["per_minute_gc"] = per_minute
 
         delta = counters().get("_total", {})
-        log_body_gets = observe.gc_phase_metric_total(cl, "ref_log_reads_issued", ctx.extra.get("since_event_time") or None)
+        log_body_gets = _ref_log_reads_issued(cl, ctx)
         result.observations["sparse_phase_counters"] = {
             "ref_list_calls": observe.request_count(delta, "ref", "list"), "ref_log_reads_issued": log_body_gets,
             "gc_dir_get_calls": _gc_dir_calls(delta, "get"), "gc_dir_put_calls": _gc_dir_calls(delta, "put"),
@@ -556,7 +561,7 @@ class S05(Scenario):
         gc_all = _gc_log_since(ctx)
         durs = _finish_durations(gc_all)
         rounds = max(1, len([d for d in durs if d is not None]))
-        # `ref_log_reads_issued` of the `ReadRefChanges` phase: ref-log reads the GC fold issued. The
+        # `_ref_log_reads_issued`: ref-log reads the GC fold issued in the `ReadRefChanges` phase. The
         # family's `ref` get cell counts ref-log and snapshot reads by EVERY consumer (writer recovery,
         # sweeps, folds), so it would conflate consumers: this check asserts a property of the GC FOLD
         # specifically. Reads issued, not bodies decoded, so the bound is the stricter of the two.

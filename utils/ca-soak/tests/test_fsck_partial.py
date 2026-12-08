@@ -86,7 +86,7 @@ def test_partial_margin_cannot_produce_a_nonpositive_budget(monkeypatch):
 # ---------------------------------------------------------------------------
 
 def test_partial_result_is_parsed_with_its_flag_and_reason(monkeypatch):
-    line = fsck_line(status="Failed", reason_code="ScanPartial", is_partial=1, blobs_reachable=10)
+    line = fsck_line(status="Failed", first_failure_reason="ScanPartial", is_partial=1, blobs_reachable=10)
     _capture_cmd(monkeypatch, stdout=line + "\n")
     with pytest.raises(FsckPartialScan) as ei:
         run_fsck("c", detail=False, timeout_s=180, partial=True)

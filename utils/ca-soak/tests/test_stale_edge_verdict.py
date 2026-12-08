@@ -9,10 +9,11 @@ from soak.fsck import parse_fsck_summary, stale_edge_verdict
 from tests.fsck_samples import DETAIL_FSCK_LINE, fsck_line
 
 
-# A `--detail` scan prints `blobs_stale_edge=0`; a summary scan prints no `blobs_stale_edge` pair.
-SUMMARY_LINE = fsck_line(DETAIL_FSCK_LINE, blobs_reachable=120, blobs_unreferenced=7, blobs_pending_delete=3,
+# A `--detail` scan prints `blobs_with_stale_references=0`; a summary scan prints no such pair.
+SUMMARY_LINE = fsck_line(DETAIL_FSCK_LINE, blobs_reachable=120, blobs_unreferenced=7,
+                         blobs_unreferenced_scheduled_for_deletion=3,
                          blobs_awaiting_fold=4)
-SUMMARY_SCAN_LINE = fsck_line(blobs_reachable=120, blobs_unreferenced=7, blobs_pending_delete=3,
+SUMMARY_SCAN_LINE = fsck_line(blobs_reachable=120, blobs_unreferenced=7, blobs_unreferenced_scheduled_for_deletion=3,
                               blobs_awaiting_fold=4)
 
 
@@ -40,7 +41,7 @@ def test_missing_key_fails_closed_even_on_a_clean_summary():
 
 
 def test_nonzero_on_a_detail_scan_is_a_hard_finding():
-    parsed = parse_fsck_summary(fsck_line(SUMMARY_LINE, blobs_stale_edge=5))
+    parsed = parse_fsck_summary(fsck_line(SUMMARY_LINE, blobs_with_stale_references=5))
     verdict, why = stale_edge_verdict(parsed, detail=True)
     assert verdict == "found"
     assert "5" in why
@@ -61,7 +62,7 @@ def test_summary_zero_with_unreferenced_blobs_is_unchecked_not_clean():
 
 def test_absent_on_a_detail_scan_is_unchecked_not_clean_and_not_found():
     """An absent pair means the product did not measure it (scoped scan, undecodable manifest body)."""
-    verdict, why = stale_edge_verdict(parse_fsck_summary(fsck_line(SUMMARY_LINE, blobs_stale_edge=None)), detail=True)
+    verdict, why = stale_edge_verdict(parse_fsck_summary(fsck_line(SUMMARY_LINE, blobs_with_stale_references=None)), detail=True)
     assert verdict == "unchecked", why
     assert "did not measure" in why
 

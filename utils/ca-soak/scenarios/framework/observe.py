@@ -60,7 +60,7 @@ CH_CONTAINERS = tuple(
 GC_LOG = "system.cas_gc_log"
 CA_LOG = "system.cas_log"
 
-# `Failed` rows of `system.cas_log` that mean the pool is damaged. Key: (`event_type`, `reason_code`); value: the
+# `Failed` rows of `system.cas_log` that mean the pool is damaged. Key: (`event_type`, `reason`); value: the
 # condition. Every other `Failed` row (lease renewal, remount, pool member removal) is an ordinary operational
 # failure and is not a violation.
 #
@@ -71,13 +71,13 @@ PRODUCED_VIOLATION_ROWS = {
     ("ManifestRead", "ManifestInvalid"): "a manifest a ref names cannot be decoded",
     ("ManifestRead", "ManifestIdMismatch"): "a manifest body names another manifest than its ref",
     ("ManifestRead", "ManifestNamespaceMismatch"): "a manifest body belongs to another namespace",
-    ("BlobHeaderValidate", "None"): "a blob body is shorter than the blob header",
+    ("BlobHeaderValidate", ""): "a blob body is shorter than the blob header",
     ("BlobHeaderValidate", "BlobReferencedAgain"): "a blob body is shorter than the blob header, blob referenced again",
 }
 # Conditions the pre-typed log named but never emitted (dangling access, journal incoherence), plus corruption it
 # had no event for. Mapped by meaning, not by a producer that existed.
 MAPPED_VIOLATION_ROWS = {
-    ("ManifestDelete", "None"): "a manifest body changed after it was written",
+    ("ManifestDelete", ""): "a manifest body changed after it was written",
     ("NamespaceFoldHold", "CheckpointInvalid"): "GC cannot decode a namespace checkpoint",
     ("NamespaceFoldHold", "RefLogInvalid"): "GC cannot decode a ref-log record",
     ("NamespaceFoldHold", "RefLogWitnessLost"): "a ref-log record that proved later records exist disappeared",
@@ -87,10 +87,11 @@ MAPPED_VIOLATION_ROWS = {
 VIOLATION_ROWS = {**PRODUCED_VIOLATION_ROWS, **MAPPED_VIOLATION_ROWS}
 
 
-def violation(event_type: str, status: str, reason_code: str) -> str | None:
-    """The key of the violation a `system.cas_log` row is, or None. Keys read `<event_type>/<reason_code>`."""
-    if status == "Failed" and (event_type, reason_code) in VIOLATION_ROWS:
-        return f"{event_type}/{reason_code}"
+def violation(event_type: str, status: str, reason: str) -> str | None:
+    """The key of the violation a `system.cas_log` row is, or None. Keys read `<event_type>/<reason>`; an empty
+    `reason` leaves the key ending in `/`."""
+    if status == "Failed" and (event_type, reason) in VIOLATION_ROWS:
+        return f"{event_type}/{reason}"
     return None
 
 
@@ -529,7 +530,8 @@ def gc_log_rows(node, since_event_time: str | None = None, *,
     # this SELECT raised UNKNOWN_IDENTIFIER, the `except` below turned it into [], and every GC
     # observation in the suite was empty again (S42 smoke run 20260725T164254). Any change to
     # `ContentAddressedGarbageCollectionLog`'s columns must be mirrored here in the same commit.
-    cols = ("event_time", "gc_id", "trigger", "round_number", "status", "reason_code",
+    cols = ("event_time", "gc_id", "trigger", "gc_round_number", "status", "error_code",
+            "errorCodeToName(error_code) AS error_name",
             "blobs_deleted", "blobs_already_absent", "blobs_replaced", "blobs_spared",
             "manifests_deleted", "blobs_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered",
             "blob_delete_failures",
@@ -554,13 +556,10 @@ def gc_log_rows(node, since_event_time: str | None = None, *,
             parts = line.split("\t")
             if len(parts) != len(cols):
                 continue
-            d = dict(zip(cols, parts))
-            for k in cols:
-                if k not in ("event_time", "gc_id", "trigger", "status", "reason_code", "error"):
-                    try:
-                        d[k] = int(d[k])
-                    except ValueError:
-                        pass
+            d = dict(zip((c.split(" AS ")[-1] for c in cols), parts))
+            for k in list(d):
+                if k not in ("event_time", "gc_id", "trigger", "status", "error_name", "error"):
+                    d[k] = int(d[k])
             rows.append(d)
         if rows or attempt == tries - 1:
             return rows
@@ -568,41 +567,20 @@ def gc_log_rows(node, since_event_time: str | None = None, *,
     return []
 
 
-# GC `Error` finish rows whose message matches one of these markers are EXPECTED concurrency
-# outcomes under more than one GC leader (background scheduler + an explicit `SYSTEM ... GC`, or two
-# replicas): the round's fold-adopt / fence CAS lost to a concurrent leader, so it cleanly ABORTs and
-# retries the next round — drain still converges (attempt-scoped generation). These are NOT defects.
-# Everything else (notably the in-degree `merged ... < 0` undercount CORRUPTED_DATA) is a REAL error.
-# Fail-closed: ONLY these exact signatures are downgraded; any unrecognized Error still counts as
-# failed, so a novel/real error can never be silently masked.
-# The optimistic-concurrency-retry family: a GC round lost a lease-guarded CAS to a concurrent leader
-# during fold / fence / recheck-persist and cleanly ABORTs to retry next round (drain still converges,
-# attempt-scoped generation). Match the general markers, not one exact phrasing — the message varies by
-# phase ("gc/state moved during the fold/fence/recheck ... retry next round", "lease lost", "stolen by").
-# Fail-closed: only these retry markers are downgraded; any unrecognized error still counts as a real
-# failure. (The marker list is a FALLBACK for binaries that predate the server-side classification:
-# newer binaries emit `reason_code = 'TransientError'` with an `error_code` for the transient class, and those rows
-# are scored benign directly, without any message matching.)
-_GC_BENIGN_ERROR_MARKERS = (
-    "gc/state moved",           # fold/fence/recheck lost the optimistic CAS to a concurrent leader
-    "retry next round",         # explicit benign-retry semantics
-    "lease lost",               # lease contention (stolen / expired)
-    "another leader advanced",  # concurrent-leader advance detected
-    "stolen by",                # fence/lease stolen by a peer leader
-)
-
-
-def _gc_error_is_benign(err: str) -> bool:
-    e = err or ""
-    return any(m in e for m in _GC_BENIGN_ERROR_MARKERS)
+# `error_code` names of a `Failed` round that clear without intervention: the store refused or timed out, another
+# leader moved `gc/state`, or a manual round hit its query's memory limit. The list is the server's
+# `isTransientGcRoundError` and the `Failed` row of the statuses table in `cas_gc_log.md`. Any other code is a real
+# failure, whatever the message says.
+GC_TRANSIENT_ERROR_NAMES = frozenset(
+    ("S3_ERROR", "NETWORK_ERROR", "ABORTED", "TIMEOUT_EXCEEDED", "SOCKET_TIMEOUT", "MEMORY_LIMIT_EXCEEDED"))
 
 
 def gc_log_all(cluster, since_event_time: str | None = None) -> dict:
     """GC finish rows per node + a summary {failed, failed_benign, not_a_leader, success, ...}.
 
-    `failed` counts only `Failed` rows without a reason code; `failed_benign` counts `TransientError` rows and the
-    concurrency-retry failures that are an expected outcome under concurrent GC leaders (see
-    `_gc_error_is_benign`). `Cancelled` rows are in neither.
+    `failed` counts `Failed` rows whose `error_code` is not transient; `failed_benign` counts `Failed` rows with a
+    transient code (`GC_TRANSIENT_ERROR_NAMES`). `Cancelled` and `TooFewChanges` rows have their own counts. A
+    status the reader does not know raises `ValueError`.
 
     `rows_total` is the non-vacuity guard `assert_gc_no_failed` needs: this summary dict is ALWAYS
     truthy (every key defaults to 0), so a caller-side `if not gc_summary` can never detect "zero rows
@@ -610,32 +588,31 @@ def gc_log_all(cluster, since_event_time: str | None = None) -> dict:
     `{#gc-observation-vacuous-2026-07-25}`), where every node's `gc_log_rows` degraded to [] and "0
     Failed rows" trivially passed. `rows_total` makes the emptiness explicit and checkable."""
     per_node = {}
-    summary = {"failed": 0, "failed_benign": 0, "not_a_leader": 0, "success": 0, "deleted_total": 0,
-               "manifests_deleted_total": 0, "spared_total": 0, "replaced_total": 0, "rows_total": 0}
+    summary = {"failed": 0, "failed_benign": 0, "not_a_leader": 0, "success": 0, "too_few_changes": 0,
+               "cancelled": 0, "deleted_total": 0, "manifests_deleted_total": 0, "spared_total": 0,
+               "replaced_total": 0, "rows_total": 0}
     for n in cluster.nodes():
         rows = gc_log_rows(n, since_event_time)
         per_node[n.container] = rows
         summary["rows_total"] += len(rows)
         for r in rows:
-            status = r.get("status", "")
-            reason = r.get("reason_code", "")
-            if status == "Failed" and reason == "TransientError":
-                # Server-side classification (error_code named a transient condition): benign by
-                # construction, no message matching involved.
-                summary["failed_benign"] += 1
-            elif status == "Failed" and reason == "None":
-                if _gc_error_is_benign(r.get("error", "")):
-                    summary["failed_benign"] += 1
-                else:
-                    summary["failed"] += 1
-            elif status == "Skipped":
+            status = r["status"]
+            if status == "Failed":
+                summary["failed_benign" if r["error_name"] in GC_TRANSIENT_ERROR_NAMES else "failed"] += 1
+            elif status == "NotLeader":
                 summary["not_a_leader"] += 1
             elif status == "Ok":
                 summary["success"] += 1
-            summary["deleted_total"] += int(r.get("blobs_deleted", 0) or 0)
-            summary["manifests_deleted_total"] += int(r.get("manifests_deleted", 0) or 0)
-            summary["spared_total"] += int(r.get("blobs_spared", 0) or 0)
-            summary["replaced_total"] += int(r.get("blobs_replaced", 0) or 0)
+            elif status == "TooFewChanges":
+                summary["too_few_changes"] += 1
+            elif status == "Cancelled":
+                summary["cancelled"] += 1
+            else:
+                raise ValueError(f"{n.container}: system.cas_gc_log RoundFinish row with unknown status {status!r}: {r}")
+            summary["deleted_total"] += r["blobs_deleted"]
+            summary["manifests_deleted_total"] += r["manifests_deleted"]
+            summary["spared_total"] += r["blobs_spared"]
+            summary["replaced_total"] += r["blobs_replaced"]
     return {"per_node": per_node, "summary": summary}
 
 
@@ -645,7 +622,7 @@ def gc_log_all(cluster, since_event_time: str | None = None) -> dict:
 
 def ca_event_counts(node, since_event_time: str | None = None) -> dict:
     """Counts on one node. Returns {"by_event_type": {...}, "bad": {violation: count, ...}, "rows": total}.
-    `violation` is a key of `violation`, one per (`event_type`, `reason_code`) of `VIOLATION_ROWS`.
+    `violation` is a key of `violation`, one per (`event_type`, `reason`) of `VIOLATION_ROWS`.
 
     The all-zero `out` sentinel is returned ONLY for a legitimate probe gap (node unreachable, or the
     log table not yet materialized — `_is_benign_probe_gap`); this is exactly the same class of table
@@ -657,8 +634,8 @@ def ca_event_counts(node, since_event_time: str | None = None) -> dict:
     out = {"by_event_type": {}, "bad": {}, "rows": 0}
     try:
         txt = node.query(
-            f"SELECT toString(event_type), toString(status), toString(reason_code), count() FROM {CA_LOG} "
-            f"WHERE {where} GROUP BY event_type, status, reason_code ORDER BY event_type, status, reason_code "
+            f"SELECT event_type, toString(status), reason, count() FROM {CA_LOG} "
+            f"WHERE {where} GROUP BY event_type, status, reason ORDER BY event_type, status, reason "
             f"FORMAT TabSeparated")
     except Exception as e:
         if not _is_benign_probe_gap(e):
@@ -747,7 +724,7 @@ def object_lifetime(node, object_hash: str = None, object_version: str = None, l
     if not conds:
         return []
     cols = ("event_time_microseconds", "event_type", "namespace", "ref_name", "blob_hash",
-            "object_version", "old_object_version", "status", "reason_code", "reason")
+            "object_version", "old_object_version", "status", "reason", "error")
     try:
         txt = node.query(
             f"SELECT {', '.join(cols)} FROM {CA_LOG} WHERE {' OR '.join(conds)} "

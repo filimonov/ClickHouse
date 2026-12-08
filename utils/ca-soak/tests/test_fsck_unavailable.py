@@ -30,7 +30,7 @@ def test_run_fsck_nonzero_exit_with_summary_still_returns_the_summary(monkeypatc
     """The applet exits nonzero on findings it reports (dangling, chain_broken); that is a RESULT."""
     monkeypatch.setattr(
         subprocess, "run",
-        lambda *a, **kw: _completed(1, stdout=fsck_line(status="Failed", reason_code="BlobMissing", blobs_reachable=10, blobs_missing=2) + "\n"),
+        lambda *a, **kw: _completed(1, stdout=fsck_line(status="Failed", first_failure_reason="BlobMissing", blobs_reachable=10, blobs_missing=2) + "\n"),
     )
     res = run_fsck("c", detail=False, timeout_s=30)
     assert res["dangling"] == 2

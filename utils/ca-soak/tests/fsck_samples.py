@@ -3,7 +3,7 @@ not measure has no pair. Key names and order follow the goldens in `gtest_cas_co
 their lines from these, so a renamed key in the product cannot hide behind a hand-written fixture."""
 
 UNMEASURED_CLEAN_FSCK_LINE = (
-    "status=Ok reason_code=None is_partial=0 keys_unparsable=0 intents_unread=0 is_intents_verified=0 "
+    "status=Ok first_failure_reason= is_partial=0 keys_unparsable=0 checks_failed=0 is_intents_verified=0 "
     "namespaces_creating_stalled=0 namespaces_creating_unproven=0"
 )
 
@@ -16,20 +16,31 @@ MIGRATE_POOL_LINE = (
 )
 
 CLEAN_FSCK_LINE = (
-    "status=Ok reason_code=None is_partial=0 blobs_reachable=4 blobs_missing=0 manifests_missing=0 blobs_unreferenced=0 manifests_unreferenced=0 blobs_pending_delete=0 blobs_awaiting_fold=0 blobs_unaccounted=0 gc_runs_corrupted=0 namespaces_chain_broken=0 keys_unparsable=0 intents_listed=0 intents_current=0 intents_replaced=0 intents_body_gone=0 intents_malformed=0 intents_unread=0 blobs_pending_without_intent=0 blobs_pending_intent_absent=0 blobs_pending_token_rejected=0 blobs_standing_present=0 is_intents_verified=0 legacy_markers=0 legacy_markers_deleted=0 legacy_markers_changed=0 namespace_objects_janitor_pending=0 namespace_objects_janitor_pending_stored_bytes=0 namespaces_janitor_pending=0 namespaces_creating_stalled=0 namespaces_creating_unproven=0 namespaces_unchecked=0 ref_records_walked=12 blobs_listed_stored_bytes=4377903 intents_stored_bytes=0 blobs_reachable_stored_bytes=4377903 referenced_payload_bytes=4376879 blobs_referenced=4 blob_references=4"
+    "status=Ok first_failure_reason= is_partial=0 blobs_missing=0 manifests_missing_or_mismatched=0 "
+    "namespaces_chain_broken=0 gc_runs_corrupted=0 keys_unparsable=0 intents_malformed=0 checks_failed=0 "
+    "blobs_pending_without_intent=0 "
+    "namespaces_unchecked=0 ref_records_walked=12 intents_listed=0 intents_stored_bytes=0 intents_current=0 "
+    "intents_replaced=0 intents_body_gone=0 is_intents_verified=0 blobs_listed_stored_bytes=4377903 "
+    "blobs_reachable=4 blobs_reachable_stored_bytes=4377903 blobs_referenced=4 blob_references=4 "
+    "blob_references_payload_bytes=4376879 blobs_unreferenced=0 blobs_unreferenced_scheduled_for_deletion=0 "
+    "blobs_pending_intent_absent=0 blobs_pending_token_rejected=0 blobs_standing_present=0 "
+    "blobs_awaiting_fold=0 blobs_unaccounted=0 manifests_unreferenced=0 legacy_markers=0 "
+    "legacy_markers_deleted=0 legacy_markers_changed=0 namespace_objects_pending_cleanup=0 "
+    "namespace_objects_pending_cleanup_stored_bytes=0 namespace_lives_pending_cleanup=0 "
+    "namespaces_creating_stalled=0 namespaces_creating_unproven=0"
 )
 
-DETAIL_FSCK_LINE = (
-    "status=Ok reason_code=None is_partial=0 blobs_reachable=4 blobs_missing=0 manifests_missing=0 blobs_unreferenced=0 manifests_unreferenced=0 blobs_pending_delete=0 blobs_awaiting_fold=0 blobs_unaccounted=0 blobs_stale_edge=0 blobs_stale_edge_superseded=0 gc_runs_corrupted=0 namespaces_chain_broken=0 keys_unparsable=0 intents_listed=0 intents_current=0 intents_replaced=0 intents_body_gone=0 intents_malformed=0 intents_unread=0 blobs_pending_without_intent=0 blobs_pending_intent_absent=0 blobs_pending_token_rejected=0 blobs_standing_present=0 is_intents_verified=0 legacy_markers=0 legacy_markers_deleted=0 legacy_markers_changed=0 namespace_objects_janitor_pending=0 namespace_objects_janitor_pending_stored_bytes=0 namespaces_janitor_pending=0 namespaces_creating_stalled=0 namespaces_creating_unproven=0 namespaces_unchecked=0 ref_records_walked=12 blobs_listed_stored_bytes=4377903 intents_stored_bytes=0 blobs_reachable_stored_bytes=4377903 referenced_payload_bytes=4376879 blobs_referenced=4 blob_references=4"
-)
+DETAIL_FSCK_LINE = CLEAN_FSCK_LINE.replace(
+    "blobs_pending_without_intent=0 ",
+    "blobs_pending_without_intent=0 blobs_with_stale_references=0 blobs_with_stale_references_superseded=0 ")
 
 # What a build older than the one the harness reads prints for an unmeasured value.
-OLD_FORMAT_FSCK_LINE = CLEAN_FSCK_LINE + " blobs_stale_edge=NULL"
+OLD_FORMAT_FSCK_LINE = CLEAN_FSCK_LINE + " blobs_with_stale_references=NULL"
 
 CLEAN_DRYRUN_OUTPUT = 'blobs_previewed=0\nis_snapshot_adopted=1\ngc_shard=0 blobs_previewed=0 status=Ok reason_code=None\n'
 
 REFUSED_SHARD_LINE = (
-    "gc_shard=1 status=Failed reason_code=GcRunCorrupted "
+    "gc_shard=1 status=Failed reason_code=GCRunCorrupted "
     "detail=CAS GC: the adopted run 'gc/gen/1/run-0' is corrupt"
 )
 

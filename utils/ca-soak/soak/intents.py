@@ -697,9 +697,9 @@ def gc_loop(srv, seed, deadline):
             inc("gc_calls")
             for line in r.splitlines():
                 d = json.loads(line)
-                if d.get("status") in ("Ok", "Deferred"):
+                if d["status"] in ("Ok", "TooFewChanges"):
                     inc("gc_led")
-                    if d.get("status") == "Ok":
+                    if d["status"] == "Ok":
                         inc("gc_folded")
         except ConnErr:
             time.sleep(1)
@@ -723,7 +723,7 @@ def hard_findings(row):
     for a phase it did not reach, and is no clean pool."""
     found = {k: row[k] for k in HARD_FSCK if row.get(k)}
     if row.get("status") != "Ok":
-        found["status"] = "%s/%s" % (row.get("status"), row.get("reason_code"))
+        found["status"] = "%s/%s" % (row["status"], row["first_failure_reason"])
     return found
 
 
@@ -759,15 +759,15 @@ def fsck_online(srv, tag):
 
 
 def last_fold_row(srv):
-    """The latest `ReduceBlobReferences` phase row of server srv that finished `Ok`: pending + standing rows
-    (`blobs_pending_delete` of its `RoundFinish` row), condemned rows, and its age."""
-    r = q(srv, "SELECT toFloat64(toUnixTimestamp64Micro(p.event_time_microseconds)) / 1e6 AS ts, "
-               "f.blobs_pending_delete AS pending_rows, p.condemned_rows AS condemned_rows "
-               "FROM (SELECT round_attempt_id, event_time_microseconds, phase_metrics['seal_blobs_condemned'] AS condemned_rows "
-               "FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' AND phase = 'ReduceBlobReferences' AND status = 'Ok') AS p "
-               "INNER JOIN (SELECT round_attempt_id, blobs_pending_delete FROM system.cas_gc_log WHERE event_type = 'RoundFinish') AS f "
-               "ON p.round_attempt_id = f.round_attempt_id "
-               "ORDER BY p.event_time_microseconds DESC LIMIT 1 FORMAT JSONEachRow", timeout=30)
+    """The latest committed `Ok` round of server srv whose fold `system.cas_gc` still shows: pending + standing rows
+    (`blobs_pending_delete`), condemned rows (`blobs_condemned` of the pool statistics, `NULL` when unknown) and
+    its age. Empty when this server's last fold is not the one the statistics show."""
+    r = q(srv, "SELECT toFloat64(toUnixTimestamp64Micro(f.event_time_microseconds)) / 1e6 AS ts, "
+               "f.blobs_pending_delete AS pending_rows, g.blobs_condemned AS condemned_rows "
+               "FROM system.cas_gc_log AS f "
+               "INNER JOIN system.cas_gc AS g ON g.disk_name = f.disk_name AND g.statistics_generation = f.gc_generation "
+               "WHERE f.event_type = 'RoundFinish' AND f.status = 'Ok' AND f.disk_name = '%s' "
+               "ORDER BY f.event_time_microseconds DESC LIMIT 1 FORMAT JSONEachRow" % DISK, timeout=30)
     return json.loads(r.splitlines()[0]) if r.strip() else {}
 
 
@@ -808,9 +808,9 @@ def fsck_loop(srv, deadline, every=60):
         rec = {"ts": time.time(), "t": time.strftime("%F %T"), "server": srv}
         for k in ("intents_listed", "reachable", "unreachable", "dangling", "pending_gc", "awaiting_gc"):
             rec[k] = int(row.get(k, 0))
-        rec["gc_pending_rows"] = int(g["pending_rows"]) if "pending_rows" in g else None
-        rec["gc_condemned_rows"] = int(g["condemned_rows"]) if "condemned_rows" in g else None
-        rec["gc_row_age_s"] = round(time.time() - g["ts"], 1) if "ts" in g else None
+        rec["gc_pending_rows"] = int(g["pending_rows"]) if g else None
+        rec["gc_condemned_rows"] = int(g["condemned_rows"]) if g and g["condemned_rows"] is not None else None
+        rec["gc_row_age_s"] = round(time.time() - g["ts"], 1) if g else None
         record_sample(rec)
         log("online fsck server=%d reachable=%s dangling=%s unreachable=%s pending_gc=%s awaiting_gc=%s intents_listed=%s "
             "gc_pending_rows=%s gc_condemned_rows=%s gc_row_age_s=%s" % (
@@ -931,9 +931,10 @@ DRAIN_CAP_ITERATIONS = 3000
 
 
 def gc_both(tag, state):
-    """One manual GC round on each server. `state` keeps the highest committed round number seen on a led round
-    ('round_number' of the `SYSTEM CAS GC RUN` row; a deferred round mints none) and the pending + standing row count of
-    the latest led, non-deferred row ('owned': rows that own an intent, `blobs_pending_delete`)."""
+    """One manual GC round on each server. `state` keeps the highest committed round number (`gc_round_number` of an
+    `Ok` row of `SYSTEM CAS GC RUN`) and the pending + standing row count of the latest `Ok` row ('owned': rows that
+    own an intent, `blobs_pending_delete`). A `TooFewChanges` row is skipped: its `gc_round_number` is the round it
+    attempted, one past the committed one."""
     for srv in (1, 2):
         try:
             r = _q(srv, "SYSTEM CAS GC RUN %s" % DISK, {"default_format": "JSONEachRow"}, 600)
@@ -942,11 +943,10 @@ def gc_both(tag, state):
             continue
         for line in r.splitlines():
             d = json.loads(line)
-            if d.get("status") not in ("Ok", "Deferred"):
+            if d["status"] != "Ok":
                 continue
-            state["round"] = max(state.get("round", 0), int(d.get("round_number", 0)))
-            if d.get("status") == "Ok":
-                state["owned"] = int(d["blobs_pending_delete"])
+            state["round"] = max(state.get("round", 0), int(d["gc_round_number"]))
+            state["owned"] = int(d["blobs_pending_delete"])
 
 
 def intents_listed(row, default=0):

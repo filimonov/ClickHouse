@@ -73,9 +73,9 @@ Collect these for every run:
 - Configuration: ClickHouse binary revision, branch, pool prefix, `gc_shards`,
   `expect_continue_min_bytes`, replica count, object store version, and seed.
 - Pool shape: object count and bytes by prefix: `blobs`, `blob_intents` (`blob-intents/`), `legacy_meta` (must be 0), `roots`, `_manifests`, `refs`, `_files`, and `gc`.
-- `system.cas_gc_log`: round, status, reason_code, condemned, deleted, absent,
+- `system.cas_gc_log`: round, status, error code, condemned, deleted, absent,
   replaced, spared, duration, and per-round `ProfileEvents`.
-- `system.cas_log`: event counts by `event_type`, `status`, `reason_code`, and joins by
+- `system.cas_log`: event counts by `event_type`, `status`, `reason`, and joins by
   `blob_hash`/`object_version` for suspicious objects.
 - `system.query_log`: elapsed time, read/write bytes, memory usage, and `ProfileEvents` for workload
   queries and explicit `GC` commands. Also check for anomalies: any query with `exception_code != 0`,
@@ -125,7 +125,7 @@ They should be treated as first-class scenario targets, not as speculative notes
   use `CaInlineWriteBuffer`, accumulate bytes, and spill only after crossing `INLINE_CAP`. A large
   metadata/index file outside the direct-blob suffix set can create an unexpected memory spike.
 - Regular `GC` pays one global `LIST` of the ref area per round (`ref_list`) plus a
-  body `GET` per log/snapshot not yet covered by the per-table cursors (`ref_log_reads_issued`). The
+  body `GET` per log/snapshot not yet covered by the per-table cursors (`ref_log_reads_ahead` plus `ref_log_reads_inline`). The
   per-round read cost is driven by NEW logs since the last fold, not by table count — but the LIST
   itself still scales with the total number of ref objects, so snapshot lag (uncompacted logs)
   inflates every round.
@@ -280,7 +280,7 @@ Workload:
 
 Observations:
 
-- `ref_list`, `ref_log_reads_issued`, `manifest_reads_issued`, `GC` duration, and memory.
+- `ref_list`, ref-log and manifest reads (`*_reads_ahead` plus `*_reads_inline`), `GC` duration, and memory.
 - Ref-object population: per-round body reads should be driven by NEW logs since the per-table
   cursors, not by table count; idle tables contribute only their share of the global `LIST`.
 - Query latency for the active and inactive tables.
@@ -755,14 +755,14 @@ command on the non-leader. Stand: the `gc_shards8` variant (8 GC shards, 2 s GC 
 python3 -m scenarios.run --scenario S59 --seed 59 --scale dev
 ```
 
-Phase 1 verdicts: the rebuild round finished `Ok` and committed, its `GCStateRebuild` counters name the live tables and
+Phase 1 verdicts: the rebuild round finished `Ok` and committed, its `ReplayOwners` phase metrics name the live tables and
 at least 4 GC shards, and each server inserted during the round. Phase 2 verdicts: the follower's paced `INSERT` was
 precommitted and uploading when it was killed; the second rebuild finished `Ok`, counted the build in `precommits_live`,
 and the leader inserted during it; fsck lists the build's manifest as unreferenced and bodies it uploaded; after the
 restart the follower writes `PrecommitRemove` `WriterSuperseded`, and the manifest and bodies are gone within 6
 committed GC rounds. After the end checkpoint: no writer statement failed; both tables equal an oracle computed from
 `numbers()`; `cas-fsck --detail` is `Ok` with no dangling reference and no stale edge; within bounded waits of two
-committed rounds `SYSTEM CAS FSCK` is `Ok` with `blobs_missing` and `manifests_missing` 0, `blobs_unaccounted` 0, and
+committed rounds `SYSTEM CAS FSCK` is `Ok` with `blobs_missing` and `manifests_missing_or_mismatched` 0, `blobs_unaccounted` 0, and
 `blobs_listed_stored_bytes` equal to `blobs_reachable_stored_bytes`. Phase 3 verdicts: the non-leader refuses and
 names the lease owner, no `Rebuild` round starts on either server across two committed regular rounds, fsck stays `Ok`
 and the data equals the oracle.

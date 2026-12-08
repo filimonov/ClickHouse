@@ -24,7 +24,7 @@ def highest_committed_round(nodes, disk: str = "ca"):
     for node in nodes:
         try:
             node.query("SYSTEM FLUSH LOGS", timeout=120)
-            out = node.query("SELECT max(round_number) FROM system.cas_gc_log "
+            out = node.query("SELECT max(gc_round_number) FROM system.cas_gc_log "
                              f"WHERE event_type = 'RoundFinish' AND status = 'Ok' AND disk_name = '{disk}'", timeout=120)
         except Exception:   # noqa: BLE001 -- a node down under chaos only makes the reading lower, never wrong
             continue
@@ -35,8 +35,9 @@ def highest_committed_round(nodes, disk: str = "ca"):
 
 def wait_for_committed_rounds(nodes, *, above_round, need=2, timeout_s=600, disk: str = "ca",
                               sleep_fn=time.sleep, now_fn=time.time):
-    """Drive `SYSTEM CAS GC RUN` on every node until `need` led, non-deferred rounds numbered above
-    `above_round` have committed. Returns the round numbers seen; raises `RoundWaitTimeout` otherwise."""
+    """Drive `SYSTEM CAS GC RUN` on every node until `need` `Ok` rounds numbered above `above_round` have
+    committed. A `TooFewChanges` row carries the round it attempted, which did not commit, so only `Ok` rows
+    count. Returns the round numbers seen; raises `RoundWaitTimeout` otherwise."""
     t0 = now_fn()
     seen = set()
     while len(seen) < need:
@@ -51,8 +52,8 @@ def wait_for_committed_rounds(nodes, *, above_round, need=2, timeout_s=600, disk
                 continue
             for line in out.splitlines():
                 d = json.loads(line)
-                if d.get("status") == "Ok" and int(d.get("round_number", 0)) > above_round:
-                    seen.add(int(d["round_number"]))
+                if d["status"] == "Ok" and int(d["gc_round_number"]) > above_round:
+                    seen.add(int(d["gc_round_number"]))
     return sorted(seen)
 
 

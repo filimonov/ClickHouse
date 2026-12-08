@@ -25,7 +25,6 @@ def gc_log_summary(node, since_s=600):
         sum(blobs_deleted) deleted,
         sum(blobs_already_absent) absent, sum(blobs_condemned) condemned,
         sum(blobs_scheduled_for_deletion) intent_confirmed, sum(blob_deletes_answered) bodies_deleted,
-        sum(phase_metrics['removed_namespace_pages']) removed_namespace_pages,
         sum(phase_metrics['removed_namespace_objects_listed']) removed_namespace_objects_listed,
         sum(phase_metrics['removed_namespace_objects_deleted']) removed_namespace_objects_deleted
     FROM system.cas_gc_log

@@ -34,11 +34,6 @@ def _hms(ts):
     return time.strftime("%H:%M:%S", time.localtime(ts))
 
 
-def _outcome(row):
-    """`status`, or `status/reason_code` when the round row has a reason code."""
-    return row["status"] if row["reason_code"] == "None" else "%s/%s" % (row["status"], row["reason_code"])
-
-
 def fault_summary(run_dir, nodes, journal_path):
     """Fault list with recovery, GC rounds by status per server (leadership changes, rounds suppressed with
     `is_parent_unconfirmed`, failed rounds), pending + standing rows over time, rounds around each freeze, and the
@@ -59,15 +54,14 @@ def fault_summary(run_dir, nodes, journal_path):
 
     rounds = {}
     for srv, node in nodes.items():
-        fin = _rows(node, "SELECT toFloat64(toUnixTimestamp64Micro(event_time_microseconds)) / 1e6 AS ts, toString(status) AS status, "
-                          "toString(reason_code) AS reason_code, "
-                          "toString(trigger) AS trigger, round_number, round_attempt_id, error_code, substring(error, 1, 200) AS error, "
+        fin = _rows(node, "SELECT toFloat64(toUnixTimestamp64Micro(event_time_microseconds)) / 1e6 AS ts, status, "
+                          "toString(trigger) AS trigger, gc_round_number, gc_round_attempt_id, error_code, substring(error, 1, 200) AS error, "
                           "blobs_deleted, blob_deletes_answered, blobs_pending_delete, mounts_fenced, "
                           "intDiv(duration_microseconds, 1000) AS duration_ms, "
                           "toUInt64(is_deletion_suppressed) AS suppressed "
                           "FROM system.cas_gc_log WHERE event_type = 'RoundFinish' ORDER BY event_time_microseconds", out)
-        ph = _rows(node, "SELECT round_attempt_id, phase, phase_metrics FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' "
-                         "AND phase = 'ReduceBlobReferences'", out)
+        ph = _rows(node, "SELECT gc_round_attempt_id, phase, phase_metrics FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' "
+                         "AND phase = 'ReduceBlobReferences' AND status = 'Ok'", out)
         rounds[srv] = (fin, ph or [])
 
     out.append("")
@@ -76,48 +70,48 @@ def fault_summary(run_dir, nodes, journal_path):
         fin, ph = rounds[srv]
         if fin is None:
             continue
-        by = Counter(_outcome(r) for r in fin)
-        led = [r for r in fin if r["status"] != "Skipped"]
+        by = Counter(r["status"] for r in fin)
+        led = [r for r in fin if r["status"] != "NotLeader"]
         out.append("server %d: rounds=%d led=%d by status: %s" % (srv, len(fin), len(led), dict(sorted(by.items()))))
         acq = lost = 0
         prev = None
         for r in fin:
-            cur = r["status"] != "Skipped"
+            cur = r["status"] != "NotLeader"
             if prev is False and cur:
                 acq += 1
             if prev is True and not cur:
                 lost += 1
             prev = cur
-        lease_aborts = [r for r in fin if _outcome(r) == "Failed/TransientError" and re.search(r"lease|leader|moved during the round", r["error"], re.I)]
-        out.append("  lease acquired after a Skipped round (takeover or first lead after a restart): %d" % acq)
-        out.append("  led round followed by a Skipped round (leadership lost): %d; Failed/TransientError rounds whose error names the lease, "
+        lease_aborts = [r for r in fin if r["status"] == "Failed" and re.search(r"lease|leader|moved during the round", r["error"], re.I)]
+        out.append("  lease acquired after a NotLeader round (takeover or first lead after a restart): %d" % acq)
+        out.append("  led round followed by a NotLeader round (leadership lost): %d; Failed rounds whose error names the lease, "
                    "a leader or a moved gc/state: %d" % (lost, len(lease_aborts)))
-        pu = [m for m in ph if int(m["phase_metrics"].get("is_parent_unconfirmed", 0)) == 1]
+        pu = [m for m in ph if int(m["phase_metrics"]["is_parent_unconfirmed"]) == 1]
         out.append("  rounds suppressed with is_parent_unconfirmed=1 (ReduceBlobReferences row): %d; rounds with is_deletion_suppressed: %d" % (
             len(pu), sum(int(r["suppressed"]) for r in fin)))
         out.append("  mount fences by this server's rounds: %d" % sum(int(r["mounts_fenced"]) for r in fin))
-        failed = Counter((_outcome(r), r["error_code"]) for r in fin if r["status"] == "Failed")
-        out.append("  rounds that ended failed, by (status/reason_code, error_code): %s" % (dict(sorted(failed.items())) or "none"))
+        failed = Counter((r["status"], r["error_code"]) for r in fin if r["status"] in ("Failed", "Cancelled"))
+        out.append("  rounds that ended Failed or Cancelled, by (status, error_code): %s" % (dict(sorted(failed.items())) or "none"))
         for (o, code), n in sorted(failed.items()):
-            ex = next(r for r in fin if (_outcome(r), r["error_code"]) == (o, code))
-            out.append("    %s code %s x%d, e.g. round %s: %s" % (o, code, n, ex["round_number"], ex["error"].replace("\n", " ")[:160]))
+            ex = next(r for r in fin if (r["status"], r["error_code"]) == (o, code))
+            out.append("    %s code %s x%d, e.g. round %s: %s" % (o, code, n, ex["gc_round_number"], ex["error"].replace("\n", " ")[:160]))
 
     out.append("")
-    out.append("== pending + standing rows over time (RoundFinish `blobs_pending_delete`, `ReduceBlobReferences` phase_metrics['seal_blobs_condemned'], per 5 minutes)")
+    out.append("== pending + standing rows over time (RoundFinish `blobs_pending_delete` of rounds with a `ReduceBlobReferences` row, per 5 minutes)")
     for srv in nodes:
         fin, ph = rounds[srv]
         if fin is None:
             continue
-        ts = {r["round_attempt_id"]: r["ts"] for r in fin}
-        pending = {r["round_attempt_id"]: int(r["blobs_pending_delete"]) for r in fin}
+        ts = {r["gc_round_attempt_id"]: r["ts"] for r in fin}
+        pending = {r["gc_round_attempt_id"]: int(r["blobs_pending_delete"]) for r in fin}
         b = defaultdict(list)
         for m in ph:
-            if m["round_attempt_id"] in ts:
-                b[int(ts[m["round_attempt_id"]] // 300)].append((pending[m["round_attempt_id"]], int(m["phase_metrics"].get("seal_blobs_condemned", 0))))
+            if m["gc_round_attempt_id"] in ts:
+                b[int(ts[m["gc_round_attempt_id"]] // 300)].append(pending[m["gc_round_attempt_id"]])
         for k in sorted(b):
             v = b[k]
-            out.append("  server %d %s  rounds_with_fold=%d pending_rows avg=%.0f max=%d  condemned_rows max=%d" % (
-                srv, _hms(k * 300), len(v), sum(x for x, _ in v) / len(v), max(x for x, _ in v), max(y for _, y in v)))
+            out.append("  server %d %s  rounds_with_fold=%d pending_rows avg=%.0f max=%d" % (
+                srv, _hms(k * 300), len(v), sum(v) / len(v), max(v)))
 
     out.append("")
     out.append("== around each long freeze (RoundFinish rows of both servers)")
@@ -126,21 +120,21 @@ def fault_summary(run_dir, nodes, journal_path):
         other = 3 - fs
         out.append("freeze of server %d (%s) %s..%s" % (fs, f["why"], _hms(s), _hms(e)))
         fo = rounds.get(other, (None, []))[0] or []
-        took = [r for r in fo if s <= r["ts"] <= e + 5 and r["status"] != "Skipped"]
+        took = [r for r in fo if s <= r["ts"] <= e + 5 and r["status"] != "NotLeader"]
         out.append("  server %d led %d round(s) while server %d was stopped; first led Finish %s s after the stop: %s" % (
             other, len(took), fs, ("%.0f" % (took[0]["ts"] - s)) if took else "-",
-            ("round %s %s" % (took[0]["round_number"], _outcome(took[0]))) if took else "NO TAKEOVER"))
-        pre = [r for r in fo if s - 60 <= r["ts"] < s and r["status"] != "Skipped"]
+            ("round %s %s" % (took[0]["gc_round_number"], took[0]["status"])) if took else "NO TAKEOVER"))
+        pre = [r for r in fo if s - 60 <= r["ts"] < s and r["status"] != "NotLeader"]
         out.append("  server %d led %d round(s) in the 60 s before the stop (it was %s)" % (other, len(pre), "the leader already" if pre else "a follower"))
         ff, fp = rounds.get(fs, (None, []))
-        mt = {m["round_attempt_id"]: m for m in fp}
+        mt = {m["gc_round_attempt_id"]: m for m in fp}
         after = [r for r in (ff or []) if r["ts"] >= e][:8]
         out.append("  server %d: first RoundFinish rows after the resume (is_parent_unconfirmed, body deletes by this round):" % fs)
         for r in after:
-            red = mt.get(r["round_attempt_id"], {}).get("phase_metrics", {})
-            out.append("    +%5.1f s round=%s trigger=%s status=%s reason_code=%s error_code=%s is_parent_unconfirmed=%s blobs_deleted=%s "
+            red = mt.get(r["gc_round_attempt_id"], {}).get("phase_metrics", {})
+            out.append("    +%5.1f s round=%s trigger=%s status=%s error_code=%s is_parent_unconfirmed=%s blobs_deleted=%s "
                        "blob_deletes_answered=%s duration_ms=%s" % (
-                           r["ts"] - e, r["round_number"], r["trigger"], r["status"], r["reason_code"], r["error_code"],
+                           r["ts"] - e, r["gc_round_number"], r["trigger"], r["status"], r["error_code"],
                            red.get("is_parent_unconfirmed", "-"), r["blobs_deleted"], r["blob_deletes_answered"], r["duration_ms"]))
         de = _rows(nodes[fs], "SELECT countIf(t < %f) AS before_stop, countIf(t >= %f AND t < %f) AS while_stopped, countIf(t >= %f) AS after_resume "
                               "FROM (SELECT toFloat64(toUnixTimestamp64Micro(event_time_microseconds)) / 1e6 AS t FROM system.cas_log "
@@ -207,17 +201,17 @@ def overlap_summary(nodes, counts):
                 total[e] += int(r[0][e])
                 out.append("  %-34s %s" % (e, r[0][e]))
         out.append("  -- cas_log event counts --")
-        for x in _rows(node, "SELECT toString(event_type) AS event_type, toString(status) AS status, toString(reason_code) AS reason_code, "
+        for x in _rows(node, "SELECT event_type, toString(status) AS status, reason, "
                              "count() AS n FROM system.cas_log WHERE event_type IN "
                              "('BlobWrite','BlobReuse','BlobIntentObserve','BlobCondemn','BlobDelete','BlobIntentAdopt',"
                              "'BlobIntentDelete') GROUP BY ALL ORDER BY 1, 2, 3", out) or []:
-            out.append("  %s %s %s %s" % (x["event_type"], x["status"], x["reason_code"], x["n"]))
+            out.append("  %s %s %s %s" % (x["event_type"], x["status"], x["reason"], x["n"]))
             if x["status"] == "Ok" and x["event_type"] in ("BlobIntentObserve", "BlobIntentDelete", "BlobIntentAdopt"):
                 total[x["event_type"]] += int(x["n"])
         out.append("  -- cas_gc_log: rounds by status --")
-        for x in _rows(node, "SELECT toString(trigger) AS trigger, toString(status) AS status, toString(reason_code) AS reason_code, "
-                             "count() AS n FROM system.cas_gc_log WHERE event_type = 'RoundFinish' GROUP BY ALL ORDER BY 1, 2, 3", out) or []:
-            out.append("  %s %s %s %s" % (x["trigger"], x["status"], x["reason_code"], x["n"]))
+        for x in _rows(node, "SELECT toString(trigger) AS trigger, status, "
+                             "count() AS n FROM system.cas_gc_log WHERE event_type = 'RoundFinish' GROUP BY ALL ORDER BY 1, 2", out) or []:
+            out.append("  %s %s %s" % (x["trigger"], x["status"], x["n"]))
         for x in _rows(node, "SELECT sum(blob_deletes_answered) AS blob_deletes_answered, sum(blobs_scheduled_for_deletion) AS scheduled_for_deletion, "
                              "sum(blobs_condemned) AS condemned, sum(blobs_spared) AS spared, sum(blobs_replaced) AS replaced "
                              "FROM system.cas_gc_log "

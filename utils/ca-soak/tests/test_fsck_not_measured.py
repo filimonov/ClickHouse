@@ -8,8 +8,9 @@ from tests.fsck_samples import CLEAN_FSCK_LINE, DETAIL_FSCK_LINE, UNMEASURED_CLE
 
 
 def test_a_scan_partial_line_is_never_a_proven_empty_stale_edge_class():
-    line = fsck_line(DETAIL_FSCK_LINE, status="Failed", reason_code="ScanPartial", is_partial=1, blobs_stale_edge=None,
-                     blobs_stale_edge_superseded=None, blobs_unreferenced=None)
+    line = fsck_line(DETAIL_FSCK_LINE, status="Failed", first_failure_reason="ScanPartial", is_partial=1,
+                     blobs_with_stale_references=None, blobs_with_stale_references_superseded=None,
+                     blobs_unreferenced=None)
     for detail in (True, False):
         verdict, _ = stale_edge_verdict(parse_fsck_summary(line), detail=detail)
         assert verdict == "unchecked"
@@ -34,7 +35,7 @@ def test_the_blob_count_of_the_store_needs_both_counts():
 
 
 def test_an_online_row_that_is_not_ok_is_a_finding_even_with_every_count_zero():
-    row = parse_fsck_summary(fsck_line(status="Failed", reason_code="ScanPartial", is_partial=1))
+    row = parse_fsck_summary(fsck_line(status="Failed", first_failure_reason="ScanPartial", is_partial=1))
     assert intents.hard_findings(row) == {"status": "Failed/ScanPartial"}
 
 

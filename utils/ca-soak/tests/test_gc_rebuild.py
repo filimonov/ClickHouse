@@ -1,7 +1,8 @@
 """`soak.gc_rebuild`: the answers of `SYSTEM CAS GC REBUILD` and of the log rows that report its round.
 
 Samples are the product's: the `Queued` row is the one `test_gc_rebuild_round_on_two_servers` asserts, the refusal
-texts are the table in `debugging.md#sql-gc-rebuild`, the `counters` are the ones `gtest_cas_gc_rebuild.cpp` expects.
+texts are the table in `debugging.md#sql-gc-rebuild`, the `counters` are the `ReplayOwners` phase keys of the
+`cas_gc_log.md` phase-metrics table.
 """
 import json
 
@@ -14,8 +15,8 @@ from soak.gc_rebuild import RebuildError, RebuildRefused, RebuildTimeout
 DISK = "ca"
 LEADER_GC_ID = "gc-7f3a"
 ROOT = "ca_soak_ch1"
-QUEUED = "\t".join([DISK, "Queued", "None", LEADER_GC_ID, "1"])
-QUEUED_WITHOUT_FORCE = "\t".join([DISK, "Queued", "None", LEADER_GC_ID, "0"])
+QUEUED = "\t".join([DISK, LEADER_GC_ID, "Queued", "1"])
+QUEUED_WITHOUT_FORCE = "\t".join([DISK, LEADER_GC_ID, "Queued", "0"])
 NOT_LEADER_TEXT = (f"CAS GC rebuild refused: the GC lease is held by {LEADER_GC_ID} on server root '{ROOT}'; "
                    "run the command on the server that holds it")
 NOT_LEADER_BODY = f"Code: 36. DB::Exception: {NOT_LEADER_TEXT}. (BAD_ARGUMENTS) (version 26.8)\n"
@@ -25,7 +26,7 @@ READABLE_BODY = ("Code: 36. DB::Exception: CAS GC rebuild refused: gc/state is r
                  "FORCE replaces a readable baseline. (BAD_ARGUMENTS)\n")
 DISABLED_BODY = "Code: 36. DB::Exception: Garbage collection is not enabled on this content-addressed disk. (BAD_ARGUMENTS)\n"
 COUNTERS = {"namespaces_read": 1, "gc_shards": 3, "refs_committed": 2, "precommits_live": 0, "blob_references": 2,
-            "adopted_seal_generation": 5}
+            "adopted_seal_generation": 5, "is_forced": 1, "is_baseline_absent": 0}
 SINCE = "2026-12-05 10:00:00.000000"
 
 
@@ -85,11 +86,11 @@ def test_queued_without_force_reads_is_forced_zero():
 
 
 @pytest.mark.parametrize("text", [
-    "\t".join([DISK, "Ok", "None", LEADER_GC_ID, "1"]),          # a status the command does not produce
-    "\t".join([DISK, "Queued", "NotLeader", LEADER_GC_ID, "1"]),  # nor this reason
-    "\t".join(["other", "Queued", "None", LEADER_GC_ID, "1"]),   # another disk
-    "\t".join([DISK, "Queued", "None", LEADER_GC_ID, "0"]),      # FORCE was asked, the row says it was not
-    "\t".join([DISK, "Queued", "None", LEADER_GC_ID]),           # a column missing
+    "\t".join([DISK, LEADER_GC_ID, "Ok", "1"]),                  # a status the command does not produce
+    "\t".join([DISK, "Queued", "None", LEADER_GC_ID, "1"]),      # the old column order, with `reason_code`
+    "\t".join(["other", LEADER_GC_ID, "Queued", "1"]),           # another disk
+    "\t".join([DISK, LEADER_GC_ID, "Queued", "0"]),              # FORCE was asked, the row says it was not
+    "\t".join([DISK, LEADER_GC_ID, "Queued"]),                   # a column missing
     "",
 ])
 def test_anything_but_the_documented_queued_row_is_an_error(text):
@@ -162,15 +163,15 @@ def test_two_leaders_are_not_a_leader():
 
 # --- the round row and the counters -----------------------------------------------------------------------------------
 
-def finished_round(status="Ok", error="", committed="1", reason_code="None"):
-    return "\t".join(["attempt-1", status, reason_code, error, committed]) + "\n"
+def finished_round(status="Ok", error="", gc_generation="7"):
+    return "\t".join(["attempt-1", status, error, gc_generation]) + "\n"
 
 
 def leader_node(round_answer, counters=COUNTERS):
     return gc_node("ch1", 1, LEADER_GC_ID, LEADER_GC_ID, extra=[
         ("FLUSH LOGS", ""),
+        ("phase = 'ReplayOwners'", json.dumps(counters) + "\n" if counters is not None else ""),
         ("FROM system.cas_gc_log", round_answer),
-        ("FROM system.cas_log", json.dumps(counters) + "\n" if counters is not None else ""),
         ("now64", SINCE + "\n"),
     ])
 
@@ -179,7 +180,7 @@ def test_finished_round_is_returned_with_its_counters():
     node = leader_node(finished_round())
     out = gc_rebuild.wait_rebuild_round(node, DISK, SINCE, timeout_s=10)
     assert out.succeeded and out.is_committed
-    assert (out.status, out.reason_code, out.error) == ("Ok", "None", "")
+    assert (out.status, out.error) == ("Ok", "")
     assert out.counters == COUNTERS
     assert (out.leader_container, out.gc_id, out.round_attempt_id) == ("ch1", LEADER_GC_ID, "attempt-1")
 
@@ -187,17 +188,29 @@ def test_finished_round_is_returned_with_its_counters():
 def test_the_round_row_is_read_for_the_rebuild_trigger_after_the_request():
     node = leader_node(finished_round())
     gc_rebuild.wait_rebuild_round(node, DISK, SINCE, timeout_s=10)
-    q = next(s for s in node.statements if "FROM system.cas_gc_log" in s)
+    q = next(s for s in node.statements if "FROM system.cas_gc_log" in s and "RoundFinish" in s)
     assert "trigger = 'Rebuild'" in q and "event_type = 'RoundFinish'" in q and f"toDateTime64('{SINCE}', 6)" in q
 
 
 def test_a_failed_round_is_returned_not_raised():
     err = "gc/state changed under the rebuild (a competing writer) — re-run"
-    node = leader_node(finished_round(status="Failed", error=err, committed="0", reason_code="TransientError"), counters=None)
+    node = leader_node(finished_round(status="Failed", error=err, gc_generation="\\N"), counters=None)
     out = gc_rebuild.wait_rebuild_round(node, DISK, SINCE, timeout_s=10)
     assert not out.succeeded and not out.is_committed
-    assert (out.status, out.reason_code, out.error) == ("Failed", "TransientError", err)
+    assert (out.status, out.error) == ("Failed", err)
     assert out.counters == {}
+
+
+def test_the_counters_are_the_replay_phase_row_of_the_same_attempt():
+    node = leader_node(finished_round())
+    gc_rebuild.wait_rebuild_round(node, DISK, SINCE, timeout_s=10)
+    q = next(s for s in node.statements if "phase = 'ReplayOwners'" in s)
+    assert "gc_round_attempt_id = 'attempt-1'" in q and "event_type = 'PhaseFinish'" in q and "FROM system.cas_gc_log" in q
+
+
+def test_a_round_row_without_four_fields_is_an_error():
+    with pytest.raises(RebuildError):
+        gc_rebuild.wait_rebuild_round(leader_node("attempt-1\tOk\tNone\t\t1\n"), DISK, SINCE, timeout_s=10)
 
 
 def test_counters_without_the_seal_generation_keep_it_absent():
@@ -212,7 +225,7 @@ def test_the_wait_polls_until_the_round_finishes():
     clock = Clock()
     out = gc_rebuild.wait_rebuild_round(node, DISK, SINCE, timeout_s=100, sleep_fn=clock.sleep, now_fn=clock.now)
     assert out.succeeded
-    assert sum("FROM system.cas_gc_log" in s for s in node.statements) == 3
+    assert sum("FROM system.cas_gc_log" in s and "RoundFinish" in s for s in node.statements) == 3
 
 
 def test_the_wait_times_out():
@@ -239,7 +252,7 @@ def test_rebuild_reads_the_round_after_the_request_was_sent():
     ch1.rules.insert(0, ("SYSTEM CAS GC REBUILD", QUEUED))
     ch2 = gc_node("ch2", 0, "gc-other", LEADER_GC_ID)
     gc_rebuild.rebuild([ch1, ch2], DISK, timeout_s=10)
-    order = [("now64" in s, "SYSTEM CAS GC REBUILD" in s, "FROM system.cas_gc_log" in s) for s in ch1.statements]
+    order = [("now64" in s, "SYSTEM CAS GC REBUILD" in s, "RoundFinish" in s) for s in ch1.statements]
     since_at = next(i for i, o in enumerate(order) if o[0])
     sent_at = next(i for i, o in enumerate(order) if o[1])
     read_at = next(i for i, o in enumerate(order) if o[2])

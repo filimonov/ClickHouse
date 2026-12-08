@@ -784,7 +784,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # compensating half that licenses the exclusion.
     #
     # Asserted off the `--detail` result, never the summary: the cross-check is detail-gated in
-    # `runFsck`, so a summary line has no `blobs_stale_edge`. `stale_edge_verdict` also fails
+    # `runFsck`, so a summary line has no `blobs_with_stale_references`. `stale_edge_verdict` also fails
     # CLOSED when the result is no fsck line at all, and answers `unchecked` for an unmeasured value. See its docstring for why `unreachable == 0` is a genuine
     # proof of cleanliness rather than a shortcut.
     if not _detail_fsck_skipped:
@@ -960,7 +960,7 @@ def capture_phase_summary(cluster, label, *, since_ts, coverage, conn=None, ts=N
 
     The eighteen `event_type = 'PhaseFinish'` rows a folding round emits are the only artifact that can
     answer "where did this round spend its time"; they are also where the detector values now
-    surface (`ReadRefChanges.ref_logs_accounted`/`ref_logs_applied`). They are
+    surface (`ReadRefChanges.ref_logs_applied`). They are
     captured PER CHECKPOINT rather than only printed because the load study that comes next needs them
     after the run has ended.
 

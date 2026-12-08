@@ -169,10 +169,9 @@ def assert_event_audit(result, ca_events: dict, expect_exception: bool = False):
 def assert_gc_no_failed(result, gc_summary: dict):
     """No REAL Error GC finish rows. Transient aborts — a deposed fold/fence loser that cleanly
     retries, a backend outage — are EXPECTED under concurrent GC leaders or a flaky store and are NOT
-    failures: newer binaries classify them server-side as `status = 'Failed'` with `reason_code = 'TransientError'`
-    (scored benign directly);
-    for older binaries `observe._gc_error_is_benign` falls back to message markers. Any unrecognized
-    Error still counts in `failed` (fail-closed, e.g. LOGICAL_ERROR / CORRUPTED_DATA). The
+    failures: `observe.gc_log_all` scores a `Failed` row benign when its `error_code` is one of
+    `observe.GC_TRANSIENT_ERROR_NAMES`. Any other code still counts in `failed` (fail-closed, e.g.
+    LOGICAL_ERROR / CORRUPTED_DATA). The
     concurrent-leader RECLAIM property (does the residual actually drain?) is asserted separately by
     the residual-drain checks, not by counting Error rows.
 
