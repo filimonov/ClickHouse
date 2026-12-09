@@ -14,7 +14,8 @@ until its answer is taken, in send order. The merge does not wait for the job.
   are exactly 1.
 - `head_candidates`, `topUpHeadHints`, `discardLiveHeadHints` and the discard wait of candidate hints are removed.
 - Executor requests in flight stay bounded by the pool's threads; the round thread adds at most one inline request
-  (`peek_head`, adoption). Jobs outstanding stay bounded by `create_window`.
+  (`peek_head`, adoption). Jobs sent with an answer not taken stay bounded by `create_window`, the read-ahead window
+  (`max(1, GcReadAhead::window)`).
 - Protocol steps and their order per blob do not change: `HEAD`, then `PUT`, in one job. Only the thread changes.
 - No format change, no new setting, no new count budget. Observable changes are listed in
   [behavior changes](#behavior-changes).
@@ -29,7 +30,7 @@ Other paths are relative to the repository root. Code lines are at `8a212b543b62
   its last verdict this round, counting `orphan_source_retirements` as removals, and no key has an activation as its
   last verdict. It is a superset: a blob that keeps an untouched prior edge is a candidate the merge never takes.
 - `topUpHeadHints` runs before every take (`Gc/CasGc.cpp:2572-2585`). It discards hints the merge passed, then hints
-  forward until `4 × cas_gc_io_concurrency` candidate `HEAD`s are outstanding (`Gc/CasGcReadAhead.h:153`).
+  forward until `4 × cas_gc_io_concurrency` candidate `HEAD`s are outstanding (`GcReadAhead::window`).
 - `head_blob` takes the hinted answer (`Gc/CasGc.cpp:2634-2676`). The intent `PUT` is already asynchronous: `outstanding`,
   `held`, `takeOldestAnswer`, `kHeldRunRecords` and `create_window` in `Gc/CasBlobInDegree.cpp:69, 548-632, 1007-1009`.
 
@@ -189,7 +190,7 @@ thread, as creates do today.
 | The pool refuses the job | `start` throws (`Gc/CasGcReadAhead.cpp:273-280`) | no future registered; the job's record and every held record die with the unwinding fold |
 | Inline job throws (width 1) | `start` throws the request's error | as above |
 | Pool job throws | recorded as the shared failure; jobs that start later send nothing and rethrow it (`:241-266`); the take of a failed answer rethrows | jobs already running finish; `~GcReadAhead` waits for every started job (`:49-50`) |
-| Round-thread side effect at take throws | from `takeOldestAnswer` | as above |
+| Round-thread side effect at take throws | from `takeOldestAnswer` | no job is stopped and no failure is recorded: every job already sent, up to `create_window`, runs to its end and may still send its create; `~GcReadAhead` waits for each |
 
 In every case:
 - The failing shard's run is not written, and the round does not commit `gc/state`. Runs of earlier shards may already
@@ -235,7 +236,7 @@ and `ReplacedEntry::row` and its consumer (`Gc/CasGc.cpp:1246-1248`) do not chan
 - **Run bytes:** written in merge order. Given the same `HEAD` answers and create outcomes, the run is byte-identical at
   width 1 and width N.
 - **Trail:** per blob, `IndegZero`, `GcRetireObserve`, then `CorruptDecode` or `BlobRetire`, adjacent, as today. They
-  fire at take, so only for answers taken, in send order. Today `IndegZero` fires when the merge enters `head_blob`,
+  fire at take, so only for answers taken. Today `IndegZero` fires when the merge enters `head_blob`,
   before it takes the `HEAD` result, whose request may already have finished (`Gc/CasGc.cpp:2583-2584, 2636-2646`).
   With the job it fires when the answer is taken, after the `HEAD` and any `PUT`.
   Across blobs, events the merge emits synchronously for later blobs can come before a fresh transition's trail; no
@@ -284,8 +285,10 @@ No new count budget is added. The stage C deadline, when it lands, cuts this fam
 
 - **Requests in flight:** at most the pool's `gc_io_concurrency` threads, plus one inline request of the round thread
   (`peek_head`, `adoptOrphan`). A job holds one thread for its `HEAD` and its `PUT` in turn.
-- **Jobs outstanding:** at most `create_window`, shared by fresh-transition jobs and row creates
-  (`Gc/CasGc.cpp:2772`).
+- **Jobs sent, answer not taken:** at most `create_window`, shared by fresh-transition jobs and row creates. It is
+  `max(1, GcReadAhead::window)` (`fold_jobs.window` in `Gc/CasGc.cpp`): `4 × cas_gc_io_concurrency` above width 1, 1 at
+  width 1. Answers are taken in send order, so a finished job behind a slow one keeps its slot. Pool requests in
+  flight are bounded by the item above, not by this window.
 - **Queued on the pool by the reduce:** at most `create_window` jobs, plus the pending-row and spare-row hint windows
   (`4 × width` each). The pool's queue is unbounded (`Gc/CasGc.cpp:463-474`), and intake can leave requests in it: a
   walk that stops at an absent first manifest discards only its windowed hints, not the manifest edges it hinted
@@ -346,7 +349,7 @@ fold can still fail later, in its checks and the seal write (`:4791-4830`). On a
 
 | Key | Meaning | Width 1 | Width N | Test |
 |---|---|---|---|---|
-| `candidate_head_reads_issued` | fresh-transition `HEAD`s sent, reported by each answer taken | = takes | = takes | gate test, both widths |
+| `candidate_head_reads_issued` | fresh-transition `HEAD`s sent, reported by each answer taken; equals `candidate_head_takes` by construction, so it is not an independent measurement | = takes | = takes | gate test, both widths |
 | `candidate_head_takes` | fresh-transition answers taken | fresh transitions | fresh transitions | gate test, both widths |
 | `pending_head_reads_issued` | pending-row body `HEAD`s sent, inline or ahead | = takes | ≥ takes: reservations discarded at shard end were sent | interleaved test: = takes at width 1, ≥ takes at width 8 |
 | `pending_head_takes` | pending-row body `HEAD` answers taken | rows settled with a `HEAD` | same | width identity test, both widths |
@@ -467,7 +470,8 @@ From `tmp/intents/measure/phases/D052-VS-CAS-29.5.md`, section 4:
 
 > local store check: S11 ci 300 s rounds, HEADs total/takes must stay under about 1.35 (September's figure).
 
-"HEADs total" is `candidate_head_reads_issued`; "takes" is `candidate_head_takes`.
+"HEADs total" is `candidate_head_reads_issued`; "takes" is `candidate_head_takes`. The two are equal by construction in
+the treatment, so their ratio is 1 whatever the store saw; the store's own `HEAD` count is the independent figure.
 
 The gate is read from the logical keys of the soak's `fold_reduce` rows. It needs no GC-only window.
 
@@ -481,24 +485,22 @@ server: one logical intent-create call per `Create` decision in every arm, whose
 | Workload | What it shows | Prediction |
 |---|---|---|
 | W1, low take ratio: wide parts of 100 columns, `ALTER TABLE … UPDATE` of one column, GC folds the new parts, the measured round folds the old parts' removal. S3 and RustFS, width 48 | the waste this fixes | control A: candidate `HEAD`s near all candidates (≈ min(candidates, takes × 192)); treatment: = takes. `fold_reduce` not slower in treatment |
-| W2, soak: ca-soak S11 ci, 300 s rounds (the gate's stand), and profile `main` on S3 | the gate and health under mixed load, by the logical keys and drain to zero only; not speed: identical soak stands made 2,970 and 580 inserts on S3 (`tmp/gc-bastille/REPORT.md`, section "Method") | treatment 1.00; control A above 1 (September: 1.24-1.34) |
-| W3, high take ratio: drain bench unique and mixed, S3 and GCS | throughput | see the risk below |
-| W4, skewed latency: drain bench unique and mixed on RustFS with `tc netem` on the store (20 ms delay, 10 % of packets 200 ms) | head-of-line blocking | see the risk below |
+| W2, soak: ca-soak S11 ci, 300 s rounds (the gate's stand), and profile `main` on S3 | the gate and health under mixed load, by the logical keys and drain to zero only; not speed: identical soak stands made 2,970 and 580 inserts on S3 (`tmp/gc-bastille/REPORT.md`, section "Method") | treatment 1.00, which holds by construction and is checked by the unit test that counts `HEAD`s at the store double, not by this ratio (the soak files hold no `HEAD` count of GC alone); control A above 1 (September: 1.24-1.34) |
+| W3, high take ratio: drain bench unique and mixed, S3 and GCS | throughput | see the measured result below |
+| W4, skewed latency: drain bench unique and mixed on RustFS with `tc netem` on the store (20 ms delay, 10 % of packets 200 ms) | head-of-line blocking | see the measured result below |
 
 Figures per run: candidate `HEAD`s / takes (treatment and control A), `DiskS3HeadObject` per condemned blob (W1, W3,
 W4, all arms), `fold_reduce` seconds, blobs per second of round time, and GC I/O pool occupancy. `reduce_wait_us` is
 recorded for treatment only, to explain a slow round.
 
-**Risk: head-of-line blocking.** Control hides each candidate `HEAD` behind a `4 × width` hint window; only the `PUT`
-waits in `create_window = width`. Treatment puts `HEAD` + `PUT` behind `width` in-order answers. One slow request
-stalls the merge at the window while other workers go idle. The slowdown has no useful upper bound from control A's
-create-wait share: control A overlaps four slow `HEAD`s per window that treatment serialises. W3 and W4 measure it.
+**Head-of-line blocking, measured.** Answers are taken in send order, so a finished job behind a slow one keeps its slot
+and pool threads idle. Window `width` (48) was measured against window `4 × width` (192) on a local store with added
+latency, in blobs per second: unique drain 58.3 against 71.1, mixed drain 36.5 against 40.8; control A gave 63.4 and
+38.4. The window is `create_window = max(1, GcReadAhead::window)`: `4 × width` above width 1 and 1 at width 1 (see
+`GcReadAhead::window`), so the width-1 trace stays that of `8a212b543b62`. It adds no request and no pool thread, only
+queued jobs and held records.
 
-**Second arm:** `create_window = max(1, GcReadAhead::window())`, which is `4 × width` above width 1 and 1 at width 1
-(`Gc/CasGcReadAhead.h:153`), so the width-1 trace stays that of `8a212b543b62`. It adds no request and no pool thread,
-only queued jobs and held records. If chosen, every workload W1-W4 runs again with it.
-
-**Accept** when, for the chosen `create_window`:
+**Accept** when, for `create_window`:
 - W1: candidate `HEAD`s / takes = 1.00; `DiskS3HeadObject` per condemned blob below control A; `fold_reduce` ≤ control A.
 - W2: the gate holds, and treatment and control A drain to no blob and no intent.
 - W3, W4: blobs per second at least 95 % of control A and of control B. (Two control runs on S3 differed by 2 %,
@@ -552,7 +554,10 @@ If neither window passes W3 and W4, stop and report; do not tune further.
 
 Decided 2026-12-08.
 
-1. **`create_window` stays `width`.** Raise it to `max(1, 4 × width)` only if W3 or W4 shows a time gain.
+1. **`create_window` is `max(1, 4 × width)`**, the read-ahead window. Answers are taken in send order, so at window
+   `width` a finished job behind a slow one idles pool threads. Measured on a local store with added latency, window 48
+   gave 58.3 blobs/s on the unique drain and 36.5 on the mixed drain, window 192 gave 71.1 and 40.8, control A 63.4 and
+   38.4. Decided 2026-12-09.
 2. **The create budget is charged at send.** Absent, undecodable and rejected fresh transitions use budget, so a
    bounded round creates fewer intents, never more. It matters only when `cas_gc_round_intent_create_budget` is set.
 3. **`IndegZero` is emitted when the answer is taken**, after the `HEAD`, in send order, only for decided blobs.
