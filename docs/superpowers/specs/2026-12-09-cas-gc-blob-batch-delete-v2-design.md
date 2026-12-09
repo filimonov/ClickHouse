@@ -150,9 +150,9 @@ Bounds, stated as what the rule gives and no more:
 Runs in `Pool::open` after the mandatory capability probe, only when all hold: writable mount,
 `skip_access_check` off, token dialect is `ETag`, `bulkDeleteKeyLimit() >= 4`. `cas-migrate-pool` does not run it.
 
-It writes three small objects, replaces one of them (its first token is now stale), and sends one conditional
-batch of four keys: two with their own token, the replaced one with the stale token, one absent key. The verb takes
-raw token strings, as the GC's single-key delete does; the absent key carries the token of the first object. Batching is
+It writes four small objects, replaces one of them (its first token is now stale), removes another, and sends one
+conditional batch of four keys: two with their own token, the replaced one with the stale token, the removed one with
+the token it had. The verb takes typed tokens bound to their keys, as the single-key delete does. Batching is
 supported only if the store removed exactly the first two, answered precondition failed for the third and left it
 in place, and answered no such key for the fourth.
 
