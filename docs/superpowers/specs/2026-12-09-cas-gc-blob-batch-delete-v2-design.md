@@ -206,8 +206,8 @@ Unit (`CAS*` gtest):
 
 - S3 layer against the scripted S3 server: the request carries one `ETag` per key; per-key mapping, with
   `NoSuchBucket` unsettled; a response with
-  a missing, repeated or foreign key is malformed; a delete marker raises `CAS_DELETE_MARKER`, also in a malformed
-  response; exactly one request is sent when the first byte comes later than 200 ms.
+  a missing, repeated or foreign key is malformed; a delete marker is reported to the caller, also in a malformed
+  response, and `CasOperation` raises `CAS_DELETE_MARKER` for it; exactly one request is sent when the first byte comes later than 200 ms.
 - `CasOperation`: one attempt, no reissue after a timeout on the first attempt.
 - `Gc`, with `conditional_batch_delete_for_test`:
   - `Removed` and `Gone` are recorded from the batch; `Mismatch` and per-key errors reach the single-key wave with
