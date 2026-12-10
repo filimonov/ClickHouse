@@ -110,7 +110,9 @@ down. A scheduler stop or a lost mount lease can leave both waves running, exact
 running. That is safe: each delete carries the exact token of a decision the fold already made, and a competing
 change of `gc/state` rejects the round's commit.
 
-A response is malformed unless it names every requested key exactly once and no other key. Outcomes of settled
+A response is malformed unless it names every requested key exactly once and no other key. A malformed response is
+a failed request (`S3_ERROR` with the counts of the response), not corrupted data: on AWS S3 a network fault cut six
+responses in 4 s. Outcomes of settled
 entries are applied exactly as today (`applyRedeleteOutcome`); a rethrow from step 4 applies them first.
 
 ### After the call
