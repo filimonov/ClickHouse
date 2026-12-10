@@ -26,9 +26,11 @@ with `src/`, `docs/`, `utils/` or `/`. Short names: `Txn.cpp` = `Pool/CasPartWri
 `src/Disks/tests/gtest_cas_ref_writer.cpp`. Line numbers are of `6b746bd9b38f` (worktree
 `/home/mfilimonov/workspace/ClickHouse/pr-3011`) unless marked "26.8". `Txn.cpp`, `Ledger.cpp`, their headers, the
 writer tests and `gtest_cas_ref_install_safety.cpp` are byte-identical between `altinity/antalya-26.8`
-(`e3f122864955`) and `c0713b1de97c`, so PR A line numbers hold on the new branch. `Gc.cpp`,
-`src/Common/ProfileEvents.cpp` and `docs/en/antalya/cas/architecture/garbage-collection.md` differ: find PR B sites
-in those by function name.
+(`e3f122864955`) and `c0713b1de97c`, so PR A line numbers hold on the new branch. `Gc.cpp`, `Pool/CasPool.h`
+(+1 line above `remount_epoch_published_hook_for_test`, `:286` on 26.8), `src/Common/ProfileEvents.cpp`,
+`docs/en/antalya/metrics_and_events.md` (`:240` still holds), `gtest_cas_orphan_sweep_requests.cpp` (+1 after line
+652, so `:706`, `:761`, `:769`, `:793` shift by one) and `garbage-collection.md` differ: find sites in those by
+function or test name.
 
 ## Global Constraints
 
@@ -40,9 +42,10 @@ in those by function name.
 - Names of functions as `f`, not `f()`, in comments, docs and commit messages.
 - Literal names (SQL, classes, functions, settings, metrics, log excerpts) in backticks.
 - `LOGICAL_ERROR` expectations are death tests: `#ifndef DEBUG_OR_SANITIZER_BUILD` release variant with an
-  exception expectation, `#else` a `*DeathTest` suite with `CAS_EXPECT_DEATH` (precedent
-  `src/Disks/tests/gtest_cas_part_write.cpp:1246-1263`). Read the thrown code at the site before writing any
-  `EXPECT_THROW`.
+  exception expectation, `#else` a `*DeathTest` suite with `CAS_EXPECT_DEATH` (split precedent
+  `src/Disks/tests/gtest_cas_blob_upload_pool.cpp`, `CASBlobUploadPoolDeathTest`; an in-place `CAS_EXPECT_DEATH`
+  that sets `abort_on_logical_error` itself, as `gtest_cas_part_write.cpp` `AbandonRemovesStagedDebrisAndDisables`,
+  needs no split). Read the thrown code at the site before writing any `EXPECT_THROW`.
 - gtest gate filter is exactly `CAS*`. Death suites keep the `CAS` prefix (`CASRefWriterAppendLaneDeathTest`).
 - Build command, from the worktree root:
   `flock /home/mfilimonov/workspace/ClickHouse/master/tmp/ninja.lock ninja -C build unit_tests_dbms > build/<log> 2>&1; echo NINJA_EXIT=$? >> build/<log>`.
@@ -74,11 +77,13 @@ in those by function name.
 ## Review Focus
 
 1. **A refusal that may have been sent must keep the body.** Only the three "nothing sent" arms become
-   `RefAdmissionRefusedException`; the `Refused` arm, the top-of-flush fence and supersession gates and every
-   wedge stay plain and keep `Uncertain`. Pinned by test 8
+   `RefAdmissionRefusedException`; the `Refused` arm, the fence and supersession gates of `flushRefBatch` (top of
+   flush and before the carve) and every wedge stay plain and keep `Uncertain`. Pinned by test 8
    `CASRefInstallSafety.PreAttemptRefusedPrecommitIsAbandonedWithItsBody` (typed, body deleted), test 9
-   `CASRefInstallSafety.UncertainPrecommitThatNeverLandedStillAbandonsCleanly` (untyped, body kept) and test 12
-   `CASRefWriterRemount.SupersededBuildWithUncertainPrecommitKeepsItsBody`. Owner: Task 4.
+   `CASRefInstallSafety.UncertainPrecommitThatNeverLandedStillAbandonsCleanly` (untyped, body kept), test 12
+   `CASRefWriterRemount.SupersededBuildWithUncertainPrecommitKeepsItsBody`, and the existing
+   `CASRefInstallSafety.UncertainPrecommitKeepsItsCleanupOwnerAndItsBody` (sent, outcome unknown, body kept).
+   Owner: Task 4.
 2. **The ledger assertion is one-sided and stays out of replay.** `>=` against the record's epoch, only in
    `flushRefBatch`; a stored cross-epoch grant still loads. Pinned by test 3
    `CASRefWriterAppendLane.OlderEpochPrecommitOpIsRefusedByTheLedger` and test 5
@@ -147,8 +152,9 @@ Implementer worktree for every task below: `/home/mfilimonov/workspace/ClickHous
 - [ ] **Step 1: cherry-pick without committing.** `git cherry-pick -n 6b746bd9b38f`. It applies cleanly (the four
   touched files are identical on `BASE` and `c0713b1de97c`). Unstage nothing; later steps edit on top.
 
-- [ ] **Step 2: write test 3 (red).** In the writer tests, after
-  `CASRefWriterAppendLane.InvalidBatchEntryGetsOwnExceptionBatchSurvives` (`:2265`), modelled on it:
+- [ ] **Step 2: write test 3 (red).** In the writer tests, below the definition of `fenceOutRefMount` (`:4505`; it
+  is defined after `:2265`, so the test cannot sit next to its model), modelled on
+  `CASRefWriterAppendLane.InvalidBatchEntryGetsOwnExceptionBatchSurvives` (`:2265`):
   ```cpp
   /// A grant must not be older than the record that carries it; a newer manifest in an older chain is allowed.
   #ifndef DEBUG_OR_SANITIZER_BUILD
@@ -172,7 +178,8 @@ Implementer worktree for every task below: `/home/mfilimonov/workspace/ClickHous
   ```
   The manifest id need not be staged: the closure is the test's own, not `precommitAdd`'s.
 
-- [ ] **Step 3: write test 4 (red).**
+- [ ] **Step 3: write test 4 (red),** in the `CASRefWriterRemount` block the cherry-pick adds, below its helpers
+  (`beforePrecommitAppend`, `remountOf`, `admissionRefusalOf`, after `:6791`), which it uses.
   ```cpp
   TEST(CASRefWriterRemount, SupersededBuildReAddingALiveTargetIsRefused)
   {
@@ -185,16 +192,16 @@ Implementer worktree for every task below: `/home/mfilimonov/workspace/ClickHous
   ```
 
 - [ ] **Step 4: edit the cherry-picked tests** (spec A1 "Test fixes"):
-  - `PrecommitStalledAcrossARemountIsRefused`: read
-    `ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild]` before and after,
-    `EXPECT_EQ(after - before, 1u)`. Then a fresh `startBuildFor(store, ns, "late")` stages the same content,
+  - `PrecommitStalledAcrossARemountIsRefused`: a fresh `startBuildFor(store, ns, "late")` stages the same content,
     `precommitAdd` and `promote` succeed, and `resolveRef(ns, "late")` is set (CAS-391 criterion 2).
   - `RefusedStalledPrecommitFailsAloneInItsBatch`: drop the `ASSERT_TRUE` inside the `void` lambda; set a
     `std::atomic<bool> entered_in_time` and assert it in the test body. Replace the `yield` poll with a
     `store->setRefFollowerWaitHookForTest` that, on `FollowerWaitPhase::Queued`, sets a flag and notifies the
     test's own condition variable and records `std::this_thread::get_id()`. The hook runs under
     `ref_queue_mutex` inside the wait predicate (`Ledger.cpp:2624-2629`): it must call nothing on the pool. The
-    pre-carve hook waits on that condition variable (10 s bound) instead of polling, and records the leader's
+    reverse holds for the pre-carve hook: call `refQueuePendingForTest` into a local before taking the test mutex,
+    then lock and store it. The `Queued` hook takes the test mutex under `ref_queue_mutex`, so holding the test
+    mutex while calling into the pool deadlocks. The pre-carve hook waits on that condition variable (10 s bound) instead of polling, and records the leader's
     thread id. The production closure has no hook of its own, so "the stale closure ran on the leader's thread"
     is asserted as: the `Queued` hook fired on the stale caller's thread (it waited as a follower, so a leader ran
     its closure), and the leader's id is the healthy caller's thread. Keep the existing grant counts. Clear both
@@ -225,7 +232,10 @@ Implementer worktree for every task below: `/home/mfilimonov/workspace/ClickHous
   `src/Common/ProfileEvents.cpp` right after `CASRefAppendPreAttemptRefused` (26.8: grep the name), text:
   "Number of CAS precommits refused because their build belongs to a mount incarnation that a self-remount
   superseded. The caller retries with a new build." Add the row after `CASRefAppendPreAttemptRefused` in
-  `docs/en/antalya/metrics_and_events.md:240`. Replace the closure comment with two lines: this check decides
+  `docs/en/antalya/metrics_and_events.md:240`. Add `extern const Event CASPrecommitRefusedSupersededBuild;` to the
+  writer tests' `namespace ProfileEvents` block (`:61`), and in `PrecommitStalledAcrossARemountIsRefused` read
+  `ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild]` before and after the refused
+  call: `EXPECT_EQ(after - before, 1u)`. Replace the closure comment with two lines: this check decides
   a caller that reached a runtime created after the remount; a runtime captured before the remount is refused by
   `superseded_by_remount` in the flush.
 
@@ -247,12 +257,15 @@ Implementer worktree for every task below: `/home/mfilimonov/workspace/ClickHous
               ns.string(), manifestRefDebugString(op.new_binding->manifest_ref),
               op.new_binding->manifest_ref.writer_epoch, record_epoch);
   ```
+  `Ledger.cpp` reaches `Formats/CasRefLogFormat.h` only transitively; include it explicitly.
   `tryClassify` (not `classify`): a malformed shape keeps failing where it fails today. Comment (two lines): the GC
   invariant is that a grant is not older than its record; one-sided because a newer manifest in an older chain is
   the safe direction; replay does not run this loop.
 
 - [ ] **Step 10: test helpers.** In `gtest_cas_ref_ckpt.cpp:75-87` and `gtest_cas_ref_contiguous_alloc.cpp:238-250`
-  `publishRef` builds `ManifestRef{1, ordinal, 1}`: use `ManifestRef{store->liveWriterEpoch(), ordinal, 1}`. Leave
+  `publishRef` builds `ManifestRef{1, ordinal, 1}` in a lambda that captures `[&ref, ordinal]`: read
+  `const uint64_t epoch = store->liveWriterEpoch();` before `appendRefOps`, capture it, and use
+  `ManifestRef{epoch, ordinal, 1}`. Leave
   direct `applyRefLogTxn` calls (`gtest_cas_ref_contiguous_alloc.cpp:354-386`) alone: they do not enter the flush.
   Test 3 keeps the one deliberately older epoch.
 
@@ -269,10 +282,11 @@ Implementer worktree for every task below: `/home/mfilimonov/workspace/ClickHous
 
 ### Task 2: A2, a log that holds a cross-epoch grant still loads
 
-**Files:** Test: `src/Disks/tests/gtest_cas_ref_statemachine.cpp`. Controller: `docs/superpowers/models/CaGcRootLocalPartManifestCore.tla`
-in the `master` worktree (branch `cas-gc-rebuild`).
+**Files:** Test: `src/Disks/tests/gtest_cas_ref_statemachine.cpp`. (The TLA comment of spec A2 is a controller step
+in Task 6.)
 
-**Interfaces:** Consumes `replay(std::optional<RefTableSnapshot>, const std::vector<RefLogTxn> &)`, `makeTxn`,
+**Interfaces:** Consumes `replay(const std::optional<RefTableSnapshot> &, std::span<const RefLogTxn>)`
+(`Pool/CasRefProtocol.h:504`), `makeTxn`,
 `birthOp`, `addPrecommitOp`, `manifestRef` (all in the file). Produces nothing.
 
 - [ ] **Step 1: write test 5 (compat).** After `TrustedReplayEquivalentToLiveAppendOnValidTail` (`:1023`):
@@ -295,11 +309,6 @@ in the `master` worktree (branch `cas-gc-rebuild`).
   Task 1's tree alike (it is compat). A failure means the assertion reached replay: stop and report.
 - [ ] **Step 3: commit.** `git add src/Disks/tests/gtest_cas_ref_statemachine.cpp`. Subject:
   `Pin that replay loads a precommit grant across epochs`.
-- [ ] **Step 4 (controller, master worktree, branch `cas-gc-rebuild`):** add a comment line above `OpIssue` at
-  `docs/superpowers/models/CaGcRootLocalPartManifestCore.tla:251` naming the two code sites:
-  the precommit closure in `PartWriteTxn::precommitAdd` (equality, retry-later) and the assertion in
-  `CasRefLedger::flushRefBatch` (one-sided). No model change. Commit that one file alone, subject
-  `TLA: name the code sites of the grant epoch check`.
 
 ### Task 3: A3, a superseded build starts no namespace birth
 
@@ -334,7 +343,8 @@ in the `master` worktree (branch `cas-gc-rebuild`).
       ASSERT_TRUE(refusal.has_value());
       EXPECT_NE(refusal->find("superseded mount incarnation"), String::npos) << *refusal;
       // no catalog entry with entry.ns == ns in readCatalogForTest(backend, store->layout()).catalog.entries
-      // no journal entry naming "_ckpt" for this namespace
+      // no journal entry naming "_ckpt" for this namespace,
+      // and the journal holds the refused call's catalog GET (positive control: the journal recorded the call)
   }
   ```
 - [ ] **Step 2: run, expect red.** Build; filter `CASRefWriterRemount.StalledFirstPrecommitStartsNoNamespaceBirth`.
@@ -354,7 +364,9 @@ in the `master` worktree (branch `cas-gc-rebuild`).
   and the `Live`-row path stay unchanged.
 - [ ] **Step 4: run.** Filter `CASRefWriterRemount.*:CASRefWriter*`; then full `CAS*`. Expected: test 6 passes;
   test 7 `CASRefWriterRemount.PromoteStalledAcrossARemountAfterTheStaleSweepIsRefused` (`:6739`, unchanged)
-  passes, proving `promote` on an existing namespace still reaches its closure.
+  passes, proving `promote` on an existing namespace still reaches its closure. Test 1 must still show
+  `CASPrecommitRefusedSupersededBuild` +1: it reaches the cold path with a `Live` row, and a check placed before
+  the row test would refuse it there with the counter unchanged.
 - [ ] **Step 5: commit.** Stage the six files. Subject: `Start no namespace birth for a superseded build`.
   Body: what the check guarantees and what it does not (a birth completed under the old fence, then a remount,
   still leaves an empty `Live` row; the closure check stays the safety line).
@@ -376,7 +388,8 @@ writer tests.
 - Consumes: `GaveUp::Why`, `GaveUp::Source` (`Backend/CasWriteResult.h:63-73`).
 
 - [ ] **Step 1: write test 8 (red)** in `gtest_cas_ref_install_safety.cpp`, after
-  `PreAttemptRefusalDoesNotWedgeTheLane` (`:330`):
+  `PreAttemptRefusalDoesNotWedgeTheLane` (`:330`). Add `extern const Event CASRefAppendPreAttemptRefused;` to the
+  file's `namespace ProfileEvents` block (`:51`, which declares only `CASRefNeedsRecovery`):
   ```cpp
   TEST(CASRefInstallSafety, PreAttemptRefusedPrecommitIsAbandonedWithItsBody)
   {
@@ -398,7 +411,8 @@ writer tests.
   ```
 - [ ] **Step 2: update test 10 (red)** `CASRefWriterRemount.RefusedStalledPrecommitLeavesNoDuty`: replace the
   `expectThrowsCodeWithMessage(... build->abandon())` with `EXPECT_NO_THROW(build->abandon())`; assert the staged
-  manifest key is absent (`headForTest` or the file's existing body check), then after `build.reset()`
+  manifest key is absent (`DB::Cas::tests::OperationForTest op(*backend); (*op).head(key, Retry::once())`, as the
+  writer tests do at `:4419`), then after `build.reset()`
   `EXPECT_FALSE(store->writerCleanupDutiesPendingForTest())` and
   `EXPECT_EQ(store->minActive(), store->peekNextBuildSeq()) << "the refused build's sequence is retired"`.
 - [ ] **Step 3: write test 11 (red).**
@@ -407,26 +421,32 @@ writer tests.
   ```
   One `SharedEventLog` sink (`store->setEventSink`). Four builds, each ending in one `abandon`:
   (a) `precommitAdd` durable, then `abandon`: one `PrecommitRemoved`, `BuildAbort` reason
-  "removal appended, body left for GC"; (b) `Uncertain` with no binding (the pre-attempt refusal of test 9's
-  setup on an unborn name), then `abandon`: no `PrecommitRemoved`, reason "no binding found, body left for the
-  orphan sweep"; (c) no precommit: reason "no precommit attempted, staged bodies removed best-effort";
+  "removal appended, body left for GC"; (b) `Uncertain` with no binding: open with
+  `attempt_timeout_ms = lease_safety_margin_ms = 100` and `setMountDeadline(100)` as the second block of
+  `RefusedStalledPrecommitKeepsAnEarlierDuty` does; the refusal comes before the flush and is untyped. Assert
+  `precommitState() == Uncertain`. Then set a deadline far in the future (not a remount: a remount supersedes the
+  build and `abandon` throws), then `abandon`: no `PrecommitRemoved`, reason "no binding found, body left for the
+  orphan sweep" (the install-safety helpers `openPoolFenceControlled`, `FENCE_DEADLINE_*` and `manifestKeyExists`
+  are file-local there and not available in the writer tests); (c) no precommit: reason "no precommit attempted, staged bodies removed best-effort";
   (d) `precommitAdd` + `promote`, then `abandon`: reason "no outstanding precommit removal". Then (e) a build
   refused across a remount as in test 10: `abandon` emits one `BuildAbort` with outcome `superseded`; a second
   `abandon` is refused by `requireAlive` ("has been abandoned", `LOGICAL_ERROR`, so
-  `CAS_EXPECT_DEATH({ DB::abort_on_logical_error.store(true); build->abandon(); }, "has been abandoned")`), and
-  the parent's log still holds exactly one `BuildAbort` for that build. Match reasons by substring.
+  `CAS_EXPECT_DEATH({ DB::abort_on_logical_error.store(true); build->abandon(); }, "has been abandoned")`) (the
+  death expectation is the check: a second pass through the superseded arm would return, not die). Match reasons
+  by substring.
 - [ ] **Step 4: write test 12 (compat).**
   ```cpp
   TEST(CASRefWriterRemount, SupersededBuildWithUncertainPrecommitKeepsItsBody)
   ```
   Make the first precommit `Uncertain` as the second block of `RefusedStalledPrecommitKeepsAnEarlierDuty` does
-  (`setMountDeadline(100)` with a 100 ms budget), restore the deadline, remount
+  (`setMountDeadline(100)` with a 100 ms budget), then remount
   (`remountOf(backend, store)()`), then
   `expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "superseded mount incarnation", [&] { build->abandon(); })`;
   the manifest body is present; after `build.reset()` `store->writerCleanupDutiesPendingForTest()` is true.
 - [ ] **Step 5: add one assertion to test 9** `CASRefInstallSafety.UncertainPrecommitThatNeverLandedStillAbandonsCleanly`
   (`:1033`): after `build->abandon()`, `EXPECT_TRUE(manifestKeyExists(backend, store->layout().manifestKey(id)))`
-  with message "an untyped refusal keeps `Uncertain` and the body". Nothing else changes.
+  with message "an untyped refusal keeps `Uncertain` and the body". Correct its comment: the refusal comes from the
+  catalog write of the cold namespace birth, not the pre-attempt arm, which is now typed.
 - [ ] **Step 6: run, expect red.** Build; filter
   `CASRefInstallSafety.PreAttemptRefusedPrecommitIsAbandonedWithItsBody:CASRefWriterRemount.RefusedStalledPrecommitLeavesNoDuty:CASRefWriter.AbandonEventsNameWhatWasDone:CASRefWriterRemount.SupersededBuildWithUncertainPrecommitKeepsItsBody:CASRefInstallSafety.UncertainPrecommitThatNeverLandedStillAbandonsCleanly`.
   Expected: test 8 fails (the refusal is a plain `Exception`, state `Uncertain`, body kept); test 10 fails
@@ -467,7 +487,8 @@ writer tests.
 - [ ] **Step 11: check the earlier-duty test.** Run
   `CASRefWriterRemount.RefusedStalledPrecommitKeepsAnEarlierDuty`: its second block needs the first precommit to
   stay `Uncertain`. If its refusal now comes from a typed arm (state `NotAttempted`), the setup reaches a typed arm
-  and must move to an untyped one (the `may_mutate` gate); stop and report before changing it.
+  and must move to an untyped one (the fence check in `namespaceLife`, before the flush); stop and report before
+  changing it. Tests 11 (b) and 12 copy that setup and get the same check.
 - [ ] **Step 12: run.** Filters of step 6, then full `CAS*`. Expected: all pass.
 - [ ] **Step 13: commit.** Stage the six files. Subject:
   `Delete the staged manifests of a build whose precommit was not sent`. Body: the rule (only a refusal whose
@@ -541,6 +562,11 @@ writer tests.
 - [ ] Fast test configuration: build `build_fast` (the touched objects compile).
 - [ ] `python3 ci/jobs/check_style.py` from the worktree root. Expected: no finding in touched files.
 - [ ] Stateless tests: the spec names none. None are run.
+- [ ] TLA comment (spec A2), in the `master` worktree on branch `cas-gc-rebuild`, not in the PR branch: add a
+  comment line above `OpIssue` at `docs/superpowers/models/CaGcRootLocalPartManifestCore.tla:251` naming the two
+  code sites: the precommit closure in `PartWriteTxn::precommitAdd` (equality, retry-later) and the assertion in
+  `CasRefLedger::flushRefBatch` (one-sided). No model change. Commit that one file alone, subject
+  `TLA: name the code sites of the grant epoch check`.
 - [ ] `git log --oneline BASE..HEAD` shows exactly five commits A1-A5 in order; `git status` clean apart from
   build dirs.
 - [ ] PR text, from `.github/PULL_REQUEST_TEMPLATE.md`: first paragraph says a build superseded by a self-remount
@@ -581,14 +607,18 @@ The build dirs are reused.
   `Sweep.cpp:411-419`) are removed.
 - Consumes: `manifestDeletionPremise(view, key, &reason, &retain_class)`, `SweepRetainClass`.
 
-- [ ] **Step 1: cherry-pick without committing.** `git cherry-pick -n 3208f663f71a`. Conflicts in
-  `gtest_cas_orphan_sweep_requests.cpp` (PR 3000's 5 lines of `GcRoundsOverAQuietGenerationThreeNamespaceWasteFewReads`),
-  `Gc.cpp` and `garbage-collection.md`: take the `antalya-26.8` side for every PR 3000 line, keep PR 3011's own
-  hunks. Do not stack on PR 3000.
+- [ ] **Step 1: cherry-pick without committing.** `git cherry-pick -n 3208f663f71a`. A dry run applies it to the
+  26.8 files with offsets only. If there are conflicts in `gtest_cas_orphan_sweep_requests.cpp` (PR 3000's 5 lines
+  of `GcRoundsOverAQuietGenerationThreeNamespaceWasteFewReads`), `Gc.cpp` or `garbage-collection.md`, take the
+  `antalya-26.8` side for every PR 3000 line and keep PR 3011's own hunks. Do not stack on PR 3000. Then
+  `git restore --staged --worktree docs/en/antalya/cas/architecture/garbage-collection.md`: Task 9 writes that
+  paragraph.
 - [ ] **Step 2: migrate and write the red tests** (B2 numbers; on `3208f663f71a` each fails or does not compile):
   - Test 1 `CASSweepDeletionPremise.DistinctRetainReasonsLandInDistinctCounters` (`:511`): namespace budget 2, a
     third namespace beyond it; assert `retained_hold == 1` for the held namespace (it now reaches its view) and
-    `retained_work_budget` counts the third's keys; drop the `retained_before_view` line (`:551`).
+    `retained_work_budget` counts the third's keys; drop the `retained_before_view` line (`:551`). Also
+    `retained_hold` 0 → 1, `sweep_namespaces_used` 1 → 2, the rollup `top.first` → `Hold` (three classes tie at
+    one and the tie resolves by enum order), and its comment ("two classes tie").
   - Test 2: `CASOrphanSweepRequests.FloorIsReadOncePerNamespacePerPage`, `RetainedKeysCostNoBodyRead`,
     `MountVanishingMidPageKeepsTheDecisionsOfTheFloorAsRead` (`:307`, `:338`, `:404`):
     `skipped_no_coverage == 24`, `skipped_unfolded_epoch == 0`, `retained_no_coverage == 0`, no ref-log `GET`; the
@@ -600,7 +630,9 @@ The build dirs are reused.
     `ScopedLogCapture capture("CasGc", "information")` as `TheRetentionSummaryAndPhaseRowCountTheWorkBudgetClass`
     (`:361`) does. Namespace U with no coverage row and 10 floor-eligible keys; namespace H held, one unowned key.
     Assert the line is written once, names `'hold'`, and its tail carries `skipped_no_coverage 10`. Second case,
-    fresh pool with U alone: no retention line.
+    fresh pool with U alone: no retention line. Seed H's hold as test 1 does
+    (`seedCursorAt(..., RefHold{...})`, `gtest_cas_sweep_deletion_premise.cpp:62`); the round's sweep reads the
+    seal adopted before it.
   - Test 2c `CASSweepDeletionPremise.ConsecutiveRoundsSurviveAnOrphanOfAnEmptyRefStream` (`:325-356`): per-round
     rows, round 1 `skipped_no_coverage == 1`, rounds 2 and 3 `skipped_unfolded_epoch == 1`; remove the sum over
     `retained_before_view`; the final direct-page assertion (`:356`) becomes `skipped_unfolded_epoch == 1`.
@@ -677,12 +709,18 @@ Seeding code is the builder's.
     seal to one whose coverage holds the namespace at the resample inside `activeManifestKeys`; the key is of an
     older epoch so it reaches the view. Assert `retained_hold == 1` and no nomination.
   - Test 7 `CASOrphanSweepRequests.SecondPageOfCurrentEpochKeysBuildsNoView`: `CurrentEpochFixture`, list limit
-    splitting it in two pages. Assert no ref-log `GET` on either page and the first page's `next_cursor` equals its
-    last listed key.
+    splitting it in two pages. Assert `listed > 0` on both pages, no ref-log `GET` on either page, and the first
+    page's `next_cursor` equals its last listed key.
   - Test 9 `CASOrphanSweepRequests.RoundsOverOneEpochWalkNoChain`: GC lease established, then
     `seedFoldCursorForTest` with a cursor in the keys' epoch; three rounds, the clock advanced by
     `orphan_manifest_sweep_interval_sec` before each. Assert in every round `listed > 0` and zero ref-log `GET`s
     by the sweep. `GcRoundsOverAQuietGenerationThreeNamespaceWasteFewReads` keeps its bounds unchanged.
+    Attribute by key: a protection view replays the chain from its head, the fold reads from its cursor. Seed the
+    cursor past the chain's first record and assert zero `GET`s of that first record's key
+    (`layout.refLogKey(life, RefTxnId{E, 1})`) over the three rounds, plus a positive control that the fold ran (a
+    `GET` of the key after the cursor). This is the technique of
+    `GcRoundsOverAQuietGenerationThreeNamespaceWasteFewReads` ("the fold reads the head once; any further read of
+    it is a sweep walk").
 - [ ] **Step 2: run.** Build; filter the five tests, then full `CAS*`. Expected: all pass. A red here is a B1 defect:
   report it, do not loosen the test.
 - [ ] **Step 3: commit.** Stage the two test files. Subject: `Pin the CAS sweep paths that still build the view`.
@@ -693,19 +731,19 @@ Seeding code is the builder's.
 `docs/en/antalya/cas/architecture/garbage-collection.md`.
 
 - [ ] **Step 1: flowchart** (`manifests-and-refs.md:118-150`): between `ROW -->|yes|` and `C`, insert a decision
-  `PRE{"coverage row in the adopted seal,<br/>and cursor in a later epoch than the build?"}`; `PRE -->|"no coverage row,<br/>or same epoch"| SKIP2`;
+  `PRE{"pre-view check<br/>on the adopted seal"}`; `PRE -->|"no coverage row, or folded and not held<br/>with the cursor not in a later epoch"| SKIP2`;
   `PRE -->|"otherwise"| C`. No `;` in node text. Below the diagram, one sentence: a namespace whose keys are all
   refused at that check gets no view and spends no slot of `gc_round_sweep_namespace_budget`.
-- [ ] **Step 2: phase metrics** (`garbage-collection.md`, the `orphan_sweep` metric list, 26.8 around line 813):
-  replace the cherry-picked `retained_before_view` paragraph. `skipped_no_coverage` and `skipped_unfolded_epoch`
+- [ ] **Step 2: phase metrics** (`garbage-collection.md`, the `orphan_sweep` metric list; find by
+  `retained_work_budget`): add, after the `retained_work_budget` item, a paragraph: `skipped_no_coverage` and `skipped_unfolded_epoch`
   count floor-eligible keys of a catalogued namespace refused before a view existed for it on that page, for a
   missing coverage row and because the namespace's fold cursor is not yet in a later epoch than the build. Both
   include live parts and are part of `skipped`. `skipped_unfolded_epoch` depends on page order: after an older key
   builds the view, live keys of the same epoch are skipped as protected and unowned ones count in
   `retained_unconsumed_seal`. The retention log line carries both counts at its end and is not written for them
   alone.
-- [ ] **Step 3: check.** Every header touched keeps its `{#anchor}`; build the mermaid block with the repo's docs
-  check if one is available, else review it by eye for `;` and unbalanced quotes.
+- [ ] **Step 3: check.** Every header touched keeps its `{#anchor}`; the edited mermaid block contains no `;`
+  (grep the block's lines) and every edge label is one quoted string.
 - [ ] **Step 4: commit.** Stage the two files. Subject: `Document the CAS sweep checks made before the view`.
 
 ### Task 10: PR B gates and PR text (controller)
@@ -730,8 +768,8 @@ Not an implementer step: it needs S3 credentials, docker and two binaries. Crede
   (`trace_type = 'Real'`, 20 Hz) of the GC leader thread inside the measured round's `fold_reduce` window from
   `system.cas_gc_log`, with full stacks, and reports the share containing `walkRefChain` under the sweep page.
   `gcstacks.sh` merges rounds and truncates stacks, so it is not used. Commit the bench file alone.
-- [ ] **Runs:** S3, the PR 3011 drain (795 parts, `cas_gc_io_concurrency` 48), base `antalya-26.8` (BASE) against
-  the PR B tip, two runs each, three cases: (1) load with GC stopped, then drain; (2) load, one GC round, then
+- [ ] **Runs:** S3, the PR 3011 drain (795 parts, `cas_gc_io_concurrency` set to 48 on both binaries; 26.8's default
+  is 16), base X (the PR A tip) against the PR B tip (open point 21), two runs each, three cases: (1) load with GC stopped, then drain; (2) load, one GC round, then
   drain; (3) load, restart, one `INSERT` per table, one GC round, then drain.
 - [ ] **Rules:** rounds matched, not picked by outcome (a measured round has the sweep due per
   `Gc/CasOrphanManifestSweepSchedule.cpp:18-31` and `listed > 0`; the same round of the same case on both
@@ -768,7 +806,7 @@ when the PRs merge. No task is created. The edits to propose:
 |---|---|
 | CAS-391 | criteria 1, 2, 3 (first half) and 4 done by PR 3011; open for the `cas-fsck` check. Note: the writer check is equality with retry; the ledger assertion is one-sided (`>=`). |
 | CAS-379 | notes: remount form closed for `precommitAdd`; `promote` safe by its owner guard; pre-birth check added, and it does not cover a birth completed under the old fence followed by a remount, nor a build cancelled by `DROP`; criterion 2 open. |
-| CAS-624 | Done by PR 3011. Note the refusal sites that stay `Uncertain`: the `Refused` arm, the top-of-flush fence and supersession gates (`flushRefBatch`), every wedge. |
+| CAS-624 | Done by PR 3011. Note the refusal sites that stay `Uncertain`: the `Refused` arm, the fence and supersession gates of `flushRefBatch` (top of flush and before the carve), every wedge. |
 | CAS-548 | Done by PR 3011. |
 | CAS-350 | note: test `AdmittedFlushAtARemountStartRetriesLater` added; criterion 3 (reacquire path) open. |
 | CAS-196 | note: PR 3011 keeps the second-call restore; criterion 2 needs the "slot used" state; `ARefusedSecondPrecommitKeepsTheDurableDuty` becomes "second call refused" once the guard exists. |
@@ -806,16 +844,18 @@ when the PRs merge. No task is created. The edits to propose:
    files, then let the `CAS*` run name the rest (Task 1 step 11). Cost if wrong: one more helper per red.
 8. **A second `abandon` (test 11).** After the superseded arm `alive` is false, so a second `abandon` reaches
    `requireAlive`, which throws `LOGICAL_ERROR` "has been abandoned". The spec asks that it "does not clean or emit
-   again" without saying how it ends. Decided: keep that existing behaviour, assert it as a death test, and assert
-   one `BuildAbort` in the parent. Not decided: making a repeated `abandon` a no-op (a behaviour change for every
+   again" without saying how it ends. Decided: keep that existing behaviour and assert it as a death test; the
+   death expectation is the check, since a second pass through the superseded arm would return. Not decided: making a repeated `abandon` a no-op (a behaviour change for every
    build). Cost if wrong: a small change in `abandon` and in the test.
 9. **State after the superseded arm.** The cancelled arm sets `Settled` before its cleanup; the superseded arm
-   must keep `NotAttempted` so the cleanup deletes the precommit candidate too. Decided: leave `NotAttempted`; the
+   keeps `NotAttempted`; `Settled` would behave the same, because the restored `precommit_manifest` names no staged
+   id. Decided: leave `NotAttempted`; the
    destructor then retires the sequence again, which is idempotent.
 10. **The A4 typed give-up may change an existing setup.** `RefusedStalledPrecommitKeepsAnEarlierDuty` (second
     block) needs an `Uncertain` first precommit from a short mount deadline. If that refusal now comes from the
     typed give-up arm, its state becomes `NotAttempted`. Decided: check in Task 4 step 11 and stop if it changed;
-    the likely source is the untyped `may_mutate` gate. Test 12 copies the same setup and has the same check.
+    the likely source is the fence check in `namespaceLife`, before the flush. Tests 11 (b) and 12 copy the same
+    setup and have the same check.
 11. **How the abandon closure reports an op.** Left to the builder by the spec. Proposed: a
     `std::shared_ptr<std::atomic<bool>>` captured by value, matching the closure's capture convention.
 12. **Test 13 detection.** The spec says "the old sweep submits no item to the successor runtime". Decided:
@@ -841,3 +881,11 @@ when the PRs merge. No task is created. The edits to propose:
     2250-2259 is inside it); `CasRefLedger::appendRefOps` is at `:2437`; `promote`'s owner guard is at
     `Txn.cpp:1019`, not `:967` (the closure starts there); `outcomeOf` is at `gtest_cas_orphan_sweep_requests.cpp:438`;
     in `antalya-26.8`, `reportSweepRetention` is at `Gc.cpp:4801` and the phase row at `:1709`.
+20. **Test 2 thread assertion.** Spec A1 says "the closure records its thread id"; the production closure has no
+    hook. Decided: asserted through the `Queued` follower hook (it fires on the stale caller's thread) and the
+    leader's thread id recorded in the pre-carve hook. Cost if wrong: one test-only hook in `precommitAdd`'s
+    closure.
+21. **Measurement base and settings.** The spec says "base `antalya-26.8` against the branch". The PR B tip
+    contains PR A, and PR B's description must show PR B's own effect. Decided: compare X (the PR A tip) with the
+    PR B tip, and set `cas_gc_io_concurrency` to 48 on both binaries (26.8's default is 16; 48 is PR 3000's
+    default and the value of the PR 3011 drain). Cost if wrong: one more pair of runs against BASE.
