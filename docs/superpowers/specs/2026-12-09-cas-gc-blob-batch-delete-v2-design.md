@@ -119,7 +119,7 @@ Runs before any rethrow. `t` is the longest wall time of a batch call that answe
 | A batch failed, or a batch that answered left a key unsettled for a reason other than `Mismatch`, or `t > T / 2` | batching pauses for 10 minutes |
 
 Batching is allowed when the probe passed, it is not off, and no pause is running. Each effect logs one warning
-with the cause. The clock is `Gc::now_ms_fn`.
+with the cause. The clock is the monotonic `Gc::mono_ms_fn`, so a wall clock step neither starts nor stretches a pause.
 
 The first row is direct evidence that the store compares tokens wrongly inside a batch: the same token cannot fail
 and then match, because a re-published body never gets an old `ETag` back.
