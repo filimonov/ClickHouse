@@ -97,10 +97,11 @@ Integer division. No request-size state is carried between calls. The off flag a
 4. The job itself raises only two things, both rethrown after the batch wave has joined, without a single-key
    wave: `LOGICAL_ERROR`, and `CAS_DELETE_MARKER` when the response reports a delete marker for a requested key.
    The marker wins over a malformed response.
-5. Any other exception is a **failed batch**: the entries stay unsettled and the call is marked failed. No
+5. Any other exception is a **failed batch**: the entries stay unsettled and the wave stops: batch jobs that start later send nothing. No
    classifier is needed.
-6. A batch that answers after more than `T / 2` is a **slow batch**: its answers are used, and the call is marked
-   failed as well, so the batch jobs that start later send nothing and their entries go to the single-key wave.
+6. A batch that answers after more than `T / 2` is a **slow batch**: its answers are used, and it stops the
+   wave: the batch jobs that start later send nothing and their entries go to the single-key wave. A slow batch
+   is not a failed one: nothing is reported as failed.
    In a 1 h run on RustFS a round that kept sending slow batches took 12.5 s per 1000 bodies against 2.3 on the
    single-key path.
 
