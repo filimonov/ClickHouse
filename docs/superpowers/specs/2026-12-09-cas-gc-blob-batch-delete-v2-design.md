@@ -99,6 +99,10 @@ Integer division. No request-size state is carried between calls. The off flag a
    The marker wins over a malformed response.
 5. Any other exception is a **failed batch**: the entries stay unsettled and the call is marked failed. No
    classifier is needed.
+6. A batch that answers after more than `T / 2` is a **slow batch**: its answers are used, and the call is marked
+   failed as well, so the batch jobs that start later send nothing and their entries go to the single-key wave.
+   In a 1 h run on RustFS a round that kept sending slow batches took 12.5 s per 1000 bodies against 2.3 on the
+   single-key path.
 
 Admission is that of the phase today: the open request plane refuses requests only once the pool is being torn
 down. A scheduler stop or a lost mount lease can leave both waves running, exactly as it leaves today's deletes
@@ -213,6 +217,7 @@ Unit (`CAS*` gtest):
   - `Removed` and `Gone` are recorded from the batch; `Mismatch` and per-key errors reach the single-key wave with
     the same token;
   - a failed batch leaves its entries to the single-key wave, and later batch jobs of the call send nothing;
+  - a slow batch keeps its answers, and later batch jobs of the call send nothing;
   - a failed single-key delete fails the round, and the other entries keep their outcomes;
   - `LOGICAL_ERROR` and `CAS_DELETE_MARKER` fail the round with no single-key wave;
   - `k` for `N` in {1, `2 * concurrency - 1`, `2 * concurrency`, large}, and the `N % k` tail goes to the
