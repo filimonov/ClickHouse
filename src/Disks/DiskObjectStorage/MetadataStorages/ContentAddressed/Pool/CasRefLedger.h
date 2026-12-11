@@ -271,7 +271,8 @@ public:
     /// namespace exactly as its first ref op would. A read or a removal must not use this -- see the
     /// sibling below for why that is a correctness matter and not a preference. Throws retry-later for
     /// a life whose terminal removal is already applied, since the janitor sweeps whatever is written there.
-    NamespaceLifeId namespaceLife(const RootNamespace & ns);
+    /// `expected_writer_epoch`, when given, refuses a birth whose writer epoch is no longer live.
+    NamespaceLifeId namespaceLife(const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// The life a READER (or a REMOVER) of this namespace's files must use, or `nullopt` when there are
     /// no readable files at all -- which is the same answer for a namespace that never existed, one
@@ -333,7 +334,8 @@ public:
     RefTxnId appendRefOps(const RootNamespace & ns, MutationScope scope,
                          std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
                          RootMutationOrigin origin, RootMutationKind kind,
-                         bool skip_stale_precommit_sweep = false);
+                         bool skip_stale_precommit_sweep = false,
+                         std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// Attempts one snapshot publication from a copy of the live state. The copy is made under
     /// `state_mutex`, the conditional `PUT` is performed without that mutex, and counters are adopted
@@ -1275,7 +1277,8 @@ private:
 
     /// Lookup-first mutation acquisition. A cold name resolves or births the catalog life before
     /// constructing its runtime.
-    std::shared_ptr<RefTableRuntime> acquireMutableRefTableRuntime(const RootNamespace & ns);
+    std::shared_ptr<RefTableRuntime> acquireMutableRefTableRuntime(
+        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// Common removal implementation. `expected_incarnation` is present for the decommission-only
     /// exact-life overload and is checked before every lifecycle branch, including stalled creation.

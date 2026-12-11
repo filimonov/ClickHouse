@@ -898,7 +898,7 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
                 ops.push_back(add);
                 return ops;
             },
-            RootMutationOrigin::Writer, RootMutationKind::Precommit);
+            RootMutationOrigin::Writer, RootMutationKind::Precommit, /*skip_stale_precommit_sweep=*/false, epoch);
     }
     catch (const RefAdmissionRefusedException &)
     {
@@ -1133,7 +1133,7 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
             ops.push_back(makeSetPublishedAtOp(final_ref_name, id.ref, Cas::nowMs()));
             return ops;
         },
-        RootMutationOrigin::Writer, RootMutationKind::Promote);
+        RootMutationOrigin::Writer, RootMutationKind::Promote, /*skip_stale_precommit_sweep=*/false, epoch);
 
     commit_state = CommitState::Durable;
     /// The owed terminal operation is discharged. `Settled`, not `NotAttempted`: the manifest body now

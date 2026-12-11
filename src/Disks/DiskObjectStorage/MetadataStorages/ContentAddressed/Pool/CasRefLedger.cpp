@@ -1047,12 +1047,12 @@ std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireReadableRefT
 }
 
 std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireMutableRefTableRuntime(
-    const RootNamespace & ns)
+    const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch)
 {
     /// Captured before `namespaceLife`, whose answer may come from a runtime retired right after.
     const uint64_t admitted_generation = fence_generation_fn();
     ColdAdmission admission = beginColdAdmission(ns);
-    const NamespaceLifeId life = namespaceLife(ns);
+    const NamespaceLifeId life = namespaceLife(ns, expected_writer_epoch);
     if (const auto current = lookupRefTableRuntime(ns))
     {
         if (current->life == life)
@@ -2445,14 +2445,14 @@ bool CasRefLedger::drainRefLanesForShutdown(uint64_t wait_budget_ms)
 RefTxnId CasRefLedger::appendRefOps(const RootNamespace & ns, MutationScope scope,
                              std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
                              RootMutationOrigin origin, RootMutationKind kind,
-                             bool skip_stale_precommit_sweep)
+                             bool skip_stale_precommit_sweep, std::optional<uint64_t> expected_writer_epoch)
 {
     if (kind == RootMutationKind::DropNamespace)
         throw Exception(ErrorCodes::CORRUPTED_DATA,
             "CAS namespace '{}': the generic append surface cannot acquire removal ownership; "
             "use the exact `dropNamespace` lifecycle operation",
             ns.string());
-    const auto rt = acquireMutableRefTableRuntime(ns);
+    const auto rt = acquireMutableRefTableRuntime(ns, expected_writer_epoch);
     if (append_after_runtime_capture_hook_for_test)
         append_after_runtime_capture_hook_for_test();
     return appendRefOpsOnRuntime(
@@ -5691,7 +5691,7 @@ void CasRefLedger::updateRefPublishedAt(const RootNamespace & ns, const String &
 }
 
 
-NamespaceLifeId CasRefLedger::namespaceLife(const RootNamespace & ns)
+NamespaceLifeId CasRefLedger::namespaceLife(const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch)
 {
     auto rt = lookupRefTableRuntime(ns);
     if (rt)
@@ -5799,10 +5799,15 @@ NamespaceLifeId CasRefLedger::namespaceLife(const RootNamespace & ns)
     if (entry_it != catalog.catalog.entries.end() && entry_it->state == NsState::Removing)
         throwAdmissionRefused(removingObservedReason(ns));
 
-    const NamespaceLifeId life
-        = entry_it != catalog.catalog.entries.end() && entry_it->state == NsState::Live
+    const uint64_t live_epoch = live_epoch_fn();
+    const bool live_row = entry_it != catalog.catalog.entries.end() && entry_it->state == NsState::Live;
+    /// A generation captured before the remount's re-arm cannot authorize the catalog write; one captured after
+    /// it implies the new epoch is published, so this compare sees it.
+    if (!live_row && expected_writer_epoch && *expected_writer_epoch != live_epoch)
+        throwAdmissionRefused(supersededMountIncarnationMessage(*expected_writer_epoch, live_epoch));
+    const NamespaceLifeId life = live_row
         ? NamespaceLifeId::fromCatalogEntry(entry_it->ns, entry_it->incarnation)
-        : resolveNamespaceLife(ns, admitted_generation, live_epoch_fn());
+        : resolveNamespaceLife(ns, admitted_generation, live_epoch);
     refuseUnlessAdmitted(op, "cold mutable namespace admission, after life resolution");
     rt = acquireRefTableRuntime(life, /*observed_removing=*/false, admitted_generation, admission, RuntimeAdmission::Write);
     if (ensureRefTableRecovered(ns, *rt) == RefRecoveryOutcome::LifeRemoved)

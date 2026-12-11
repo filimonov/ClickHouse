@@ -7056,6 +7056,43 @@ TEST(CASRefWriterRemount, SupersededBuildReAddingALiveTargetIsRefused)
     EXPECT_NE(refusal->find("superseded mount incarnation"), String::npos) << *refusal;
 }
 
+/// A superseded build's first precommit into a namespace without a catalog row is refused before the birth:
+/// it writes no catalog row and no checkpoint.
+TEST(CASRefWriterRemount, StalledFirstPrecommitStartsNoNamespaceBirth)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/stalled_first_precommit_no_birth"};
+    /// Not `startBuildFor`: it creates the catalog row this test needs absent.
+    PartWriteInfo info;
+    info.intended_namespace = ns;
+    info.intended_ref = ns.string() + "/p";
+    auto build = store->beginPartWrite(info);
+    const ManifestId id = build->stageManifest({});
+    const auto remounted = beforePrecommitAppend(build, [backend, remount = remountOf(backend, store)]
+    {
+        remount();
+        backend->clearRequestJournal();
+    });
+
+    const std::optional<String> refusal = admissionRefusalOf([&] { build->precommitAdd(ns, "p", id); });
+    ASSERT_TRUE(remounted->load());
+    ASSERT_TRUE(refusal.has_value()) << "the precommit was appended";
+    EXPECT_NE(refusal->find(kSupersededPrecommit), String::npos) << *refusal;
+
+    for (const CatalogEntry & entry : readCatalogForTest(backend, store->layout()).catalog.entries)
+        EXPECT_NE(entry.ns.string(), ns.string()) << "a catalog row was born for the superseded build";
+    const std::vector<String> journal = backend->requestJournal();
+    const String catalog_key = store->layout().refCatalogKey();
+    for (const String & event : journal)
+    {
+        EXPECT_EQ(event.find("_ckpt"), String::npos) << event;
+        EXPECT_NE(event, "CAS " + catalog_key) << "the refused call wrote the catalog";
+    }
+    EXPECT_NE(std::find(journal.begin(), journal.end(), "GET " + catalog_key), journal.end())
+        << "the journal did not record the refused call's catalog read";
+}
+
 /// The refused call leaves no precommit duty: its intent is rolled back, `abandon` refuses as for any
 /// superseded build, and destroying the build transfers no cleanup duty and pins no build sequence.
 TEST(CASRefWriterRemount, RefusedStalledPrecommitLeavesNoDuty)

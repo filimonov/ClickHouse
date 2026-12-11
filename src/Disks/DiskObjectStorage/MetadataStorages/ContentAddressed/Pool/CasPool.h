@@ -775,10 +775,14 @@ public:
     /// `dropNamespace`'s later `build_ops` would see it already gone and undercount
     /// `DropNamespaceStats::precommits`. No other caller passes `true` -- the sweep's behavior for
     /// ordinary writers is unchanged.
+    ///
+    /// `expected_writer_epoch`: the writer epoch of the calling build. A call that would birth the namespace
+    /// under an epoch that is no longer live is refused with `RefAdmissionRefusedException` before the birth.
     RefTxnId appendRefOps(const RootNamespace & ns, MutationScope scope,
                          std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
                          RootMutationOrigin origin, RootMutationKind kind,
-                         bool skip_stale_precommit_sweep = false);
+                         bool skip_stale_precommit_sweep = false,
+                         std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// the synchronous core of one publish attempt -- copies
     /// the live `RefTableState` ONCE under `state_mutex` (candidate `X` = the state's `greatest_applied`
