@@ -776,8 +776,8 @@ public:
     /// `DropNamespaceStats::precommits`. No other caller passes `true` -- the sweep's behavior for
     /// ordinary writers is unchanged.
     ///
-    /// `expected_writer_epoch`: the writer epoch of the calling build. A call that would birth the namespace
-    /// under an epoch that is no longer live is refused with `RefAdmissionRefusedException` before the birth.
+    /// `expected_writer_epoch`: the calling build's epoch. When it is no longer live and the catalog has no `Live`
+    /// row for `ns`, the call is refused with `RefAdmissionRefusedException` before any catalog write.
     RefTxnId appendRefOps(const RootNamespace & ns, MutationScope scope,
                          std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
                          RootMutationOrigin origin, RootMutationKind kind,

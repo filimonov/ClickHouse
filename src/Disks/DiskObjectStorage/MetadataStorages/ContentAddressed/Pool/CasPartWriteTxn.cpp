@@ -851,7 +851,6 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
                 /// also stopped by `superseded_by_remount` in the flush, unless its flush passed that gate first.
                 if (const uint64_t live = pool->liveWriterEpoch(); build_epoch != live)
                 {
-                    ProfileEvents::increment(ProfileEvents::CASPrecommitRefusedSupersededBuild);
                     throw RefAdmissionRefusedException(
                         makeCasWriteRetryLaterException(supersededMountIncarnationMessage(build_epoch, live)));
                 }
@@ -902,6 +901,9 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
     }
     catch (const RefAdmissionRefusedException &)
     {
+        /// Both refusal sites (closure, namespace birth) land here, so this is the one place that counts a superseded build.
+        if (epoch != store->liveWriterEpoch())
+            ProfileEvents::increment(ProfileEvents::CASPrecommitRefusedSupersededBuild);
         /// This invocation's mutation was certainly not submitted: it created no binding and owes no duty.
         precommit_target_ns = std::move(previous_target_ns);
         precommit_final_ref = std::move(previous_final_ref);

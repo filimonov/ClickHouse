@@ -271,7 +271,8 @@ public:
     /// namespace exactly as its first ref op would. A read or a removal must not use this -- see the
     /// sibling below for why that is a correctness matter and not a preference. Throws retry-later for
     /// a life whose terminal removal is already applied, since the janitor sweeps whatever is written there.
-    /// `expected_writer_epoch`, when given, refuses a birth whose writer epoch is no longer live.
+    /// `expected_writer_epoch`, when given and no longer live, refuses a call that finds no `Live` catalog row,
+    /// before any catalog write.
     NamespaceLifeId namespaceLife(const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// The life a READER (or a REMOVER) of this namespace's files must use, or `nullopt` when there are

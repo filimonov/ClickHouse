@@ -7075,10 +7075,13 @@ TEST(CASRefWriterRemount, StalledFirstPrecommitStartsNoNamespaceBirth)
         backend->clearRequestJournal();
     });
 
+    const uint64_t refused_before = ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild];
     const std::optional<String> refusal = admissionRefusalOf([&] { build->precommitAdd(ns, "p", id); });
+    const uint64_t refused_after = ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild];
     ASSERT_TRUE(remounted->load());
     ASSERT_TRUE(refusal.has_value()) << "the precommit was appended";
     EXPECT_NE(refusal->find(kSupersededPrecommit), String::npos) << *refusal;
+    EXPECT_EQ(refused_after - refused_before, 1u);
 
     for (const CatalogEntry & entry : readCatalogForTest(backend, store->layout()).catalog.entries)
         EXPECT_NE(entry.ns.string(), ns.string()) << "a catalog row was born for the superseded build";

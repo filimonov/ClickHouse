@@ -52,6 +52,7 @@ namespace ProfileEvents
 {
 extern const Event CASRefNeedsRecovery;
 extern const Event CASRefAppendPreAttemptRefused;
+extern const Event CASPrecommitRefusedSupersededBuild;
 }
 
 using namespace DB::Cas;
@@ -407,9 +408,12 @@ TEST(CASRefInstallSafety, PreAttemptRefusedPrecommitIsAbandonedWithItsBody)
     ASSERT_TRUE(manifestKeyExists(backend, key));
 
     const uint64_t pre = ProfileEvents::global_counters[ProfileEvents::CASRefAppendPreAttemptRefused];
+    const uint64_t superseded_pre = ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild];
     store->setMountDeadline(FENCE_DEADLINE_REFUSES_ATTEMPT_MS);
     ASSERT_TRUE(store->mayMutate()) << "the flush must be admitted, or the top-of-flush gate refuses instead";
     EXPECT_THROW(build->precommitAdd(ns, "part_b", id), RefAdmissionRefusedException);
+    EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild] - superseded_pre, 0u)
+        << "a refusal without a remount is not a superseded build";
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendPreAttemptRefused] - pre, 1u);
     EXPECT_EQ(backend->ioCountForKeysContaining(log_prefix), seed_io) << "no ref-log PUT";
     EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::NotAttempted);
