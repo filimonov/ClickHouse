@@ -538,8 +538,8 @@ std::vector<MountInfo> listMounts(CasOperation & op, const Layout & layout, uint
 ///
 /// `fence_generation` is deliberately NOT one of the two scalars this function takes, and not because
 /// it is unavailable -- the catalog persists it (`cfg` in `CasRefCatalogFormat.cpp`) -- but because it
-/// is not the property this predicate needs. It mirrors `CasMountRuntime::fence_generation`, an
-/// in-process atomic that every mount bumps from its OWN zero on every open, so a DIFFERENT actor's
+/// is not the property this predicate needs. It mirrors `CasMountRuntime::fenceGeneration`, an
+/// in-process counter that every mount bumps from its OWN zero on every open, so a DIFFERENT actor's
 /// counter (or the SAME actor's after a restart) starts over at the same small values and cannot
 /// answer "is the incarnation that minted this entry still alive" -- comparing it across actors
 /// compares two unrelated counts that happen to share a name. This reads the durable, cross-process

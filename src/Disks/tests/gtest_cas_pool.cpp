@@ -24,6 +24,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <future>
 #include <latch>
 #include <limits>
@@ -5803,4 +5804,163 @@ TEST(CASMountRuntime, LiveEpochPairIsPublishedTogether)
     runtime.setLiveWriterEpoch(9, 8);
     EXPECT_EQ(runtime.liveEpochPair(), (LiveEpochPair{9, 8}));
     EXPECT_EQ(runtime.liveWriterEpoch(), 9u);
+}
+
+namespace
+{
+
+struct RearmRaceState
+{
+    std::mutex mutex;
+    std::condition_variable cv;
+    int arm_calls = 0;
+    bool parked = false;
+    bool released = false;
+    bool probed = false;
+    std::vector<CasEvent> remount_results;
+};
+
+struct RearmRaceResult
+{
+    String first_outcome;
+    String first_step;
+    String first_error;
+    bool admitted_between_attempts = true;
+    bool recovered = false;
+    bool writable_after_recovery = false;
+    bool admitted_after_recovery = false;
+    uint64_t schedule_calls_before_trip = 0;
+    uint64_t schedule_calls_after_trip = 0;
+    uint64_t schedule_calls_at_recovery = 0;
+};
+
+/// One self-remount on the persistent worker. Attempt N is parked inside its re-arm, before the fence
+/// state changes, while `trip_in_window` runs; attempt N+1 is held at the same point until the mount
+/// plane has been probed, so the probe sees the fence N left whatever the scheduler does.
+void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceResult & result)
+{
+    auto state = std::make_shared<RearmRaceState>();
+    auto backend = std::make_shared<InMemoryBackend>();
+    PoolConfig config{
+        .pool_prefix = "rearm-race",
+        .server_root_id = "test",
+        .background_watermark = true,
+        .event_sink = [state](CasEvent event)
+        {
+            if (event.type != CasEventType::MountRemount)
+                return;
+            std::lock_guard lock(state->mutex);
+            state->remount_results.push_back(std::move(event));
+            state->cv.notify_all();
+        },
+        /// A clock that never moves: no lease budget runs out under load, so only the fence can refuse.
+        .boot_ms_fn = [] { return uint64_t{1'000'000}; },
+    };
+    auto store = Pool::open(backend, config);
+    const String mount_key = store->layout().mountKey("test");
+    store->setArmMountFenceInterpositionHookForTest([state]
+    {
+        std::unique_lock lock(state->mutex);
+        const int call = ++state->arm_calls;
+        if (call == 1)
+        {
+            state->parked = true;
+            state->cv.notify_all();
+            state->cv.wait_for(lock, std::chrono::seconds(10), [&] { return state->released; });
+        }
+        else if (call == 2)
+        {
+            state->cv.wait_for(lock, std::chrono::seconds(10), [&] { return state->probed; });
+        }
+    });
+    SCOPE_EXIT(
+    {
+        std::lock_guard lock(state->mutex);
+        state->released = true;
+        state->probed = true;
+        state->cv.notify_all();
+    });
+
+    fenceOutMount(*backend, mount_key);
+    store->tripMountLost();
+    ASSERT_TRUE(store->scheduleRemountForTest());
+    {
+        std::unique_lock lock(state->mutex);
+        ASSERT_TRUE(state->cv.wait_for(lock, std::chrono::seconds(10), [&] { return state->parked; }))
+            << "attempt N never reached its re-arm";
+    }
+
+    result.schedule_calls_before_trip = store->scheduleRemountCallCountForTest();
+    trip_in_window(*store);
+    result.schedule_calls_after_trip = store->scheduleRemountCallCountForTest();
+    /// Attempt N+1 reclaims at once instead of waiting out the claim attempt N wrote.
+    fenceOutMount(*backend, mount_key);
+    {
+        std::lock_guard lock(state->mutex);
+        state->released = true;
+        state->cv.notify_all();
+    }
+
+    {
+        std::unique_lock lock(state->mutex);
+        ASSERT_TRUE(state->cv.wait_for(lock, std::chrono::seconds(20), [&] { return !state->remount_results.empty(); }))
+            << "attempt N reported no result";
+        const CasEvent & first = state->remount_results.front();
+        result.first_outcome = first.outcome;
+        result.first_step = first.detail.contains("step") ? first.detail.at("step") : String{};
+        result.first_error = first.detail.contains("error") ? first.detail.at("error") : String{};
+    }
+    result.admitted_between_attempts = store->mountRequests().admit().admitted();
+    {
+        std::unique_lock lock(state->mutex);
+        state->probed = true;
+        state->cv.notify_all();
+        ASSERT_TRUE(state->cv.wait_for(lock, std::chrono::seconds(20), [&]
+        {
+            return std::any_of(state->remount_results.begin(), state->remount_results.end(),
+                [](const CasEvent & event) { return event.outcome == "ok"; });
+        })) << "the worker never recovered";
+    }
+    result.recovered = true;
+    result.schedule_calls_at_recovery = store->scheduleRemountCallCountForTest();
+    result.writable_after_recovery = store->mayMutate();
+    result.admitted_after_recovery = store->mountRequests().admit().admitted();
+    store.reset();
+}
+
+void expectRefusedThenRecovered(const RearmRaceResult & result)
+{
+    EXPECT_EQ(result.first_outcome, "failed") << "a trip during the attempt must refuse its re-arm";
+    EXPECT_EQ(result.first_step, "arm_fence");
+    EXPECT_NE(result.first_error.find("re-arm refused"), String::npos) << result.first_error;
+    EXPECT_FALSE(result.admitted_between_attempts) << "the fence must stay closed until the next attempt re-arms it";
+    EXPECT_TRUE(result.recovered);
+    EXPECT_EQ(result.schedule_calls_at_recovery, result.schedule_calls_after_trip)
+        << "the worker must recover by retrying, without another scheduleRemount";
+    EXPECT_TRUE(result.writable_after_recovery);
+    EXPECT_TRUE(result.admitted_after_recovery);
+}
+
+}
+
+/// An interference report (trip, then schedule a remount) while attempt N is inside its re-arm.
+TEST(CASPoolRemount, InterferenceDuringTheRearmKeepsTheFenceClosedUntilTheRetry)
+{
+    RearmRaceResult result;
+    runRearmRace([](Pool & pool)
+    {
+        pool.tripMountLost();
+        (void)pool.scheduleRemountForTest();
+    }, result);
+    expectRefusedThenRecovered(result);
+}
+
+/// A trip that schedules nothing, like the renewal-loop rescue: the refused attempt alone makes the
+/// worker retry.
+TEST(CASPoolRemount, UnscheduledTripDuringTheRearmIsRetried)
+{
+    RearmRaceResult result;
+    runRearmRace([](Pool & pool) { pool.tripMountLost(); }, result);
+    EXPECT_EQ(result.schedule_calls_after_trip, result.schedule_calls_before_trip) << "the trip must schedule nothing";
+    expectRefusedThenRecovered(result);
 }

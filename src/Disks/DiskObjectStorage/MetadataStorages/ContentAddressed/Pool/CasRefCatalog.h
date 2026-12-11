@@ -325,7 +325,7 @@ public:
     ///     `probeNonTerminalMountSlots`/`computeHeartbeatFloor` already use -- NEVER from
     ///     `CreatorFence::fence_generation`. That field IS persisted (the catalog entry's own encoding
     ///     carries it), so it reaches the object store fine; what it is NOT is comparable across
-    ///     actors: it mirrors `CasMountRuntime::fence_generation`, an in-process atomic that each mount
+    ///     actors: it mirrors `CasMountRuntime::fenceGeneration`, an in-process counter that each mount
     ///     bumps from its OWN zero on every open, so a different actor's counter (or the SAME actor's
     ///     after a restart) starts over at the same values and answers a different question than "is
     ///     the incarnation that minted this entry still alive";

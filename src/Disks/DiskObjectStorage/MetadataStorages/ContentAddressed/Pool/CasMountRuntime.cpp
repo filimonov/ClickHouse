@@ -51,6 +51,25 @@ int64_t wallClockNowSeconds()
     return static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
         std::chrono::system_clock::now().time_since_epoch()).count());
 }
+
+/// `CasMountRuntime::fence_state`: bit 0 is the lost latch, bits 1-63 the generation.
+constexpr uint64_t fence_lost_bit = 1;
+
+bool fenceLost(uint64_t state)
+{
+    return (state & fence_lost_bit) != 0;
+}
+
+uint64_t fenceGenerationOf(uint64_t state)
+{
+    return state >> 1;
+}
+
+/// The next generation, modulo 2^63, with the latch set as given.
+uint64_t nextFenceState(uint64_t state, bool lost)
+{
+    return ((state & ~fence_lost_bit) + 2) | (lost ? fence_lost_bit : 0);
+}
 }
 
 CasMountRuntime::CasMountRuntime(
@@ -100,10 +119,21 @@ void CasMountRuntime::waitSleep(uint64_t ms) const
         std::this_thread::sleep_for(std::chrono::milliseconds(ms));
 }
 
+CasMountRuntime::FenceSnapshot CasMountRuntime::readFence() const
+{
+    /// The deadline before the state: a remount's arm writes its deadline after the attempt's own trip,
+    /// so a reader that sees that deadline also sees the fence lost unless the arm succeeded.
+    FenceSnapshot fence;
+    fence.deadline_boot_ms = mount_fence.deadline_boot_ms.load(std::memory_order_acquire);
+    fence.now_boot_ms = bootMsNow();
+    fence.state = fence_state.load(std::memory_order_acquire);
+    return fence;
+}
+
 bool CasMountRuntime::mayMutate() const
 {
-    return !mount_fence.lost.load(std::memory_order_acquire)
-        && bootMsNow() < mount_fence.deadline_boot_ms.load(std::memory_order_acquire);
+    const FenceSnapshot fence = readFence();
+    return !fenceLost(fence.state) && fence.now_boot_ms < fence.deadline_boot_ms;
 }
 
 std::shared_ptr<const MountSlotOwnership> CasMountRuntime::slotOwnership() const
@@ -120,23 +150,32 @@ bool CasMountRuntime::slotHeldBy(const MountSlotOwnership & ownership, const Ret
     return slot && ownership.holds(*slot);
 }
 
-void CasMountRuntime::tripMountLost()
+uint64_t CasMountRuntime::tripFenceState()
 {
-    mount_fence.lost.store(true, std::memory_order_release);
-    /// A durable-effect caller admitted under the incarnation this trip just ended must never conclude
-    /// the fence is fine again just because a LATER `armMountFence` happens to re-arm it.
-    fence_generation.fetch_add(1, std::memory_order_acq_rel);
+    /// The generation moves too: a durable-effect caller admitted under the incarnation this trip just
+    /// ended must never conclude the fence is fine again just because a LATER `armMountFence` re-arms it.
+    uint64_t state = fence_state.load(std::memory_order_acquire);
+    while (!fence_state.compare_exchange_weak(
+        state, nextFenceState(state, /*lost=*/ true), std::memory_order_acq_rel, std::memory_order_acquire))
+    {
+    }
+    return nextFenceState(state, /*lost=*/ true);
+}
+
+CasMountRuntime::FenceTrip CasMountRuntime::tripMountLost()
+{
+    const FenceTrip trip{tripFenceState()};
     /// FORGET publishes terminal intent before tripping the fence. That deliberate decommission is not
     /// an operational loss/recovery generation and must not pass through the transient-loss accounting
     /// edge. Ordinary external or renewal loss has no terminal intent and retains the single CAS winner.
     if (!vanishedIntentPublished())
         (void)noteLeaseLost();
+    return trip;
 }
 
 void CasMountRuntime::tripFenceWithoutOperationalLoss()
 {
-    mount_fence.lost.store(true, std::memory_order_release);
-    fence_generation.fetch_add(1, std::memory_order_acq_rel);
+    (void)tripFenceState();
 }
 
 void CasMountRuntime::checkFenceOrThrow(uint64_t admitted_generation) const
@@ -148,7 +187,9 @@ void CasMountRuntime::checkFenceOrThrow(uint64_t admitted_generation) const
     /// would misdiagnose the terminal case); it names both possibilities and points at the authoritative
     /// lifecycle. The CLASS is the write plane's uniform transient one (its 32 sibling write-transient sites
     /// already mint it): under genuine ambiguity the refusal must be retried, never consumed as damage.
-    if (!mayMutate() || fenceGeneration() != admitted_generation)
+    const FenceSnapshot fence = readFence();
+    if (fenceLost(fence.state) || fenceGenerationOf(fence.state) != admitted_generation
+        || fence.now_boot_ms >= fence.deadline_boot_ms)
         throwCasTransientUnavailable(
             fmt::format("content-addressed pool '{}'", server_root_id),
             "mount fence tripped: the durable write is refused because the mount lease has too little time "
@@ -160,10 +201,11 @@ void CasMountRuntime::checkFenceOrThrow(uint64_t admitted_generation) const
 
 Fence::Admit CasMountRuntime::admit(uint64_t admitted_generation, uint64_t needed_ms) const
 {
-    if (mount_fence.lost.load(std::memory_order_acquire) || fenceGeneration() != admitted_generation)
+    const FenceSnapshot fence = readFence();
+    if (fenceLost(fence.state) || fenceGenerationOf(fence.state) != admitted_generation)
         return Fence::Admit::LostOrRearmed;
-    const uint64_t now = bootMsNow();
-    const uint64_t deadline = mount_fence.deadline_boot_ms.load(std::memory_order_acquire);
+    const uint64_t now = fence.now_boot_ms;
+    const uint64_t deadline = fence.deadline_boot_ms;
     if (now >= deadline)
         return Fence::Admit::NoBudget;
     /// Compared by subtraction rather than as the sum `needed_ms + margin`, which can wrap for an
@@ -189,7 +231,7 @@ bool CasMountRuntime::refAppendFenceOk() const
 
 std::optional<uint64_t> CasMountRuntime::writesPausedSinceBootMs() const
 {
-    if (lifecycle() != PoolLifecycle::Live || mount_fence.lost.load(std::memory_order_acquire) || refAppendFenceOk())
+    if (lifecycle() != PoolLifecycle::Live || fenceLost(fence_state.load(std::memory_order_acquire)) || refAppendFenceOk())
         return std::nullopt;
     const uint64_t deadline = mount_fence.deadline_boot_ms.load(std::memory_order_acquire);
     const uint64_t reservation_ms = writeReservationMs();
@@ -224,21 +266,36 @@ void CasMountRuntime::setMountDeadline(uint64_t deadline_boot_ms)
     mount_fence.deadline_boot_ms.store(deadline_boot_ms, std::memory_order_release);
 }
 
-void CasMountRuntime::armMountFence(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms)
+void CasMountRuntime::writeArmedLease(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms)
 {
     mount_fence.server_uuid = server_uuid;
     mount_fence.writer_epoch = writer_epoch;
     mount_fence.deadline_boot_ms.store(deadline_boot_ms, std::memory_order_release);
     writes_paused_warned.store(false, std::memory_order_relaxed);
-    /// A fresh lease incarnation is a fresh generation too: a durable-effect caller admitted under the
-    /// PRIOR incarnation must re-check and abort rather than ride this re-arm through.
-    fence_generation.fetch_add(1, std::memory_order_acq_rel);
     if (arm_mount_fence_interposition_hook_for_test)
         arm_mount_fence_interposition_hook_for_test();
-    /// Open the gate LAST. A caller that observes `lost == false` with acquire semantics must also see
-    /// the fresh generation; publishing the latch first exposes one admission window in which the dead
-    /// generation looks live again.
-    mount_fence.lost.store(false, std::memory_order_release);
+}
+
+void CasMountRuntime::armMountFence(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms)
+{
+    writeArmedLease(server_uuid, writer_epoch, deadline_boot_ms);
+    /// A fresh lease incarnation is a fresh generation too: a durable-effect caller admitted under the
+    /// PRIOR incarnation must re-check and abort rather than ride this re-arm through.
+    uint64_t state = fence_state.load(std::memory_order_acquire);
+    while (!fence_state.compare_exchange_weak(
+        state, nextFenceState(state, /*lost=*/ false), std::memory_order_acq_rel, std::memory_order_acquire))
+    {
+    }
+}
+
+bool CasMountRuntime::armMountFence(
+    FenceTrip own_trip, UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms)
+{
+    writeArmedLease(server_uuid, writer_epoch, deadline_boot_ms);
+    /// One attempt, never refreshed: a different state means a later trip asked for a closed fence.
+    uint64_t expected = own_trip.state;
+    return fence_state.compare_exchange_strong(
+        expected, nextFenceState(own_trip.state, /*lost=*/ false), std::memory_order_acq_rel, std::memory_order_acquire);
 }
 
 uint64_t CasMountRuntime::minActive()
@@ -552,7 +609,7 @@ bool CasMountRuntime::renewalLive(bool worker_call) const
         && (renewal_driver_state == RenewalDriverState::ParkRequested
             || renewal_driver_state == RenewalDriverState::Parked
             || lifecycle() != PoolLifecycle::Live
-            || mount_fence.lost.load(std::memory_order_acquire)));
+            || fenceLost(fence_state.load(std::memory_order_acquire))));
 }
 
 bool CasMountRuntime::renewalCancelled() const

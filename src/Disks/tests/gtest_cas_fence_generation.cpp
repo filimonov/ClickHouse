@@ -187,7 +187,9 @@ public:
     size_t publish_calls = 0;
 };
 
-TEST(CASFenceGeneration, RearmPublishesTheNewGenerationBeforeOpeningTheFence)
+/// The generation and the latch move in one step: inside the arm, after its deadline is written, the
+/// fence is still the lost one the trip left.
+TEST(CASFenceGeneration, RearmPublishesTheGenerationAndOpensTheFenceInOneStep)
 {
     auto backend = std::make_shared<InMemoryBackend>();
     auto store = openTestPool(backend);
@@ -198,10 +200,12 @@ TEST(CASFenceGeneration, RearmPublishesTheNewGenerationBeforeOpeningTheFence)
     store->tripMountLost();
     const uint64_t dead_generation = store->fenceGeneration();
     bool admitted_in_interposition = false;
+    bool hook_ran = false;
     store->setArmMountFenceInterpositionHookForTest([&]
     {
-        EXPECT_EQ(store->fenceGeneration(), dead_generation + 1)
-            << "the fresh generation must be visible before the fence can become live";
+        hook_ran = true;
+        EXPECT_EQ(store->fenceGeneration(), dead_generation) << "the arm must not publish a generation before the latch";
+        EXPECT_FALSE(store->mayMutate());
         try
         {
             (void)store->namespaceLife(ns);
@@ -218,6 +222,9 @@ TEST(CASFenceGeneration, RearmPublishesTheNewGenerationBeforeOpeningTheFence)
     store->armMountFence(DB::UInt128{0, 1}, store->writerEpoch(), store->bootMsNow() + 600000);
     store->setArmMountFenceInterpositionHookForTest(nullptr);
 
+    ASSERT_TRUE(hook_ran);
+    EXPECT_EQ(store->fenceGeneration(), dead_generation + 1);
+    EXPECT_TRUE(store->mayMutate());
     EXPECT_FALSE(admitted_in_interposition);
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), 0u);
     EXPECT_NO_THROW((void)store->namespaceLife(ns));

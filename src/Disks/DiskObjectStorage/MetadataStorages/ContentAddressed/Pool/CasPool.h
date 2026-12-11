@@ -509,8 +509,8 @@ public:
     void renewWatermarkOnce();
 
     /// ---- local write fence ----
-    /// A purely local, in-memory check — NEVER a per-write S3 read. True iff the fence has not latched
-    /// `lost` and the monotonic deadline has not passed. Permissive until armed: a Pool that has not
+    /// A purely local, in-memory check — NEVER a per-write S3 read. True iff the fence is not latched
+    /// lost and the monotonic deadline has not passed. Permissive until armed: a Pool that has not
     /// armed the fence (the default deadline is steady_clock::time_point::max()) always allows mutations.
     bool mayMutate() const;
     /// Latch the fence to lost (once lost, stays lost). Called by the renewer on a superseded
@@ -519,7 +519,7 @@ public:
     /// Refresh the write-fence deadline (a CLOCK_BOOTTIME-milliseconds instant; release).
     /// renewer renew calls this on success.
     void setMountDeadline(uint64_t deadline_boot_ms);
-    /// Arm the fence at startup: set (uuid, epoch, deadline), clear `lost`.
+    /// Arm the fence at startup: set (uuid, epoch, deadline), clear the lost latch.
     void armMountFence(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms);
     void setArmMountFenceInterpositionHookForTest(std::function<void()> hook)
     {

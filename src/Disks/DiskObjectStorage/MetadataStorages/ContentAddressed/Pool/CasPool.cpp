@@ -1379,8 +1379,8 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
     mount_runtime.stopBackgroundWorkers();
 
     /// A remount attempt already IN FLIGHT when step 1 published the intent completes its current step
-    /// before the loop bails (the "one step + one backend timeout" bound of §5), and a successful reclaim in
-    /// that window re-arms the local fence (`lost = false`). Now that the remount worker is JOINED and can
+    /// before the loop bails (the "one step + one backend timeout" bound of §5), and a reclaim whose own step-0
+    /// trip came after step 2 re-arms the local fence. Now that the remount worker is JOINED and can
     /// never run again, re-latch the fence so the terminal `mayMutate() == false` holds regardless of any
     /// such raced reclaim. Idempotent; the durable mount lease the reclaim wrote is retired by the
     /// `finishTeardown` below (it operates on whatever renewer is current — the reclaimed one).
@@ -1536,7 +1536,7 @@ bool Pool::tryRemountOnce()
     /// identity matches, in a non-`IdentityLost` state) falls through to the existing recovery below;
     /// every other verdict resolves here and returns false.
     step = "lease_loss_transition";
-    mount_runtime.tripMountLost();
+    const CasMountRuntime::FenceTrip own_trip = mount_runtime.tripMountLost();
     /// A fully-terminal `Vanished` pool never probes/claims/writes again.
     step = "terminal_gate";
     if (mount_runtime.isVanished())
@@ -1729,7 +1729,7 @@ bool Pool::tryRemountOnce()
         uint64_t remount_anchor_boot_ms = mount_runtime.startRenewer();
 
         /// Re-establish the ref-protocol incarnation BEFORE re-arming the fence. Order is load-bearing:
-        /// Starting the renewer does NOT clear `lost`, so the fence stays closed here and no append/publish can race the
+        /// Starting the renewer does NOT clear the lost latch, so the fence stays closed here and no append/publish can race the
         /// swap.
         /// 1. Bump the live epoch so every subsequent `allocateRefTxnId` sorts strictly above any older
         ///    (dead-incarnation or twin) durable log. Do this BEFORE `armMountFence` so there is no window
@@ -1785,12 +1785,19 @@ bool Pool::tryRemountOnce()
         /// No-throw commit section: publish the fence and lifecycle only after epoch, renewer, recovery
         /// cancellation, and ref-runtime quiescence are complete.
         step = "arm_fence";
-        mount_runtime.armMountFence(
-            our_uuid,
-            writer_epoch,
-            remount_anchor_boot_ms > std::numeric_limits<uint64_t>::max() - ttl_ms
-                ? std::numeric_limits<uint64_t>::max()
-                : remount_anchor_boot_ms + ttl_ms);
+        /// A trip after step 0 (interference, FORGET, a renewal rescue) asked for a closed fence; the
+        /// remount worker retries the attempt.
+        if (!mount_runtime.armMountFence(
+                own_trip,
+                our_uuid,
+                writer_epoch,
+                remount_anchor_boot_ms > std::numeric_limits<uint64_t>::max() - ttl_ms
+                    ? std::numeric_limits<uint64_t>::max()
+                    : remount_anchor_boot_ms + ttl_ms))
+        {
+            error = "re-arm refused: the mount fence was tripped during the remount attempt";
+            return false;
+        }
         step = "publish_live";
         mount_runtime.noteRemounted();
         succeeded = true;

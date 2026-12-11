@@ -5,8 +5,12 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasLayout.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountRuntime.h>
 
+#include <Common/Exception.h>
+
+#include <functional>
 #include <limits>
 #include <optional>
+#include <utility>
 
 using namespace DB::Cas;
 
@@ -29,7 +33,12 @@ public:
         , farewell(backend, Fence::open(), {}, {}, nullptr, kDefaultRequestWindowMs)
         , runtime(
               backend, mount, farewell, layout,
-              MountConfig{.boot_ms_fn = [this] { return boot_ms; }},
+              MountConfig{.boot_ms_fn = [this]
+                  {
+                      if (on_clock)
+                          std::exchange(on_clock, {})();
+                      return boot_ms;
+                  }},
               "test", sink,
               CasRequestBudget{.attempt_timeout_ms = attempt_timeout_ms,
                                .lease_safety_margin_ms = lease_safety_margin_ms,
@@ -41,6 +50,8 @@ public:
     CasMountRuntime * operator->() { return &runtime; }
 
     uint64_t boot_ms = 1'000;
+    /// Runs once, inside the next clock read.
+    std::function<void()> on_clock;
 
 private:
     std::shared_ptr<InMemoryBackend> backend;
@@ -174,4 +185,93 @@ TEST(CASMountRuntime, RefAppendFenceOkIsAdmitAtTwoEnvelopesWithANonzeroCap)
     f->setMountDeadline(1'420);   /// exactly 2*200 + 20 left
     EXPECT_FALSE(f->refAppendFenceOk());
     EXPECT_STREQ(admitName(f->admit(f->fenceGeneration(), 400)), "NoBudget");
+}
+
+/// A trip between a remount's own trip and its re-arm: the re-arm is refused, the fence stays lost, and
+/// only the second trip moves the generation.
+TEST(CASFenceGeneration, TripBeforeTheRearmCasKeepsTheFenceClosed)
+{
+    RuntimeFixture f(/*lease_safety_margin_ms=*/0);
+    f->armMountFence(kUuid, 1, /*deadline_boot_ms=*/100'000);
+    const CasMountRuntime::FenceTrip own_trip = f->tripMountLost();
+    const uint64_t step0_generation = f->fenceGeneration();
+
+    bool hook_ran = false;
+    f->setArmMountFenceInterpositionHookForTest([&]
+    {
+        hook_ran = true;
+        f->tripMountLost();
+    });
+    const bool rearmed = f->armMountFence(own_trip, kUuid, 2, /*deadline_boot_ms=*/200'000);
+    f->setArmMountFenceInterpositionHookForTest(nullptr);
+
+    ASSERT_TRUE(hook_ran);
+    EXPECT_FALSE(rearmed);
+    EXPECT_FALSE(f->mayMutate());
+    EXPECT_EQ(f->fenceGeneration(), step0_generation + 1);
+    EXPECT_STREQ(admitName(f->admit(f->fenceGeneration(), 0)), "LostOrRearmed");
+}
+
+/// A trip after a successful re-arm closes the fence again: the re-arm and the trip each move the
+/// generation.
+TEST(CASFenceGeneration, TripAfterTheRearmCasClosesTheFence)
+{
+    RuntimeFixture f(/*lease_safety_margin_ms=*/0);
+    f->armMountFence(kUuid, 1, /*deadline_boot_ms=*/100'000);
+    const CasMountRuntime::FenceTrip own_trip = f->tripMountLost();
+    const uint64_t step0_generation = f->fenceGeneration();
+
+    ASSERT_TRUE(f->armMountFence(own_trip, kUuid, 2, /*deadline_boot_ms=*/200'000));
+    EXPECT_TRUE(f->mayMutate());
+    f->tripMountLost();
+
+    EXPECT_FALSE(f->mayMutate());
+    EXPECT_EQ(f->fenceGeneration(), step0_generation + 2);
+    EXPECT_STREQ(admitName(f->admit(f->fenceGeneration(), 0)), "LostOrRearmed");
+}
+
+namespace
+{
+
+/// From an armed fence whose deadline has passed, arm the clock to land a remount whose re-arm is
+/// refused: its own trip, a second trip, then the re-arm writing a fresh deadline.
+void landRefusedRemountInTheNextClockRead(RuntimeFixture & f)
+{
+    f.boot_ms = 1'000;
+    f->armMountFence(kUuid, 1, /*deadline_boot_ms=*/1'000);
+    f.on_clock = [&f]
+    {
+        const CasMountRuntime::FenceTrip own_trip = f->tripMountLost();
+        f->tripMountLost();
+        EXPECT_FALSE(f->armMountFence(own_trip, kUuid, 2, /*deadline_boot_ms=*/100'000));
+    };
+}
+
+}
+
+/// The remount lands between the reader's two loads, where the clock is read. Loaded deadline first, the
+/// reader then sees the lost state. Loaded state first, it would pair the armed state with the deadline
+/// the refused re-arm wrote, and pass.
+TEST(CASFenceGeneration, ReaderLoadsTheDeadlineBeforeTheFenceState)
+{
+    {
+        RuntimeFixture f(/*lease_safety_margin_ms=*/0);
+        landRefusedRemountInTheNextClockRead(f);
+        const uint64_t armed_generation = f->fenceGeneration();
+        EXPECT_STREQ(admitName(f->admit(armed_generation, 0)), "LostOrRearmed");
+        EXPECT_FALSE(f.on_clock) << "the remount must have landed inside admit";
+    }
+    {
+        RuntimeFixture f(/*lease_safety_margin_ms=*/0);
+        landRefusedRemountInTheNextClockRead(f);
+        EXPECT_FALSE(f->mayMutate());
+        EXPECT_FALSE(f.on_clock) << "the remount must have landed inside mayMutate";
+    }
+    {
+        RuntimeFixture f(/*lease_safety_margin_ms=*/0);
+        landRefusedRemountInTheNextClockRead(f);
+        const uint64_t armed_generation = f->fenceGeneration();
+        EXPECT_THROW(f->checkFenceOrThrow(armed_generation), DB::Exception);
+        EXPECT_FALSE(f.on_clock) << "the remount must have landed inside checkFenceOrThrow";
+    }
 }

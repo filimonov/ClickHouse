@@ -123,7 +123,7 @@ struct MountConfig
 /// write: the `MountLeaseRenewer` is the sole lease reader/renewer. A successful renewal computes
 /// `deadline_boot_ms` from its own confirmed request's pre-I/O `CLOCK_BOOTTIME` anchor plus the lease
 /// TTL, never from the durable `expires_at_ms` stamp, which is a writer-stamped diagnostic only; a
-/// foreign owner, newer `writer_epoch`, or failed renewal latches `lost`. Mutable operations are
+/// foreign owner, newer `writer_epoch`, or failed renewal latches the fence lost. Mutable operations are
 /// allowed only while the latch is clear and the local deadline has not passed. The `writer_epoch` is
 /// the durable fencing token.
 ///
@@ -140,7 +140,6 @@ struct MountFence
     /// Until something arms a real lease deadline, the permissive default allows mutations. UINT64_MAX =
     /// unarmed (never expires); otherwise a CLOCK_BOOTTIME-milliseconds instant.
     std::atomic<uint64_t> deadline_boot_ms{std::numeric_limits<uint64_t>::max()};
-    std::atomic<bool> lost{false};
 };
 
 /// The current logical renewal of the mount lease so far, or the last one once it ended.
@@ -205,15 +204,27 @@ public:
     /// propagate. `policy` decides whether a failed read is reissued and until when, on the mount plane's clock;
     /// `liveness` refuses each attempt like a lost fence once it turns false.
     bool slotHeldBy(const MountSlotOwnership & ownership, const Retry & policy, Liveness liveness) const;
-    /// Permanently latch the local fence as lost for this runtime incarnation.
-    void tripMountLost();
+    /// The fence state one trip produced. Only an arm that names it can tell whether a later trip landed.
+    class FenceTrip
+    {
+        friend class CasMountRuntime;
+        explicit FenceTrip(uint64_t state_) : state(state_) {}
+        uint64_t state;
+    };
+
+    /// Latch the local fence as lost for this runtime incarnation.
+    FenceTrip tripMountLost();
     /// Publish the BOOTTIME deadline from a successful lease renewal.
     void setMountDeadline(uint64_t deadline_boot_ms);
     /// Arm a new lease incarnation and clear any loss latched for the prior incarnation.
     void armMountFence(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms);
-    /// Test-only interposition at the publication boundary between the re-armed generation and the
-    /// live fence. A caller admitted from this hook must be refused: the old generation is already
-    /// dead, while the new generation is not live until `lost` is cleared.
+    /// Arm a new lease incarnation only if no trip landed after `own_trip`; false leaves the fence lost.
+    /// A remount uses this, so a trip during the attempt is not undone by the attempt's own re-arm. The
+    /// deadline and identity are written either way; a lost fence refuses whatever they say.
+    [[nodiscard]] bool armMountFence(
+        FenceTrip own_trip, UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms);
+    /// Test-only interposition in either arm, after the deadline is written and before the fence state
+    /// changes.
     void setArmMountFenceInterpositionHookForTest(std::function<void()> hook)
     {
         arm_mount_fence_interposition_hook_for_test = std::move(hook);
@@ -226,13 +237,13 @@ public:
     static uint64_t bootMs();
 
     /// ---- fence-generation admission ----
-    /// Bumped by EVERY `tripMountLost` (a fence loss) and EVERY `armMountFence` (a re-arm -- a fresh
+    /// Bumped by EVERY `tripMountLost` (a fence loss) and EVERY successful `armMountFence` (a re-arm -- a fresh
     /// lease incarnation, e.g. after a self-remount). A durable-effect caller captures this value once
     /// at admission and compares it again immediately before its durable backend call: a DIFFERENT
     /// value means the lease incarnation moved from under it since admission -- even when the fence
     /// happens to be live again under a brand-new incarnation, the caller's write is stale and must not
     /// land. See `checkFenceOrThrow`.
-    uint64_t fenceGeneration() const { return fence_generation.load(std::memory_order_acquire); }
+    uint64_t fenceGeneration() const { return fence_state.load(std::memory_order_acquire) >> 1; }
 
     /// Fence-generation admission check for every durable CAS/PUT/DELETE (the plain-object surface,
     /// staging-buffer finalize): the caller captures `fenceGeneration()` once at admission and passes it
@@ -495,6 +506,16 @@ private:
     /// mid-renewal is not mistaken for a lost lease.
     bool renewalCancelled() const;
     void tripFenceWithoutOperationalLoss();
+    uint64_t tripFenceState();
+    /// What both arms write before they change the fence state.
+    void writeArmedLease(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms);
+    struct FenceSnapshot
+    {
+        uint64_t deadline_boot_ms;
+        uint64_t now_boot_ms;
+        uint64_t state;
+    };
+    FenceSnapshot readFence() const;
     std::unique_lock<std::mutex> lockTerminalPublication();
 
     /// ---- injected environment (no `Pool` back-reference); initialized first, in this order ----
@@ -560,14 +581,14 @@ private:
     /// Counted entries into `scheduleRemount`; retained as a test-only observability seam.
     std::atomic<uint64_t> schedule_remount_calls_for_test{0};
 
-    /// Local write fence. The unarmed default (`deadline_boot_ms = UINT64_MAX`, `lost = false`) permits
+    /// Local write fence. The unarmed default (`deadline_boot_ms = UINT64_MAX`, not lost) permits
     /// mutation until a renewer supplies a real lease deadline or reports that the lease was lost. This
     /// is the gate at the ref-append mutation chokepoint.
     MountFence mount_fence;
 
-    /// Fence-generation token: bumped by `tripMountLost` and `armMountFence`. See
-    /// `fenceGeneration`/`checkFenceOrThrow`.
-    std::atomic<uint64_t> fence_generation{0};
+    /// Bit 0 is the lost latch, bits 1-63 the generation (`fenceGeneration`), so a trip and an arm are
+    /// each one transition of one word and a conditional arm can refuse a trip it did not see.
+    std::atomic<uint64_t> fence_state{0};
     std::atomic<bool> writes_paused_warned{false};
     std::function<void()> arm_mount_fence_interposition_hook_for_test;
 

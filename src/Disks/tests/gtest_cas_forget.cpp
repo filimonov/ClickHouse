@@ -12,6 +12,7 @@
 #include <Common/Exception.h>
 #include <Common/ThreadStatus.h>
 #include <Common/tests/gtest_global_context.h>
+#include <base/scope_guard.h>
 
 #include <atomic>
 #include <chrono>
@@ -456,14 +457,78 @@ TEST(CASForget, ForgetReLatchesFenceAfterAReclaimReachesArmMountFence)
     fenceOutMount(*backend, store->layout().mountKey(kSrid));
 
     bool reclaimed = false;
-    store->forgetDisk([&] { reclaimed = store->tryRemountOnce(); }, kForgetReason);
+    bool writable_before_second_trip = false;
+    store->forgetDisk([&]
+    {
+        reclaimed = store->tryRemountOnce();
+        writable_before_second_trip = store->mayMutate();
+    }, kForgetReason);
 
     /// Guard against a vacuous pass: if the injected reclaim did not actually succeed (reach
     /// `armMountFence`), there is no re-arm for trip#2 to override and the test proves nothing.
     ASSERT_TRUE(reclaimed) << "the injected reclaim must reach armMountFence, else this guard is vacuous";
+    EXPECT_TRUE(writable_before_second_trip)
+        << "the reclaim's own step 0 followed FORGET's first trip, so its re-arm opens the fence";
     EXPECT_EQ(store->lifecycle(), PoolLifecycle::VanishedForgotten);
     EXPECT_FALSE(store->mayMutate())
         << "FORGET's post-join fence re-latch (trip#2) must override the fence the reclaim re-armed";
+}
+
+/// The other order: FORGET's first trip lands after an in-flight remount's own step 0, while the remount
+/// is inside its re-arm. The re-arm is refused, so the fence is closed before FORGET's second trip.
+TEST(CASForget, ForgetTripDuringTheRemountRearmRefusesIt)
+{
+    auto backend = std::make_shared<DB::Cas::InMemoryBackend>();
+    auto store = DB::Cas::tests::openPoolForTest(backend);
+    fenceOutMount(*backend, store->layout().mountKey(kSrid));
+
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool parked = false;
+    bool released = false;
+    auto release = [&]
+    {
+        std::lock_guard lock(mutex);
+        released = true;
+        cv.notify_all();
+    };
+    store->setArmMountFenceInterpositionHookForTest([&]
+    {
+        std::unique_lock lock(mutex);
+        parked = true;
+        cv.notify_all();
+        cv.wait_for(lock, std::chrono::seconds(10), [&] { return released; });
+    });
+    std::future<bool> remount = std::async(std::launch::async, [&] { return store->tryRemountOnce(); });
+    SCOPE_EXIT(
+    {
+        release();
+        if (remount.valid())
+            remount.wait();
+        store->setArmMountFenceInterpositionHookForTest(nullptr);
+    });
+    {
+        std::unique_lock lock(mutex);
+        ASSERT_TRUE(cv.wait_for(lock, std::chrono::seconds(10), [&] { return parked; }))
+            << "the remount never reached its re-arm";
+    }
+
+    std::optional<bool> rearmed;
+    bool writable_before_second_trip = true;
+    store->forgetDisk([&]
+    {
+        release();
+        if (remount.wait_for(std::chrono::seconds(10)) != std::future_status::ready)
+            return;
+        rearmed = remount.get();
+        writable_before_second_trip = store->mayMutate();
+    }, kForgetReason);
+
+    ASSERT_TRUE(rearmed.has_value()) << "the remount did not finish inside FORGET's window";
+    EXPECT_FALSE(*rearmed) << "FORGET's first trip landed after the remount's step 0, so its re-arm must be refused";
+    EXPECT_FALSE(writable_before_second_trip);
+    EXPECT_EQ(store->lifecycle(), PoolLifecycle::VanishedForgotten);
+    EXPECT_FALSE(store->mayMutate());
 }
 
 /// (b3) PROMOTION-GUARD REGRESSION (spec §9 rev.8 item 7): with the erasure-proof excised, the natural
