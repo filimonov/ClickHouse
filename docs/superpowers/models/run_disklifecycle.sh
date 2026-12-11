@@ -24,9 +24,17 @@
 #   sab_unearnedfarewell  -> I2EarnedFarewell                 the drain gate removed: finishTeardown
 #                                                             writes the clean farewell regardless of
 #                                                             the drain outcome
-#   main                  -> GREEN   the as-built protocol: five safety invariants + both liveness
-#                                    properties (a started FORGET always completes; GC exits once
-#                                    Vanished) under FairSpec
+#   sab_uncondrearm       -> TripDuringAttemptSurvives        the unconditional re-arm: an
+#                                                             interference trip after step 0 is
+#                                                             undone by that attempt's re-arm
+#   sab_cond_notrip2      -> I1ForgetTerminal                 the conditional re-arm without trip#2:
+#                                                             FORGET's trip#1 lands before step 0,
+#                                                             so the re-arm succeeds in the join window
+#   main                  -> GREEN   the unconditional re-arm with no interference trips: the
+#                                    lifecycle safety invariants + both liveness properties (a started
+#                                    FORGET always completes; GC exits once Vanished) under FairSpec
+#   fence_cond            -> GREEN   the conditional re-arm with interference trips in every state:
+#                                    main's checks + TripDuringAttemptSurvives
 #
 # Witnesses are negated reachability -- a VIOLATION is the evidence. They exist because BFS reports
 # the SHORTEST counterexample, so a branch no red travels would silently rot:
@@ -39,6 +47,8 @@
 #   witness_racedreplaced       -> WNoRacedReplaced        first-terminal-wins is REAL: FORGET can
 #                                                          complete on a pool a racing natural
 #                                                          promotion left VanishedReplaced
+#   witness_refusedrearm        -> WNoRefusedThenRecovered a refused conditional re-arm is followed
+#                                                          by a retry that re-arms and reaches Live
 #
 # TLC names no property in a liveness counterexample ("Error: Temporal properties were violated."),
 # so the `temporal` expectation asserts what can be asserted: a temporal violation happened, NO
@@ -69,10 +79,14 @@ CONFIGS=(
   "sab_nogcselfexit          temporal   GcExitsAfterVanished"
   "sab_notrip2               violation  I1ForgetTerminal"
   "sab_unearnedfarewell      violation  I2EarnedFarewell"
+  "sab_uncondrearm           violation  TripDuringAttemptSurvives"
+  "sab_cond_notrip2          violation  I1ForgetTerminal"
   "main                      green      -"
+  "fence_cond                green      -"
   "witness_forgetdone        violation  WForgetNeverDone"
   "witness_joinwindowreclaim violation  WNoJoinWindowReclaim"
   "witness_racedreplaced     violation  WNoRacedReplaced"
+  "witness_refusedrearm      violation  WNoRefusedThenRecovered"
 )
 check_tlc_temporal_expectations "$JAR" "${CONFIGS[@]}" || exit 4
 

@@ -144,7 +144,7 @@ exact-delete authorization.
 | `CaRefWriterCleanupCore.tla` | writer ownership lifecycle plus unresolved-grant duty queue and retirement guard | CURRENT (Task 8A extension 2026-08-02) | `run_refwcleanup.sh` |
 | `CaRelinkConfirmCore.tla` | publish-then-confirm relink: gate 1 (exact-`ManifestRef` equality, ref-scoped mutation refusal (the mutation's `MutationScope`), poison, mount fence) and the publish-before-confirm order, each proven load-bearing — **plus the finding that the theorem is violable independently of the protocol under an honest fold cursor** | CURRENT (gates unlanded Part B; `_main` is CONDITIONAL on `LIST` completeness) | `run_relinkconfirm.sh` |
 | `CaErasureProof.tla` | rev.7 natural `Vanished(erased)` proof soundness: writer paths closed by op-gate + guard counter + LIST-reset + grace ([D1] grace proven load-bearing); two GC-side windows found — evidence in the decision to excise the natural-erasure stack from v1 | HISTORICAL (design excised before activation) | `run_erasureproof.sh` |
-| `CaDiskLifecycle.tla` | rev.8 FORGET-only v1 lifecycle: one-way-ness, the as-built `FORGET` protocol (trip#2 sufficiency, earned farewell, first-terminal-wins), the [C1] GC self-exit-on-Vanished, the [M1] intent-bail; Task-15 gate | CURRENT | `run_disklifecycle.sh` |
+| `CaDiskLifecycle.tla` | rev.8 FORGET-only v1 lifecycle: one-way-ness, the as-built `FORGET` protocol (trip#2 sufficiency, earned farewell, first-terminal-wins), the [C1] GC self-exit-on-Vanished, the [M1] intent-bail; the fence generation and the conditional remount re-arm (a trip after step 0 survives the re-arm); results in `CaDiskLifecycle_RESULTS.md` | CURRENT | `run_disklifecycle.sh` |
 | `CaB140DangleMerge.tla` (+ `m_*.cfg`) | journal-trim dangle across a lease handoff: trim-gate + cursor-in-snap jointly necessary | HISTORICAL | `run_b140danglemerge.sh` |
 
 ## Model groups {#model-groups}
@@ -519,6 +519,15 @@ evidence and trace analysis: `.superpowers/sdd/tla-rev7-report.md`.
   (first-terminal-wins is by design; `_witness_racedreplaced` shows the race is real); and once
   `Vanished`, the GC scheduler eventually stops ticking (`_sab_nogcselfexit` red reproduces the
   pre-[C1] bug as a liveness lasso).
+  Fence generation layer (spec `2026-12-11-cas-remount-rearm-keeps-later-trip-design.md`): every trip
+  and re-arm bumps `fgen`; step 0 (`RStep0`, split from the loop check `RAttemptBegin`) trips and
+  records `g0`; `KTripInterference` (`Pool::reportImpossibleInterference`) trips in any state. Constants:
+  `ConditionalRearm` (re-arm only from `(g0, lost)`, else `RRearmRefused` and retry), `MaxGen` and
+  `MaxInterference` (bounds). `TripDuringAttemptSurvives`: a trip after step 0 leaves the fence latched
+  when the attempt ends. `_fence_cond` is green with it; `_sab_uncondrearm` (the unconditional re-arm)
+  violates it; `_sab_cond_notrip2` shows trip#2 is still needed under the conditional re-arm;
+  `_witness_refusedrearm` reaches a refused re-arm followed by a successful retry. The configs that
+  predate this layer pin `ConditionalRearm = FALSE`, `MaxInterference = 0`. Run table: `CaDiskLifecycle_RESULTS.md`.
 - **`CaErasureProof.tla`** — HISTORICAL: soundness analysis of the natural `Vanished(erased)`
   promotion (spec §2 [C2][C3][D1]), the design excised from v1 before it ever activated in
   production — this model's GC-side traces are part of the evidence behind that decision. Verdict
