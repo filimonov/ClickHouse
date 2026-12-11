@@ -1246,8 +1246,8 @@ void PartWriteTxn::abandon()
 
     requireAlive();
 
-    /// BUG 2 / TLA+ `WAbandonPrecommit`: if this build made a manifest a LIVE precommit owner input
-    /// (`precommitAdd` ran), abandoning it must NOT writer-delete that body. Instead append an exact
+    /// BUG 2 / TLA+ `WAbandonPrecommit`: if this build may have made a manifest a LIVE precommit owner
+    /// input (its precommit state is not `NotAttempted`), abandoning it must NOT writer-delete that body. Instead append an exact
     /// precommit-removal ref-log transaction, mirroring EXACTLY the removal
     /// shape `Pool::dropRef` and the fenced-successor stale-precommit sweep use (an old_binding naming
     /// the exact precommit, no new_binding). GC then folds the `-1` blob decrements and deletes the
@@ -1350,7 +1350,7 @@ void PartWriteTxn::cleanupStagedManifestDebrisBestEffort()
     /// delete only; never throws. SKIP the manifest that became a live precommit owner: its body is a live precommit input
     /// whose deletion is GC's job after the sealed decrement (never writer-delete it).
     ///
-    /// "Became a live precommit owner" is decided from the ATTEMPT, not from a confirmed append: any
+    /// "Became a live precommit owner" is decided from whether a request MAY have been sent, not from a confirmed append: any
     /// state other than `NotAttempted` -- including `Uncertain`, where the precommit may or may not
     /// exist -- protects the body. Deleting it under uncertainty is the unrecoverable direction (a
     /// precommit that turns out to be live and whose body is gone clamps GC's fold barrier forever),

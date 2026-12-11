@@ -868,6 +868,52 @@ TEST(CASRefInstallSafety, DefiniteFailureReturnsReady)
 #endif
 }
 
+/// A precommit whose append the store definitively rejected is not a pre-attempt refusal: a request was
+/// sent, so the failure stays untyped, the build is `Uncertain`, and `abandon` keeps the staged body.
+TEST(CASRefInstallSafety, DefinitelyRejectedPrecommitStaysUncertainAndKeepsItsBody)
+{
+#if !USE_AWS_S3
+    GTEST_SKIP() << "DefiniteFailure classification requires S3 error types (USE_AWS_S3 off)";
+#else
+    auto backend = std::make_shared<LatchedChunkFaultBackend>();
+    auto store = openPoolWedgeBudget(backend);
+    const RootNamespace ns{"srv1/definite_precommit_uncertain"};
+    DB::Cas::tests::casAdmitRecoverableEntry(*backend, store->layout(), ns, store->liveWriterEpoch());
+    publishEmptyPart(store, ns, "warm");
+
+    PartWriteInfo info;
+    info.intended_namespace = ns;
+    info.intended_ref = ns.string() + "/part_b";
+    auto build = store->beginPartWrite(info);
+    const ManifestId id = build->stageManifest({});
+    const String key = store->layout().manifestKey(id);
+    ASSERT_TRUE(manifestKeyExists(backend, key));
+
+    backend->fault_substr = store->layout().namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)) + "_log/";
+    backend->mode = DB::Cas::tests::ChunkFaultBackend::Mode::Definite;
+    backend->fault_count = 1;
+
+    try
+    {
+        build->precommitAdd(ns, "part_b", id);
+        ADD_FAILURE() << "the rejected append did not throw";
+    }
+    catch (const RefAdmissionRefusedException &)
+    {
+        ADD_FAILURE() << "a request was sent, so the failure must not be typed as an unsent refusal";
+    }
+    catch (const DB::Exception & e)
+    {
+        EXPECT_EQ(e.code(), DB::ErrorCodes::NETWORK_ERROR) << e.message();
+        EXPECT_NE(e.message().find("definitively failed"), String::npos) << "not the rejected-append arm: " << e.message();
+    }
+    EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::Uncertain);
+
+    build->abandon();
+    EXPECT_TRUE(manifestKeyExists(backend, key)) << "a precommit that may be live keeps its body";
+#endif
+}
+
 /// A foreign occupant is the conclusive negative wedge resolution:
 /// the wedged (write-once) key prove our body never landed there. `resolveByExactGet` never reports a
 /// plain "absent" verdict -- absent or unreadable is `Unresolved`, since another attempt may still be

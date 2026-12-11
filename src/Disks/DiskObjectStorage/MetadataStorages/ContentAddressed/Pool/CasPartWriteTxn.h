@@ -325,8 +325,9 @@ public:
     /// intent is therefore recorded BEFORE the ambiguous append -- the same "preconstruct before the
     /// PUT" discipline the ref lane's wedge uses -- and settled either way when it returns.
     ///
-    ///   `NotAttempted` -- `precommitAdd` never reached its append; nothing can be owned, and this
-    ///                     build's staged manifest bodies are ordinary writer debris.
+    ///   `NotAttempted` -- no precommit request of this build was sent: `precommitAdd` never reached
+    ///                     its append, or the ledger refused it before sending anything. Nothing can be
+    ///                     owned, and this build's staged manifest bodies are ordinary writer debris.
     ///   `Uncertain`    -- the append was ATTEMPTED and its outcome is unknown. The build OWES the
     ///                     precommit removal exactly as if it were durable, and its manifest body is
     ///                     NOT writer-deletable: it may be a live precommit input whose deletion would
@@ -334,7 +335,7 @@ public:
     ///   `Durable`      -- the append returned, so the precommit binding is this build's.
     ///   `Settled`      -- the owed terminal operation (`promote` or `abandon`) has discharged the duty.
     ///                     The body stays non-deletable: after a promote it belongs to a committed ref,
-    ///                     and after an abandon it is GC's to reclaim after the sealed decrement.
+    ///                     and after an abandon it is still not writer-deleted.
     enum class PrecommitState : uint8_t { NotAttempted, Uncertain, Durable, Settled };
     PrecommitState precommitState() const { return precommit_state; }
 
@@ -359,10 +360,9 @@ public:
     ///
     ///   `NotAttempted` -- promote failed (or was never called) strictly BEFORE its append: `requireAlive`
     ///                     or the namespace check refused it. Proof of the negative.
-    ///   `Uncertain`    -- the append was attempted and its outcome is unknown. Conservative: the ref
-    ///                     lane collapses `DefiniteFailure` and a pre-attempt refusal into the same
-    ///                     retry-later class as a genuinely ambiguous `PUT`, so both are reported here
-    ///                     as uncertain. That costs a retry, never correctness.
+    ///   `Uncertain`    -- the append was attempted and its outcome is unknown. Conservative: `promote`
+    ///                     treats `DefiniteFailure` and a pre-attempt refusal like a genuinely ambiguous
+    ///                     `PUT`, so both are reported here as uncertain. That costs a retry, never correctness.
     ///   `Durable`      -- the append returned; the ref is committed.
     enum class CommitState : uint8_t { NotAttempted, Uncertain, Durable };
     CommitState commitState() const { return commit_state; }
@@ -393,8 +393,8 @@ private:
     void requireAdoptable(std::string_view where) const;
     /// Best-effort exact-token delete of THIS build's staged `_manifests` debris; the precommit body (if
     /// any) is SKIPPED -- left for GC's delete-after-sealed-decrements. Never throws (the namespace-scoped orphan
-    /// sweep is the durable backstop). Shared by the normal and the namespace-removal-cancelled `abandon`
-    /// paths; only ever called on the build's OWN thread.
+    /// sweep is the durable backstop). Shared by the normal, the namespace-removal-cancelled and the superseded
+    /// `abandon` paths; only ever called on the build's OWN thread.
     void cleanupStagedManifestDebrisBestEffort();
 
     PoolPtr store;

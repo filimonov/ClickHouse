@@ -3,6 +3,7 @@
 #include "config.h"
 
 #include <base/defines.h>
+#include <base/scope_guard.h>
 
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasOwner.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h>
@@ -921,6 +922,81 @@ TEST(CASRefWriterChunkedFlush, ChunkFailureDefinite)
         if (txn.txn_id == out.chunk1_id)
             saw_chunk1 = true;
     EXPECT_TRUE(saw_chunk1) << "chunk 1 must be durably committed";
+}
+
+/// A precommit that waits in the queue behind a chunk the store definitively rejects was never carried by
+/// any chunk: it gets the typed refusal, the build stays `NotAttempted`, and `abandon` deletes its body.
+TEST(CASRefWriterChunkedFlush, PrecommitBehindAFailedChunkIsAbandonedWithItsBody)
+{
+#if !USE_AWS_S3
+    GTEST_SKIP() << "DefiniteFailure classification requires S3 error types (USE_AWS_S3 off)";
+#else
+    auto backend = std::make_shared<LatchedChunkFaultBackend>();
+    CasRequestBudget budget;
+    budget.attempt_timeout_ms = 100;
+    budget.lease_safety_margin_ms = 100;
+    PoolConfig cfg;
+    cfg.cas_request_budget = budget;
+    backend->setAttemptTimeoutMs(budget.attempt_timeout_ms);
+    auto store = openPoolWith(backend, cfg);
+    auto clock = VirtualRetryClock::installOn(store);
+    const RootNamespace ns{"srv1/precommit_behind_failed_chunk"};
+    publishEmptyPart(store, ns, "seed");
+
+    PartWriteInfo info;
+    info.intended_namespace = ns;
+    info.intended_ref = ns.string() + "/item_b";
+    auto build = store->beginPartWrite(info);
+    const ManifestId id = build->stageManifest({});
+    const String key = store->layout().manifestKey(id);
+    const auto body_exists = [&]
+    {
+        DB::Cas::tests::OperationForTest op(*backend);
+        return (*op).head(key, Retry::once()).has_value();
+    };
+    ASSERT_TRUE(body_exists());
+
+    /// The first create of the first chunk is rejected. `ref_txn_max_ops` ops fill that chunk, so the
+    /// precommit's op starts a second one.
+    backend->fault_substr = store->layout().namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)) + "_log/";
+    backend->mode = ChunkFaultBackend::Mode::Definite;
+    backend->fault_count = 1;
+    backend->latched = true;
+    SCOPE_EXIT({ backend->disarm(); store->setRefPreCarveHookForTest(nullptr); });
+
+    auto sync = std::make_shared<CaseSync>();
+    armPreCarveBlock(store, ns, sync, 2);
+    AppendCaller filler = launchAppendOps(
+        store, ns, MutationScope::ref("item_a"), addRemovePrecommitPairs("item_a", ref_txn_max_ops / 2, 900000001), nullptr);
+    waitEntered(sync);
+
+    auto precommit_done = std::make_shared<std::promise<std::exception_ptr>>();
+    std::future<std::exception_ptr> precommit_result = precommit_done->get_future();
+    std::thread precommit([&]
+    {
+        std::exception_ptr err;
+        try { build->precommitAdd(ns, "item_b", id); }
+        catch (...) { err = std::current_exception(); }
+        precommit_done->set_value(err);
+    });
+    SCOPE_EXIT({ if (precommit.joinable()) precommit.join(); });
+    ASSERT_TRUE(waitPendingAtLeast(store, ns, 2));
+    sync->cv.notify_all();
+
+    ASSERT_EQ(filler.fut.wait_for(std::chrono::seconds(20)), std::future_status::ready);
+    ASSERT_EQ(precommit_result.wait_for(std::chrono::seconds(20)), std::future_status::ready);
+    EXPECT_TRUE(filler.fut.get().err != nullptr) << "the rejected chunk's own item must fail";
+    const std::exception_ptr refusal = precommit_result.get();
+    filler.t.join();
+    precommit.join();
+    backend->disarm();
+
+    ASSERT_TRUE(refusal != nullptr);
+    EXPECT_THROW(std::rethrow_exception(refusal), RefAdmissionRefusedException);
+    EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::NotAttempted);
+    build->abandon();
+    EXPECT_FALSE(body_exists()) << "abandon removes the staged body of a build that sent nothing";
+#endif
 }
 
 /// Test 9 (chunk-failure variant b -- unresolved wedge): chunk 2's PUT is ambiguous and exhausts the

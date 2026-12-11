@@ -7170,7 +7170,7 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitKeepsAnEarlierDuty)
     }
 }
 
-/// A superseded build whose precommit may have been sent keeps its body and hands its duty to the mount.
+/// A superseded build whose precommit is `Uncertain` keeps its body and hands its duty to the mount.
 TEST(CASRefWriterRemount, SupersededBuildWithUncertainPrecommitKeepsItsBody)
 {
     auto backend = std::make_shared<RefWriterTestBackend>();
@@ -7196,6 +7196,50 @@ TEST(CASRefWriterRemount, SupersededBuildWithUncertainPrecommitKeepsItsBody)
     }
     build.reset();
     EXPECT_TRUE(store->writerCleanupDutiesPendingForTest());
+}
+
+/// A leader superseded while it builds its ops is refused with the typed refusal before an id is
+/// allocated: nothing was sent, and the caller may treat the item as unsent.
+TEST(CASRefWriterRemount, SupersessionWhileBuildingOpsIsTypedAndCreatesNoObject)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/remount_during_build_ops"};
+    publishEmptyPart(store, ns, "x");
+    const auto greatest_before = listGreatestLogIdForTest(*backend, store->layout(), ns);
+    ASSERT_TRUE(greatest_before.has_value());
+
+    const ManifestRef manifest{900000001, 1, 1};
+    RefOp add;
+    add.kind = RefOpKind::OwnerTransition;
+    add.new_binding = RefOwnerBinding{RefOwnerKind::Precommit, "fresh", manifest};
+    RefOp remove;
+    remove.kind = RefOpKind::OwnerTransition;
+    remove.old_binding = RefOwnerBinding{RefOwnerKind::Precommit, "fresh", manifest};
+
+    /// Runs on this thread, in the flush, after both top gates and before the chunk commit.
+    const std::function<void()> remount = remountOf(backend, store);
+    bool remounted = false;
+    const auto build_ops = [&](const RefTableState &) -> std::vector<RefOp>
+    {
+        if (!remounted)
+        {
+            remounted = true;
+            remount();
+        }
+        return {add, remove};
+    };
+
+    const std::optional<String> refusal = admissionRefusalOf([&]
+    {
+        store->appendRefOps(ns, MutationScope::ref("fresh"), build_ops, RootMutationOrigin::Writer, RootMutationKind::Publish);
+    });
+    ASSERT_TRUE(remounted);
+    ASSERT_TRUE(refusal.has_value()) << "the superseded leader did not get the typed refusal";
+    EXPECT_NE(refusal->find("before id allocation"), String::npos) << *refusal;
+    const auto greatest_after = listGreatestLogIdForTest(*backend, store->layout(), ns);
+    ASSERT_TRUE(greatest_after.has_value());
+    EXPECT_EQ(*greatest_after, *greatest_before) << "a superseded leader must allocate no id and PUT no object";
 }
 
 /// A self-remount between two chunks of the stale-precommit sweep ends the sweep: it neither loops on the

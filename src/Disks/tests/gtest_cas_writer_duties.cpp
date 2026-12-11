@@ -215,8 +215,9 @@ TEST(CASWriterDuties, ProvenAbsentGrantDrainsAsNoOpBeforeTheNextMutation)
     const uint64_t rejected_seq = rejected->buildSeq();
 
     store->setMountDeadline(100);
-    DB::Cas::tests::expectThrowsCode(
-        DB::ErrorCodes::NETWORK_ERROR,
+    /// The refusal is the namespace catalog read's, before any ledger append, so it stays untyped.
+    DB::Cas::tests::expectThrowsCodeWithMessage(
+        DB::ErrorCodes::NETWORK_ERROR, "no lease budget for one more request",
         [&] { rejected->precommitAdd(ns, "rejected", rejected_id); });
     ASSERT_FALSE(store->refLaneWedgedForTest(ns));
     ASSERT_EQ(rejected->precommitState(), PartWriteTxn::PrecommitState::Uncertain);
