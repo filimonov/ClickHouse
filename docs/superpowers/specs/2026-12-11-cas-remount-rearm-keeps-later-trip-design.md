@@ -1,6 +1,6 @@
 # CAS remount: the re-arm of the mount fence must not undo a later trip
 
-Status: draft 3, 2026-12-11. Code references are of `9bd0ed0ef89b` (worktree
+Status: draft 4, 2026-12-11; implemented in `c087e280539f`. Code references are of `9bd0ed0ef89b` (worktree
 `/home/mfilimonov/workspace/ClickHouse/cas-pr3011-rework`, branch
 `fix/antalya-26.8/cas-precommit-superseded-build`), where step 0 of every remount attempt already trips the
 fence. Paths are relative to `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`.
@@ -150,15 +150,14 @@ Unit tests, suite prefix `CAS`, no sleeps, every order forced by hooks:
 2. `CASFenceGeneration.TripBeforeTheRearmCasKeepsTheFenceClosed` and
    `CASFenceGeneration.TripAfterTheRearmCasClosesTheFence`: one trip, one conditional re-arm, both orders forced.
    Both end lost. Generation delta: `+1` when the re-arm is refused, `+2` when it succeeds and the trip follows.
-3. `CASFenceGeneration.ReaderThatSawTheNewDeadlineSeesTheTrip`: reader order deadline, clock, word; the
-   injected clock callback (today called before the deadline read, `R:165-166`) moves between the deadline read
-   and the word load and is the seam. Schedule: the fence is armed at generation `g`; the reader reads the
-   deadline after step 0 and the refused re-arm wrote the new one; in the clock callback nothing else happens;
-   the reader then loads the word and must see the trip and refuse. Under the old order (word first) the same
-   schedule loads the armed word before step 0 and passes with the new deadline, so the test is red on it.
-   `admit` uses the sampled deadline in its existing overflow-safe budget check and validates the word before
-   returning `Ok`. `writesPausedSinceBootMs` (`R:190-199`) and `renewalLive` (`R:546-555`) only switch to the
-   latch bit.
+3. `CASFenceGeneration.ReaderLoadsTheDeadlineBeforeTheFenceState`: reader order deadline, clock, word; the
+   injected clock callback (called before the deadline read at `R:165-166`) moves between the deadline read and
+   the word load and is the seam. Schedule: the remount (step 0, new deadline, re-arm) lands inside the callback,
+   between the reader's two loads. Under the old order (word first) the reader passes with the dead generation,
+   so the test is red on it. A single thread cannot show the memory-ordering argument itself; it rests on the
+   release store of the deadline and the acquire loads above. `admit` uses the sampled deadline in its existing
+   overflow-safe budget check. `writesPausedSinceBootMs` (`R:190-199`) and `renewalLive` (`R:546-555`) only
+   switch to the latch bit.
 4. Pool level, real pool, fake clock: a one-shot interference report while attempt N is parked before the re-arm.
    Assert N returns false, `mountRequests().admit().admitted()` is false between attempts, and the worker recovers
    and ends writable without another `scheduleRemount`. The fixture at `src/Disks/tests/gtest_cas_pool.cpp:4314-4319`
