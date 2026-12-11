@@ -32,6 +32,7 @@ namespace ProfileEvents
     extern const Event CASBlobAdoptTrusted;
     extern const Event CASBlobReuseIntentPresent;
     extern const Event CASBlobReuseTokenRejected;
+    extern const Event CASPrecommitRefusedSupersededBuild;
 }
 
 namespace DB
@@ -262,9 +263,7 @@ void PartWriteTxn::requireAlive() const
     /// under; its write fence already interrupted the build mid-flight, so every further step fails
     /// closed and the caller restarts the build under the live epoch.
     if (const uint64_t live = store->liveWriterEpoch(); epoch != live)
-        throwCasWriteRetryLater(fmt::format(
-            "PartWriteTxn (writer_epoch {}) belongs to a superseded mount incarnation (live epoch {}) — "
-            "the mount was fenced out and self-remounted; restart the build", epoch, live));
+        throwCasWriteRetryLater(supersededMountIncarnationMessage(epoch, live));
 }
 
 void PartWriteTxn::requireAdoptable(std::string_view where) const
@@ -835,6 +834,9 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
     precommit_manifest = id.ref;
     precommit_state = PrecommitState::Uncertain;
 
+    if (precommit_before_append_hook_for_test)
+        precommit_before_append_hook_for_test();
+
     try
     {
         store->appendRefOps(target_ns, MutationScope::ref(final_ref_name),
@@ -842,8 +844,17 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
             /// and manifest id) rather than `[&]`: defense-in-depth so a closure that ever outlives this
             /// stack frame (e.g. if the append lane stranded its item) never dereferences a dead stack. The
             /// ref-lane leadership guard is the real fix; this makes the closure self-contained regardless.
-            [pool = store, target_ns, final_ref_name, id, id_staged_by_this_txn, txn_build_id = build_id](const RefTableState & state) -> std::vector<RefOp>
+            [pool = store, target_ns, final_ref_name, id, id_staged_by_this_txn, txn_build_id = build_id, build_epoch = epoch](
+                const RefTableState & state) -> std::vector<RefOp>
             {
+                /// Decides a caller that reached a runtime created after the remount; a runtime captured
+                /// before the remount is refused by `superseded_by_remount` in the flush.
+                if (const uint64_t live = pool->liveWriterEpoch(); build_epoch != live)
+                {
+                    ProfileEvents::increment(ProfileEvents::CASPrecommitRefusedSupersededBuild);
+                    throw RefAdmissionRefusedException(
+                        makeCasWriteRetryLaterException(supersededMountIncarnationMessage(build_epoch, live)));
+                }
                 /// Idempotent re-add: the target ref is ALREADY committed to this EXACT manifest_ref (a
                 /// legitimate re-drive calling precommitAdd+promote again for content that is already
                 /// live -- see `promote`'s matching no-op guard). Nothing to append: re-adding a precommit
@@ -891,7 +902,7 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
     }
     catch (const RefAdmissionRefusedException &)
     {
-        /// Refused before the lane queued the append: this invocation created no binding and owes no duty.
+        /// This invocation's mutation was certainly not submitted: it created no binding and owes no duty.
         precommit_target_ns = std::move(previous_target_ns);
         precommit_final_ref = std::move(previous_final_ref);
         precommit_manifest = previous_manifest;
@@ -1004,6 +1015,8 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
             /// manifest (INV_NO_DANGLE). `RefTableState::getPrecommits` materializes live ownership directly:
             /// `id.ref` alone identifies the build (there is no second
             /// build token"), so an exact-binding lookup answers the same question directly.
+            /// No epoch check: this requires the exact live precommit binding, and a live binding protects its
+            /// manifest in the fold and in the sweep.
             if (!state.getPrecommits().contains({final_ref_name, id.ref}))
                 throwCasWriteRetryLater(fmt::format(
                     "promote: precommit owner binding for ref '{}' (build {}) was removed (abandon or GC "

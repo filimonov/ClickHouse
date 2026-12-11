@@ -1,5 +1,6 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasGcStateFormat.h>
+#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasRefLogFormat.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasOwner.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasRequests.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasKeyReader.h>
@@ -248,6 +249,13 @@ void logLaneStopped(const NamespaceLifeId & life, RefLaneState state, uint64_t w
         /// The state transition is already made; logging must not replace the caller's error.
     }
 }
+}
+
+String supersededMountIncarnationMessage(uint64_t build_epoch, uint64_t live_epoch)
+{
+    return fmt::format(
+        "PartWriteTxn (writer_epoch {}) belongs to a superseded mount incarnation (live epoch {}): the mount was "
+        "self-remounted; restart the build", build_epoch, live_epoch);
 }
 
 CasRefLedger::CasRefLedger(
@@ -3871,6 +3879,18 @@ void CasRefLedger::flushRefBatch(const RootNamespace & ns, const std::shared_ptr
         try
         {
             item_ops = it->build_ops(working);
+
+            /// The GC invariant: a grant is not older than the record that carries it. One-sided, because a
+            /// newer manifest in an older chain is the safe direction; replay does not run this loop.
+            const uint64_t record_epoch = nextRefSlot(working, life_epoch).id.writer_epoch;
+            for (const RefOp & op : item_ops)
+                if (op.kind == RefOpKind::OwnerTransition
+                    && tryClassifyOwnerTransitionShape(op) == OwnerTransitionShape::AddPrecommit
+                    && op.new_binding->manifest_ref.writer_epoch < record_epoch)
+                    throw Exception(ErrorCodes::LOGICAL_ERROR,
+                        "CAS namespace '{}': a precommit of manifest {} (epoch {}) is older than the epoch of its record ({})",
+                        ns.string(), manifestRefDebugString(op.new_binding->manifest_ref),
+                        op.new_binding->manifest_ref.writer_epoch, record_epoch);
 
             /// Counts-only admission caps (spec §3), checked before any op is touched further so an
             /// oversized item or op never reaches `working` or the state-machine preview below and

@@ -682,13 +682,14 @@ std::optional<CatalogEntry> catalogRow(CasOperation & op, const Layout & layout,
 /// A namespace's first append through the real lane, which is what resolves its catalog life.
 RefTxnId publishBirth(const PoolPtr & store, const RootNamespace & ns, const String & ref, uint64_t build_sequence = 1)
 {
+    const uint64_t epoch = store->liveWriterEpoch();
     return store->appendRefOps(ns, MutationScope::ref(ref),
-        [&ref, build_sequence](const RefTableState & state)
+        [&ref, build_sequence, epoch](const RefTableState & state)
         {
             std::vector<RefOp> ops;
             if (state.getLifecycle() != RefLifecycle::Live)
                 ops.push_back(namespaceBirthOp());
-            for (const RefOp & op : publishCommittedOps(ref, ManifestRef{1, build_sequence, 1}))
+            for (const RefOp & op : publishCommittedOps(ref, ManifestRef{epoch, build_sequence, 1}))
                 ops.push_back(op);
             return ops;
         },

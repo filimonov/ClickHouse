@@ -74,13 +74,14 @@ PoolPtr openPool(const BackendPtr & backend)
 /// the REAL append lane (which is also what creates its `_ckpt`).
 RefTxnId publishRef(const PoolPtr & store, const RootNamespace & ns, const String & ref, uint64_t ordinal)
 {
+    const uint64_t epoch = store->liveWriterEpoch();
     return store->appendRefOps(ns, MutationScope::ref(ref),
-        [&ref, ordinal](const RefTableState & state)
+        [&ref, ordinal, epoch](const RefTableState & state)
         {
             std::vector<RefOp> ops;
             if (state.getLifecycle() != RefLifecycle::Live)
                 ops.push_back(namespaceBirthOp());
-            for (const RefOp & op : publishCommittedOps(ref, ManifestRef{1, ordinal, 1}))
+            for (const RefOp & op : publishCommittedOps(ref, ManifestRef{epoch, ordinal, 1}))
                 ops.push_back(op);
             return ops;
         },

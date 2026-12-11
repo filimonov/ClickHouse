@@ -40,9 +40,9 @@ enum class ResolveAudit : uint8_t { Emit, Deferred };
 /// its owner stopped and a leader owns its item, a wait it must not leave before the item is done.
 enum class FollowerWaitPhase : uint8_t { Queued, Carved };
 
-/// Thrown when a namespace's positive ref-mutation admission is closed for a removal: the call was refused
-/// before its mutation was queued, so it wrote nothing and bound nothing. Catch sites match by type; the code
-/// and text are those of `throwCasWriteRetryLater`.
+/// Thrown when this invocation's mutation was certainly not submitted, so it wrote nothing and bound nothing:
+/// the namespace's positive admission is closed for a removal, or a precommit's build belongs to a superseded
+/// mount incarnation. Catch sites match by type; the code and text are those of `throwCasWriteRetryLater`.
 class RefAdmissionRefusedException : public Exception
 {
 public:
@@ -51,6 +51,9 @@ public:
     RefAdmissionRefusedException * clone() const override { return new RefAdmissionRefusedException(*this); }
     void rethrow() const override { throw *this; } // NOLINT
 };
+
+/// The text of a refusal of a `PartWriteTxn` whose writer epoch a self-remount superseded.
+String supersededMountIncarnationMessage(uint64_t build_epoch, uint64_t live_epoch);
 
 /// The complete state of one table's append lane. It is guarded by `RefTableRuntime::state_mutex`;
 /// there is no independent apply marker or durable-id floor whose combinations form a second,

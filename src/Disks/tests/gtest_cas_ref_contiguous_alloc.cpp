@@ -239,13 +239,14 @@ String messageOfThrow(const std::function<void()> & fn)
 /// `ref`. Returns the id the append persisted under.
 RefTxnId publishRef(const PoolPtr & store, const RootNamespace & ns, const String & ref, uint64_t ordinal)
 {
+    const uint64_t epoch = store->liveWriterEpoch();
     return store->appendRefOps(ns, MutationScope::ref(ref),
-        [&ref, ordinal](const RefTableState & state)
+        [&ref, ordinal, epoch](const RefTableState & state)
         {
             std::vector<RefOp> ops;
             if (state.getLifecycle() != RefLifecycle::Live)
                 ops.push_back(namespaceBirthOp());
-            for (const RefOp & op : publishCommittedOps(ref, ManifestRef{1, ordinal, 1}))
+            for (const RefOp & op : publishCommittedOps(ref, ManifestRef{epoch, ordinal, 1}))
                 ops.push_back(op);
             return ops;
         },

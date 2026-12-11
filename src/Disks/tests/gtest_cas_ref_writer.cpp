@@ -21,6 +21,7 @@
 #include <Common/ProfileEvents.h>
 #include <Common/ThreadStatus.h>
 #include <Common/tests/gtest_global_context.h>
+#include <base/defines.h>
 #include <base/scope_guard.h>
 
 #include <Poco/Exception.h>
@@ -34,6 +35,7 @@
 #include <limits>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <thread>
 #include <utility>
 
@@ -72,6 +74,7 @@ extern const Event CASRequestFenceLostPostWrite;
 extern const Event CASRefRecoveryEpochSealed;
 extern const Event CASRefRecoveryRetries;
 extern const Event CASGCStuckRemovals;
+extern const Event CASPrecommitRefusedSupersededBuild;
 }
 
 using namespace DB::Cas;
@@ -4605,7 +4608,91 @@ void strandDurableDropAfterLostAdmission(const PoolPtr & store, const BackendPtr
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::NeedsRecovery);
 }
 
+/// Appends an `AddPrecommit` of ref `old` naming a manifest one epoch older than the live writer epoch.
+void appendOlderEpochPrecommit(const PoolPtr & store, const RootNamespace & ns)
+{
+    const ManifestRef older{store->liveWriterEpoch() - 1, 900, 1};
+    store->appendRefOps(ns, MutationScope::ref("old"),
+        [older](const RefTableState &) -> std::vector<RefOp>
+        {
+            RefOp add;
+            add.kind = RefOpKind::OwnerTransition;
+            add.new_binding = RefOwnerBinding{RefOwnerKind::Precommit, "old", older};
+            return {add};
+        },
+        RootMutationOrigin::Writer, RootMutationKind::Precommit);
 }
+
+}
+
+/// A grant must not be older than the record that carries it; a newer manifest in an older chain is allowed.
+#ifndef DEBUG_OR_SANITIZER_BUILD
+TEST(CASRefWriterAppendLane, OlderEpochPrecommitOpIsRefusedByTheLedger)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    fenceOutRefMount(*backend, store->layout().mountKey("test"));
+    ASSERT_TRUE(store->tryRemountOnce());
+    ASSERT_GE(store->liveWriterEpoch(), 2u);
+    const RootNamespace ns{"srv1/older_epoch_precommit"};
+    publishEmptyPart(store, ns, "good");
+
+    std::mutex m;
+    std::condition_variable cv;
+    bool entered = false;
+    store->setRefPreCarveHookForTest([&]
+    {
+        std::unique_lock lk(m);
+        if (entered)
+            return;
+        entered = true;
+        cv.notify_all();
+        cv.wait(lk, [&] { return store->refQueuePendingForTest(ns) >= 2; });
+    });
+    SCOPE_EXIT({ store->setRefPreCarveHookForTest(nullptr); });
+
+    std::exception_ptr bad_error;
+    std::thread t_bad([&]
+    {
+        try { appendOlderEpochPrecommit(store, ns); }
+        catch (...) { bad_error = std::current_exception(); }
+    });
+    {
+        std::unique_lock lk(m);
+        cv.wait(lk, [&] { return entered; });
+    }
+    std::thread t_good([&] { store->dropRef(ns, "good"); });
+    while (store->refQueuePendingForTest(ns) < 2)
+        std::this_thread::yield();
+    cv.notify_all();
+    t_bad.join();
+    t_good.join();
+
+    ASSERT_TRUE(bad_error != nullptr) << "the older-epoch precommit was appended";
+    expectThrowsCodeWithMessage(DB::ErrorCodes::LOGICAL_ERROR, "older than the epoch of its record",
+        [&] { std::rethrow_exception(bad_error); });
+    EXPECT_FALSE(store->resolveRef(ns, "good").has_value()) << "the neighbour in the batch is appended";
+    EXPECT_TRUE(store->livePrecommitsForTest(ns).empty());
+}
+#else
+TEST(CASRefWriterAppendLaneDeathTest, OlderEpochPrecommitOpIsRefusedByTheLedger)
+{
+    /// The pool is built in the child: death suites run first and must leave no pool threads in the parent.
+    CAS_EXPECT_DEATH(
+        {
+            auto backend = std::make_shared<RefWriterTestBackend>();
+            auto store = openPool(backend);
+            fenceOutRefMount(*backend, store->layout().mountKey("test"));
+            if (!store->tryRemountOnce())
+                std::_Exit(1);
+            const RootNamespace ns{"srv1/older_epoch_precommit"};
+            publishEmptyPart(store, ns, "good");
+            DB::abort_on_logical_error.store(true, std::memory_order_relaxed);
+            appendOlderEpochPrecommit(store, ns);
+        },
+        "older than the epoch of its record");
+}
+#endif
 
 /// A durable but unacknowledged step means different things per step: a promoted part can come back
 /// after a restart, a precommitted one is never published. The texts must differ.
@@ -6786,6 +6873,337 @@ TEST(CASRefWriterRemount, PromoteStalledAcrossARemountAfterTheStaleSweepIsRefuse
     EXPECT_NE(message.find("is no longer the live owner"), String::npos) << message;
     EXPECT_EQ(listLogIdsForTest(*backend, layout, ns), logs);
     EXPECT_FALSE(store->resolveRef(ns, "late"));
+}
+
+namespace
+{
+
+/// Arms `build` so that its next `precommitAdd`, after the entry check and before the append, runs `between`
+/// once. Returns the flag the hook sets when it ran.
+std::shared_ptr<std::atomic<bool>> beforePrecommitAppend(const PartWriteTxnPtr & build, std::function<void()> between)
+{
+    auto ran = std::make_shared<std::atomic<bool>>(false);
+    build->setPrecommitBeforeAppendHookForTest([ran, run = std::move(between)]
+    {
+        if (!ran->exchange(true))
+            run();
+    });
+    return ran;
+}
+
+/// A durable fence-out and a synchronous self-remount, run to completion.
+std::function<void()> remountOf(const std::shared_ptr<RefWriterTestBackend> & backend, const PoolPtr & store)
+{
+    return [backend, store]
+    {
+        fenceOutRefMount(*backend, store->layout().mountKey("test"));
+        ASSERT_TRUE(store->tryRemountOnce());
+    };
+}
+
+/// The message of the typed refusal `call` throws, or `nullopt` when it throws nothing or something else.
+std::optional<String> admissionRefusalOf(const std::function<void()> & call)
+{
+    try
+    {
+        call();
+    }
+    catch (const RefAdmissionRefusedException & e)
+    {
+        EXPECT_EQ(e.code(), DB::ErrorCodes::NETWORK_ERROR);
+        return e.message();
+    }
+    catch (...)
+    {
+        ADD_FAILURE() << "unexpected exception: " << DB::getCurrentExceptionMessage(false);
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+/// `+1` edges naming `manifest` in the namespace's chain, in any epoch.
+size_t grantsOf(const std::shared_ptr<RefWriterTestBackend> & backend, const Layout & layout, const RootNamespace & ns,
+                const ManifestRef & manifest)
+{
+    size_t grants = 0;
+    for (const ListedKey & listed : listForTest(backend, layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)), "", 1000).keys)
+    {
+        const auto parsed = layout.parseRefObjectKey(listed.key);
+        if (!parsed || parsed->kind != RefObjectKind::Log)
+            continue;
+        const auto got = readOf(backend, listed.key);
+        if (!got)
+            continue;
+        for (const RefManifestEdge & edge : manifestEdgesOfTxn(
+                 decodeRefLogTxn(openObject(FormatId::RefLog, got->bytes), ns.string(), parsed->txn_id)))
+            if (edge.manifest_id.ref == manifest && edge.change > 0)
+                ++grants;
+    }
+    return grants;
+}
+
+void expectSameIntent(const PartWriteTxn::PrecommitIntentForTest & actual, const PartWriteTxn::PrecommitIntentForTest & expected)
+{
+    EXPECT_EQ(actual.target_ns.string(), expected.target_ns.string());
+    EXPECT_EQ(actual.final_ref, expected.final_ref);
+    EXPECT_TRUE(actual.manifest == expected.manifest);
+    EXPECT_EQ(actual.state, expected.state);
+}
+
+constexpr std::string_view kSupersededPrecommit = "superseded mount incarnation";
+
+}
+
+/// A precommit passes its entry check, stalls across a whole self-remount, and reaches the append lane of the
+/// new mount: the grant of the old epoch's manifest must not land in the new epoch.
+TEST(CASRefWriterRemount, PrecommitStalledAcrossARemountIsRefused)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/precommit_stalled_across_remount"};
+    publishEmptyPart(store, ns, "owned");
+    auto build = startBuildFor(store, ns, "late");
+    const ManifestId id = build->stageManifest({});
+    const uint64_t epoch_before = store->liveWriterEpoch();
+    const auto remounted = beforePrecommitAppend(build, remountOf(backend, store));
+
+    const uint64_t refused_before = ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild];
+    const std::optional<String> refusal = admissionRefusalOf([&] { build->precommitAdd(ns, "late", id); });
+    const uint64_t refused_after = ProfileEvents::global_counters[ProfileEvents::CASPrecommitRefusedSupersededBuild];
+    ASSERT_TRUE(remounted->load());
+    ASSERT_NE(store->liveWriterEpoch(), epoch_before);
+    ASSERT_TRUE(refusal.has_value()) << "the precommit was appended";
+    EXPECT_NE(refusal->find(kSupersededPrecommit), String::npos) << *refusal;
+    EXPECT_EQ(refused_after - refused_before, 1u);
+    EXPECT_EQ(grantsOf(backend, store->layout(), ns, id.ref), 0u);
+
+    /// The caller's retry: a fresh build of the same content under the live epoch publishes the part.
+    auto retry = startBuildFor(store, ns, "late");
+    const ManifestId retry_id = retry->stageManifest({});
+    EXPECT_NO_THROW(retry->precommitAdd(ns, "late", retry_id));
+    EXPECT_NO_THROW(retry->promote(ns, "late", retry->buildId(), retry_id));
+    EXPECT_TRUE(store->resolveRef(ns, "late").has_value());
+}
+
+/// A superseded build re-adding the manifest its target already commits is refused, not answered as an
+/// idempotent re-add.
+TEST(CASRefWriterRemount, SupersededBuildReAddingALiveTargetIsRefused)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/superseded_readd_live_target"};
+    auto build = startBuildFor(store, ns, "x");
+    const ManifestId id = build->stageManifest({});
+    build->precommitAdd(ns, "x", id);
+    build->promote(ns, "x", build->buildId(), id);
+    beforePrecommitAppend(build, remountOf(backend, store));
+
+    const std::optional<String> refusal = admissionRefusalOf([&] { build->precommitAdd(ns, "x", id); });
+    ASSERT_TRUE(refusal.has_value()) << "the idempotent re-add arm answered before the epoch check";
+    EXPECT_NE(refusal->find("superseded mount incarnation"), String::npos) << *refusal;
+}
+
+/// The refused call leaves no precommit duty: its intent is rolled back, `abandon` refuses as for any
+/// superseded build, and destroying the build transfers no cleanup duty and pins no build sequence.
+TEST(CASRefWriterRemount, RefusedStalledPrecommitLeavesNoDuty)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/precommit_refused_leaves_no_duty"};
+    publishEmptyPart(store, ns, "owned");
+    auto build = startBuildFor(store, ns, "late");
+    const ManifestId id = build->stageManifest({});
+    const auto before = build->precommitIntentForTest();
+    beforePrecommitAppend(build, remountOf(backend, store));
+
+    EXPECT_TRUE(admissionRefusalOf([&] { build->precommitAdd(ns, "late", id); }).has_value());
+    expectSameIntent(build->precommitIntentForTest(), before);
+    expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "superseded mount incarnation", [&] { build->abandon(); });
+
+    build.reset();
+    EXPECT_FALSE(store->writerCleanupDutiesPendingForTest());
+    EXPECT_EQ(store->minActive(), store->peekNextBuildSeq()) << "the refused build's sequence is retired";
+}
+
+/// A refusal restores the duty an earlier call of the same build recorded, whether that one was durable
+/// or uncertain.
+TEST(CASRefWriterRemount, RefusedStalledPrecommitKeepsAnEarlierDuty)
+{
+    {
+        auto backend = std::make_shared<RefWriterTestBackend>();
+        auto store = openPool(backend);
+        const RootNamespace ns{"srv1/precommit_refused_keeps_durable"};
+        publishEmptyPart(store, ns, "owned");
+        auto build = startBuildFor(store, ns, "first");
+        const ManifestId first = build->stageManifest({});
+        build->precommitAdd(ns, "first", first);
+        ASSERT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::Durable);
+        const auto before = build->precommitIntentForTest();
+        const ManifestId second = build->stageManifest({});
+        beforePrecommitAppend(build, remountOf(backend, store));
+
+        EXPECT_TRUE(admissionRefusalOf([&] { build->precommitAdd(ns, "second", second); }).has_value());
+        expectSameIntent(build->precommitIntentForTest(), before);
+        EXPECT_EQ(grantsOf(backend, store->layout(), ns, second.ref), 0u);
+    }
+    {
+        auto backend = std::make_shared<RefWriterTestBackend>();
+        CasRequestBudget budget;
+        budget.attempt_timeout_ms = 100;
+        budget.lease_safety_margin_ms = 100;
+        auto store = openPool(backend, budget);
+        const RootNamespace ns{"srv1/precommit_refused_keeps_uncertain"};
+        publishEmptyPart(store, ns, "owned");
+        auto build = startBuildFor(store, ns, "first");
+        const ManifestId first = build->stageManifest({});
+        const ManifestId second = build->stageManifest({});
+        /// A mount deadline too short for the append leaves the first precommit `Uncertain`; the remount
+        /// in the hook below re-arms the fence for the second call.
+        store->setMountDeadline(100);
+        expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { build->precommitAdd(ns, "first", first); });
+        ASSERT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::Uncertain);
+        const auto before = build->precommitIntentForTest();
+        beforePrecommitAppend(build, remountOf(backend, store));
+
+        EXPECT_TRUE(admissionRefusalOf([&] { build->precommitAdd(ns, "second", second); }).has_value());
+        expectSameIntent(build->precommitIntentForTest(), before);
+        EXPECT_EQ(grantsOf(backend, store->layout(), ns, second.ref), 0u);
+    }
+}
+
+/// The refused item fails alone: a healthy precommit of the live epoch carved into the same batch is
+/// appended, and the namespace keeps accepting appends.
+TEST(CASRefWriterRemount, RefusedStalledPrecommitFailsAloneInItsBatch)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/precommit_refused_in_batch"};
+    publishEmptyPart(store, ns, "owned");
+    auto stale = startBuildFor(store, ns, "stale");
+    const ManifestId stale_id = stale->stageManifest({});
+
+    struct Sync
+    {
+        std::mutex m;
+        std::condition_variable cv;
+        bool entered = false;
+        bool queued = false;
+        size_t pending_at_carve = 0;
+        std::thread::id follower_thread;
+        std::thread::id leader_thread;
+        std::thread::id healthy_thread;
+    };
+    auto sync = std::make_shared<Sync>();
+    std::atomic<bool> entered_in_time = false;
+    std::atomic<bool> queued_in_time = false;
+    PartWriteTxnPtr healthy;
+    ManifestId healthy_id;
+    std::future<void> healthy_done;
+    SCOPE_EXIT({
+        store->setRefPreCarveHookForTest(nullptr);
+        store->setRefFollowerWaitHookForTest(nullptr);
+    });
+
+    /// After the remount, a build of the live epoch leads the lane and waits in the pre-carve window until
+    /// the stale item is queued behind it, so one carve holds both.
+    beforePrecommitAppend(stale, [&, remount = remountOf(backend, store)]
+    {
+        remount();
+        healthy = startBuildFor(store, ns, "healthy");
+        healthy_id = healthy->stageManifest({});
+        /// Runs under the lane's queue mutex: it must not call into the pool.
+        store->setRefFollowerWaitHookForTest([sync](FollowerWaitPhase phase)
+        {
+            if (phase != FollowerWaitPhase::Queued)
+                return;
+            {
+                std::lock_guard lk(sync->m);
+                if (sync->queued)
+                    return;
+                sync->queued = true;
+                sync->follower_thread = std::this_thread::get_id();
+            }
+            sync->cv.notify_all();
+        });
+        /// Must not hold `sync->m` while calling into the pool: the follower hook takes it under the queue mutex.
+        store->setRefPreCarveHookForTest([sync, store, ns, &queued_in_time]
+        {
+            {
+                std::unique_lock lk(sync->m);
+                if (sync->entered)
+                    return;
+                sync->entered = true;
+                sync->leader_thread = std::this_thread::get_id();
+                sync->cv.notify_all();
+                queued_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->queued; });
+            }
+            const size_t pending = store->refQueuePendingForTest(ns);
+            std::lock_guard lk(sync->m);
+            sync->pending_at_carve = pending;
+        });
+        healthy_done = std::async(std::launch::async, [&]
+        {
+            {
+                std::lock_guard lk(sync->m);
+                sync->healthy_thread = std::this_thread::get_id();
+            }
+            healthy->precommitAdd(ns, "healthy", healthy_id);
+        });
+        std::unique_lock lk(sync->m);
+        entered_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->entered; });
+    });
+
+    EXPECT_TRUE(admissionRefusalOf([&] { stale->precommitAdd(ns, "stale", stale_id); }).has_value());
+    ASSERT_TRUE(entered_in_time.load()) << "the healthy build never reached the pre-carve window";
+    ASSERT_TRUE(healthy_done.valid());
+    ASSERT_EQ(healthy_done.wait_for(std::chrono::seconds(10)), std::future_status::ready);
+    EXPECT_NO_THROW(healthy_done.get());
+    EXPECT_TRUE(queued_in_time.load()) << "the stale item never queued behind the leader";
+    {
+        std::lock_guard lk(sync->m);
+        EXPECT_EQ(sync->pending_at_carve, 2u) << "both items were in the carved batch";
+        /// The stale caller waited as a follower, so the leader, the healthy caller, ran its closure.
+        EXPECT_EQ(sync->follower_thread, std::this_thread::get_id());
+        EXPECT_EQ(sync->leader_thread, sync->healthy_thread);
+    }
+    EXPECT_EQ(healthy->precommitState(), PartWriteTxn::PrecommitState::Durable);
+    EXPECT_EQ(grantsOf(backend, store->layout(), ns, healthy_id.ref), 1u);
+    EXPECT_EQ(grantsOf(backend, store->layout(), ns, stale_id.ref), 0u);
+
+    EXPECT_NO_THROW(healthy->promote(ns, "healthy", healthy->buildId(), healthy_id));
+    EXPECT_TRUE(store->resolveRef(ns, "healthy").has_value());
+}
+
+/// Without a remount the precommit appends as before, once, across a request retry.
+TEST(CASRefWriterRemount, PrecommitWithoutARemountAppendsOnce)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/precommit_without_remount"};
+    publishEmptyPart(store, ns, "owned");
+    auto build = startBuildFor(store, ns, "late");
+    const ManifestId id = build->stageManifest({});
+
+    backend->fault_key_substr = "/_log/";
+    backend->fault_count = 1;
+    backend->clearRequestJournal();
+    build->precommitAdd(ns, "late", id);
+    const std::vector<String> journal = backend->requestJournal();
+    backend->fault_key_substr.clear();
+
+    EXPECT_EQ(backend->fault_count, 0) << "the append was not retried";
+    EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::Durable);
+    EXPECT_EQ(grantsOf(backend, store->layout(), ns, id.ref), 1u);
+    std::set<String> log_keys;
+    size_t log_creates = 0;
+    for (const String & entry : journal)
+        if (entry.starts_with("PUT ") && entry.find("/_log/") != String::npos)
+        {
+            ++log_creates;
+            log_keys.insert(entry);
+        }
+    EXPECT_EQ(log_creates, 2u) << "one faulted and one retried create";
+    EXPECT_EQ(log_keys.size(), 1u) << "both creates name the same key";
 }
 
 namespace
