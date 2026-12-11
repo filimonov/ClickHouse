@@ -1041,6 +1041,17 @@ TEST(CASRefStateMachine, TrustedReplayEquivalentToLiveAppendOnValidTail)
               encodeRefTableSnapshot(snapshotOf(trusted_state, kNs)));
 }
 
+/// The flush refuses a grant older than its record; a log that already holds one must still load.
+TEST(CASRefStateMachine, TrustedReplayAcceptsACrossEpochPrecommit)
+{
+    const std::vector<RefLogTxn> tail{
+        makeTxn(kNs, RefTxnId{2, 1}, {birthOp(), addPrecommitOp("a", manifestRef(1, 1, 1))}),
+    };
+    RefTableState state;
+    EXPECT_NO_THROW(state = replay(std::nullopt, tail));
+    EXPECT_TRUE(state.getPrecommits().contains({"a", manifestRef(1, 1, 1)}));
+}
+
 /// ===================================================================================
 /// E3: apply strategy per validation mode
 ///   - LiveAppend: two-phase scratch copy, "throw => state byte-for-byte unchanged"
