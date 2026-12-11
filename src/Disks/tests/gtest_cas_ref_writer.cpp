@@ -7326,7 +7326,7 @@ TEST(CASRefWriterStalePrecommitSweep, RemountDuringTheSweepEndsIt)
 
 /// A flush that passed its admission before a self-remount and reads the live epoch after the remount
 /// published the new one is refused with retry-later; it writes no epoch seal and the ref stays.
-/// The remount starts with the fence open, as an attempt that follows another in the remount loop does.
+/// The remount starts with the fence open, as an attempt that follows a successful one in the remount loop does.
 TEST(CASRefWriterRemount, AdmittedFlushAtARemountStartRetriesLater)
 {
     struct Sync

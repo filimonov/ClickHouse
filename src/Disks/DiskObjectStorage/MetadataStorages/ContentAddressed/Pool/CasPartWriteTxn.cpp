@@ -901,7 +901,7 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
     }
     catch (const RefAdmissionRefusedException &)
     {
-        /// Both refusal sites (closure, namespace birth) land here, so this is the one place that counts a superseded build.
+        /// Every typed refusal lands here, so this is the one place that counts a superseded build.
         if (epoch != store->liveWriterEpoch())
             ProfileEvents::increment(ProfileEvents::CASPrecommitRefusedSupersededBuild);
         /// This invocation's mutation was certainly not submitted: it created no binding and owes no duty.

@@ -1127,17 +1127,16 @@ void CasMountRuntime::enterIdentityLost(const String & reason)
     /// `IdentityLost` is a fail-loud TERMINAL state through `remountTerminal`, which folds it
     /// into the worker-exit boundary alongside `vanished_intent`, so the remount/GC workers
     /// self-exit rather than demote.
-    /// `since` for the `identity_lost` snapshot row — the wall-clock instant the observer proved the
+    /// `since` for the `identity_lost` snapshot row: the wall-clock instant the observer proved the
     /// sentinels gone. Stamped (release) BEFORE the CAS that publishes `IdentityLost`, so a reader that
-    /// acquire-observes `IdentityLost` is guaranteed to observe this timestamp too (the winning CAS's
-    /// release carries this prior store) — the same before-publish ordering `enterVanished` uses. Safe to
-    /// stamp before the CAS here, unlike the lock-free `noteLeaseLost`: this runs only from
-    /// `TransientNotLive` under `Pool::remount_mutex` (a `Vanished` pool bailed at the caller's
-    /// `isVanished` gate and the caller guards `!= IdentityLost`), so the CAS wins deterministically and
-    /// the stamp can never land on a state we did not transition.
+    /// acquire-observes `IdentityLost` also observes it, the same ordering `enterVanished` uses.
+    /// A `Live` pool under published FORGET intent can reach here (`tripMountLost` leaves it `Live`);
+    /// it returns without stamping, because nothing leaves `Live` here and FORGET settles the pool itself.
     bool transitioned = false;
     {
         auto lock = lockTerminalPublication();
+        if (pool_lifecycle.load(std::memory_order_acquire) != PoolLifecycle::TransientNotLive)
+            return;
         lifecycle_since_wall_s.store(wallClockNowSeconds(), std::memory_order_release);
 
         PoolLifecycle expected = PoolLifecycle::TransientNotLive;

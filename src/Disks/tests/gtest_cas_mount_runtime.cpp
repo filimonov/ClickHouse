@@ -12,6 +12,11 @@
 #include <optional>
 #include <utility>
 
+namespace DB::ErrorCodes
+{
+    extern const int NETWORK_ERROR;
+}
+
 using namespace DB::Cas;
 
 namespace
@@ -135,7 +140,7 @@ TEST(CASMountRuntime, AdmitRefusesAGenerationTheFenceMovedPast)
 }
 
 /// The latch, isolated from the generation bump that accompanies it: the generation presented here is
-/// the one the trip itself produced, so only `lost` can be refusing.
+/// the one the trip itself produced, so only the latch can be refusing.
 TEST(CASMountRuntime, AdmitRefusesALostFenceWhateverTheBudget)
 {
     RuntimeFixture f(/*lease_safety_margin_ms=*/0);
@@ -271,7 +276,15 @@ TEST(CASFenceGeneration, ReaderLoadsTheDeadlineBeforeTheFenceState)
         RuntimeFixture f(/*lease_safety_margin_ms=*/0);
         landRefusedRemountInTheNextClockRead(f);
         const uint64_t armed_generation = f->fenceGeneration();
-        EXPECT_THROW(f->checkFenceOrThrow(armed_generation), DB::Exception);
+        try
+        {
+            f->checkFenceOrThrow(armed_generation);
+            ADD_FAILURE() << "checkFenceOrThrow must refuse";
+        }
+        catch (const DB::Exception & e)
+        {
+            EXPECT_EQ(e.code(), DB::ErrorCodes::NETWORK_ERROR);
+        }
         EXPECT_FALSE(f.on_clock) << "the remount must have landed inside checkFenceOrThrow";
     }
 }

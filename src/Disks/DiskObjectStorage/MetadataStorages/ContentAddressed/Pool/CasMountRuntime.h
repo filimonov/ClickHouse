@@ -216,7 +216,8 @@ public:
     FenceTrip tripMountLost();
     /// Publish the BOOTTIME deadline from a successful lease renewal.
     void setMountDeadline(uint64_t deadline_boot_ms);
-    /// Arm a new lease incarnation and clear any loss latched for the prior incarnation.
+    /// Arm a new lease incarnation and clear any loss latched for the prior incarnation. Unconditional,
+    /// so it is safe only on the open path, before workers start and before the pool is shared.
     void armMountFence(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms);
     /// Arm a new lease incarnation only if no trip landed after `own_trip`; false leaves the fence lost.
     /// A remount uses this, so a trip during the attempt is not undone by the attempt's own re-arm. The
@@ -237,7 +238,7 @@ public:
     static uint64_t bootMs();
 
     /// ---- fence-generation admission ----
-    /// Bumped by EVERY `tripMountLost` (a fence loss) and EVERY successful `armMountFence` (a re-arm -- a fresh
+    /// Bumped by EVERY trip (a fence loss) and EVERY successful `armMountFence` (a re-arm -- a fresh
     /// lease incarnation, e.g. after a self-remount). A durable-effect caller captures this value once
     /// at admission and compares it again immediately before its durable backend call: a DIFFERENT
     /// value means the lease incarnation moved from under it since admission -- even when the fence
@@ -269,7 +270,8 @@ public:
 
     /// Non-terminal lease-loss transition: `Live -> TransientNotLive`. Idempotent and lock-free; a
     /// compare-exchange FROM `Live` only, so it never downgrades a terminal state. `tripMountLost`
-    /// calls this (the lease-loss primitive). Returns true only to the compare-exchange winner, which owns the one-per-loss metric.
+    /// calls this unless FORGET intent is published. Returns true only to the compare-exchange winner,
+    /// which owns the one-per-loss metric.
     bool noteLeaseLost();
     /// Non-terminal recovery transition: `TransientNotLive -> Live`. Called after a self-remount
     /// reclaimed a fresh incarnation. A compare-exchange FROM `TransientNotLive` only, so it NEVER

@@ -510,16 +510,17 @@ public:
 
     /// ---- local write fence ----
     /// A purely local, in-memory check — NEVER a per-write S3 read. True iff the fence is not latched
-    /// lost and the monotonic deadline has not passed. Permissive until armed: a Pool that has not
-    /// armed the fence (the default deadline is steady_clock::time_point::max()) always allows mutations.
+    /// lost and the `CLOCK_BOOTTIME` deadline has not passed. Permissive until armed: a Pool that has not
+    /// armed the fence (the default deadline is `UINT64_MAX`) always allows mutations.
     bool mayMutate() const;
-    /// Latch the fence to lost (once lost, stays lost). Called by the renewer on a superseded
+    /// Latch the fence to lost until a later successful arm. Called by the renewer on a superseded
     /// or foreign observation; the gated mutate chokepoints then fail closed.
     void tripMountLost();
     /// Refresh the write-fence deadline (a CLOCK_BOOTTIME-milliseconds instant; release).
     /// renewer renew calls this on success.
     void setMountDeadline(uint64_t deadline_boot_ms);
-    /// Arm the fence at startup: set (uuid, epoch, deadline), clear the lost latch.
+    /// Arm the fence at startup: set (uuid, epoch, deadline), clear the lost latch. Unconditional, so it is
+    /// safe only on the open path, before workers start and before the pool is shared.
     void armMountFence(UInt128 server_uuid, uint64_t writer_epoch, uint64_t deadline_boot_ms);
     void setArmMountFenceInterpositionHookForTest(std::function<void()> hook)
     {
@@ -895,7 +896,8 @@ public:
     /// `Pool::open`. Orchestration stays here; the owned mount primitives it drives (renewer swap,
     /// epoch bump, fence re-arm) live on `mount_runtime`. Returns false (and changes nothing durable
     /// beyond the epoch bump) when the
-    /// mount cannot be claimed (foreign owner / a genuinely live twin) — the caller retries. Safe to
+    /// mount cannot be claimed (foreign owner / a genuinely live twin) — the caller retries. Closes the
+    /// mount fence first; a call that returns false leaves it closed. Safe to
     /// call concurrently (serialized internally); also the synchronous test seam.
     bool tryRemountOnce();
 

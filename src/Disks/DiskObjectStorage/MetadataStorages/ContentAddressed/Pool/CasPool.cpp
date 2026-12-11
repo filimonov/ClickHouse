@@ -1364,8 +1364,8 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
     mount_runtime.publishVanishedIntent();
 
     /// (2) Trip the local fence — the deliberate decommission act (allowed on a live disk). No durable-
-    /// effect write admits past this point (the fence-generation gate), and a live pool moves to
-    /// `TransientNotLive`, so store-class access already fails loud during the teardown window below.
+    /// effect write admits past this point (the fence-generation gate). A live pool stays `Live` (FORGET is
+    /// not an operational loss), so reads proceed until step (6) and writes are refused by the fence.
     mount_runtime.tripMountLost();
 
     /// (3+4) Stop the GC scheduler (clears its leadership and JOINS its worker + heartbeat threads) BEFORE
@@ -1379,7 +1379,7 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
     mount_runtime.stopBackgroundWorkers();
 
     /// A remount attempt already IN FLIGHT when step 1 published the intent completes its current step
-    /// before the loop bails (the "one step + one backend timeout" bound of §5), and a reclaim whose own step-0
+    /// before the loop bails (the "one step + one backend timeout" bound), and a reclaim whose own step-0
     /// trip came after step 2 re-arms the local fence. Now that the remount worker is JOINED and can
     /// never run again, re-latch the fence so the terminal `mayMutate() == false` holds regardless of any
     /// such raced reclaim. Idempotent; the durable mount lease the reclaim wrote is retired by the
@@ -1530,9 +1530,9 @@ bool Pool::tryRemountOnce()
 
     /// ==== Step 0: pool lifecycle identity gate — BEFORE any claim/allocate/mount write ====
     /// A remount attempt means the lease is presumed lost. Every attempt trips the fence itself: an attempt
-    /// that follows another in the remount loop starts with the fence the previous one re-armed, and the
-    /// new epoch must be published while no flush can be admitted. Then authoritatively probe the pool
-    /// sentinels and dispatch per the §2 verdict table. Only `Recover` (a present `_pool_meta` whose
+    /// that follows a successful one in the remount loop starts with the fence that attempt re-armed, and
+    /// the new epoch must be published while no flush can be admitted. Then authoritatively probe the pool
+    /// sentinels and dispatch on the verdict. Only `Recover` (a present `_pool_meta` whose
     /// identity matches, in a non-`IdentityLost` state) falls through to the existing recovery below;
     /// every other verdict resolves here and returns false.
     step = "lease_loss_transition";
@@ -1786,7 +1786,7 @@ bool Pool::tryRemountOnce()
         /// cancellation, and ref-runtime quiescence are complete.
         step = "arm_fence";
         /// A trip after step 0 (interference, FORGET, a renewal rescue) asked for a closed fence; the
-        /// remount worker retries the attempt.
+        /// attempt fails. A running remount worker retries it unless it is stopping or terminal.
         if (!mount_runtime.armMountFence(
                 own_trip,
                 our_uuid,

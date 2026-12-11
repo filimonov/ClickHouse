@@ -5399,6 +5399,33 @@ TEST(CASPoolRemount, FailedAttemptKeepsTheFenceClosedUntilRecovery)
     EXPECT_EQ(store->lifecycle(), PoolLifecycle::Live);
 }
 
+/// An attempt that starts on a `Live` pool after FORGET intent was published closes the fence, leaves the
+/// lifecycle and `CASMountLeaseLost` alone, and does not stamp a lifecycle edge when the probe says identity lost.
+TEST(CASPoolRemount, AttemptUnderForgetIntentClosesTheFenceWithoutALifecycleEdge)
+{
+    auto backend = std::make_shared<InMemoryBackend>();
+    auto store = Pool::open(backend, PoolConfig{
+        .pool_prefix = "attempt-under-forget-intent",
+        .server_root_id = "test",
+    });
+    ASSERT_EQ(store->lifecycle(), PoolLifecycle::Live);
+    const time_t since_before = store->lifecycleSnapshot().since;
+    const uint64_t lost_before = ProfileEvents::global_counters[ProfileEvents::CASMountLeaseLost];
+    const uint64_t identity_lost_before = ProfileEvents::global_counters[ProfileEvents::CASIdentityLost];
+
+    store->publishVanishedIntentForTest();
+    DB::Cas::tests::tombstoneOwnerForTest(*backend, store->layout().ownerKey("test"));
+    fenceOutMount(*backend, store->layout().mountKey("test"));
+    EXPECT_FALSE(store->tryRemountOnce());
+
+    EXPECT_EQ(store->lifecycle(), PoolLifecycle::Live);
+    EXPECT_FALSE(store->mayMutate());
+    EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASMountLeaseLost], lost_before);
+    EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASIdentityLost], identity_lost_before);
+    EXPECT_EQ(store->lifecycleSnapshot().since, since_before)
+        << "no lifecycle edge happened, so no edge time may be stamped";
+}
+
 TEST(CASPoolRemount, LeaseLossHasOneOperationalOwner)
 {
     auto backend = std::make_shared<RemountStepBackend>();
@@ -5816,7 +5843,9 @@ struct RearmRaceState
     int arm_calls = 0;
     bool parked = false;
     bool released = false;
-    bool probed = false;
+    std::atomic<Pool *> pool{nullptr};
+    /// Taken in the sink on attempt N's result, before the loop can start attempt N+1.
+    std::optional<bool> admitted_after_first_attempt;
     std::vector<CasEvent> remount_results;
 };
 
@@ -5835,8 +5864,8 @@ struct RearmRaceResult
 };
 
 /// One self-remount on the persistent worker. Attempt N is parked inside its re-arm, before the fence
-/// state changes, while `trip_in_window` runs; attempt N+1 is held at the same point until the mount
-/// plane has been probed, so the probe sees the fence N left whatever the scheduler does.
+/// state changes, while `trip_in_window` runs. The mount plane is probed in the event sink on attempt N's
+/// result, which runs before the loop can start attempt N+1, so the probe sees the fence N left.
 void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceResult & result)
 {
     auto state = std::make_shared<RearmRaceState>();
@@ -5849,7 +5878,10 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
         {
             if (event.type != CasEventType::MountRemount)
                 return;
+            Pool * pool = state->pool.load();
             std::lock_guard lock(state->mutex);
+            if (!state->admitted_after_first_attempt && pool)
+                state->admitted_after_first_attempt = pool->mountRequests().admit().admitted();
             state->remount_results.push_back(std::move(event));
             state->cv.notify_all();
         },
@@ -5857,6 +5889,7 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
         .boot_ms_fn = [] { return uint64_t{1'000'000}; },
     };
     auto store = Pool::open(backend, config);
+    state->pool = store.get();
     const String mount_key = store->layout().mountKey("test");
     store->setArmMountFenceInterpositionHookForTest([state]
     {
@@ -5868,16 +5901,12 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
             state->cv.notify_all();
             state->cv.wait_for(lock, std::chrono::seconds(10), [&] { return state->released; });
         }
-        else if (call == 2)
-        {
-            state->cv.wait_for(lock, std::chrono::seconds(10), [&] { return state->probed; });
-        }
     });
     SCOPE_EXIT(
     {
         std::lock_guard lock(state->mutex);
         state->released = true;
-        state->probed = true;
+        state->pool = nullptr;
         state->cv.notify_all();
     });
 
@@ -5910,11 +5939,10 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
         result.first_step = first.detail.contains("step") ? first.detail.at("step") : String{};
         result.first_error = first.detail.contains("error") ? first.detail.at("error") : String{};
     }
-    result.admitted_between_attempts = store->mountRequests().admit().admitted();
     {
         std::unique_lock lock(state->mutex);
-        state->probed = true;
-        state->cv.notify_all();
+        ASSERT_TRUE(state->admitted_after_first_attempt.has_value());
+        result.admitted_between_attempts = *state->admitted_after_first_attempt;
         ASSERT_TRUE(state->cv.wait_for(lock, std::chrono::seconds(20), [&]
         {
             return std::any_of(state->remount_results.begin(), state->remount_results.end(),
