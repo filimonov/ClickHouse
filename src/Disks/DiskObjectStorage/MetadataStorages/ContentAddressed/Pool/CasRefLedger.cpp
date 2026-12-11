@@ -3293,6 +3293,8 @@ bool CasRefLedger::ensureEpochOpenForAppend(const RootNamespace & ns, const std:
             && !rt->superseded_by_remount.load(std::memory_order_acquire);
     };
 
+    if (epoch_open_before_epoch_read_hook_for_test)
+        epoch_open_before_epoch_read_hook_for_test();
     /// The epoch first, then the flags: a self-remount publishes the new epoch before it detaches this
     /// runtime, so only the checks after the read keep a detached runtime from naming the new epoch.
     const uint64_t live_epoch = live_epoch_fn();
@@ -5595,7 +5597,11 @@ void CasRefLedger::sweepStalePrecommitsNow(const RootNamespace & ns, const std::
         if (chunk.empty())
             return;
 
-        appendRefOps(ns, MutationScope::wholeShard(),
+        if (stale_precommit_sweep_chunk_hook_for_test)
+            stale_precommit_sweep_chunk_hook_for_test();
+        /// Progress is measured on `rt->state`, so the append must go to `rt`: a superseded `rt` fails at the
+        /// flush gate with retry-later, and the successor runtime runs its own sweep.
+        appendRefOpsOnRuntime(ns, rt, MutationScope::wholeShard(),
             [chunk](const RefTableState & state) -> std::vector<RefOp>
             {
                 std::vector<RefOp> ops;
@@ -5609,7 +5615,9 @@ void CasRefLedger::sweepStalePrecommitsNow(const RootNamespace & ns, const std::
                     }
                 return ops;
             },
-            RootMutationOrigin::Writer, RootMutationKind::ReclaimPrecommit);
+            RootMutationOrigin::Writer, RootMutationKind::ReclaimPrecommit, /*skip_stale_precommit_sweep=*/true,
+            /// `true` would let the sweep append on a namespace under removal.
+            /*terminal_removal_authorized=*/false);
 
         /// Audit each binding this sweep reclaimed, so
         /// `system.cas_log` records the reclaim and the "abandoned precommits

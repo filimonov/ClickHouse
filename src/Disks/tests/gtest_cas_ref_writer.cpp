@@ -75,6 +75,7 @@ extern const Event CASRefRecoveryEpochSealed;
 extern const Event CASRefRecoveryRetries;
 extern const Event CASGCStuckRemovals;
 extern const Event CASPrecommitRefusedSupersededBuild;
+extern const Event CASRefAppendSealRejected;
 }
 
 using namespace DB::Cas;
@@ -7195,6 +7196,175 @@ TEST(CASRefWriterRemount, SupersededBuildWithUncertainPrecommitKeepsItsBody)
     }
     build.reset();
     EXPECT_TRUE(store->writerCleanupDutiesPendingForTest());
+}
+
+/// A self-remount between two chunks of the stale-precommit sweep ends the sweep: it neither loops on the
+/// detached runtime's state nor appends to the successor's runtime, and the successor sweeps on its own.
+TEST(CASRefWriterStalePrecommitSweep, RemountDuringTheSweepEndsIt)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    const RootNamespace ns{"srv1/precommit_sweep_remount"};
+    {
+        auto predecessor = openPool(backend);
+        for (const String & name : {"stale_a", "stale_b", "stale_c"})
+        {
+            auto build = startBuildFor(predecessor, ns, name);
+            build->precommitAdd(ns, name, build->stageManifest({}));
+        }
+    }
+
+    auto fake_boot = std::make_shared<std::atomic<uint64_t>>(0);
+    PoolConfig config;
+    config.boot_ms_fn = [fake_boot] { return fake_boot->load(); };
+    config.wait_sleep_fn = [fake_boot](uint64_t ms) { *fake_boot += ms; };
+    auto successor = openPoolWithConfig(backend, config);
+    auto build = startBuildFor(successor, ns, "fresh");
+    const ManifestId id = build->stageManifest({});
+
+    size_t chunks = 0;
+    bool remounted = false;
+    size_t appends_after_remount = 0;
+    SCOPE_EXIT({
+        successor->setStalePrecommitSweepChunkHookForTest(nullptr);
+        successor->setAppendAfterRuntimeCaptureHookForTest(nullptr);
+    });
+    /// Both hooks run on this thread, inside `precommitAdd` below.
+    successor->setAppendAfterRuntimeCaptureHookForTest([&]
+    {
+        if (remounted)
+            ++appends_after_remount;
+    });
+    successor->setStalePrecommitSweepChunkHookForTest([&]
+    {
+        ++chunks;
+        if (chunks == 1)
+        {
+            remountOf(backend, successor)();
+            remounted = true;
+        }
+        else if (chunks == 4)
+        {
+            ADD_FAILURE() << "the sweep looped";
+            throw std::runtime_error("sweep looped");
+        }
+    });
+
+    int code = 0;
+    String message;
+    try
+    {
+        build->precommitAdd(ns, "fresh", id);
+        message = "committed";
+    }
+    catch (const DB::Exception & e)
+    {
+        code = e.code();
+        message = e.message();
+    }
+    catch (const std::exception & e)
+    {
+        message = e.what();
+    }
+    ASSERT_TRUE(remounted);
+    EXPECT_EQ(code, DB::ErrorCodes::NETWORK_ERROR) << message;
+    EXPECT_EQ(chunks, 1u);
+    EXPECT_EQ(appends_after_remount, 0u) << "the sweep of the detached runtime appended to its successor";
+
+    /// The successor's own sweep, armed by its recovery, removes the stale precommits on its first append.
+    successor->setStalePrecommitSweepChunkHookForTest(nullptr);
+    auto retry = startBuildFor(successor, ns, "fresh");
+    const ManifestId retry_id = retry->stageManifest({});
+    EXPECT_NO_THROW(retry->precommitAdd(ns, "fresh", retry_id));
+    const RefTableState replayed = independentFullReplayForTest(*backend, successor->layout(), ns);
+    ASSERT_EQ(replayed.getPrecommits().size(), 1u);
+    EXPECT_EQ(replayed.getPrecommits().begin()->first, "fresh");
+}
+
+/// A flush that passed its admission before a self-remount and reads the live epoch after the remount
+/// published the new one is refused with retry-later; it writes no epoch seal and the ref stays.
+TEST(CASRefWriterRemount, AdmittedFlushAtARemountStartRetriesLater)
+{
+    struct Sync
+    {
+        std::mutex m;
+        std::condition_variable cv;
+        bool parked = false;
+        bool release = false;
+        bool returned = false;
+        bool released_in_time = false;
+        bool returned_in_time = false;
+    };
+    auto sync = std::make_shared<Sync>();
+
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    PoolConfig config;
+    /// Fires after the remount published the new epoch and before it detaches the cached runtimes.
+    config.remount_epoch_published_hook_for_test = [sync]
+    {
+        std::unique_lock lk(sync->m);
+        sync->release = true;
+        sync->cv.notify_all();
+        sync->returned_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->returned; });
+    };
+    auto store = openPoolWithConfig(backend, config);
+    const RootNamespace ns{"srv1/admitted_flush_at_remount_start"};
+    publishEmptyPart(store, ns, "a");
+
+    auto fired = std::make_shared<std::atomic<bool>>(false);
+    SCOPE_EXIT({ store->setEpochOpenBeforeEpochReadHookForTest(nullptr); });
+    store->setEpochOpenBeforeEpochReadHookForTest([sync, fired]
+    {
+        if (fired->exchange(true))
+            return;
+        std::unique_lock lk(sync->m);
+        sync->parked = true;
+        sync->cv.notify_all();
+        sync->released_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->release; });
+    });
+
+    const uint64_t seal_rejected_before = ProfileEvents::global_counters[ProfileEvents::CASRefAppendSealRejected];
+    int code = 0;
+    String message;
+    std::thread dropper([&]
+    {
+        try
+        {
+            store->dropRef(ns, "a");
+            message = "committed";
+        }
+        catch (const DB::Exception & e)
+        {
+            code = e.code();
+            message = e.message();
+        }
+        {
+            std::lock_guard lk(sync->m);
+            sync->returned = true;
+        }
+        sync->cv.notify_all();
+    });
+    bool parked_in_time = false;
+    {
+        std::unique_lock lk(sync->m);
+        parked_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->parked; });
+    }
+    if (parked_in_time)
+    {
+        /// Production trips the fence before every self-remount; a direct `tryRemountOnce` does not.
+        store->tripMountLost();
+        remountOf(backend, store)();
+    }
+    dropper.join();
+
+    ASSERT_TRUE(parked_in_time) << "the flush never reached the epoch read";
+    {
+        std::lock_guard lk(sync->m);
+        EXPECT_TRUE(sync->released_in_time) << "the remount never published its epoch";
+        EXPECT_TRUE(sync->returned_in_time) << "the parked flush did not return before the remount went on";
+    }
+    EXPECT_EQ(code, DB::ErrorCodes::NETWORK_ERROR) << message;
+    EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendSealRejected], seal_rejected_before);
+    EXPECT_TRUE(store->resolveRef(ns, "a").has_value());
 }
 
 /// Each `abandon` event says what this abandon did: a removal it appended, a binding it did not find, staged

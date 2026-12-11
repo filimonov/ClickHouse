@@ -573,6 +573,18 @@ public:
         append_after_runtime_capture_hook_for_test = std::move(hook);
     }
 
+    /// Runs in `sweepStalePrecommitsNow` before each chunk's append.
+    void setStalePrecommitSweepChunkHookForTest(std::function<void()> hook)
+    {
+        stale_precommit_sweep_chunk_hook_for_test = std::move(hook);
+    }
+
+    /// Runs in `ensureEpochOpenForAppend` before it reads the live epoch.
+    void setEpochOpenBeforeEpochReadHookForTest(std::function<void()> hook)
+    {
+        epoch_open_before_epoch_read_hook_for_test = std::move(hook);
+    }
+
     /// Pauses `resolveRef` after it captured/recovered an exact runtime but before the result state lock.
     void setReadBeforeStateLockHookForTest(std::function<void()> hook)
     {
@@ -1070,11 +1082,11 @@ private:
         std::atomic<bool> superseded_by_remount{false};
     };
 
-    /// Appends against an exact runtime already captured by a lifecycle operation. This is the sole
-    /// path used by namespace removal after its exact `Live -> Removing` catalog transition: resolving
-    /// the logical name again there would either refuse the required terminal append or, after a
-    /// replacement, retarget destructive work to the successor. Ordinary mutations enter through the
-    /// public name-based `appendRefOps` wrapper and can never select this path.
+    /// Appends against an exact runtime the caller already holds. Two users: namespace removal after its
+    /// exact `Live -> Removing` catalog transition, where resolving the logical name again would either
+    /// refuse the required terminal append or retarget destructive work to a successor; and the
+    /// stale-precommit sweep, which measures its progress on the state of the runtime it scanned.
+    /// Ordinary mutations enter through the name-based `appendRefOps` and can never select this path.
     RefTxnId appendRefOpsOnRuntime(
         const RootNamespace & ns, const std::shared_ptr<RefTableRuntime> & rt, MutationScope scope,
         std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
@@ -1203,6 +1215,8 @@ private:
     /// See `setRecoveryInstallProbeForTest`. Null in production.
     std::function<void()> recovery_install_probe_for_test;
     std::function<void()> append_after_runtime_capture_hook_for_test;
+    std::function<void()> stale_precommit_sweep_chunk_hook_for_test;
+    std::function<void()> epoch_open_before_epoch_read_hook_for_test;
     std::function<void()> read_before_state_lock_hook_for_test;
     std::function<void()> readable_catalog_after_observation_hook_for_test;
     std::function<void()> namespace_presence_probe_after_first_read_hook_for_test;
