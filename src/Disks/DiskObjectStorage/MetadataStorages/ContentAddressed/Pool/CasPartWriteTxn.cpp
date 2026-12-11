@@ -847,8 +847,8 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
             [pool = store, target_ns, final_ref_name, id, id_staged_by_this_txn, txn_build_id = build_id, build_epoch = epoch](
                 const RefTableState & state) -> std::vector<RefOp>
             {
-                /// Decides a caller that reached a runtime created after the remount; a runtime captured
-                /// before the remount is refused by `superseded_by_remount` in the flush.
+                /// Refuses every build whose epoch is no longer live. A runtime captured before the remount is
+                /// also stopped by `superseded_by_remount` in the flush, unless its flush passed that gate first.
                 if (const uint64_t live = pool->liveWriterEpoch(); build_epoch != live)
                 {
                     ProfileEvents::increment(ProfileEvents::CASPrecommitRefusedSupersededBuild);

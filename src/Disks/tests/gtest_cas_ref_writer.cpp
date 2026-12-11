@@ -4608,19 +4608,25 @@ void strandDurableDropAfterLostAdmission(const PoolPtr & store, const BackendPtr
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::NeedsRecovery);
 }
 
-/// Appends an `AddPrecommit` of ref `old` naming a manifest one epoch older than the live writer epoch.
-void appendOlderEpochPrecommit(const PoolPtr & store, const RootNamespace & ns)
+/// Appends an `AddPrecommit` of ref `ref` naming a manifest minted in `manifest_epoch`.
+void appendPrecommitOfManifestEpoch(const PoolPtr & store, const RootNamespace & ns, const String & ref, uint64_t manifest_epoch)
 {
-    const ManifestRef older{store->liveWriterEpoch() - 1, 900, 1};
-    store->appendRefOps(ns, MutationScope::ref("old"),
-        [older](const RefTableState &) -> std::vector<RefOp>
+    const ManifestRef manifest{manifest_epoch, 900, 1};
+    store->appendRefOps(ns, MutationScope::ref(ref),
+        [ref, manifest](const RefTableState &) -> std::vector<RefOp>
         {
             RefOp add;
             add.kind = RefOpKind::OwnerTransition;
-            add.new_binding = RefOwnerBinding{RefOwnerKind::Precommit, "old", older};
+            add.new_binding = RefOwnerBinding{RefOwnerKind::Precommit, ref, manifest};
             return {add};
         },
         RootMutationOrigin::Writer, RootMutationKind::Precommit);
+}
+
+/// Appends an `AddPrecommit` of ref `old` naming a manifest one epoch older than the live writer epoch.
+void appendOlderEpochPrecommit(const PoolPtr & store, const RootNamespace & ns)
+{
+    appendPrecommitOfManifestEpoch(store, ns, "old", store->liveWriterEpoch() - 1);
 }
 
 }
@@ -4637,19 +4643,48 @@ TEST(CASRefWriterAppendLane, OlderEpochPrecommitOpIsRefusedByTheLedger)
     const RootNamespace ns{"srv1/older_epoch_precommit"};
     publishEmptyPart(store, ns, "good");
 
-    std::mutex m;
-    std::condition_variable cv;
-    bool entered = false;
-    store->setRefPreCarveHookForTest([&]
+    struct Sync
     {
-        std::unique_lock lk(m);
-        if (entered)
-            return;
-        entered = true;
-        cv.notify_all();
-        cv.wait(lk, [&] { return store->refQueuePendingForTest(ns) >= 2; });
+        std::mutex m;
+        std::condition_variable cv;
+        bool entered = false;
+        bool queued = false;
+        size_t pending_at_carve = 0;
+    };
+    auto sync = std::make_shared<Sync>();
+    std::atomic<bool> entered_in_time = false;
+    std::atomic<bool> queued_in_time = false;
+    SCOPE_EXIT({
+        store->setRefPreCarveHookForTest(nullptr);
+        store->setRefFollowerWaitHookForTest(nullptr);
     });
-    SCOPE_EXIT({ store->setRefPreCarveHookForTest(nullptr); });
+
+    /// Runs under the lane's queue mutex: it must not call into the pool.
+    store->setRefFollowerWaitHookForTest([sync](FollowerWaitPhase phase)
+    {
+        if (phase != FollowerWaitPhase::Queued)
+            return;
+        {
+            std::lock_guard lk(sync->m);
+            sync->queued = true;
+        }
+        sync->cv.notify_all();
+    });
+    /// Must not hold `sync->m` while calling into the pool: the follower hook takes it under the queue mutex.
+    store->setRefPreCarveHookForTest([sync, store, ns, &queued_in_time]
+    {
+        {
+            std::unique_lock lk(sync->m);
+            if (sync->entered)
+                return;
+            sync->entered = true;
+            sync->cv.notify_all();
+            queued_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->queued; });
+        }
+        const size_t pending = store->refQueuePendingForTest(ns);
+        std::lock_guard lk(sync->m);
+        sync->pending_at_carve = pending;
+    });
 
     std::exception_ptr bad_error;
     std::thread t_bad([&]
@@ -4658,16 +4693,19 @@ TEST(CASRefWriterAppendLane, OlderEpochPrecommitOpIsRefusedByTheLedger)
         catch (...) { bad_error = std::current_exception(); }
     });
     {
-        std::unique_lock lk(m);
-        cv.wait(lk, [&] { return entered; });
+        std::unique_lock lk(sync->m);
+        entered_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->entered; });
     }
     std::thread t_good([&] { store->dropRef(ns, "good"); });
-    while (store->refQueuePendingForTest(ns) < 2)
-        std::this_thread::yield();
-    cv.notify_all();
     t_bad.join();
     t_good.join();
 
+    ASSERT_TRUE(entered_in_time.load()) << "the older-epoch precommit never reached the pre-carve window";
+    EXPECT_TRUE(queued_in_time.load()) << "the neighbour never queued behind the leader";
+    {
+        std::lock_guard lk(sync->m);
+        EXPECT_EQ(sync->pending_at_carve, 2u) << "both items were in the carved batch";
+    }
     ASSERT_TRUE(bad_error != nullptr) << "the older-epoch precommit was appended";
     expectThrowsCodeWithMessage(DB::ErrorCodes::LOGICAL_ERROR, "older than the epoch of its record",
         [&] { std::rethrow_exception(bad_error); });
@@ -4693,6 +4731,21 @@ TEST(CASRefWriterAppendLaneDeathTest, OlderEpochPrecommitOpIsRefusedByTheLedger)
         "older than the epoch of its record");
 }
 #endif
+
+/// The ledger check is one-sided: a precommit whose manifest epoch equals or exceeds the record's is appended.
+TEST(CASRefWriterAppendLane, PrecommitOfEqualOrNewerEpochIsNotRefusedByTheLedger)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    fenceOutRefMount(*backend, store->layout().mountKey("test"));
+    ASSERT_TRUE(store->tryRemountOnce());
+    const RootNamespace ns{"srv1/equal_or_newer_epoch_precommit"};
+    publishEmptyPart(store, ns, "good");
+
+    EXPECT_NO_THROW(appendPrecommitOfManifestEpoch(store, ns, "equal", store->liveWriterEpoch()));
+    EXPECT_NO_THROW(appendPrecommitOfManifestEpoch(store, ns, "newer", store->liveWriterEpoch() + 1));
+    EXPECT_EQ(store->livePrecommitsForTest(ns).size(), 2u);
+}
 
 /// A durable but unacknowledged step means different things per step: a promoted part can come back
 /// after a restart, a precommitted one is never published. The texts must differ.
