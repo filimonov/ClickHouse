@@ -258,9 +258,7 @@ public:
 
     /// Non-terminal lease-loss transition: `Live -> TransientNotLive`. Idempotent and lock-free; a
     /// compare-exchange FROM `Live` only, so it never downgrades a terminal state. `tripMountLost`
-    /// calls this (the lease-loss primitive), and the remount loop's identity gate calls it as its
-    /// first step so a direct/forced remount attempt has a valid non-terminal predecessor state.
-    /// Returns true only to the compare-exchange winner, which owns the one-per-loss metric.
+    /// calls this (the lease-loss primitive). Returns true only to the compare-exchange winner, which owns the one-per-loss metric.
     bool noteLeaseLost();
     /// Non-terminal recovery transition: `TransientNotLive -> Live`. Called after a self-remount
     /// reclaimed a fresh incarnation. A compare-exchange FROM `TransientNotLive` only, so it NEVER

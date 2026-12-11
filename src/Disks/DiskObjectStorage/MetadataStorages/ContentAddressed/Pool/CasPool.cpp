@@ -1529,13 +1529,14 @@ bool Pool::tryRemountOnce()
         1, static_cast<uint64_t>(config.mount_renew_period.count()) / 2);
 
     /// ==== Step 0: pool lifecycle identity gate — BEFORE any claim/allocate/mount write ====
-    /// A remount attempt means the lease is presumed lost, so first ensure we are at least transient
-    /// (production reaches here already transient via `tripMountLost`; a direct/forced call may still be
-    /// `Live`). Then authoritatively probe the pool sentinels and dispatch per the §2 verdict table. Only
-    /// `Recover` (a present `_pool_meta` whose identity matches, in a non-`IdentityLost` state) falls
-    /// through to the existing recovery below; every other verdict resolves here and returns false.
+    /// A remount attempt means the lease is presumed lost. Every attempt trips the fence itself: an attempt
+    /// that follows another in the remount loop starts with the fence the previous one re-armed, and the
+    /// new epoch must be published while no flush can be admitted. Then authoritatively probe the pool
+    /// sentinels and dispatch per the §2 verdict table. Only `Recover` (a present `_pool_meta` whose
+    /// identity matches, in a non-`IdentityLost` state) falls through to the existing recovery below;
+    /// every other verdict resolves here and returns false.
     step = "lease_loss_transition";
-    mount_runtime.noteLeaseLost();
+    mount_runtime.tripMountLost();
     /// A fully-terminal `Vanished` pool never probes/claims/writes again.
     step = "terminal_gate";
     if (mount_runtime.isVanished())

@@ -5374,6 +5374,30 @@ TEST(CASPoolRemount, TheRenewerRedoRenewsOnTheOpenPlane)
         << "a quiescence that consumed the lease must cost one extra lease write -- the redo";
 }
 
+/// An attempt that starts with the fence open and fails early leaves it closed; the next success reopens it.
+TEST(CASPoolRemount, FailedAttemptKeepsTheFenceClosedUntilRecovery)
+{
+    auto backend = std::make_shared<RemountStepBackend>();
+    auto store = Pool::open(backend, PoolConfig{
+        .pool_prefix = "failed-attempt-fence",
+        .server_root_id = "test",
+    });
+    ASSERT_TRUE(store->mayMutate());
+    ASSERT_EQ(store->lifecycle(), PoolLifecycle::Live);
+    const uint64_t generation_before = store->fenceGeneration();
+
+    backend->failNextRead(store->layout().poolMetaKey());
+    EXPECT_FALSE(store->tryRemountOnce());
+    EXPECT_FALSE(store->mayMutate());
+    EXPECT_NE(store->fenceGeneration(), generation_before);
+    EXPECT_EQ(store->lifecycle(), PoolLifecycle::TransientNotLive);
+
+    fenceOutMount(*backend, store->layout().mountKey("test"));
+    EXPECT_TRUE(store->tryRemountOnce());
+    EXPECT_TRUE(store->mayMutate());
+    EXPECT_EQ(store->lifecycle(), PoolLifecycle::Live);
+}
+
 TEST(CASPoolRemount, LeaseLossHasOneOperationalOwner)
 {
     auto backend = std::make_shared<RemountStepBackend>();

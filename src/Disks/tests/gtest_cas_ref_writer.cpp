@@ -7326,6 +7326,7 @@ TEST(CASRefWriterStalePrecommitSweep, RemountDuringTheSweepEndsIt)
 
 /// A flush that passed its admission before a self-remount and reads the live epoch after the remount
 /// published the new one is refused with retry-later; it writes no epoch seal and the ref stays.
+/// The remount starts with the fence open, as an attempt that follows another in the remount loop does.
 TEST(CASRefWriterRemount, AdmittedFlushAtARemountStartRetriesLater)
 {
     struct Sync
@@ -7366,6 +7367,26 @@ TEST(CASRefWriterRemount, AdmittedFlushAtARemountStartRetriesLater)
         sync->released_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->release; });
     });
 
+    const auto namespaceStreamKeys = [&]
+    {
+        DB::Cas::tests::OperationForTest op(*backend);
+        std::vector<String> keys;
+        String cursor;
+        for (;;)
+        {
+            const ListPage page = (*op).list(
+                store->layout().namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)), cursor, 1000, Retry::standard());
+            for (const ListedKey & listed : page.keys)
+                keys.push_back(listed.key);
+            if (page.next_cursor.empty())
+                break;
+            cursor = page.next_cursor;
+        }
+        std::sort(keys.begin(), keys.end());
+        return keys;
+    };
+    const std::vector<String> log_keys_before = namespaceStreamKeys();
+
     const uint64_t seal_rejected_before = ProfileEvents::global_counters[ProfileEvents::CASRefAppendSealRejected];
     int code = 0;
     String message;
@@ -7393,12 +7414,9 @@ TEST(CASRefWriterRemount, AdmittedFlushAtARemountStartRetriesLater)
         parked_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->parked; });
     }
     if (parked_in_time)
-    {
-        /// Production trips the fence before every self-remount; a direct `tryRemountOnce` does not.
-        store->tripMountLost();
         remountOf(backend, store)();
-    }
     dropper.join();
+    const std::vector<String> log_keys_after = namespaceStreamKeys();
 
     ASSERT_TRUE(parked_in_time) << "the flush never reached the epoch read";
     {
@@ -7408,6 +7426,7 @@ TEST(CASRefWriterRemount, AdmittedFlushAtARemountStartRetriesLater)
     }
     EXPECT_EQ(code, DB::ErrorCodes::NETWORK_ERROR) << message;
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendSealRejected], seal_rejected_before);
+    EXPECT_EQ(log_keys_after, log_keys_before) << "the refused flush wrote to the ref log";
     EXPECT_TRUE(store->resolveRef(ns, "a").has_value());
 }
 
