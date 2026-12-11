@@ -248,6 +248,8 @@ LeaseLive(e) == e = mountEpoch /\ e \notin fencedEp
 \* A writer request belongs to the in-flight operation that was admitted under m's epoch. The request
 \* itself is not re-admitted against the store's fence: once admitted, the operation's requests may keep
 \* landing after GC fenced or superseded its epoch. This replaces the `BuildActive` promise for that case.
+\* Code: the precommit closure in `PartWriteTxn::precommitAdd` refuses a build whose epoch is not the live
+\* writer epoch (equality, retry later); `CasRefLedger::flushRefBatch` asserts the one-sided form.
 OpIssue(m) == ~EnableFenceEpochs \/ (opEp # 0 /\ mEpoch[m] = opEp)
 OpIssueAny == ~EnableFenceEpochs \/ opEp # 0
 \* What the floor (`prefixEligibleUnder` over the mount lease) reports for an epoch other than the lease's
