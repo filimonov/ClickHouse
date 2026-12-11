@@ -51,6 +51,7 @@ extern const int MEMORY_LIMIT_EXCEEDED;
 namespace ProfileEvents
 {
 extern const Event CASRefNeedsRecovery;
+extern const Event CASRefAppendPreAttemptRefused;
 }
 
 using namespace DB::Cas;
@@ -375,6 +376,47 @@ TEST(CASRefInstallSafety, PreAttemptRefusalDoesNotWedgeTheLane)
         << "the retry on the same lane must commit";
     EXPECT_FALSE(store->refLaneWedgedForTest(ns));
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready);
+}
+
+/// A precommit whose append the pre-attempt gate refuses sent nothing, so no binding can exist: the refusal
+/// is typed, the build owes no removal, and `abandon` deletes the staged body.
+TEST(CASRefInstallSafety, PreAttemptRefusedPrecommitIsAbandonedWithItsBody)
+{
+    auto backend = std::make_shared<DB::Cas::tests::CountingBackend>();
+    auto store = openPoolFenceControlled(backend);
+    const RootNamespace ns{"srv1/pre_attempt_refused_precommit"};
+
+    /// Warms the namespace and its lane, so the refusal below is the append's, not the catalog birth's.
+    publishEmptyPart(store, ns, "warm");
+    std::optional<NamespaceLifeId> life;
+    {
+        DB::Cas::tests::OperationForTest op(backend);
+        life = CasRefCatalog::lifeIfCataloged(*op, store->layout(), ns);
+    }
+    ASSERT_TRUE(life.has_value());
+    const String log_prefix = store->layout().namespaceStreamPrefix(*life) + "_log/";
+    const uint64_t seed_io = backend->ioCountForKeysContaining(log_prefix);
+    ASSERT_GT(seed_io, 0u) << "the prefix must name the stream the warm-up wrote";
+
+    PartWriteInfo info;
+    info.intended_namespace = ns;
+    info.intended_ref = ns.string() + "/part_b";
+    auto build = store->beginPartWrite(info);
+    const ManifestId id = build->stageManifest({});
+    const String key = store->layout().manifestKey(id);
+    ASSERT_TRUE(manifestKeyExists(backend, key));
+
+    const uint64_t pre = ProfileEvents::global_counters[ProfileEvents::CASRefAppendPreAttemptRefused];
+    store->setMountDeadline(FENCE_DEADLINE_REFUSES_ATTEMPT_MS);
+    ASSERT_TRUE(store->mayMutate()) << "the flush must be admitted, or the top-of-flush gate refuses instead";
+    EXPECT_THROW(build->precommitAdd(ns, "part_b", id), RefAdmissionRefusedException);
+    EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendPreAttemptRefused] - pre, 1u);
+    EXPECT_EQ(backend->ioCountForKeysContaining(log_prefix), seed_io) << "no ref-log PUT";
+    EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::NotAttempted);
+
+    store->setMountDeadline(FENCE_DEADLINE_HEALTHY_MS);
+    build->abandon();
+    EXPECT_FALSE(manifestKeyExists(backend, key)) << "abandon removes the staged body it owns alone";
 }
 
 /// Task 18, the same pair on the WEDGE-RESOLUTION path -- the negative half.
@@ -1027,9 +1069,9 @@ TEST(CASRefInstallSafety, UncertainPrecommitKeepsItsCleanupOwnerAndItsBody)
 ///
 /// `RefTableState::applyOwnerTransition` rejects a removal whose `old_binding` names an absent
 /// precommit, so the removal is NOT unconditionally idempotent (the review's "it is idempotent" is only
-/// true with the presence check this test pins). Here the append is refused BEFORE any request is sent,
-/// which is provably-nothing-durable, and yet the transaction has already recorded the intent -- so the
-/// removal it owes must resolve to a no-op rather than to `CORRUPTED_DATA`.
+/// true with the presence check this test pins). Here the precommit is refused by an untyped refusal that
+/// landed nothing, and the transaction keeps the intent -- so the removal it owes must resolve to a no-op
+/// rather than to `CORRUPTED_DATA`.
 TEST(CASRefInstallSafety, UncertainPrecommitThatNeverLandedStillAbandonsCleanly)
 {
     auto backend = std::make_shared<DB::Cas::tests::CountingBackend>();
@@ -1042,8 +1084,7 @@ TEST(CASRefInstallSafety, UncertainPrecommitThatNeverLandedStillAbandonsCleanly)
     auto build = store->beginPartWrite(info);
     const ManifestId id = build->stageManifest({});
 
-    /// A lease with room for the flush but not for one whole controlled attempt: the pre-attempt gate
-    /// refuses, nothing is sent, and no wedge forms (`PreAttemptRefusalDoesNotWedgeTheLane`).
+    /// The namespace is cold, so the refusal comes from the catalog write of its birth, which is untyped.
     store->setMountDeadline(FENCE_DEADLINE_REFUSES_ATTEMPT_MS);
     DB::Cas::tests::expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { build->precommitAdd(ns, "part_a", id); });
     ASSERT_FALSE(store->refLaneWedgedForTest(ns));
@@ -1053,4 +1094,6 @@ TEST(CASRefInstallSafety, UncertainPrecommitThatNeverLandedStillAbandonsCleanly)
     build->abandon();   /// must not throw: there is no binding to remove, and that is not an anomaly here
     EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::Settled);
     EXPECT_TRUE(store->livePrecommitsForTest(ns).empty());
+    EXPECT_TRUE(manifestKeyExists(backend, store->layout().manifestKey(id)))
+        << "an untyped refusal keeps `Uncertain` and the body";
 }

@@ -7093,8 +7093,8 @@ TEST(CASRefWriterRemount, StalledFirstPrecommitStartsNoNamespaceBirth)
         << "the journal did not record the refused call's catalog read";
 }
 
-/// The refused call leaves no precommit duty: its intent is rolled back, `abandon` refuses as for any
-/// superseded build, and destroying the build transfers no cleanup duty and pins no build sequence.
+/// The refused call leaves no precommit duty: its intent is rolled back, `abandon` deletes the staged body,
+/// and destroying the build transfers no cleanup duty and pins no build sequence.
 TEST(CASRefWriterRemount, RefusedStalledPrecommitLeavesNoDuty)
 {
     auto backend = std::make_shared<RefWriterTestBackend>();
@@ -7103,12 +7103,17 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitLeavesNoDuty)
     publishEmptyPart(store, ns, "owned");
     auto build = startBuildFor(store, ns, "late");
     const ManifestId id = build->stageManifest({});
+    const String key = store->layout().manifestKey(id);
     const auto before = build->precommitIntentForTest();
     beforePrecommitAppend(build, remountOf(backend, store));
 
     EXPECT_TRUE(admissionRefusalOf([&] { build->precommitAdd(ns, "late", id); }).has_value());
     expectSameIntent(build->precommitIntentForTest(), before);
-    expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "superseded mount incarnation", [&] { build->abandon(); });
+    EXPECT_NO_THROW(build->abandon());
+    {
+        DB::Cas::tests::OperationForTest op(*backend);
+        EXPECT_FALSE((*op).head(key, Retry::once()).has_value()) << "abandon removes the staged body it owns alone";
+    }
 
     build.reset();
     EXPECT_FALSE(store->writerCleanupDutiesPendingForTest());
@@ -7158,6 +7163,138 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitKeepsAnEarlierDuty)
         EXPECT_TRUE(admissionRefusalOf([&] { build->precommitAdd(ns, "second", second); }).has_value());
         expectSameIntent(build->precommitIntentForTest(), before);
         EXPECT_EQ(grantsOf(backend, store->layout(), ns, second.ref), 0u);
+    }
+}
+
+/// A superseded build whose precommit may have been sent keeps its body and hands its duty to the mount.
+TEST(CASRefWriterRemount, SupersededBuildWithUncertainPrecommitKeepsItsBody)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    CasRequestBudget budget;
+    budget.attempt_timeout_ms = 100;
+    budget.lease_safety_margin_ms = 100;
+    auto store = openPool(backend, budget);
+    const RootNamespace ns{"srv1/superseded_uncertain_keeps_body"};
+    publishEmptyPart(store, ns, "owned");
+    auto build = startBuildFor(store, ns, "late");
+    const ManifestId id = build->stageManifest({});
+    const String key = store->layout().manifestKey(id);
+
+    store->setMountDeadline(100);
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { build->precommitAdd(ns, "late", id); });
+    ASSERT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::Uncertain);
+    remountOf(backend, store)();
+
+    expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "superseded mount incarnation", [&] { build->abandon(); });
+    {
+        DB::Cas::tests::OperationForTest op(*backend);
+        EXPECT_TRUE((*op).head(key, Retry::once()).has_value()) << "a precommit that may be live keeps its body";
+    }
+    build.reset();
+    EXPECT_TRUE(store->writerCleanupDutiesPendingForTest());
+}
+
+/// Each `abandon` event says what this abandon did: a removal it appended, a binding it did not find, staged
+/// bodies it removed, or nothing owed.
+TEST(CASRefWriter, AbandonEventsNameWhatWasDone)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    CasRequestBudget budget;
+    budget.attempt_timeout_ms = 100;
+    budget.lease_safety_margin_ms = 100;
+    auto seen = std::make_shared<SharedEventLog>();
+    auto store = openPool(backend, budget);
+    store->setEventSink([seen](const CasEvent & e) { seen->push(e); });
+    const RootNamespace ns{"srv1/abandon_events"};
+    publishEmptyPart(store, ns, "owned");
+
+    struct AbandonEvents
+    {
+        size_t precommit_removed = 0;
+        std::vector<CasEvent> build_aborts;
+    };
+    const auto abandonOf = [&](const PartWriteTxnPtr & build)
+    {
+        const size_t from = seen->snapshot().size();
+        build->abandon();
+        const std::vector<CasEvent> events = seen->snapshot();
+        AbandonEvents result;
+        for (size_t i = from; i < events.size(); ++i)
+        {
+            if (events[i].type == CasEventType::PrecommitRemoved)
+                ++result.precommit_removed;
+            else if (events[i].type == CasEventType::BuildAbort)
+                result.build_aborts.push_back(events[i]);
+        }
+        return result;
+    };
+    const auto expectReason = [](const AbandonEvents & events, std::string_view outcome, std::string_view reason)
+    {
+        ASSERT_EQ(events.build_aborts.size(), 1u);
+        EXPECT_EQ(events.build_aborts.front().outcome, outcome);
+        EXPECT_NE(events.build_aborts.front().reason.find(reason), String::npos) << events.build_aborts.front().reason;
+    };
+    const auto bodyExists = [&](const ManifestId & id)
+    {
+        DB::Cas::tests::OperationForTest op(*backend);
+        return (*op).head(store->layout().manifestKey(id), Retry::once()).has_value();
+    };
+
+    {
+        auto build = startBuildFor(store, ns, "durable");
+        const ManifestId id = build->stageManifest({});
+        build->precommitAdd(ns, "durable", id);
+        const AbandonEvents events = abandonOf(build);
+        EXPECT_EQ(events.precommit_removed, 1u);
+        expectReason(events, "abandoned", "removal appended, body left for GC");
+        EXPECT_TRUE(bodyExists(id));
+    }
+    {
+        auto build = startBuildFor(store, ns, "uncertain");
+        const ManifestId id = build->stageManifest({});
+        store->setMountDeadline(100);
+        expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { build->precommitAdd(ns, "uncertain", id); });
+        ASSERT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::Uncertain);
+        store->setMountDeadline(store->bootMsNow() + 600'000);
+        const AbandonEvents events = abandonOf(build);
+        EXPECT_EQ(events.precommit_removed, 0u);
+        expectReason(events, "abandoned", "no binding found, body left for the orphan sweep");
+        EXPECT_TRUE(bodyExists(id));
+    }
+    {
+        auto build = startBuildFor(store, ns, "never");
+        const ManifestId id = build->stageManifest({});
+        const AbandonEvents events = abandonOf(build);
+        EXPECT_EQ(events.precommit_removed, 0u);
+        expectReason(events, "abandoned", "no precommit attempted, staged bodies removed best-effort");
+        EXPECT_FALSE(bodyExists(id));
+    }
+    {
+        auto build = startBuildFor(store, ns, "promoted");
+        const ManifestId id = build->stageManifest({});
+        build->precommitAdd(ns, "promoted", id);
+        build->promote(ns, "promoted", build->buildId(), id);
+        const AbandonEvents events = abandonOf(build);
+        EXPECT_EQ(events.precommit_removed, 0u);
+        expectReason(events, "abandoned", "no outstanding precommit removal");
+        EXPECT_TRUE(bodyExists(id));
+    }
+    {
+        auto build = startBuildFor(store, ns, "superseded");
+        const ManifestId id = build->stageManifest({});
+        beforePrecommitAppend(build, remountOf(backend, store));
+        EXPECT_TRUE(admissionRefusalOf([&] { build->precommitAdd(ns, "superseded", id); }).has_value());
+        const AbandonEvents events = abandonOf(build);
+        EXPECT_EQ(events.precommit_removed, 0u);
+        expectReason(events, "superseded", "no precommit attempted, staged bodies removed best-effort");
+        EXPECT_FALSE(bodyExists(id));
+        /// Only `requireAlive` dies here; a second pass through the superseded arm would return.
+        CAS_EXPECT_DEATH(
+            {
+                DB::abort_on_logical_error.store(true, std::memory_order_relaxed);
+                build->abandon();
+            },
+            "has been abandoned");
     }
 }
 

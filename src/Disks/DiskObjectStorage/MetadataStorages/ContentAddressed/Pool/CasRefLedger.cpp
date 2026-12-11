@@ -2488,6 +2488,29 @@ String removingObservedReason(const RootNamespace & ns)
     throw RefAdmissionRefusedException(makeCasWriteRetryLaterException(reason));
 }
 
+/// Only for a queued item none of whose ops was sent.
+std::exception_ptr makeAdmissionRefusedPtr(const String & reason)
+{
+    return std::make_exception_ptr(RefAdmissionRefusedException(makeCasWriteRetryLaterException(reason)));
+}
+
+String renderGiveUpReason(const GaveUp & gave_up)
+{
+    switch (gave_up.why)
+    {
+        case GaveUp::Why::FenceLost:
+            return "the mount fence was lost";
+        case GaveUp::Why::Deadline:
+            return fmt::format("the {} deadline was reached",
+                gave_up.deadline_source == GaveUp::Source::Lease ? "lease" : "policy");
+        case GaveUp::Why::Unresolved:
+            return fmt::format("a read did not resolve the key ({})", detail::renderObservation(gave_up.last_seen));
+        case GaveUp::Why::Attempts:
+            return "the decision limit was reached";
+    }
+    UNREACHABLE();
+}
+
 /// Flags read under `ref_queue_mutex`.
 [[noreturn]] void throwPositiveAdmissionClosed(const RootNamespace & ns, bool removing_observed, bool write_may_land)
 {
@@ -3946,7 +3969,8 @@ void CasRefLedger::flushRefBatch(const RootNamespace & ns, const std::shared_ptr
                 /// unsafe). Earlier chunks that already committed keep their callers' success -- an
                 /// unresolved wedge from `commitRefChunk` therefore contains ONLY this chunk.
                 std::vector<std::shared_ptr<RefMutationItem>> remainder(batch.begin() + item_index, batch.end());
-                complete_error(remainder, makeCasWriteRetryLaterExceptionPtr(fmt::format(
+                /// No chunk carried these items' ops, so none of them was sent.
+                complete_error(remainder, makeAdmissionRefusedPtr(fmt::format(
                     "CAS ref-log append for namespace '{}': a preceding chunk of this multi-transaction "
                     "flush did not commit — this item was not attempted and can be retried", ns.string())));
                 return;
@@ -4266,7 +4290,7 @@ bool CasRefLedger::commitRefChunk(const RootNamespace & ns, const std::shared_pt
     /// (which also checks the flag) is the airtight backstop for the narrow window past this point.
     if (rt->superseded_by_remount.load(std::memory_order_acquire))
     {
-        complete_error(chunk_survivors, makeCasWriteRetryLaterExceptionPtr(fmt::format(
+        complete_error(chunk_survivors, makeAdmissionRefusedPtr(fmt::format(
             "CAS ref-log append for server_root '{}': this cached table was superseded by a self-remount "
             "before id allocation — retry against the fresh mount incarnation",
             config.server_root_id)));
@@ -4742,12 +4766,14 @@ bool CasRefLedger::commitRefChunk(const RootNamespace & ns, const std::shared_pt
             /// refusal leaves exactly as it was, so the next caller on this table derives the SAME id
             /// and the durable stream keeps no trace of the refusal. That is the free half of the
             /// every-attempt rule -- an attempt that provably sent nothing owes nothing.
-            complete_error(chunk_survivors, makeCasWriteRetryLaterExceptionPtr(fmt::format(
+            /// All survivors of a chunk share one encoded object and one create, so `sent_any` is false
+            /// for each of them, and each gets the typed refusal.
+            complete_error(chunk_survivors, makeAdmissionRefusedPtr(fmt::format(
                 "CAS ref-log append for namespace '{}' txn {}-{} was refused BEFORE any request was "
-                "sent — the append lane is NOT wedged (nothing can be durable, so there is "
+                "sent ({}) — the append lane is NOT wedged (nothing can be durable, so there is "
                 "nothing to resolve) and the txn id is not consumed (a retry re-derives it); "
                 "nothing is durable, so a retry cannot duplicate this transaction",
-                ns.string(), id.writer_epoch, id.ref_sequence)));
+                ns.string(), id.writer_epoch, id.ref_sequence, renderGiveUpReason(*gave_up))));
             return false;
         }
         if (wedge_lane())

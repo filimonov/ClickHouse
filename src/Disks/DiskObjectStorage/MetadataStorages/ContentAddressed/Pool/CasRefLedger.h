@@ -42,8 +42,8 @@ enum class FollowerWaitPhase : uint8_t { Queued, Carved };
 
 /// Thrown when this invocation's mutation was certainly not submitted: the refused item's own ops were not sent.
 /// The call may already have written the catalog `Live` row, `_ckpt` and the epoch-open tombstone.
-/// Raised when the namespace's positive admission is closed for a removal, or a precommit's build belongs to a
-/// superseded mount incarnation. Catch sites match by type; the code and text are those of `throwCasWriteRetryLater`.
+/// Raised for a closed positive admission, a superseded build, and an append refused before any request was sent.
+/// Catch sites match by type; the code and text are those of `throwCasWriteRetryLater`.
 class RefAdmissionRefusedException : public Exception
 {
 public:

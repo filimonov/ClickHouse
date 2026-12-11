@@ -1191,6 +1191,27 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
 
 void PartWriteTxn::abandon()
 {
+    /// Audit emission is best-effort: a throwing sink (e.g. a bad_alloc growing the system-log queue, or a
+    /// Context/log-shutdown edge) must never turn the cleanup already done into a reported failure.
+    const auto emit_build_abort = [&](const char * outcome, const String & reason)
+    {
+        try
+        {
+            EventEmitter{*store}.emit([&](CasEvent & e)
+            {
+                e.type = CasEventType::BuildAbort;
+                e.token = u128ToHex(build_id);
+                e.outcome = outcome;
+                e.reason = reason;
+                e.detail = {{"build_seq", std::to_string(build_seq)}, {"staged", std::to_string(staged_manifests.size())}};
+            });
+        }
+        catch (...)
+        {
+            tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
+        }
+    };
+
     if (cancelled.load(std::memory_order_acquire))
     {
         /// `dropNamespace` cancelled this build once its removal transaction became durable: that same
@@ -1204,25 +1225,20 @@ void PartWriteTxn::abandon()
         precommit_state = PrecommitState::Settled;
         store->retireBuildSeq(build_seq);
         cleanupStagedManifestDebrisBestEffort();
-        /// Audit emission is best-effort: a throwing sink (e.g. a bad_alloc growing the system-log
-        /// queue, or a Context/log-shutdown edge) must never turn the already-durable cleanup above
-        /// into a reported failure. Mirrors `promote`'s post-durable emit guard.
-        try
-        {
-            EventEmitter{*store}.emit([&](CasEvent & e)
-            {
-                e.type = CasEventType::BuildAbort;
-                e.token = u128ToHex(build_id);
-                e.outcome = "cancelled";
-                e.reason = "cancelForNamespaceRemoval: owning namespace removed (dropNamespace); best-effort "
-                           "deleted staged _manifests debris; precommit body (if any) left for GC";
-                e.detail = {{"build_seq", std::to_string(build_seq)}, {"staged", std::to_string(staged_manifests.size())}};
-            });
-        }
-        catch (...)
-        {
-            tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
-        }
+        emit_build_abort("cancelled",
+            "cancelForNamespaceRemoval: owning namespace removed (dropNamespace); best-effort "
+            "deleted staged _manifests debris; precommit body (if any) left for GC");
+        return;
+    }
+
+    if (alive && precommit_state == PrecommitState::NotAttempted && epoch != store->liveWriterEpoch())
+    {
+        /// No grant exists and none can be made for this build. The orphan sweep may delete the same keys
+        /// concurrently; both sides use a conditional remove.
+        alive = false;
+        store->retireBuildSeq(build_seq);
+        cleanupStagedManifestDebrisBestEffort();
+        emit_build_abort("superseded", "abandon: no precommit attempted, staged bodies removed best-effort");
         return;
     }
 
@@ -1243,6 +1259,9 @@ void PartWriteTxn::abandon()
     /// `Uncertain` is treated EXACTLY as `Durable` here, and that is the point of the state existing: a
     /// precommit that may be live owes the same removal a precommit that is live owes. The one
     /// difference is the closure's tolerance below.
+    const PrecommitState state_at_entry = precommit_state;
+    /// Set by the removal closure when it returned the removal op; the closure captures it by value.
+    const auto removal_appended = std::make_shared<std::atomic<bool>>(false);
     if (precommit_state == PrecommitState::Uncertain || precommit_state == PrecommitState::Durable)
     {
         /// A removal whose `old_binding` names an ABSENT precommit is rejected by the state machine
@@ -1258,7 +1277,7 @@ void PartWriteTxn::abandon()
             /// By-value capture of the values the closure reads (ref name, manifest and the tolerance
             /// flag) rather than `[&]`: defense-in-depth so the closure is self-contained if it ever
             /// outlives this stack.
-            [ref_name = precommit_final_ref, manifest = precommit_manifest, tolerate_absent]
+            [ref_name = precommit_final_ref, manifest = precommit_manifest, tolerate_absent, removal_appended]
             (const RefTableState & state) -> std::vector<RefOp>
             {
                 if (tolerate_absent && !state.getPrecommits().contains({ref_name, manifest}))
@@ -1266,26 +1285,30 @@ void PartWriteTxn::abandon()
                 RefOp op;
                 op.kind = RefOpKind::OwnerTransition;
                 op.old_binding = RefOwnerBinding{RefOwnerKind::Precommit, ref_name, manifest};
+                removal_appended->store(true);
                 return {op};
             },
             RootMutationOrigin::Writer, RootMutationKind::Abandon);
         precommit_state = PrecommitState::Settled;
 
-        try
+        if (removal_appended->load())
         {
-            EventEmitter{*store}.emit([&](CasEvent & e)
+            try
             {
-                e.type = CasEventType::PrecommitRemoved;
-                e.namespace_ = precommit_target_ns.string();
-                e.ref_name = precommit_final_ref;
-                e.object_kind = CasEventObjectKind::Root;
-                e.object_hash = manifestRefDebugString(precommit_manifest);
-                e.reason = "abandon: precommit binding removed";
-            });
-        }
-        catch (...)
-        {
-            tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
+                EventEmitter{*store}.emit([&](CasEvent & e)
+                {
+                    e.type = CasEventType::PrecommitRemoved;
+                    e.namespace_ = precommit_target_ns.string();
+                    e.ref_name = precommit_final_ref;
+                    e.object_kind = CasEventObjectKind::Root;
+                    e.object_hash = manifestRefDebugString(precommit_manifest);
+                    e.reason = "abandon: precommit binding removed";
+                });
+            }
+            catch (...)
+            {
+                tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
+            }
         }
     }
 
@@ -1306,25 +1329,16 @@ void PartWriteTxn::abandon()
 
     cleanupStagedManifestDebrisBestEffort();
 
-    /// The build was abandoned; its uploads become GC-reclaimable debris. Best-effort audit emission:
-    /// the durable work (precommit removal + seq retire) is already done, so a throwing sink must not
-    /// propagate a failure out of a successful abandon.
-    try
-    {
-        EventEmitter{*store}.emit([&](CasEvent & e)
-        {
-            e.type = CasEventType::BuildAbort;
-            e.token = u128ToHex(build_id);
-            e.outcome = "abandoned";
-            e.reason = "abandon: appended a precommit-removal event for the live precommit (body left for GC); "
-                       "best-effort deleted the never-precommitted _manifests debris; remainder reaped by the orphan sweep";
-            e.detail = {{"build_seq", std::to_string(build_seq)}, {"staged", std::to_string(staged_manifests.size())}};
-        });
-    }
-    catch (...)
-    {
-        tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
-    }
+    String reason;
+    if (state_at_entry == PrecommitState::NotAttempted)
+        reason = "abandon: no precommit attempted, staged bodies removed best-effort";
+    else if (state_at_entry == PrecommitState::Settled)
+        reason = "abandon: no outstanding precommit removal";
+    else if (removal_appended->load())
+        reason = "abandon: removal appended, body left for GC";
+    else
+        reason = "abandon: no binding found, body left for the orphan sweep";
+    emit_build_abort("abandoned", reason);
 }
 
 void PartWriteTxn::cleanupStagedManifestDebrisBestEffort()

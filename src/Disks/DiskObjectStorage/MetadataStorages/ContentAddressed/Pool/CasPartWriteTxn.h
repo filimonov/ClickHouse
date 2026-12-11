@@ -161,6 +161,10 @@ public:
     /// `promote` or `abandon` already retired the sequence, and also covers destruction during unwinding.
     ~PartWriteTxn();
 
+    /// The precommit intent is restored in place, and the object owns `staged_manifests`.
+    PartWriteTxn(const PartWriteTxn &) = delete;
+    PartWriteTxn & operator=(const PartWriteTxn &) = delete;
+
     /// Every publication attempt selected by the mandatory blob `HEAD` mints a fresh random
     /// `incarnation_tag`, except the one permitted first-plus-absent verbatim staged copy.
     /// Ordering: `putBlob` is always called after `precommitAdd` (the wiring order is
