@@ -6,11 +6,13 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefCatalog.h>
 #include <Disks/tests/cas_test_helpers.h>
 #include <Common/Exception.h>
+#include <base/scope_guard.h>
 
 #include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace DB::ErrorCodes
@@ -535,6 +537,41 @@ TEST(CASRefCatalogBirthWiring, DropDeletesTerminalCreatingExactlyAndLeavesCkptFo
 
     const NamespaceLifeId reborn = store->namespaceLife(ns);
     EXPECT_NE(reborn.incarnation, old_life.incarnation);
+}
+
+/// A drop that read the terminal `Creating` row before its mount's fence generation moved must not cancel
+/// the row under the new generation.
+TEST(CASRefCatalogBirthWiring, DropAdmittedBeforeAFenceMoveCannotCancelTerminalCreating)
+{
+    auto backend = std::make_shared<WriteCountingBackend>();
+    CasRequests requests = DB::Cas::tests::openRequestsForTest(backend);
+    CasOperation op = requests.admit();
+    auto store = openPoolForBirthTest(backend);
+    const Layout & layout = store->layout();
+    const RootNamespace ns{"drop_terminal_creator_across_fence_move"};
+    const CatalogEntry creating{
+        .ns = ns,
+        .state = NsState::Creating,
+        .incarnation = UInt128{0xd007},
+        .creator = CreatorFence{.server_root_id = "dead-creator", .writer_epoch = 8, .fence_generation = 1}};
+    CasRefCatalog::casAdmitEntry(op, layout, 1, creating);
+    setWatermarkMinActive(*backend, layout, "dead-creator", 8, std::numeric_limits<uint64_t>::max());
+    backend->resetCounts();
+    backend->resetWriteCounts();
+
+    bool moved = false;
+    SCOPE_EXIT({ store->setRemovalAfterInitialReadHookForTest(nullptr); });
+    store->setRemovalAfterInitialReadHookForTest([&]
+    {
+        if (std::exchange(moved, true))
+            return;
+        rearmMountFenceAfterAnomalyForTest(store);
+    });
+
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropNamespace(ns); });
+    ASSERT_TRUE(moved);
+    EXPECT_EQ(backend->writes(layout.refCatalogKey()), 0u);
+    EXPECT_EQ(CasRefCatalog::read(op, layout).catalog.entries, std::vector<CatalogEntry>{creating});
 }
 
 TEST(CASRefCatalogBirthWiring, DropLosesExactCreatingRaceToReconciliationWithoutDeletingCkpt)

@@ -6018,6 +6018,8 @@ DropNamespaceStats CasRefLedger::dropNamespaceImpl(
     const CasRefCatalog::Snapshot initial_catalog = CasRefCatalog::read(initial_op, layout, policy);
     const auto initial_it = std::find_if(initial_catalog.catalog.entries.begin(), initial_catalog.catalog.entries.end(),
         [&](const CatalogEntry & entry) { return entry.ns == ns; });
+    if (removal_after_initial_read_hook_for_test)
+        removal_after_initial_read_hook_for_test();
     if (initial_it == initial_catalog.catalog.entries.end())
         return {.already_absent = true};
     if (expected_incarnation && initial_it->incarnation != *expected_incarnation)
@@ -6028,7 +6030,8 @@ DropNamespaceStats CasRefLedger::dropNamespaceImpl(
     if (initial_it->state == NsState::Creating)
     {
         const CatalogEntry & observed = *initial_it;
-        CasOperation cancel_op = mount_requests.resume(fence_generation_fn());
+        /// The row was read under `initial_op`'s generation; a remount since then must not authorize its erase.
+        CasOperation cancel_op = mount_requests.resume(initial_op.generation());
         switch (CasRefCatalog::cancelStalledCreating(
             cancel_op, layout, observed,
             [&](const CreatorFence & creator)

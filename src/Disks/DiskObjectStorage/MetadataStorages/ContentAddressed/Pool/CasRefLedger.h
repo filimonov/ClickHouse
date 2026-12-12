@@ -454,6 +454,11 @@ public:
     {
         removal_runtime_acquired_hook_for_test = std::move(hook);
     }
+    /// Installs a hook run by `dropNamespaceImpl` right after its first catalog read. Runs with no lock held.
+    void setRemovalAfterInitialReadHookForTest(std::function<void()> hook)
+    {
+        removal_after_initial_read_hook_for_test = std::move(hook);
+    }
     /// Returns the object key retained for the unresolved append of `ns`.
     String wedgedKeyForTest(const RootNamespace & ns);
     /// Returns the fence generation retained with the unresolved append of `ns` (0 when not wedged).
@@ -1243,6 +1248,7 @@ private:
     std::function<void()> removal_attempt_hook_for_test;
     std::function<void()> removal_reopen_read_hook_for_test;
     std::function<void()> removal_runtime_acquired_hook_for_test;
+    std::function<void()> removal_after_initial_read_hook_for_test;
     std::function<void()> confirm_before_state_lock_wait_hook_for_test;
     std::function<void()> confirm_after_state_lock_wait_hook_for_test;
 

@@ -1165,6 +1165,10 @@ public:
     {
         ref_ledger.setRemovalRuntimeAcquiredHookForTest(std::move(hook));
     }
+    void setRemovalAfterInitialReadHookForTest(std::function<void()> hook)
+    {
+        ref_ledger.setRemovalAfterInitialReadHookForTest(std::move(hook));
+    }
     void setNamespacePresenceProbeAfterTerminalProvenHookForTest(std::function<void()> hook)
     {
         ref_ledger.setNamespacePresenceProbeAfterTerminalProvenHookForTest(std::move(hook));
