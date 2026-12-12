@@ -170,12 +170,12 @@ struct StorageGateAccess
 
     static auto begin(const Storage & storage, CasOpClass op)
     {
-        return storage.beginAccess(op);
+        return storage.beginAccessImpl(op);
     }
 
     static auto resume(const Storage & storage, CasOpClass op, const MountIncarnation & origin)
     {
-        return storage.resumeAccess(op, origin);
+        return storage.resumeAccessImpl(op, origin);
     }
 };
 

@@ -2357,6 +2357,10 @@ TEST(CASWiringReadOnly, ObserveOnlyOpenReadsButRejectsWrites)
         auto & tx = dynamic_cast<DB::ContentAddressedTransaction &>(*early);
         tx.writeFile("probe", 65536, DB::WriteMode::Rewrite, {});
     });
+    DB::Cas::tests::expectThrowsCode(DB::ErrorCodes::READONLY, [&]
+    {
+        early->removeRecursive("probe", {});
+    });
 
     EXPECT_TRUE(ro->isReadOnly());
     /// Reads work:

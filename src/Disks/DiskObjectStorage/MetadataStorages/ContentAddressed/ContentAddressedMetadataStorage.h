@@ -332,8 +332,8 @@ public:
     /// stopped by `gcStop`, re-entering the SAME instance (its `start()` is re-enterable after a join).
     /// Leadership is NOT auto-restored -- the scheduler re-acquires the durable `gc/state` lease through the
     /// next round's normal acquisition. Idempotent (a no-op on a running scheduler). Unlike `gcStop`, it goes
-    /// through the uniform GC gate (`checkOpAdmitted(Admin)`): it refuses on a transient / `IdentityLost` /
-    /// `Vanished` pool with the typed error (668 / [D5]) and on a not-mounted disk -- restarting GC on a
+    /// through the uniform GC gate (`checkOpAdmitted(Admin)`): it refuses transient pools (210),
+    /// `IdentityLost` or `Vanished` pools (668) and unmounted disks. Restarting GC on a
     /// decommissioned/uncertain pool is meaningless and would only spin failing rounds. Serialized by
     /// `lifecycle_mutex` and `gc_scheduler_mutex`.
     void gcStart() TSA_NO_THREAD_SAFETY_ANALYSIS;
@@ -627,7 +627,6 @@ public:
     void runBeforeRepointHookForTest(const Cas::PartRefKey & key) { runOneShotHookForTest(before_repoint_hooks_for_test, key); }
 
 private:
-    friend class ContentAddressedTransaction;
     friend struct Cas::tests::StorageGateAccess;
 
     /// Both hooks run outside `pointer_mutex` so tests can interpose a remount before classification.
@@ -640,21 +639,43 @@ private:
         std::shared_ptr<Cas::CachedPartFolderAccess> part_access;
     };
 
+public:
+    class TransactionKey final
+    {
+        friend class ContentAddressedTransaction;
+        TransactionKey() = default;
+    };
+
     struct AdmittedAccess
     {
         PoolAccessSnapshot access;
         Cas::MountIncarnation origin;
     };
 
+    /// Only probes and removes on a settled vanished pool return empty. Failed captures throw.
+    /// `beginAccess` samples the generation before classification so a remount across acceptance of
+    /// `Live` raises `NETWORK_ERROR` (210).
+    std::optional<AdmittedAccess> beginAccess(TransactionKey, CasOpClass op) const
+    {
+        return beginAccessImpl(op);
+    }
+
+    /// A foreign origin raises `LOGICAL_ERROR` even on a vanished pool. For the same open, classification
+    /// precedes the fence check so `INVALID_STATE` (668) or `std::nullopt` takes precedence over 210.
+    std::optional<AdmittedAccess> resumeAccess(TransactionKey, CasOpClass op, const Cas::MountIncarnation & origin) const
+    {
+        return resumeAccessImpl(op, origin);
+    }
+
+private:
     /// Copy the pool and facade together under `pointer_mutex`. A missing pool always raises `INVALID_STATE`.
     PoolAccessSnapshot snapshotPoolAccess() const;
     /// Raw access through `store` and `partAccess` also refuses terminal pools.
     PoolAccessSnapshot poolAccess() const;
     CasOpAdmission classifyOperation(CasOpClass op, const Cas::Pool & pool) const;
 
-    /// Only probes and removes on a settled vanished pool return empty. Failed captures throw.
-    std::optional<AdmittedAccess> beginAccess(CasOpClass op) const;
-    std::optional<AdmittedAccess> resumeAccess(CasOpClass op, const Cas::MountIncarnation & origin) const;
+    std::optional<AdmittedAccess> beginAccessImpl(CasOpClass op) const;
+    std::optional<AdmittedAccess> resumeAccessImpl(CasOpClass op, const Cas::MountIncarnation & origin) const;
 
     const ObjectStoragePtr object_storage;
     const std::string storage_path_prefix;
@@ -793,7 +814,7 @@ private:
     /// empty, this confirms the pool identity object (`_pool_meta`) with an AUTHORITATIVE, UNCACHED
     /// probe: `Present` authorizes the empty answer (the pool is genuinely there and genuinely empty);
     /// `KeyAbsent`/`ContainerAbsent` throw the typed 668 "backing may be erased"; `AccessDenied`/
-    /// `Indeterminate` throw the typed transient 668 (fail-closed, retryable). NEVER reached on a
+    /// `Indeterminate` throw `NETWORK_ERROR` (210) (fail-closed, retryable). NEVER reached on a
     /// `Vanished` pool -- `checkOpAdmitted`'s `Probe`->`TruthAbsent` short-circuit answers truth-empty
     /// before any classification runs, so the terminal path never pays the probe. Cost: one extra backend
     /// HEAD per EMPTY table-root enumeration only (attach/load-time); the non-empty hot path is untouched.

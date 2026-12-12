@@ -788,7 +788,7 @@ void ContentAddressedTransaction::commit(const TransactionCommitOptionsVariant &
     /// Vanished [D5] refusal on a Vanished disk); a commit with nothing to publish is the DROP/rename path -- its ref mutations
     /// already applied immediately (`removeRecursive`/`dropNamespace`/`moveDirectory`), so it is a `Remove`
     /// that no-op-succeeds on a Vanished disk, which is what lets a vanished-disk table's DROP finish.
-    /// Both throw 668 while the backing is uncertain (transient / IdentityLost).
+    /// Both raise 210 on a transient pool and 668 on `IdentityLost`.
     const CasOpClass commit_class = parts.empty() ? CasOpClass::Remove : CasOpClass::Write;
     if (metadata_storage.checkOpAdmitted(commit_class) == CasOpAdmission::TruthAbsent)
     {
@@ -1173,7 +1173,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
     const std::string & path, size_t buf_size, WriteMode mode, const WriteSettings & settings)
 {
     /// `Write` either admits the open or throws. Keep its origin for the deferred S3 fence check.
-    const auto admitted = metadata_storage.beginAccess(CasOpClass::Write).value();
+    const auto admitted = metadata_storage.beginAccess(ContentAddressedMetadataStorage::TransactionKey{}, CasOpClass::Write).value();
     const auto & pool = admitted.access.pool;
     /// Non-part files are VERBATIM namespace files, durable on finalize (no commit involvement -
     /// the disk layer's autocommit contract for them rides exactly this). Append is serviced by
@@ -1313,9 +1313,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
 
 void ContentAddressedTransaction::createDirectory(const std::string &)
 {
-    /// Object storage has no real directories (mirrors the plain-rewritable transaction) -- but this is a
-    /// Write: the gate makes it throw typed on a Vanished disk / 668 while uncertain, so a mutation is
-    /// never silently accepted against an erased or unreachable backing (rev.7 §1 previously-no-op site).
+    /// Even a virtual directory requires a `Write`. Transient pools raise 210 and terminal pools raise 668.
     metadata_storage.checkOpAdmitted(CasOpClass::Write);
 }
 
@@ -1350,8 +1348,8 @@ void ContentAddressedTransaction::removeDirectory(const std::string & path)
     /// than an in-memory intent log. Recording these as staged intents and applying them at commit would
     /// duplicate that compensation machinery for no correctness gain.
     ///
-    /// Remove gate (rev.7 §1): a Vanished disk answers no-op success (nothing to remove -- truth), so the
-    /// enclosing DROP completes; a transient / IdentityLost disk throws 668 (the DROP re-queues).
+    /// A `Vanished` disk has nothing to remove, so `DROP` can finish. A transient pool raises 210
+    /// and `IdentityLost` raises 668, leaving the removal queued.
     if (metadata_storage.checkOpAdmitted(CasOpClass::Remove) == CasOpAdmission::TruthAbsent)
         return;
 
@@ -1373,9 +1371,8 @@ void ContentAddressedTransaction::removeRecursive(const std::string & path, cons
     /// blobs/trees are reclaimed by Cas::Gc once unreachable. The predicate gates backing-object
     /// deletion, which CA always defers, so it is intentionally ignored here.
 
-    /// Remove gate (rev.7 §1): a Vanished disk answers no-op success (nothing to remove), so a
-    /// vanished-disk table's DROP -- which reaches here via `removeSharedRecursive` -- completes; a
-    /// transient / IdentityLost disk throws 668 (the DROP re-queues, drains after recovery/FORGET).
+    /// A `Vanished` disk has nothing to remove, so `DROP` can finish. A transient pool raises 210
+    /// and `IdentityLost` raises 668, leaving the removal queued.
     if (metadata_storage.checkOpAdmitted(CasOpClass::Remove) == CasOpAdmission::TruthAbsent)
         return;
 
@@ -1990,8 +1987,8 @@ void ContentAddressedTransaction::unlinkFile(const std::string & path, bool if_e
     /// this closes the file's former fail-open (a committed content file could never actually be
     /// deleted on its own; this behavior now closes that earlier fail-open.
     ///
-    /// Remove gate (rev.7 §1): a Vanished disk answers no-op success; a transient / IdentityLost disk
-    /// throws 668.
+    /// A `Vanished` disk has nothing to remove, so `DROP` can finish. A transient pool raises 210
+    /// and `IdentityLost` raises 668, leaving the removal queued.
     if (metadata_storage.checkOpAdmitted(CasOpClass::Remove) == CasOpAdmission::TruthAbsent)
         return;
     if (auto r = routeOf(path); r && !r->file.empty())

@@ -543,14 +543,10 @@ public:
     static uint64_t bootMs();
 
     /// ---- fence-generation admission (owned by `mount_runtime`) ----
-    /// Bumped on every `tripMountLost`/`armMountFence`. Forwarders used directly by the S3-native
-    /// staging-buffer finalize (`ContentAddressedTransaction::writeFile`) -- the durable-effect site
-    /// outside `CasPlainObjects` that needs to capture-then-recheck a fence-generation token across an
-    /// async, potentially long-running upload. `CasPlainObjects` reaches the same primitives via
-    /// injected callbacks (see its own constructor).
+    /// `ContentAddressedMetadataStorage::beginAccess` samples before classifying the pool.
+    /// Staging finalization validates the complete origin through `requireCurrent`.
     uint64_t fenceGeneration() const { return mount_runtime.fenceGeneration(); }
-    /// Throws the typed transient refusal (`throwCasTransientUnavailable`) unless the fence is currently
-    /// held AND still at `admitted_generation`.
+    /// Fence tests check the transient refusal when the sampled generation is no longer held.
     void checkFenceOrThrow(uint64_t admitted_generation) const { mount_runtime.checkFenceOrThrow(admitted_generation); }
     void setIncarnationCaptureHookForTest(std::function<void()> hook) { incarnation_capture_hook_for_test = std::move(hook); }
 
@@ -834,6 +830,7 @@ public:
     CasOperation resumeMount(const MountIncarnation & origin, Liveness alive = {}, std::function<void(uint64_t)> pause = {});
     /// Check immediately without reserving time. A stale generation, lost fence or expired lease raises `NETWORK_ERROR` (210).
     void requireCurrent(const MountIncarnation & origin) const;
+    /// The mount plane carries durable writes authorized by this node’s mount lease.
     CasRequests & mountRequests() { return mount_requests; }
     /// The lease plane, on an open fence: the renewer's claim and adoption, the remount re-anchor and
     /// the farewell. None of them may be refused for want of the lease they establish or hand back.
@@ -960,6 +957,7 @@ public:
 private:
     friend struct tests::MountAccess;
     /// Storage must sample before accepting `Live` and finish the same capture afterwards.
+    /// On resume it checks the origin against `mount_domain` before classifying the pool.
     friend class DB::ContentAddressedMetadataStorage;
 
     MountIncarnation captureMountIncarnation() const;

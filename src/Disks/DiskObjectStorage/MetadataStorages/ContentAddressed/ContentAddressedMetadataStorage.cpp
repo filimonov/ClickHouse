@@ -161,7 +161,7 @@ const char * casLifecycleReasonWord(Cas::PoolLifecycle lc)
 ///              EMPTY-PROOF RULE (Task 9, spec §1 [B3]): on a NON-terminal (Live/read-only) pool, an
 ///              empty `listDirectory` answer at a `TableDir`/`DetachedContainer` root additionally runs
 ///              `confirmPoolIdentityForEmptyEnumeration` (one authoritative, UNCACHED `_pool_meta` probe)
-///              -- a `KeyAbsent`/`ContainerAbsent`/transport result throws the typed 668 instead of the
+///              -- `KeyAbsent` or `ContainerAbsent` raises 668 and a transport failure raises 210 instead of an
 ///              empty answer. `iterateDirectory`/`isDirectoryEmpty` inherit it (both funnel through
 ///              `listDirectory`). A `Vanished` pool never reaches it (the gate short-circuits `Probe`).
 /// ContentRead: getFileSize, getLastModified, getStorageObjects, getBlobViewPlan, readBlobPayload,
@@ -372,8 +372,7 @@ ContentAddressedMetadataStorage * ContentAddressedMetadataStorage::tryFromDisk(c
 
 void ContentAddressedMetadataStorage::runOneGcRoundForTest()
 {
-    /// Admin class (rev.7 spec §1): refuse on a transient / IdentityLost / Vanished pool (a terminal disk
-    /// throws the typed Vanished [D5] refusal; an uncertain one throws 668) before touching the scheduler.
+    /// Refuse transient pools (210) and terminal pools (668) before touching the scheduler.
     /// The later `!cas_store` re-check under `gc_scheduler_mutex` still guards the not-mounted race.
     checkOpAdmitted(CasOpClass::Admin);
     /// The pacing scheduler must be STABLE across calls: the lease's observation-window steal
@@ -1179,9 +1178,7 @@ void ContentAddressedMetadataStorage::gcStart()
     if (!gc_enabled)
         throw Exception(ErrorCodes::BAD_ARGUMENTS,
             "Garbage collection is not enabled on this content-addressed disk");
-    /// Admin class (rev.7 spec §1): refuse on a transient / `IdentityLost` / `Vanished` pool (typed 668 /
-    /// [D5]) and on a null pool (`throwStorageNotStarted`). Only a `Live` pool proceeds -- the same uniform
-    /// gate every GC entry point uses (`runGarbageCollectionRoundNow` / `runGcRebuildNow`).
+    /// All GC entry points require a `Live` pool. Transient pools raise 210, terminal or missing pools raise 668.
     checkOpAdmitted(CasOpClass::Admin);
     if (shutdown_called)
         throw Exception(ErrorCodes::LOGICAL_ERROR,
@@ -1291,7 +1288,7 @@ CasOpAdmission ContentAddressedMetadataStorage::checkOpAdmitted(CasOpClass op) c
     return classifyOperation(op, *snapshotPoolAccess().pool);
 }
 
-std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedMetadataStorage::beginAccess(CasOpClass op) const
+std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedMetadataStorage::beginAccessImpl(CasOpClass op) const
 {
     auto access = snapshotPoolAccess();
     /// A remount can make the pool look live again. Only the generation sampled before
@@ -1304,7 +1301,7 @@ std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedM
     return AdmittedAccess{std::move(access), origin};
 }
 
-std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedMetadataStorage::resumeAccess(
+std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedMetadataStorage::resumeAccessImpl(
     CasOpClass op, const Cas::MountIncarnation & origin) const
 {
     auto access = snapshotPoolAccess();
@@ -1322,7 +1319,7 @@ std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedM
 CasOpAdmission ContentAddressedMetadataStorage::classifyOperation(CasOpClass op, const Cas::Pool & pool) const
 {
     if (op == CasOpClass::Factory)
-        throw Exception(ErrorCodes::LOGICAL_ERROR, "checkOpAdmitted must not be called for the Factory class");
+        throw Exception(ErrorCodes::LOGICAL_ERROR, "classifyOperation must not be called for the Factory class");
 
     if (before_lifecycle_hook_for_test)
         before_lifecycle_hook_for_test();
@@ -1331,7 +1328,7 @@ CasOpAdmission ContentAddressedMetadataStorage::classifyOperation(CasOpClass op,
     {
         /// A transaction may predate startup, when the storage learns its read-only mode.
         if (op == CasOpClass::Write || op == CasOpClass::Remove)
-            checkNotReadOnly("writes");
+            checkNotReadOnly("writing");
         return CasOpAdmission::Proceed;
     }
 
@@ -1360,7 +1357,7 @@ CasOpAdmission ContentAddressedMetadataStorage::classifyOperation(CasOpClass op,
         return CasOpAdmission::TruthAbsent;
     pool.throwIfLifecycleTerminal();
     throw Exception(ErrorCodes::LOGICAL_ERROR,
-        "checkOpAdmitted: unreachable -- non-Live pool did not throw for content-addressed disk '{}'", disk_name);
+        "classifyOperation: unreachable -- non-Live pool did not throw for content-addressed disk '{}'", disk_name);
 }
 
 void ContentAddressedMetadataStorage::confirmPoolIdentityForEmptyEnumeration(const std::string & path) const
@@ -1415,7 +1412,7 @@ void ContentAddressedMetadataStorage::confirmPoolIdentityForEmptyEnumeration(con
 
 MetadataTransactionPtr ContentAddressedMetadataStorage::createTransaction()
 {
-    checkNotReadOnly("writes");
+    checkNotReadOnly("writing");
     return std::make_shared<ContentAddressedTransaction>(*this);
 }
 
@@ -2154,7 +2151,7 @@ std::optional<String> ContentAddressedMetadataStorage::tryGetInManifestBytes(con
     /// Speculative in-manifest probe: `DiskObjectStorage::prepareRead`/`getStorageObjects` call it before
     /// falling back to a real storage-object lookup, and both treat "not in-manifest" (`std::nullopt`) as a
     /// normal outcome. But this is a ContentRead: a disk in a terminal/uncertain/unstarted lifecycle must
-    /// PROPAGATE the typed 668 rather than convert it into a silent-absent `std::nullopt` -- so the gate
+    /// propagate 210 for a transient pool or 668 otherwise rather than convert it into a silent-absent `std::nullopt` -- so the gate
     /// REPLACES the old catch-all that swallowed `poolAccess()`'s `INVALID_STATE` (which had hidden an
     /// erased/replaced/transient backing behind a FILE_DOESNT_EXIST-shaped answer).
     checkOpAdmitted(CasOpClass::ContentRead);
@@ -2468,7 +2465,7 @@ CaRelinkPrepare ContentAddressedMetadataStorage::prepareAdoptFromManifest(
     std::unique_ptr<ICaPreparedRelink> & out)
 {
     checkNotReadOnly("prepareAdoptFromManifest (interserver relink receiver)");
-    /// Write class: publishing a receiver-local ref; throws typed on a Vanished disk, 668 while uncertain.
+    /// Publishing a receiver-local ref requires a `Write`. Transient pools raise 210 and terminal pools raise 668.
     checkOpAdmitted(CasOpClass::Write);
 
     /// Receiver side. Sender identity is non-authoritative: we ignore the decoded ManifestRef,
