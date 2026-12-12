@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <chrono>
 #include <exception>
+#include <string_view>
 
 namespace ProfileEvents
 {
@@ -1193,9 +1194,9 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
 
 void PartWriteTxn::abandon()
 {
-    /// Audit emission is best-effort: a throwing sink (e.g. a bad_alloc growing the system-log queue, or a
-    /// Context/log-shutdown edge) must never turn the cleanup already done into a reported failure.
-    const auto emit_build_abort = [&](const char * outcome, const String & reason)
+    /// Runs after the abandon is complete, so it must not throw: a caller told the abandon failed retries it on a
+    /// dead build. The texts are views so that every allocation, the failure log's included, is inside the guard.
+    const auto emit_build_abort = [&](std::string_view outcome, std::string_view reason) noexcept
     {
         try
         {
@@ -1203,14 +1204,20 @@ void PartWriteTxn::abandon()
             {
                 e.type = CasEventType::BuildAbort;
                 e.token = u128ToHex(build_id);
-                e.outcome = outcome;
-                e.reason = reason;
+                e.outcome = String(outcome);
+                e.reason = String(reason);
                 e.detail = {{"build_seq", std::to_string(build_seq)}, {"staged", std::to_string(staged_manifests.size())}};
             });
         }
         catch (...)
         {
-            tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
+            try
+            {
+                tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
+            }
+            catch (...)   // NOLINT(bugprone-empty-catch)
+            {
+            }
         }
     };
 
@@ -1309,7 +1316,13 @@ void PartWriteTxn::abandon()
             }
             catch (...)
             {
-                tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
+                try
+                {
+                    tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable abandon");
+                }
+                catch (...)   // NOLINT(bugprone-empty-catch)
+                {
+                }
             }
         }
     }
@@ -1331,7 +1344,7 @@ void PartWriteTxn::abandon()
 
     cleanupStagedManifestDebrisBestEffort();
 
-    String reason;
+    std::string_view reason;
     if (state_at_entry == PrecommitState::NotAttempted)
         reason = "abandon: no precommit attempted, staged bodies removed best-effort";
     else if (state_at_entry == PrecommitState::Settled)

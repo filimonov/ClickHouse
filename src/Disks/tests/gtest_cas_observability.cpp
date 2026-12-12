@@ -9,12 +9,19 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasInMemoryBackend.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasInstrumentedBackend.h>
+#include <Common/CurrentMemoryTracker.h>
+#include <Common/MemoryTracker.h>
 #include <Common/ProfileEvents.h>
+#include <Common/ThreadStatus.h>
 #include <Poco/Exception.h>
+#include <base/scope_guard.h>
 #include <algorithm>
 #include <atomic>
+#include <exception>
+#include <functional>
 #include <memory>
 #include <set>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -36,6 +43,11 @@ extern const Event CASBlobPut;
 extern const Event CASBlobDelete;
 extern const Event CASBlobList;
 extern const Event CASOtherPutDeduplicated;
+}
+
+namespace DB::ErrorCodes
+{
+extern const int MEMORY_LIMIT_EXCEEDED;
 }
 
 using namespace DB::Cas;
@@ -330,6 +342,120 @@ TEST(CASObservability, AbandonWithoutPrecommitEmitsNoPrecommitRemoved)
     const std::vector<CasEvent> observed = seen->snapshot();
     EXPECT_EQ(std::count_if(observed.begin(), observed.end(),
         [](const CasEvent & x){ return x.type == CasEventType::PrecommitRemoved; }), 0);
+}
+
+namespace
+{
+
+/// A sanitizer build does not charge `operator new` to the memory tracker.
+#if defined(SANITIZER)
+constexpr bool kAllocationsReachTheTracker = false;
+#else
+constexpr bool kAllocationsReachTheTracker = true;
+#endif
+
+/// Allocations of at least this size fail on the limited thread. A short reason literal fits the string's inline
+/// buffer, while the texts of `abandon` do not.
+constexpr UInt64 kFailFromBytes = 48;
+
+/// Outlives the positive control's allocation, so the compiler cannot elide it.
+String failing_allocation_sink;
+
+/// Runs `fn` on a thread whose allocations of at least `kFailFromBytes` throw `MEMORY_LIMIT_EXCEEDED`. Returns what
+/// `fn` threw; `control_code` gets what a plain allocation of that size threw on the same thread.
+std::exception_ptr runWithFailingAllocations(int & control_code, const std::function<void()> & fn)
+{
+    const UInt64 saved_threshold = CurrentMemoryTracker::getMinAllocationSizeBytesToThrow();
+    CurrentMemoryTracker::setMinAllocationSizeBytesToThrow(kFailFromBytes);
+    SCOPE_EXIT({ CurrentMemoryTracker::setMinAllocationSizeBytesToThrow(saved_threshold); });
+    std::exception_ptr error;
+    std::thread limited([&]
+    {
+        MemoryTracker limit_tracker(&total_memory_tracker, VariableContext::Process, /*log_peak_memory_usage_in_destructor_=*/false);
+        limit_tracker.setHardLimit(1);
+        DB::ThreadStatus thread_status;
+        thread_status.memory_tracker.setParent(&limit_tracker);
+        thread_status.untracked_memory_limit = 0;
+        try
+        {
+            failing_allocation_sink.resize(kFailFromBytes);
+        }
+        catch (const DB::Exception & e)
+        {
+            control_code = e.code();
+        }
+        failing_allocation_sink.clear();
+        failing_allocation_sink.shrink_to_fit();
+        try
+        {
+            fn();
+        }
+        catch (...)
+        {
+            error = std::current_exception();
+        }
+    });
+    limited.join();
+    return error;
+}
+
+PartWriteTxnPtr stagedBuild(const PoolPtr & s, const RootNamespace & ns)
+{
+    auto build = s->beginPartWrite(PartWriteInfo{.intended_ref = ns.string() + "/all_0_0_0", .intended_namespace = ns});
+    ManifestEntry e;
+    e.path = "f";
+    e.placement = EntryPlacement::Inline;
+    e.inline_bytes = "AAA";
+    build->stageManifest({e});
+    return build;
+}
+
+}
+
+/// Once `abandon` has retired the build, an allocation failure in its audit event must not reach the caller: a caller
+/// told the abandon failed calls it again on the abandoned build.
+TEST(CASObservability, AbandonCompletesWhenItsAuditEventCannotAllocate)
+{
+    if (!kAllocationsReachTheTracker)
+        GTEST_SKIP() << "a sanitizer build does not charge operator new to the memory tracker";
+    std::shared_ptr<InMemoryBackend> b;
+    auto seen = std::make_shared<DB::Cas::tests::SharedEventLog>();
+    auto s = openPool(b);
+    auto build = stagedBuild(s, RootNamespace{"srv/tbl@cas@"});
+    ASSERT_EQ(s->minActive(), build->buildSeq());
+    s->setEventSink([seen](const CasEvent & x) { seen->push(x); });
+    SCOPE_EXIT({ s->setEventSink(nullptr); });
+
+    int control_code = 0;
+    const std::exception_ptr error = runWithFailingAllocations(control_code, [&] { build->abandon(); });
+
+    ASSERT_EQ(control_code, DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED) << "the limit does not reach this allocation size";
+    EXPECT_FALSE(error) << "abandon threw after retiring the build";
+    EXPECT_NE(s->minActive(), build->buildSeq()) << "abandon did not retire the build";
+}
+
+/// The same for the arm that abandons a build superseded by a self-remount before it precommitted.
+TEST(CASObservability, SupersededAbandonCompletesWhenItsAuditEventCannotAllocate)
+{
+    if (!kAllocationsReachTheTracker)
+        GTEST_SKIP() << "a sanitizer build does not charge operator new to the memory tracker";
+    std::shared_ptr<InMemoryBackend> b;
+    auto seen = std::make_shared<DB::Cas::tests::SharedEventLog>();
+    auto s = openPool(b);
+    auto build = stagedBuild(s, RootNamespace{"srv/tbl@cas@"});
+    DB::Cas::tests::fenceOutMountForTest(*b, s->layout().mountKey("test"));
+    ASSERT_TRUE(s->tryRemountOnce());
+    ASSERT_NE(build->writerEpoch(), s->liveWriterEpoch());
+    ASSERT_EQ(s->minActive(), build->buildSeq());
+    s->setEventSink([seen](const CasEvent & x) { seen->push(x); });
+    SCOPE_EXIT({ s->setEventSink(nullptr); });
+
+    int control_code = 0;
+    const std::exception_ptr error = runWithFailingAllocations(control_code, [&] { build->abandon(); });
+
+    ASSERT_EQ(control_code, DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED) << "the limit does not reach this allocation size";
+    EXPECT_FALSE(error) << "abandon threw after retiring the build";
+    EXPECT_NE(s->minActive(), build->buildSeq()) << "abandon did not retire the build";
 }
 
 /// A republication that supersedes a stale retired entry is one physical condemnation: the supersede branch in
