@@ -1130,12 +1130,13 @@ void CasMountRuntime::enterIdentityLost(const String & reason)
     /// `since` for the `identity_lost` snapshot row: the wall-clock instant the observer proved the
     /// sentinels gone. Stamped (release) BEFORE the CAS that publishes `IdentityLost`, so a reader that
     /// acquire-observes `IdentityLost` also observes it, the same ordering `enterVanished` uses.
-    /// A `Live` pool under published FORGET intent can reach here (`tripMountLost` leaves it `Live`);
-    /// it returns without stamping, because nothing leaves `Live` here and FORGET settles the pool itself.
+    /// Under FORGET's intent it does nothing: FORGET settles the pool itself, and a remount attempt that passed its
+    /// terminal gate before the intent can still get here.
     bool transitioned = false;
     {
         auto lock = lockTerminalPublication();
-        if (pool_lifecycle.load(std::memory_order_acquire) != PoolLifecycle::TransientNotLive)
+        if (pool_lifecycle.load(std::memory_order_acquire) != PoolLifecycle::TransientNotLive
+            || vanished_intent.load(std::memory_order_acquire))
             return;
         lifecycle_since_wall_s.store(wallClockNowSeconds(), std::memory_order_release);
 

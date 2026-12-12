@@ -278,8 +278,8 @@ public:
     void noteRemounted();
 
     /// One-way terminal transition to `IdentityLost`, from `TransientNotLive` only (a compare-exchange
-    /// FROM `TransientNotLive`, so it is idempotent and cannot fire from `Live`/`Vanished`). On the
-    /// transition it emits ONE WARN and one `CASIdentityLost` ProfileEvent. `IdentityLost` is a
+    /// FROM `TransientNotLive`, so it is idempotent and cannot fire from `Live`/`Vanished`). Does nothing once
+    /// FORGET published its intent: FORGET settles `VanishedForgotten` itself. On the transition it emits ONE WARN and one `CASIdentityLost` ProfileEvent. `IdentityLost` is a
     /// fail-loud TERMINAL state — `remountTerminal` reports it, so the remount worker self-exits
     /// (and the GC scheduler self-exits, through `Pool`) at its next boundary; there is no demoted observer.
     /// It deliberately does NOT publish the `vanished_intent` latch (which is reserved for the `Vanished*`

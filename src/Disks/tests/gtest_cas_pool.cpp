@@ -5438,10 +5438,10 @@ TEST(CASPoolRemount, FailedAttemptKeepsTheFenceClosedUntilRecovery)
     EXPECT_EQ(store->lifecycle(), PoolLifecycle::Live);
 }
 
-/// An attempt that starts on a `Live` pool after FORGET intent was published closes the fence, leaves the
-/// lifecycle and `CASMountLeaseLost` alone, and stamps no lifecycle edge. The owner is tombstoned, so an attempt
-/// past its terminal gate would find identity lost at its `owner_check` step.
-TEST(CASPoolRemount, AttemptUnderForgetIntentClosesTheFenceWithoutALifecycleEdge)
+/// An attempt that starts on a `Live` pool after FORGET intent was published stops at its terminal gate: it closes
+/// the fence, leaves the lifecycle and `CASMountLeaseLost` alone, and stamps no lifecycle edge. The owner is
+/// tombstoned, so an attempt past the gate would find identity lost at its `owner_check` step.
+TEST(CASPoolRemount, AttemptStartedUnderForgetIntentStopsAtTheTerminalGate)
 {
     auto backend = std::make_shared<InMemoryBackend>();
     auto store = Pool::open(backend, PoolConfig{
@@ -5464,6 +5464,106 @@ TEST(CASPoolRemount, AttemptUnderForgetIntentClosesTheFenceWithoutALifecycleEdge
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASIdentityLost], identity_lost_before);
     EXPECT_EQ(store->lifecycleSnapshot().since, since_before)
         << "no lifecycle edge happened, so no edge time may be stamped";
+}
+
+namespace
+{
+
+/// Parks the first sentinel probe of `park_key` after arming, which is a remount attempt's pool-identity probe: past
+/// its terminal gate, before its verdict. A probe whose barrier timed out throws and records it.
+class ParkingProbeBackend final : public InMemoryBackend
+{
+public:
+    SentinelProbeResult probeSentinelRaw(const String & key, TransportAccess & access) override
+    {
+        if (key == park_key && armed.exchange(false))
+        {
+            try
+            {
+                park.arriveAndWait();
+            }
+            catch (...)
+            {
+                park_timed_out = true;
+                throw;
+            }
+        }
+        return InMemoryBackend::probeSentinelRaw(key, access);
+    }
+
+    String park_key;
+    std::atomic<bool> armed{false};
+    std::atomic<bool> park_timed_out{false};
+    DB::Cas::tests::ManualBarrier park;
+};
+
+}
+
+/// An attempt that passed its terminal gate before FORGET published its intent finds the owner tombstoned at
+/// `owner_check`. It must not enter `IdentityLost`: FORGET settles the pool itself. The attempt is parked on its
+/// pool-identity probe while the intent is published.
+TEST(CASPoolRemount, IdentityLossFoundUnderForgetIntentLeavesTheLifecycleToForget)
+{
+    auto backend = std::make_shared<ParkingProbeBackend>();
+    auto store = Pool::open(backend, PoolConfig{
+        .pool_prefix = "identity-loss-under-forget-intent",
+        .server_root_id = "test",
+    });
+    DB::Cas::tests::tombstoneOwnerForTest(*backend, store->layout().ownerKey("test"));
+    fenceOutMount(*backend, store->layout().mountKey("test"));
+    backend->park_key = store->layout().poolMetaKey();
+    backend->armed = true;
+
+    std::future<bool> remount = std::async(std::launch::async, [&] { return store->tryRemountOnce(); });
+    SCOPE_EXIT(
+    {
+        backend->park.release();
+        if (remount.valid())
+            remount.wait();
+    });
+    backend->park.waitUntilArrived();
+    ASSERT_EQ(store->lifecycle(), PoolLifecycle::TransientNotLive) << "the attempt did not trip at step 0";
+    const uint64_t identity_lost_before = ProfileEvents::global_counters[ProfileEvents::CASIdentityLost];
+
+    store->publishVanishedIntentForTest();
+    backend->park.release();
+    ASSERT_EQ(remount.wait_for(std::chrono::seconds(10)), std::future_status::ready);
+    EXPECT_FALSE(remount.get());
+
+    ASSERT_FALSE(backend->park_timed_out) << "the probe barrier timed out, so the attempt never saw the intent";
+    EXPECT_EQ(store->lifecycle(), PoolLifecycle::TransientNotLive) << "IdentityLost settled under FORGET's intent";
+    EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASIdentityLost], identity_lost_before);
+    EXPECT_FALSE(store->mayMutate());
+}
+
+/// `enterIdentityLost` leaves a `Live` pool alone: no transition, no edge time, no `CASIdentityLost`.
+TEST(CASPoolRemount, IdentityLostLeavesALivePoolAlone)
+{
+    auto backend = std::make_shared<RuntimeRenewBackend>();
+    const Layout layout("runtime-identity-lost-live");
+    uint64_t wall_ms = 1000;
+    uint64_t boot_ms = 100;
+    const UInt128 uuid{1};
+    ASSERT_EQ(claimMount(*DB::Cas::tests::OperationForTest(backend), layout, "test", uuid, 1, wall_ms, 1000).kind, MountClaimResult::Claimed);
+    CasEventSink sink;
+    RuntimeUnderTest runtime_holder(
+        backend, layout,
+        MountConfig{.mount_lease_ttl_ms = std::chrono::milliseconds(1000), .boot_ms_fn = [&] { return boot_ms; }},
+        "test", sink, runtimeRenewBudget(), [] { return false; });
+    CasMountRuntime & runtime = *runtime_holder;
+    runtime.installRenewer(uuid, 1, /*last_unclean_epoch=*/0, [&] { return wall_ms; });
+    const uint64_t anchor = runtime.startRenewer();
+    runtime.armMountFence(uuid, 1, anchor + 1000);
+    ASSERT_EQ(runtime.lifecycle(), PoolLifecycle::Live);
+    const time_t since_before = runtime.lifecycleSinceWallS();
+    const uint64_t identity_lost_before = ProfileEvents::global_counters[ProfileEvents::CASIdentityLost];
+
+    runtime.enterIdentityLost("owner retired");
+
+    EXPECT_EQ(runtime.lifecycle(), PoolLifecycle::Live);
+    EXPECT_EQ(runtime.lifecycleSinceWallS(), since_before) << "no lifecycle edge happened, so no edge time may be stamped";
+    EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASIdentityLost], identity_lost_before);
+    runtime.finishTeardown(false);
 }
 
 TEST(CASPoolRemount, LeaseLossHasOneOperationalOwner)
