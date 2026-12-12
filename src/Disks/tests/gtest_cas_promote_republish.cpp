@@ -6,8 +6,14 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasPartManifestFormat.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/ContentAddressedMetadataStorage.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/ContentAddressedTransaction.h>
+#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Primitives/CasEvent.h>
 #include <Disks/tests/cas_test_helpers.h>
 #include <Common/Exception.h>
+#include <base/scope_guard.h>
+
+#include <mutex>
+#include <utility>
+#include <vector>
 
 /// RED/characterization tests for the promote-over-committed leak fix:
 ///   BUG 1a (PROMOTE-OVER-COMMITTED-LEAK): `PartWriteTxn::promote` silently overwrites `refs[final_ref_name]`
@@ -130,6 +136,40 @@ TEST(CASPromoteRepublish, PromoteSameManifestIsIdempotent)
     auto build2 = s->beginPartWrite(PartWriteInfo{.intended_ref = ns.string() + "/" + ref, .intended_namespace = ns});
     build2->precommitAdd(ns, ref, id);
     EXPECT_NO_THROW(build2->promote(ns, ref, build2->buildId(), id));
+}
+
+/// A re-precommit and re-promote of the manifest the ref already commits append nothing, and their events
+/// say so; the first publication's events keep the outcomes of an append.
+TEST(CASPromoteRepublish, IdempotentRePromoteEventsSayNothingWasAppended)
+{
+    auto b = std::make_shared<InMemoryBackend>();
+    auto s = openPool(b);
+    const RootNamespace ns{"srv/tbl@cas@"};
+    const String ref = "all_0_0_0";
+    std::mutex mutex;
+    std::vector<std::pair<CasEventType, String>> outcomes;
+    s->setEventSink([&](const CasEvent & e)
+    {
+        if (e.type != CasEventType::Precommit && e.type != CasEventType::BuildPublish)
+            return;
+        std::lock_guard lock(mutex);
+        outcomes.emplace_back(e.type, e.outcome);
+    });
+    SCOPE_EXIT({ s->setEventSink(nullptr); });
+
+    const ManifestId id = publishCommitted(s, ns, ref, inlineEntries("f", "AAA"));
+    auto build2 = s->beginPartWrite(PartWriteInfo{.intended_ref = ns.string() + "/" + ref, .intended_namespace = ns});
+    build2->precommitAdd(ns, ref, id);
+    build2->promote(ns, ref, build2->buildId(), id);
+
+    std::lock_guard lock(mutex);
+    const std::vector<std::pair<CasEventType, String>> expected{
+        {CasEventType::Precommit, "ok"},
+        {CasEventType::BuildPublish, "promoted"},
+        {CasEventType::Precommit, "already_committed"},
+        {CasEventType::BuildPublish, "already_committed"},
+    };
+    EXPECT_EQ(outcomes, expected);
 }
 
 /// Sanity companion to BUG 1a: promote over an ABSENT ref (the normal insert path) must succeed

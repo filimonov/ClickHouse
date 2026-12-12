@@ -838,6 +838,8 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
     if (precommit_before_append_hook_for_test)
         precommit_before_append_hook_for_test();
 
+    /// Shared rather than referenced, so the closure stays self-contained.
+    const auto already_committed = std::make_shared<bool>(false);
     try
     {
         store->appendRefOps(target_ns, MutationScope::ref(final_ref_name),
@@ -845,9 +847,10 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
             /// and manifest id) rather than `[&]`: defense-in-depth so a closure that ever outlives this
             /// stack frame (e.g. if the append lane stranded its item) never dereferences a dead stack. The
             /// ref-lane leadership guard is the real fix; this makes the closure self-contained regardless.
-            [pool = store, target_ns, final_ref_name, id, id_staged_by_this_txn, txn_build_id = build_id, build_epoch = epoch](
-                const RefTableState & state) -> std::vector<RefOp>
+            [pool = store, target_ns, final_ref_name, id, id_staged_by_this_txn, txn_build_id = build_id, build_epoch = epoch,
+             already_committed](const RefTableState & state) -> std::vector<RefOp>
             {
+                *already_committed = false;
                 /// Refuses every build whose epoch is no longer live. A runtime captured before the remount is
                 /// also stopped by `superseded_by_remount` in the flush, unless its flush passed that gate first.
                 if (const uint64_t live = pool->liveWriterEpoch(); build_epoch != live)
@@ -875,7 +878,10 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
                 /// re-ownership of a dropped identity this check exists to prevent.
                 if (const auto it = state.getCommitted().find(final_ref_name);
                     it != state.getCommitted().end() && it->second.manifest_ref == id.ref)
+                {
+                    *already_committed = true;
                     return {};
+                }
                 if (!id_staged_by_this_txn)
                     throw Exception(ErrorCodes::LOGICAL_ERROR,
                         "precommitAdd: manifest '{}' was not staged by this transaction (build {}) and is not the current "
@@ -924,8 +930,16 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
         e.namespace_ = target_ns.string();
         e.ref_name = final_ref_name;
         e.token = u128ToHex(build_id);
-        e.outcome = "ok";
-        e.reason = "precommitAdd: build-intent owner add in the target shard (owner = precommit(build_id))";
+        if (*already_committed)
+        {
+            e.outcome = "already_committed";
+            e.reason = "precommitAdd: the ref already commits this manifest, so nothing was appended";
+        }
+        else
+        {
+            e.outcome = "ok";
+            e.reason = "precommitAdd: build-intent owner add in the target shard (owner = precommit(build_id))";
+        }
         e.detail = {{"build_seq", std::to_string(build_seq)}};
     });
 }
@@ -957,6 +971,8 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
     /// or a genuine first-time bind (no committed row -> true). Same in-closure-output pattern as
     /// `repoint_old` immediately below; read by the caller only after `appendRefOps` returns.
     bool created = false;
+    /// Whether the ref already committed `id.ref`, so the append carried no operation.
+    bool already_committed = false;
     const auto staged_it = staged_manifest_leaves.find(id);
     std::shared_ptr<const std::vector<BlobRef>> staged_leaves
         = staged_it == staged_manifest_leaves.end() ? nullptr : staged_it->second;
@@ -971,14 +987,15 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
         /// Capture the closure's INPUTS by value (ref name, manifest id, promote build id, repoint flag,
         /// staged leaves) rather than `[&]`, as defense-in-depth against a closure outliving this stack.
         /// Unlike `precommitAdd`, this closure cannot be made fully self-contained: `dependencyProof` reads
-        /// this build's `deps` member (so it must keep `this`), and `repoint_old`/`created` are OUTPUTS
-        /// read after the call returns (so they stay references). The ref-lane leadership guard is the real
+        /// this build's `deps` member (so it must keep `this`), and `repoint_old`/`created`/`already_committed`
+        /// are OUTPUTS read after the call returns (so they stay references). The ref-lane leadership guard is the real
         /// fix; the residual by-reference state is safe because the guard guarantees the closure is never
         /// invoked after this frame unwinds.
-        [this, target_ns, final_ref_name, id, promote_build_id, policy, staged_leaves, &repoint_old, &created]
-        (const RefTableState & state) -> std::vector<RefOp>
+        [this, target_ns, final_ref_name, id, promote_build_id, policy, staged_leaves, &repoint_old, &created,
+         &already_committed](const RefTableState & state) -> std::vector<RefOp>
         {
             created = !state.getCommitted().contains(final_ref_name);
+            already_committed = false;
             destination_occupied = false;
 
             /// Idempotent re-promote: the target ref is ALREADY committed to this EXACT manifest_ref --
@@ -988,7 +1005,10 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
             /// guard; the DIFFERENT-manifest case below remains the BUG-1a fail-closed leak guard.
             if (const auto it = state.getCommitted().find(final_ref_name);
                 it != state.getCommitted().end() && it->second.manifest_ref == id.ref)
+            {
+                already_committed = true;
                 return {};
+            }
 
             /// The rule of `precommitAdd`, here because the leaves of a foreign id are unknown: without it a
             /// foreign id whose precommit is live would commit with no leaf checked.
@@ -1153,8 +1173,16 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
             e.ref_name = final_ref_name;
             e.object_hash = manifestRefDebugString(id.ref);
             e.token = u128ToHex(promote_build_id);
-            e.outcome = "promoted";
-            e.reason = "promote: atomic owner move precommit(build_id) -> ref(final_ref_name)";
+            if (already_committed)
+            {
+                e.outcome = "already_committed";
+                e.reason = "promote: the ref already commits this manifest, so nothing was appended";
+            }
+            else
+            {
+                e.outcome = "promoted";
+                e.reason = "promote: atomic owner move precommit(build_id) -> ref(final_ref_name)";
+            }
             e.detail = {{"build_seq", std::to_string(build_seq)}};
         });
     }
