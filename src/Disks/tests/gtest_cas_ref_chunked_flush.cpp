@@ -216,6 +216,8 @@ struct CaseSync
     bool entered = false;
     bool released = false;
     size_t pending_at_release = 0;
+    /// Set by a hook whose wait for the test timed out; the hook then throws instead of carving.
+    bool leader_wait_timed_out = false;
 };
 
 void armPreCarveBlock(const PoolPtr & store, const RootNamespace & ns, const std::shared_ptr<CaseSync> & sync, size_t expected_pending)
@@ -244,7 +246,11 @@ void armPreCarveBlockUntilReleased(const PoolPtr & store, const RootNamespace & 
                 return;
             sync->entered = true;
             sync->cv.notify_all();
-            sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->released; });
+            if (!sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->released; }))
+            {
+                sync->leader_wait_timed_out = true;
+                throw std::runtime_error("the pre-carve barrier timed out waiting for the test to release the leader");
+            }
         }
         const size_t pending = store->refQueuePendingForTest(ns);
         std::lock_guard lk(sync->m);
@@ -261,10 +267,14 @@ void releaseLeader(const std::shared_ptr<CaseSync> & sync)
     sync->cv.notify_all();
 }
 
-void waitEntered(const std::shared_ptr<CaseSync> & sync)
+/// Whether the leader entered the pre-carve hook within the timeout. A timeout is also reported as a test failure.
+bool waitEntered(const std::shared_ptr<CaseSync> & sync)
 {
     std::unique_lock lk(sync->m);
-    sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->entered; });
+    if (sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->entered; }))
+        return true;
+    ADD_FAILURE() << "the pre-carve barrier timed out waiting for the leader to enter";
+    return false;
 }
 
 bool waitPendingAtLeast(const PoolPtr & store, const RootNamespace & ns, size_t n)
@@ -1000,7 +1010,7 @@ TEST(CASRefWriterChunkedFlush, PrecommitBehindAFailedChunkIsAbandonedWithItsBody
     SCOPE_EXIT({ releaseLeader(sync); });
     AppendCaller filler = launchAppendOps(
         store, ns, MutationScope::ref("item_a"), addRemovePrecommitPairs("item_a", ref_txn_max_ops / 2, 900000001), nullptr);
-    waitEntered(sync);
+    ASSERT_TRUE(waitEntered(sync));
 
     auto precommit_done = std::make_shared<std::promise<std::exception_ptr>>();
     std::future<std::exception_ptr> precommit_result = precommit_done->get_future();
@@ -1028,6 +1038,7 @@ TEST(CASRefWriterChunkedFlush, PrecommitBehindAFailedChunkIsAbandonedWithItsBody
     backend->disarm();
     {
         std::lock_guard lk(sync->m);
+        ASSERT_FALSE(sync->leader_wait_timed_out) << "the leader's barrier timed out, so the scenario did not run";
         EXPECT_EQ(sync->pending_at_release, 2u) << "the leader did not carve the filler and the precommit together";
     }
 

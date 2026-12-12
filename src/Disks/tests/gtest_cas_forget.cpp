@@ -520,6 +520,7 @@ TEST(CASForget, ForgetTripDuringTheRemountRearmRefusesIt)
     std::condition_variable cv;
     bool parked = false;
     bool released = false;
+    bool rearm_wait_timed_out = false;
     auto release = [&]
     {
         std::lock_guard lock(mutex);
@@ -531,7 +532,12 @@ TEST(CASForget, ForgetTripDuringTheRemountRearmRefusesIt)
         std::unique_lock lock(mutex);
         parked = true;
         cv.notify_all();
-        cv.wait_for(lock, std::chrono::seconds(10), [&] { return released; });
+        if (!cv.wait_for(lock, std::chrono::seconds(10), [&] { return released; }))
+        {
+            /// Throwing keeps the re-arm from running before FORGET's trip.
+            rearm_wait_timed_out = true;
+            throw std::runtime_error("the re-arm barrier timed out waiting for FORGET");
+        }
     });
     std::future<bool> remount = std::async(std::launch::async, [&] { return store->tryRemountOnce(); });
     SCOPE_EXIT(
