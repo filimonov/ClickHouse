@@ -54,6 +54,7 @@ extern const int FILE_DOESNT_EXIST;
 extern const int CORRUPTED_DATA;
 extern const int INVALID_STATE;
 extern const int LOGICAL_ERROR;
+extern const int MEMORY_LIMIT_EXCEEDED;
 extern const int NETWORK_ERROR;
 extern const int QUERY_WAS_CANCELLED;
 extern const int READONLY;
@@ -7990,6 +7991,21 @@ void expectNamespaceNeverBorn(const std::shared_ptr<RefWriterTestBackend> & back
     }
 }
 
+/// See `gtest_cas_ref_wedge_every_attempt.cpp`.
+void armOneShotInstallFailure(const PoolPtr & store)
+{
+    auto planned = std::make_exception_ptr(DB::Exception(DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED,
+        "simulated allocation failure inside the post-durable install region"));
+    auto fired = std::make_shared<std::atomic<bool>>(false);
+    store->setInstallRegionProbeForTest([planned, fired]
+    {
+        if (fired->exchange(true))
+            return;
+        ALLOW_ALLOCATIONS_IN_SCOPE;
+        std::rethrow_exception(planned);
+    });
+}
+
 }
 
 /// A first precommit into an unborn namespace whose admission a remount overtakes sent nothing, so it is the typed
@@ -8069,6 +8085,38 @@ TEST(CASRefWriterRemount, CleanupDutyOfAnUnbornNamespaceBirthsNothing)
 
     successor.reset();
     EXPECT_EQ(store->minActive(), store->peekNextBuildSeq()) << "a build sequence is still active";
+}
+
+/// An admission from before a remount that finds the successor's resident runtime refuses before using it: the
+/// successor's lane, left to recover, is not recovered on its behalf.
+TEST(CASRefWriterRemount, AdmissionFromBeforeARemountDoesNotRecoverTheSuccessorRuntime)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/stale_admission_successor_recovery"};
+    publishEmptyPart(store, ns, "a");
+
+    bool fired = false;
+    SCOPE_EXIT({
+        store->setMutableAdmissionBeforeLifeHookForTest(nullptr);
+        store->setInstallRegionProbeForTest(nullptr);
+    });
+    store->setMutableAdmissionBeforeLifeHookForTest([&]
+    {
+        if (std::exchange(fired, true))
+            return;
+        remountOf(backend, store)();
+        publishEmptyPart(store, ns, "b");
+        armOneShotInstallFailure(store);
+        EXPECT_ANY_THROW(publishEmptyPart(store, ns, "c"));
+        store->setInstallRegionProbeForTest(nullptr);
+        ASSERT_EQ(store->laneStateForTest(ns), RefLaneState::NeedsRecovery);
+    });
+
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropRef(ns, "a"); });
+    ASSERT_TRUE(fired);
+    EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::NeedsRecovery)
+        << "the admission from before the remount recovered the successor's runtime";
 }
 
 namespace

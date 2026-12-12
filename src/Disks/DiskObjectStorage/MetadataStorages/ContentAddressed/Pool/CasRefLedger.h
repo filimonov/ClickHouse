@@ -1331,8 +1331,8 @@ private:
         const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt,
         UnbornNamespace unborn = UnbornNamespace::Birth);
 
-    /// `namespaceLife` for a caller admitted at `admitted_generation`: a cold resolution after the fence
-    /// moved refuses instead of reading or birthing the catalog under the new generation.
+    /// `namespaceLife` for a caller admitted at `admitted_generation`: a resident runtime admitted under another
+    /// generation, or a cold resolution after the fence moved, refuses instead of serving the caller.
     /// `nullopt` only under `UnbornNamespace::Report`, for a name with no `Live` row.
     std::optional<NamespaceLifeId> namespaceLifeAdmittedAt(
         const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation,

@@ -5791,10 +5791,17 @@ std::optional<NamespaceLifeId> CasRefLedger::namespaceLifeAdmittedAt(
     const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation,
     UnbornNamespace unborn)
 {
+    /// A runtime installed under another generation belongs to another admission, which recovers it.
+    const auto refuse_unless_admitted_resident = [&](const RefTableRuntime & resident)
+    {
+        if (resident.admitted_fence_generation != admitted_generation)
+            throwNotAdmitted("resident namespace life");
+        refuseUnlessAdmitted(mount_requests.resume(admitted_generation), "resident namespace life");
+    };
     auto rt = lookupRefTableRuntime(ns);
     if (rt)
     {
-        refuseUnlessAdmitted(mount_requests.resume(rt->admitted_fence_generation), "resident namespace life");
+        refuse_unless_admitted_resident(*rt);
         bool removal_closed = false;
         bool removing_observed = false;
         bool write_may_land = false;
@@ -5828,6 +5835,8 @@ std::optional<NamespaceLifeId> CasRefLedger::namespaceLifeAdmittedAt(
                     "removal to complete; retry later", ns.string()));
             }
             rt = refreshed;
+            if (rt)
+                refuse_unless_admitted_resident(*rt);
         }
         if (rt)
         {
