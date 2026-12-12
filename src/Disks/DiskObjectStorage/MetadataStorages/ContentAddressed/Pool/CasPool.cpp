@@ -1516,7 +1516,7 @@ bool Pool::tryRemountOnce()
     });
 
     /// The result finalizer above was declared before the lock, so it emits only after serialization
-    /// has been released. No event/log allocation happens while `remount_mutex` is held.
+    /// has been released.
     std::lock_guard serialize(remount_mutex);
 
     const UInt128 our_uuid = config.server_id;

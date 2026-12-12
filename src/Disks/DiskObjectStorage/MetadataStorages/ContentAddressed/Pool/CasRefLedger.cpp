@@ -2542,9 +2542,8 @@ RefTxnId CasRefLedger::appendRefOpsOnRuntime(
     refuse_if_removing();
     /// Hoisted here (rather than left to `flushRefBatch`'s own idempotent call) so both
     /// triggers below run on the CALLING thread, strictly BEFORE this call enqueues its own item or
-    /// becomes a queue leader -- `maybeSweepStalePrecommits`'s own nested `appendRefOps` calls are
-    /// therefore always a fresh top-level invocation, never nested inside a leader's flush stack
-    /// (which would deadlock the leader against itself).
+    /// becomes a queue leader -- the sweep's own `appendRefOpsOnRuntime` calls therefore never run
+    /// nested inside a leader's flush stack (which would deadlock the leader against itself).
     if (ensureRefTableRecovered(ns, *rt) == RefRecoveryOutcome::LifeRemoved)
         throwCasWriteRetryLater(recoveredLifeRemovedMessage(ns, rt->life));
     if (!skip_stale_precommit_sweep)
@@ -3978,7 +3977,7 @@ void CasRefLedger::flushRefBatch(const RootNamespace & ns, const std::shared_ptr
                 /// No chunk carried these items' ops, so none of them was sent.
                 complete_error(remainder, makeAdmissionRefusedPtr(fmt::format(
                     "CAS ref-log append for namespace '{}': a preceding chunk of this multi-transaction "
-                    "flush did not commit — this item was not attempted and can be retried", ns.string())));
+                    "flush could not be confirmed as committed — this item was not attempted and can be retried", ns.string())));
                 return;
             }
             /// Reseed `working` from the now-live state: the speculative `working` with trial ids from
@@ -5510,9 +5509,8 @@ void CasRefLedger::maybeSweepStalePrecommits(const RootNamespace & ns, const std
         /// The boottime clock is injectable (`boot_ms_fn`), so tests drive this deterministically.
         if (boot_ms_now_fn() < rt->precommit_sweep_backoff_until_ms)
             return;
-        /// Cleared FIRST: `sweepStalePrecommitsNow`'s own `appendRefOps` calls re-enter this same
-        /// top-level check (via `appendRefOps`'s hoisted call), and must see it already cleared. This
-        /// clear is for RE-ENTRANCY only, never consumption: any non-clean outcome re-arms below.
+        /// Cleared FIRST, under the lock, so a concurrent caller does not start a second sweep. This
+        /// clear is not consumption: any non-clean outcome re-arms below.
         rt->needs_stale_precommit_sweep = false;
     }
     try

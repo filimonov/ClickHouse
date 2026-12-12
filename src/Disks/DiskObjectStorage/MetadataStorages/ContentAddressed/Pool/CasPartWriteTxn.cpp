@@ -1170,7 +1170,7 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
         }
     }
 
-    /// The low-level audit event for an intended repoint. The ProfileEvent counter + LOG_WARNING are
+    /// The low-level audit event for an intended repoint. The ProfileEvent counter + `LOG_DEBUG` are
     /// owned by `CachedPartFolderAccess::repointRef`,
     /// the user-facing primitive that calls into this promote -- adding them here too would double-fire
     /// once the caller-level instrumentation is installed. This event alone is per-call-site accurate regardless of which caller opted

@@ -390,9 +390,9 @@ namespace
 {
 
 
-/// A failed publish must not leak a live-epoch precommit binding: only `abandon` removes it (the build
-/// destructor merely retires the build seq; the stale-precommit sweep is prior-epoch-scoped and GC
-/// never touches a live precommit). `abandon` may itself fail on the same broken backend -- log and let
+/// A failed publish must not leak a live-epoch precommit binding: `abandon` removes it, and a build
+/// destroyed with its precommit unsettled hands the removal to the mount as a cleanup duty.
+/// `abandon` may itself fail on the same broken backend -- log and let
 /// whatever error the caller is already carrying stay primary. Returns whether the abandon completed,
 /// so a caller tracking a terminal state can tell a finished transaction from one still owing cleanup
 /// (`PartWriteTxn::abandon` stays retryable after an append failure).

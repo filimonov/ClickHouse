@@ -330,11 +330,13 @@ public:
     ///   `NotAttempted` -- no precommit request of this build was sent: `precommitAdd` never reached
     ///                     its append, or the ledger refused it before sending anything. Nothing can be
     ///                     owned, and this build's staged manifest bodies are ordinary writer debris.
-    ///   `Uncertain`    -- the append was ATTEMPTED and its outcome is unknown. The build OWES the
-    ///                     precommit removal exactly as if it were durable, and its manifest body is
+    ///   `Uncertain`    -- the append was ATTEMPTED and its outcome is unknown; an untyped failure before
+    ///                     anything was sent is indistinguishable from that and lands here too. The build
+    ///                     OWES the precommit removal exactly as if it were durable, and its manifest body is
     ///                     NOT writer-deletable: it may be a live precommit input whose deletion would
     ///                     strand GC's fold barrier.
-    ///   `Durable`      -- the append returned, so the precommit binding is this build's.
+    ///   `Durable`      -- the append returned: the precommit binding is this build's, or the ref was
+    ///                     already committed to this manifest and the append was an idempotent no-op.
     ///   `Settled`      -- the owed terminal operation (`promote` or `abandon`) has discharged the duty.
     ///                     The body stays non-deletable: after a promote it belongs to a committed ref,
     ///                     and after an abandon it is still not writer-deleted.
