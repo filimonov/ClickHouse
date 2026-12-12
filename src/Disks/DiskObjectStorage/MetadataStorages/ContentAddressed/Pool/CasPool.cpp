@@ -1974,8 +1974,9 @@ PartWriteTxnPtr Pool::beginPartWrite(PartWriteInfo info)
     const UInt128 build_id = (static_cast<UInt128>(hi) << 64) | lo;
 
     /// Strictly-increasing per-process build_seq carried by the `PartWriteTxn`. The `PartWriteTxn` is
-    /// added to the active set here and retired on publish/abandon/dtor, so minActive — the GC floor
-    /// the Pool-owned watermark renews — tracks in-flight builds. The build registry lives on
+    /// added to the active set here and retired on publish or abandon, or by its destructor unless that hands
+    /// a precommit cleanup duty to the mount, which retires it once the duty settles. So minActive — the GC
+    /// floor the Pool-owned watermark renews — tracks in-flight builds. The build registry lives on
     /// `mount_runtime`.
     const uint64_t seq = mount_runtime.allocateBuildSeq();
     bool registered = false;
@@ -1983,7 +1984,7 @@ PartWriteTxnPtr Pool::beginPartWrite(PartWriteInfo info)
 
     auto build = std::make_shared<PartWriteTxn>(shared_from_this(), build_id, seq, liveWriterEpoch(), std::move(info));
     /// Register for `dropNamespace`'s post-durable build cancellation. weak_ptr:
-    /// the wiring owns the returned shared_ptr; `retireBuildSeq` (publish/abandon/dtor) removes the entry.
+    /// the wiring owns the returned shared_ptr; `retireBuildSeq` removes the entry.
     mount_runtime.registerInflightBuild(seq, build);
     registered = true;
     return build;

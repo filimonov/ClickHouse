@@ -925,8 +925,9 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
         throw;
     }
 
-    /// The append returned: the precommit binding is durably this build's, so the duty settles from
-    /// `Uncertain` to `Durable` and `ensureBlobPresent`'s materialization gate opens.
+    /// The append returned: the precommit binding is durably this build's, or the ref already commits this
+    /// manifest and nothing was appended. The duty settles from `Uncertain` to `Durable` and
+    /// `ensureBlobPresent`'s materialization gate opens.
     precommit_state = PrecommitState::Durable;
 
     EventEmitter{*store}.emit([&](CasEvent & e)
@@ -938,7 +939,7 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
         if (*already_committed)
         {
             e.outcome = "already_committed";
-            e.reason = "precommitAdd: the ref already commits this manifest, so nothing was appended";
+            e.reason = "precommitAdd: the ref already commits this manifest, so no owner addition was appended";
         }
         else
         {
@@ -1181,7 +1182,7 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
             if (already_committed)
             {
                 e.outcome = "already_committed";
-                e.reason = "promote: the ref already commits this manifest, so nothing was appended";
+                e.reason = "promote: the ref already commits this manifest, so no owner move was appended";
             }
             else
             {
@@ -1327,8 +1328,8 @@ void PartWriteTxn::abandon()
         /// that in fact never landed would make every `abandon` of this build fail forever, destructor
         /// retries included. Under `Uncertain` the closure therefore reads the CURRENT table state and
         /// emits NO op when the binding is not there: same read, same flush, no race. Under `Durable`
-        /// the binding is known to have been appended, so an absent one is a genuine anomaly and the
-        /// strict form is kept -- a fail-closed error is the right report for it.
+        /// the strict form is kept, so an absent binding fails closed. `Durable` also follows an idempotent
+        /// re-precommit that appended no binding, and abandoning that build fails closed too.
         const bool tolerate_absent = precommit_state == PrecommitState::Uncertain;
         store->appendRefOps(precommit_target_ns, MutationScope::ref(precommit_final_ref),
             /// By-value capture of the values the closure reads (ref name, manifest and the tolerance

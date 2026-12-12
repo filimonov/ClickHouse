@@ -294,18 +294,17 @@ public:
     void setLifecycleForTest(PoolLifecycle lc);
 
     /// Publish the terminal-intent latch (`vanished_intent`) WITHOUT settling the lifecycle state. This is
-    /// step 1 of `SYSTEM CAS FORGET`: publishing the latch FIRST makes the runtime terminal
-    /// consumer stop latching remount generations and the remount loop bail at its next step boundary, so
-    /// FORGET's subsequent worker joins are bounded to one step + one backend timeout. The state store + WARN happen
-    /// later, in `enterVanished` at step 6. Idempotent. Publication is serialized by `driver_mutex` and
+    /// step 1 of `SYSTEM CAS FORGET`: the runtime terminal consumer stops latching remount generations and the
+    /// remount loop starts no further attempt. An attempt already in flight runs to its end, which can include
+    /// a mount-claim observation poll. The state store + WARN happen later, in `enterVanished` at step 6. Idempotent. Publication is serialized by `driver_mutex` and
     /// followed by a condition-variable notification, so a worker cannot miss the terminal edge between
     /// its predicate sample and wait. A natural
     /// terminal transition does NOT call this — its `enterVanished` publishes the latch itself.
     void publishVanishedIntent();
 
     /// One-way transition to a fully-terminal `Vanished` value. Publishes the terminal-intent
-    /// latch (so the runtime stops scheduling remount work and the remount loop exits at its next step
-    /// boundary) if it is not already published, records `reason`, stores the state, then emits ONE WARN +
+    /// latch (so the runtime stops scheduling remount work and the remount loop starts no further attempt)
+    /// if it is not already published, records `reason`, stores the state, then emits ONE WARN +
     /// one `CASDataRootVanished` ProfileEvent. Idempotent: the first terminal STATE transition wins (a
     /// dedicated latch keyed separately from `vanished_intent`, because FORGET publishes that intent latch
     /// early at step 1). `which` MUST be one of the two `Vanished*` values (`VanishedReplaced` or
@@ -604,7 +603,7 @@ private:
     /// `Vanished*` transition sets it — `IdentityLost` deliberately does NOT (it joins
     /// the worker-exit boundary via `remountTerminal` instead). Consulted (with `IdentityLost`) by
     /// `remountTerminal`, so a terminal pool's runtime consumer never schedules a remount and the remount
-    /// loop bails at its next step boundary — no claim/allocate/write after the pool is (being driven) terminal.
+    /// loop starts no further attempt. An attempt already in flight can still allocate, claim and poll.
     std::atomic<bool> vanished_intent{false};
     /// Idempotency guard for the terminal STATE transition (`enterVanished`'s body). Distinct from
     /// `vanished_intent`: FORGET publishes that intent latch at step 1, so it can no longer serve as the

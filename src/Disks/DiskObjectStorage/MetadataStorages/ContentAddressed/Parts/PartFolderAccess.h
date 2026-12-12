@@ -161,9 +161,8 @@ class CachedPartFolderAccess;
 ///
 /// The handle OWNS an open `PartWriteTxn`, and DESTRUCTION IS NOT CLEANUP at the transaction level:
 /// `~PartWriteTxn` hands an owed precommit removal to the mount as a cleanup duty, which runs only when
-/// a later ref mutation of the namespace drains it, and keeps the build sequence active until then,
-/// retaining the manifest's blobs and the active-build watermark. Exactly one terminal operation is
-/// therefore owed: `promote` (commit) or `abort` (append the exact precommit removal).
+/// a later ref mutation of the namespace drains it, and keeps the build sequence active until then.
+/// Exactly one terminal operation is therefore owed: `promote` (commit) or `abort` (append the exact precommit removal).
 ///
 /// Getting that wrong is made impossible rather than merely discouraged:
 ///  - move-CONSTRUCT-only, and a move leaves the source terminal, so the duty is never held twice.

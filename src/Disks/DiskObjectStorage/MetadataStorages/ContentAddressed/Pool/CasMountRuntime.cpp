@@ -1237,10 +1237,9 @@ void CasMountRuntime::enterVanished(PoolLifecycle which, const String & reason)
 void CasMountRuntime::publishVanishedIntent()
 {
     /// Step 1 of FORGET: publish the terminal-intent latch WITHOUT settling the state. The terminal consumer
-    /// and the remount loop both consult `vanished_intent` at their step boundaries, so
-    /// this stops new remount scheduling and makes an in-flight remount loop bail at its next step —
-    /// bounding FORGET's subsequent joins to one step + one backend timeout. The state store + WARN follow
-    /// in `enterVanished` (step 6). Idempotent.
+    /// and the remount loop consult `vanished_intent` between attempts, so no further remount is scheduled or
+    /// started; an attempt already in flight runs to its end. The state store + WARN follow in `enterVanished`
+    /// (step 6). Idempotent.
     {
         auto lock = lockTerminalPublication();
         vanished_intent.store(true, std::memory_order_release);

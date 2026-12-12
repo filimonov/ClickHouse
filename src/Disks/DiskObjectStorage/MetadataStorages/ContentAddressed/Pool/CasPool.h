@@ -592,8 +592,8 @@ public:
     /// `SYSTEM CAS FORGET` — the operator force-Vanish (spec §5). Drives THIS pool to
     /// `Vanished(forgotten)` with the fence-first protocol, node-locally, regardless of the current
     /// lifecycle (it works precisely on a NOT-live disk — a stuck transient/`IdentityLost` pool). In order:
-    /// (1) publish the terminal-intent latch FIRST (so both runtime worker loops bail at their
-    /// next step boundary, bounding the joins below); (2) trip the local fence (the deliberate
+    /// (1) publish the terminal-intent latch FIRST (no further remount is scheduled or started; one already
+    /// in flight runs to its end, which can include a mount-claim observation poll); (2) trip the local fence (the deliberate
     /// decommission act, allowed on a live disk); (3+4) stop the GC scheduler via `stop_and_join_gc` —
     /// injected because the scheduler is owned above the Pool, a no-op in contexts that run none — and stop
     /// + join both persistent workers; (5) drain the ref lanes (bounded) and retire the renewer WITHOUT an
