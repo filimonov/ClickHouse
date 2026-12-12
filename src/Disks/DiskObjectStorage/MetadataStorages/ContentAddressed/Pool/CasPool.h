@@ -829,10 +829,10 @@ public:
     const Layout & layout() const { return pool_layout; }
 
     /// ---- the three request planes ----
-    /// The mount plane: the durable writes whose right to land IS this node's mount lease. An
-    /// operation admitted here is refused the moment the fence trips, is re-armed under a fresh lease
-    /// incarnation, or runs out of room before the lease expires.
+    /// Both methods reject foreign origins with `LOGICAL_ERROR`. The resumed operation checks the fence
+    /// at request time and refuses observe-only writes with `READONLY` before transport.
     CasOperation resumeMount(const MountIncarnation & origin, Liveness alive = {}, std::function<void(uint64_t)> pause = {});
+    /// Check immediately without reserving time. A stale generation, lost fence or expired lease raises `NETWORK_ERROR` (210).
     void requireCurrent(const MountIncarnation & origin) const;
     CasRequests & mountRequests() { return mount_requests; }
     /// The lease plane, on an open fence: the renewer's claim and adoption, the remount re-anchor and

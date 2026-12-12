@@ -13,7 +13,10 @@ public:
     MountRequests(const MountRequests &) = delete;
     MountRequests & operator=(const MountRequests &) = delete;
 
+    /// Both methods reject a foreign origin with `LOGICAL_ERROR`. A resumed operation checks the saved
+    /// generation at request time and rejects observe-only writes with `READONLY` before transport.
     CasOperation resume(const MountIncarnation & origin, Liveness alive = {}, std::function<void(uint64_t)> pause = {}) const;
+    /// Check without reserving request time. A stale generation, lost fence or expired lease raises `NETWORK_ERROR` (210).
     void requireCurrent(const MountIncarnation & origin) const;
 
 private:

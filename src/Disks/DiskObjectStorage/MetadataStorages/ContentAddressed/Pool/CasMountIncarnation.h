@@ -15,7 +15,7 @@ struct MountDomain final
 };
 
 /// Only `Pool` mints an origin after validating the sampled generation. Equality includes the per-open domain tag.
-/// Copy assignment is deleted so a holder cannot be rebound to another mount.
+/// Deleted copy assignment prevents rebinding a holder to another incarnation, including this open's successor after a remount.
 class MountIncarnation final
 {
 public:

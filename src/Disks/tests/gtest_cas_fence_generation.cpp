@@ -189,6 +189,11 @@ TEST(CASFenceGeneration, ResumeRejectsForeignAndExpiredOrigins)
         EXPECT_EQ(sends, 0u);
     };
     store->tripMountLost();
+#ifdef DEBUG_OR_SANITIZER_BUILD
+    CAS_EXPECT_DEATH({ store->requireCurrent(foreign); }, "");
+#else
+    expect_foreign([&] { store->requireCurrent(foreign); });
+#endif
     expect_expired(origin);
     tests::rearmMountFenceAfterAnomalyForTest(store);
     ASSERT_TRUE(store->mayMutate());

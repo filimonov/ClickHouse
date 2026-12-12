@@ -651,7 +651,7 @@ private:
 
     CasRequests & owner;
     uint64_t admitted_generation;
-    /// Only a resumed mount operation inherits an observe-only open's restriction.
+    /// Only `MountRequests::resume` carries an observe-only open's restriction into the operation.
     bool writable = true;
     Liveness liveness;
     std::function<void(uint64_t)> own_sleep_ms;
