@@ -1353,19 +1353,19 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
         return;
 
     /// This protocol deliberately does NOT arm the open plane. The GC join at (3+4) would be bounded
-    /// by it, but an already-latched self-remount completes its current step before the loop bails at
-    /// (5a), and that step's pool-identity probe is admitted on the open plane -- an arm here refuses
+    /// by it, but a self-remount attempt already in flight runs to its end before the loop exits at
+    /// (5a), and its pool-identity probe is admitted on the open plane -- an arm here refuses
     /// it, so the reclaim `finishTeardown` is written to override could never happen. Server shutdown
     /// arms instead: it joins the same scheduler with no remount step to preserve.
     ///
-    /// (1) Publish the terminal-intent latch FIRST. The runtime stops latching remounts and
-    /// the remount loop bails at its next step boundary, so every join below is bounded to one step + one
-    /// backend timeout.
+    /// (1) Publish the terminal-intent latch FIRST. The runtime stops latching remounts and the remount
+    /// loop starts no further attempt; an attempt already in flight runs to its end, which can include a
+    /// mount-claim observation poll.
     mount_runtime.publishVanishedIntent();
 
     /// (2) Trip the local fence — the deliberate decommission act (allowed on a live disk). No durable-
-    /// effect write admits past this point (the fence-generation gate). A live pool stays `Live` (FORGET is
-    /// not an operational loss), so reads proceed until step (6) and writes are refused by the fence.
+    /// effect write admits past this point (the fence-generation gate). A live pool's lifecycle stays `Live`
+    /// until step (6): FORGET is not an operational loss.
     mount_runtime.tripMountLost();
 
     /// (3+4) Stop the GC scheduler (clears its leadership and JOINS its worker + heartbeat threads) BEFORE
@@ -1378,11 +1378,10 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
     /// (5a) Stop and join both persistent mount-runtime workers outside `remount_mutex`.
     mount_runtime.stopBackgroundWorkers();
 
-    /// A remount attempt already IN FLIGHT when step 1 published the intent completes its current step
-    /// before the loop bails (the "one step + one backend timeout" bound). No re-arm outlives step 2: an
-    /// attempt whose step-0 trip precedes step 2's fails the conditional re-arm, and one whose trip follows it
-    /// sees the intent and bails. Now that the remount worker is JOINED, re-latch the fence anyway as a
-    /// backstop for the terminal `mayMutate() == false`.
+    /// A remount attempt already IN FLIGHT when step 1 published the intent runs to its end before the
+    /// loop exits. No re-arm outlives step 2: an attempt whose step-0 trip precedes step 2's fails the
+    /// conditional re-arm, and one whose trip follows it sees the intent and bails. Now that the remount
+    /// worker is JOINED, re-latch the fence anyway as a backstop for the terminal `mayMutate() == false`.
     /// Idempotent; a durable mount lease a reclaim wrote is retired by the `finishTeardown` below (it
     /// operates on whatever renewer is current).
     mount_runtime.tripMountLost();

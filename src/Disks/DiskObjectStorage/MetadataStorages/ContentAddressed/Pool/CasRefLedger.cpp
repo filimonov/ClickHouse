@@ -5571,8 +5571,8 @@ void CasRefLedger::sweepStalePrecommitsNow(const RootNamespace & ns, const std::
 {
     /// After a fresh mount fence and recovery, this writer
     /// knows the exact stale precommit bindings -- their `manifest_ref.writer_epoch` predates this
-    /// incarnation's live writer_epoch, i.e. they belong to a build from a superseded incarnation that
-    /// can never be promoted. Removed with ordinary exact `owner_transition(old_binding, none)`
+    /// incarnation's live writer_epoch, i.e. they belong to a build from a superseded incarnation, so this
+    /// writer may remove them. Removed with ordinary exact `owner_transition(old_binding, none)`
     /// operations, chunked to `ref_txn_max_ops` per transaction. Interruption is harmless: each chunk
     /// re-reads the LIVE state, so a partial sweep just leaves fewer stale bindings for the next chunk
     /// (a later retry on this mount, or the next mount's recovery) to find; nothing here can loop

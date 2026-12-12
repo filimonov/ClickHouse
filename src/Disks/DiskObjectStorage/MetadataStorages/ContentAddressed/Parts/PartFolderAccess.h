@@ -160,10 +160,10 @@ class CachedPartFolderAccess;
 /// manifest before the receiver commits to it.
 ///
 /// The handle OWNS an open `PartWriteTxn`, and DESTRUCTION IS NOT CLEANUP at the transaction level:
-/// `~PartWriteTxn` only retires the build sequence, so a dropped precommit would keep a live-epoch
-/// binding -- one the stale-precommit sweep (prior-epoch-scoped) never reclaims and GC never touches --
-/// permanently retaining the manifest's blobs. Exactly one terminal operation is therefore owed:
-/// `promote` (commit) or `abort` (append the exact precommit removal).
+/// `~PartWriteTxn` hands an owed precommit removal to the mount as a cleanup duty, which runs only when
+/// a later ref mutation of the namespace drains it, and keeps the build sequence active until then,
+/// retaining the manifest's blobs and the active-build watermark. Exactly one terminal operation is
+/// therefore owed: `promote` (commit) or `abort` (append the exact precommit removal).
 ///
 /// Getting that wrong is made impossible rather than merely discouraged:
 ///  - move-CONSTRUCT-only, and a move leaves the source terminal, so the duty is never held twice.
@@ -301,8 +301,9 @@ public:
     /// manifest, and precommit it -- then STOP. The receiver's `+1` is durable, the promote is deferred
     /// until the caller has proven the source still holds the manifest (spec §relink-handle). The
     /// returned handle OWNS the open transaction and must be either `promote`d or `abort`ed --
-    /// destruction alone is not cleanup at the transaction level (`~PartWriteTxn` only retires the
-    /// build sequence), which is why the handle's own destructor aborts as a last resort. A failure
+    /// destruction alone is not cleanup at the transaction level (`~PartWriteTxn` defers an owed
+    /// precommit removal until a later ref mutation of the namespace and keeps the build sequence active
+    /// until then), which is why the handle's own destructor aborts as a last resort. A failure
     /// inside `prepareEntries` itself abandons the build before propagating, so no handle is returned
     /// and no precommit is leaked.
     /// `protecting_build_epoch` is the writer epoch of the build whose precommit is the only root of new blobs

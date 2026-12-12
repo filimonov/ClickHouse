@@ -157,8 +157,9 @@ public:
     PartWriteTxn(PoolPtr store_, UInt128 build_id_,
           uint64_t build_seq_, uint64_t epoch_, PartWriteInfo info_);
 
-    /// Retire this build's sequence so the pool's active-build watermark can advance. This is idempotent when
-    /// `promote` or `abandon` already retired the sequence, and also covers destruction during unwinding.
+    /// Retire this build's sequence so the pool's active-build watermark can advance. With a precommit still
+    /// `Uncertain` or `Durable`, instead hand its removal to the mount as a cleanup duty and keep the sequence
+    /// active until a later ref mutation of the namespace discharges that duty.
     ~PartWriteTxn();
 
     /// The precommit intent is restored in place, and the object owns `staged_manifests`.
@@ -421,10 +422,11 @@ private:
     CommitState commit_state = CommitState::NotAttempted;
     bool destination_occupied = false;
 
-    /// The precommit's target, recorded by `precommitAdd` BEFORE its append and never cleared
-    /// afterwards. Two consumers with different lifetimes read them: `abandon` needs them while the
+    /// The precommit's target, recorded by `precommitAdd` BEFORE its append. A typed refusal, which proves
+    /// nothing was submitted, restores the previous values, possibly back to `NotAttempted`; nothing else
+    /// clears them. Two consumers with different lifetimes read them: `abandon` needs them while the
     /// duty is owed (`Uncertain`/`Durable`), and `cleanupStagedManifestDebrisBestEffort` needs them for
-    /// as long as this object lives, because a body that was ever the target of a precommit attempt
+    /// as long as this object lives, because a body that may have been submitted as a precommit target
     /// must never be writer-deleted -- which is why the terminal operations move `precommit_state` to
     /// `Settled` rather than resetting these back to their unset values.
     RootNamespace precommit_target_ns;
