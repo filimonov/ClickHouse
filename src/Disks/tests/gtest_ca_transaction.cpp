@@ -2233,3 +2233,154 @@ TEST(CASTransactionRepointExitTest, RefusedRewriteDestroyedWhileAllocationsFailE
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(destroyARefusedRewriteWithFailingAllocations(), ::testing::ExitedWithCode(0), "");
 }
+
+/// ---- Staged content does not cross a self-remount ----
+
+namespace
+{
+
+void remountForTest(DB::ContentAddressedMetadataStorage & storage)
+{
+    const DB::Cas::PoolPtr store = storage.store();
+    DB::Cas::tests::fenceOutMountForTest(*store->poolBackendPtr(), store->layout().mountKey("test"));
+    ASSERT_TRUE(store->tryRemountOnce());
+}
+
+/// Whether `fn` threw the retry-later refusal. Any other outcome fails the test.
+bool refusedRetryLater(const std::function<void()> & fn)
+{
+    try
+    {
+        fn();
+        return false;
+    }
+    catch (const DB::Exception & e)
+    {
+        EXPECT_EQ(e.code(), DB::ErrorCodes::NETWORK_ERROR) << e.message();
+        return true;
+    }
+}
+
+/// Commits `tx`, ignoring a failure: what a commit after an accepted operation would publish.
+void commitIgnoringFailure(DB::IMetadataTransaction & tx)
+{
+    try
+    {
+        tx.commit(DB::NoCommitOptions{});
+    }
+    catch (const DB::Exception &) // NOLINT(bugprone-empty-catch)
+    {
+    }
+}
+
+bool publishesFile(DB::ContentAddressedMetadataStorage & storage, const DB::Cas::RootNamespace & ns, const std::string & ref,
+                   const std::string & file)
+{
+    const auto resolved = storage.store()->resolveRef(ns, ref);
+    return resolved && findByName(storage.store()->readManifest(resolved->manifest_id).entries, file);
+}
+
+const std::string remount_uuid = "a91a91a9-9191-4919-8919-919191919191";
+const std::string remount_table = "a91/" + remount_uuid + "/";
+
+}
+
+/// A staged part renamed onto a part staged after a remount: the old build's blob must not ride the new build.
+TEST(CASTransactionRemount, StagedMoveOfContentFromBeforeARemountIsRefused)
+{
+    auto storage = openTxStorage();
+    const DB::Cas::RootNamespace ns = storage->liveNamespace(remount_uuid);
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, remount_table + "tmp_insert_all_1_1_0/data.bin", std::string(50000, 'D'));
+    remountForTest(*storage);
+    writeFileTx(*tx, remount_table + "all_1_1_0/checksums.txt", "checksums");
+
+    const bool refused = refusedRetryLater([&] { tx->moveDirectory(remount_table + "tmp_insert_all_1_1_0", remount_table + "all_1_1_0"); });
+    EXPECT_TRUE(refused) << "the move merged content staged before the remount into the new build";
+    if (!refused)
+        commitIgnoringFailure(*tx);
+    tx.reset();
+    EXPECT_FALSE(publishesFile(*storage, ns, "all_1_1_0", "data.bin")) << "content staged before the remount was published";
+}
+
+/// A blob staged into a committed part before a remount, moved into a new part after it: the emptied source must
+/// not let the new part's build publish it.
+TEST(CASTransactionRemount, CrossPartMoveFileOfABlobFromBeforeARemountIsRefused)
+{
+    auto storage = openTxStorage();
+    const DB::Cas::RootNamespace ns = storage->liveNamespace(remount_uuid);
+    const DB::Cas::PoolPtr store = storage->store();
+    commitPartTx(*storage, remount_table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
+    const auto base = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(base.has_value());
+
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, remount_table + "all_1_1_0/extra.bin", std::string(50000, 'X'));
+    remountForTest(*storage);
+
+    const bool refused = refusedRetryLater(
+        [&] { tx->moveFile(remount_table + "all_1_1_0/extra.bin", remount_table + "tmp_insert_all_2_2_0/extra.bin"); });
+    EXPECT_TRUE(refused) << "the move gave a blob staged before the remount to a build begun after it";
+    if (!refused)
+        commitIgnoringFailure(*tx);
+    tx.reset();
+    EXPECT_FALSE(publishesFile(*storage, ns, "tmp_insert_all_2_2_0", "extra.bin")) << "content staged before the remount was published";
+    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(committed.has_value());
+    EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
+}
+
+/// An inline file moved after a remount into a committed part that needs no build for it: the rewrite of that part
+/// must still be refused.
+TEST(CASTransactionRemount, MoveFileOfInlineContentFromBeforeARemountIsRefusedAtCommit)
+{
+    auto storage = openTxStorage();
+    const DB::Cas::RootNamespace ns = storage->liveNamespace(remount_uuid);
+    const DB::Cas::PoolPtr store = storage->store();
+    commitPartTx(*storage, remount_table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
+    const auto base = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(base.has_value());
+
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, remount_table + "tmp_insert_all_2_2_0/small.txt", "staged-before-the-remount");
+    remountForTest(*storage);
+    tx->moveFile(remount_table + "tmp_insert_all_2_2_0/small.txt", remount_table + "all_1_1_0/small.txt");
+
+    EXPECT_TRUE(refusedRetryLater([&] { tx->commit(DB::NoCommitOptions{}); })) << "the commit published content staged before the remount";
+    tx.reset();
+    EXPECT_FALSE(publishesFile(*storage, ns, "all_1_1_0", "small.txt")) << "content staged before the remount was published";
+    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(committed.has_value());
+    EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
+}
+
+/// A hardlink is the copying form of the same transfer: a staged blob of the old build must not join a new build.
+TEST(CASTransactionRemount, HardLinkOfABlobFromBeforeARemountIsRefused)
+{
+    auto storage = openTxStorage();
+    const DB::Cas::RootNamespace ns = storage->liveNamespace(remount_uuid);
+    const DB::Cas::PoolPtr store = storage->store();
+    commitPartTx(*storage, remount_table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
+    const auto base = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(base.has_value());
+
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, remount_table + "all_1_1_0/extra.bin", std::string(50000, 'X'));
+    remountForTest(*storage);
+
+    const bool refused = refusedRetryLater(
+        [&] { tx->createHardLink(remount_table + "all_1_1_0/extra.bin", remount_table + "tmp_insert_all_2_2_0/extra.bin"); });
+    EXPECT_TRUE(refused) << "the link gave a blob staged before the remount to a build begun after it";
+    if (!refused)
+    {
+        /// Unlinking the source leaves its staging empty, so only the link's destination publishes.
+        tx->unlinkFile(remount_table + "all_1_1_0/extra.bin", /*if_exists=*/false, /*should_remove_objects=*/true);
+        commitIgnoringFailure(*tx);
+    }
+    tx.reset();
+    EXPECT_FALSE(publishesFile(*storage, ns, "tmp_insert_all_2_2_0", "extra.bin")) << "content staged before the remount was published";
+    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(committed.has_value());
+    EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
+}
+

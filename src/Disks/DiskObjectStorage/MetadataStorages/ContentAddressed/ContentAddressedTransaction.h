@@ -144,6 +144,10 @@ private:
     {
         /// Created lazily when a staged blob, inline entry, or adopted entry first needs publication.
         Cas::PartWriteTxnPtr build;
+        /// The writer epoch of the build that staged `entries` and `pending_blobs`; equal to `build`'s whenever it is
+        /// set. Staged content keeps it when it moves to another staging, because a self-remount supersedes it: content
+        /// of two epochs never shares a staging, and a publication must run in this epoch.
+        std::optional<uint64_t> content_epoch;
         std::vector<Cas::ManifestEntry> entries;   /// staged manifest entries (uploads + adoptions)
         /// The committed source of each entry in `entries` adopted without reading its body, keyed by entry path.
         /// It follows the entry through staged copies and renames; `confirmCopySources` checks it before promote.
@@ -246,8 +250,13 @@ private:
     /// Returns the pending (staged but not yet uploaded) blob for `ref`, or nullptr when it has
     /// already been uploaded or was never staged.
     const PartStaging::PendingBlob * findPendingBlob(const PartStaging & st, const Cas::BlobRef & ref) const;
-    /// Returns the part build, creating it lazily with the routed ref as its intended destination.
+    /// Returns the part build, creating it lazily with the routed ref as its intended destination. A new build must have
+    /// the staging's `content_epoch`, else retry-later.
     Cas::PartWriteTxn & buildFor(const ContentAddressedMetadataStorage::Route & r, PartStaging & st);
+    /// Readies `dst` to receive content moved or copied from `src`: refuses with retry-later, changing neither staging,
+    /// when the content epochs differ. `dst_needs_build` begins `dst`'s build first, so the epoch it gets is compared too.
+    void admitStagedTransfer(const PartStaging & src, PartStaging & dst, const ContentAddressedMetadataStorage::Route & dst_route,
+                             bool dst_needs_build);
     /// Parses a disk path and maps a part-file path to its namespace/ref/file route.
     std::optional<ContentAddressedMetadataStorage::Route> routeOf(const std::string & path) const;
 

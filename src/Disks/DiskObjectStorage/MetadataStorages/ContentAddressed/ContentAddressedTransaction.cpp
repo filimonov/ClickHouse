@@ -200,14 +200,56 @@ ContentAddressedTransaction::stagingFor(const ContentAddressedMetadataStorage::R
     return st;
 }
 
+namespace
+{
+
+Cas::PartWriteTxnPtr beginBuild(ContentAddressedMetadataStorage & metadata_storage, const ContentAddressedMetadataStorage::Route & r)
+{
+    return metadata_storage.store()->beginPartWrite(
+        Cas::PartWriteInfo{.intended_ref = r.ns.string() + "/" + r.ref, .intended_namespace = r.ns, .op = Cas::ProvenanceOp::Insert});
+}
+
+void requireSameContentEpoch(std::optional<uint64_t> lhs, std::optional<uint64_t> rhs, const ContentAddressedMetadataStorage::Route & r)
+{
+    if (lhs && rhs && *lhs != *rhs)
+        Cas::throwCasWriteRetryLater(fmt::format(
+            "ContentAddressedTransaction: content staged under writer epochs {} and {} cannot be published together in {}/{}: "
+            "the mount was self-remounted in between; restart the operation",
+            std::min(*lhs, *rhs), std::max(*lhs, *rhs), r.ns.string(), r.ref));
+}
+
+}
+
 Cas::PartWriteTxn & ContentAddressedTransaction::buildFor(
     const ContentAddressedMetadataStorage::Route & r, PartStaging & st)
 {
     if (!st.build)
-        st.build = metadata_storage.store()->beginPartWrite(
-            Cas::PartWriteInfo{.intended_ref = r.ns.string() + "/" + r.ref,
-                           .intended_namespace = r.ns, .op = Cas::ProvenanceOp::Insert});
+    {
+        /// Destroying a refused build retires it: it sent nothing.
+        Cas::PartWriteTxnPtr build = beginBuild(metadata_storage, r);
+        requireSameContentEpoch(st.content_epoch, build->writerEpoch(), r);
+        st.content_epoch = build->writerEpoch();
+        st.build = std::move(build);
+    }
     return *st.build;
+}
+
+void ContentAddressedTransaction::admitStagedTransfer(
+    const PartStaging & src, PartStaging & dst, const ContentAddressedMetadataStorage::Route & dst_route, bool dst_needs_build)
+{
+    Cas::PartWriteTxnPtr new_build;
+    if (dst_needs_build && !dst.build)
+        new_build = beginBuild(metadata_storage, dst_route);
+    requireSameContentEpoch(src.content_epoch, new_build ? std::optional<uint64_t>(new_build->writerEpoch()) : dst.content_epoch, dst_route);
+    if (new_build)
+    {
+        dst.content_epoch = new_build->writerEpoch();
+        dst.build = std::move(new_build);
+    }
+    else if (!dst.content_epoch)
+    {
+        dst.content_epoch = src.content_epoch;
+    }
 }
 
 ContentAddressedTransaction::PartStaging * ContentAddressedTransaction::findStaging(
@@ -685,11 +727,10 @@ void ContentAddressedTransaction::publishStaging(const Cas::RootNamespace & ns, 
         /// the scratch-build `abandon()` below (which can itself throw), and before the test-only
         /// after-promote hook (which can run arbitrary test code) -- so a later throw in either
         /// cannot lose it (publish before any throwable post-commit work).
-        /// The repoint must precommit in the scratch build's epoch: a remount sweeps the scratch precommit.
-        const std::optional<uint64_t> protecting_build_epoch
-            = st.build ? std::optional<uint64_t>(st.build->writerEpoch()) : std::nullopt;
+        /// The repoint must precommit in the epoch of the staged content: a remount sweeps the scratch precommit, and
+        /// content staged before it is superseded even when no build of this staging protects it.
         const Cas::CommitOutcome oc = metadata_storage.partAccess()->repointRef({ns, ref}, std::move(merged_manifest_entries),
-            Cas::ProvenanceOp::Other, *st.base_manifest_ref, protecting_build_epoch);
+            Cas::ProvenanceOp::Other, *st.base_manifest_ref, st.content_epoch);
         out_slot = oc;   /// always created=false here: this block only runs once `existing_ref_view` already resolved
         /// Test-only: models a concurrent writer racing in right after this transaction's own
         /// confirm (e.g. repointing `ref` again). A no-op in production.
@@ -1302,6 +1343,7 @@ void ContentAddressedTransaction::discardStagingOf(const ContentAddressedMetadat
         st->build->abandon();
         st->build.reset();
     }
+    st->content_epoch.reset();
 }
 
 void ContentAddressedTransaction::removeDirectory(const std::string & path)
@@ -1473,6 +1515,8 @@ void ContentAddressedTransaction::createHardLink(const std::string & path_from, 
         if (it != src_st->entries.end())
         {
             entry = *it;
+            if (src_st != &dst_st)
+                admitStagedTransfer(*src_st, dst_st, *dst, /*dst_needs_build=*/entry.placement == Cas::EntryPlacement::Blob);
             /// A copy of an adopted entry confirms the committed part the entry came from.
             std::shared_ptr<Cas::CopySource> source;
             if (entry.placement == Cas::EntryPlacement::Blob)
@@ -1659,8 +1703,12 @@ void ContentAddressedTransaction::moveDirectory(const std::string & path_from, c
         if (auto src_it = parts.find(src_key); src_it != parts.end())
         {
             had_staged_source = true;
-            PartStaging & dst_st = parts[dst_key];
             PartStaging & src_st = src_it->second;
+            if (const auto dst_it = parts.find(dst_key); dst_it != parts.end())
+                requireSameContentEpoch(src_st.content_epoch, dst_it->second.content_epoch, *dst);
+            PartStaging & dst_st = parts[dst_key];
+            if (!dst_st.content_epoch)
+                dst_st.content_epoch = src_st.content_epoch;
             staged_source_base = src_st.base_manifest_ref;
             for (auto & entry : src_st.entries)
             {
@@ -1870,6 +1918,8 @@ void ContentAddressedTransaction::moveFile(const std::string & path_from, const 
         [&](const Cas::ManifestEntry & e) { return e.path == src->file; });
     if (it != src_st.entries.end())
     {
+        if (&src_st != &dst_st)
+            admitStagedTransfer(src_st, dst_st, *dst, /*dst_needs_build=*/it->placement == Cas::EntryPlacement::Blob);
         auto entry = *it;
         auto source = copySourceOf(src_st, src->file);
         markVacatedInBase(*src, src_st, {src->file});
