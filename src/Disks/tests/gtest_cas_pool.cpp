@@ -5985,6 +5985,8 @@ struct RearmRaceState
     bool released = false;
     /// Set by the hook when the test did not release it in time; the hook then throws instead of re-arming.
     bool wait_timed_out = false;
+    /// Set when a claim polls a predecessor instead of finding it fenced out.
+    bool unexpected_poll = false;
     std::atomic<Pool *> pool{nullptr};
     /// Taken in the sink on attempt N's result, before the loop can start attempt N+1.
     std::optional<bool> admitted_after_first_attempt;
@@ -6029,6 +6031,16 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
         },
         /// A clock that never moves: no lease budget runs out under load, so only the fence can refuse.
         .boot_ms_fn = [] { return uint64_t{1'000'000}; },
+        /// Under that clock a poll would never reach its expiry, so the attempt fails instead.
+        .wait_sleep_fn = [state](uint64_t)
+        {
+            {
+                std::lock_guard lock(state->mutex);
+                state->unexpected_poll = true;
+                state->cv.notify_all();
+            }
+            throw std::runtime_error("a mount claim polled its predecessor under a frozen clock");
+        },
     };
     auto store = Pool::open(backend, config);
     state->pool = store.get();
@@ -6092,9 +6104,11 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
         result.admitted_between_attempts = *state->admitted_after_first_attempt;
         ASSERT_TRUE(state->cv.wait_for(lock, std::chrono::seconds(20), [&]
         {
-            return std::any_of(state->remount_results.begin(), state->remount_results.end(),
-                [](const CasEvent & event) { return event.outcome == "ok"; });
+            return state->unexpected_poll
+                || std::any_of(state->remount_results.begin(), state->remount_results.end(),
+                       [](const CasEvent & event) { return event.outcome == "ok"; });
         })) << "the worker never recovered";
+        ASSERT_FALSE(state->unexpected_poll) << "a mount claim polled its predecessor";
     }
     result.recovered = true;
     result.schedule_calls_at_recovery = store->scheduleRemountCallCountForTest();
