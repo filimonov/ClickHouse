@@ -5400,7 +5400,8 @@ TEST(CASPoolRemount, FailedAttemptKeepsTheFenceClosedUntilRecovery)
 }
 
 /// An attempt that starts on a `Live` pool after FORGET intent was published closes the fence, leaves the
-/// lifecycle and `CASMountLeaseLost` alone, and does not stamp a lifecycle edge when the probe says identity lost.
+/// lifecycle and `CASMountLeaseLost` alone, and stamps no lifecycle edge. The owner is tombstoned, so an attempt
+/// past its terminal gate would find identity lost at its `owner_check` step.
 TEST(CASPoolRemount, AttemptUnderForgetIntentClosesTheFenceWithoutALifecycleEdge)
 {
     auto backend = std::make_shared<InMemoryBackend>();

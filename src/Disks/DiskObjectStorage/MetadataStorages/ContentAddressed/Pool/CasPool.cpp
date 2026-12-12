@@ -1358,7 +1358,7 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
     /// it, so the reclaim `finishTeardown` is written to override could never happen. Server shutdown
     /// arms instead: it joins the same scheduler with no remount step to preserve.
     ///
-    /// (1) Publish the terminal-intent latch FIRST (spec §5). The runtime stops latching remounts and
+    /// (1) Publish the terminal-intent latch FIRST. The runtime stops latching remounts and
     /// the remount loop bails at its next step boundary, so every join below is bounded to one step + one
     /// backend timeout.
     mount_runtime.publishVanishedIntent();
@@ -1371,7 +1371,7 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
     /// (3+4) Stop the GC scheduler (clears its leadership and JOINS its worker + heartbeat threads) BEFORE
     /// the Pool-side teardown, so no round writes `gc/state` under a disk we are decommissioning. Injected
     /// because the scheduler is owned above the Pool (a no-op in unit / read-only / clickhouse-disks
-    /// contexts that run none). Runs OUTSIDE `remount_mutex` (spec §3 join discipline).
+    /// contexts that run none). Runs OUTSIDE `remount_mutex`.
     if (stop_and_join_gc)
         stop_and_join_gc();
 
@@ -1585,7 +1585,7 @@ bool Pool::tryRemountOnce()
                     return false;
                 break;   /// fall through to the existing fresh-incarnation recovery.
             case LifecycleGateVerdict::Replaced:
-                /// NOT while a FORGET is in progress (spec §9). `forgetDisk` publishes the
+                /// NOT while a FORGET is in progress. `forgetDisk` publishes the
                 /// terminal-intent latch at step 1 (`publishVanishedIntent`), then joins the remount worker;
                 /// a `tryRemountOnce` already IN FLIGHT — one that passed the step-0 `isVanished()` gate
                 /// BEFORE the intent was published, which that gate therefore cannot catch — could otherwise

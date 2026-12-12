@@ -254,18 +254,17 @@ public:
     /// admission; the caller's write must never reach the backend in either case.
     void checkFenceOrThrow(uint64_t admitted_generation) const;
 
-    /// ---- pool lifecycle condition (spec §§1-3); enum at namespace scope below ----
+    /// ---- pool lifecycle condition; enum at namespace scope below ----
     /// Atomic read of the current lifecycle (acquire).
     PoolLifecycle lifecycle() const { return pool_lifecycle.load(std::memory_order_acquire); }
     /// Whether the pool has reached one of the two fully-terminal `Vanished` values
     /// (`VanishedReplaced` / `VanishedForgotten`).
     bool isVanished() const;
     /// Whether the terminal-intent latch (`vanished_intent`) is published — set by a natural
-    /// `enterVanished`, OR EARLY (spec §5 step 1) by FORGET's `publishVanishedIntent`, and NEVER by the
+    /// `enterVanished`, OR EARLY (step 1 of FORGET) by `publishVanishedIntent`, and NEVER by the
     /// non-absorbing `IdentityLost`. This is the EARLIEST terminal signal: it can already be true
-    /// while the state is still pre-terminal (mid-FORGET). Consulted alongside `isVanished()` by every
-    /// background worker that must self-exit the moment the pool is (being driven) terminal — the renewer
-    /// callback (`scheduleRemount`), the remount loop, and the GC scheduler.
+    /// while the state is still pre-terminal (mid-FORGET). Consulted alongside `isVanished()` by
+    /// background work that must stop the moment the pool is (being driven) terminal.
     bool vanishedIntentPublished() const { return vanished_intent.load(std::memory_order_acquire); }
 
     /// Non-terminal lease-loss transition: `Live -> TransientNotLive`. Idempotent and lock-free; a
@@ -295,7 +294,7 @@ public:
     void setLifecycleForTest(PoolLifecycle lc);
 
     /// Publish the terminal-intent latch (`vanished_intent`) WITHOUT settling the lifecycle state. This is
-    /// spec §5 step 1 of `SYSTEM CAS FORGET`: publishing the latch FIRST makes the runtime terminal
+    /// step 1 of `SYSTEM CAS FORGET`: publishing the latch FIRST makes the runtime terminal
     /// consumer stop latching remount generations and the remount loop bail at its next step boundary, so
     /// FORGET's subsequent worker joins are bounded to one step + one backend timeout. The state store + WARN happen
     /// later, in `enterVanished` at step 6. Idempotent. Publication is serialized by `driver_mutex` and
@@ -304,7 +303,7 @@ public:
     /// terminal transition does NOT call this — its `enterVanished` publishes the latch itself.
     void publishVanishedIntent();
 
-    /// One-way transition to a fully-terminal `Vanished` value (spec §3). Publishes the terminal-intent
+    /// One-way transition to a fully-terminal `Vanished` value. Publishes the terminal-intent
     /// latch (so the runtime stops scheduling remount work and the remount loop exits at its next step
     /// boundary) if it is not already published, records `reason`, stores the state, then emits ONE WARN +
     /// one `CASDataRootVanished` ProfileEvent. Idempotent: the first terminal STATE transition wins (a
@@ -599,7 +598,7 @@ private:
     /// predecessor state; terminal predicate publication is serialized with worker waits by
     /// `driver_mutex`, while the caller's `Pool::remount_mutex` serializes the higher-level remount flow.
     std::atomic<PoolLifecycle> pool_lifecycle{PoolLifecycle::Live};
-    /// Terminal-intent latch (spec §3), published before the state store — by `enterVanished` for a
+    /// Terminal-intent latch, published before the state store — by `enterVanished` for a
     /// natural transition, or EARLY (step 1) by `publishVanishedIntent` for FORGET. Only the fully-terminal
     /// `Vanished*` transition sets it — `IdentityLost` deliberately does NOT (it joins
     /// the worker-exit boundary via `remountTerminal` instead). Consulted (with `IdentityLost`) by
