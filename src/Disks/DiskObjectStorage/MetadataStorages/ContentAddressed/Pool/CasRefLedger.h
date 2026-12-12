@@ -572,6 +572,16 @@ public:
     {
         append_after_runtime_capture_hook_for_test = std::move(hook);
     }
+    /// Run by a mutable runtime acquisition after it captured its fence generation, right before and
+    /// right after it resolves the namespace life. Run with no lock held.
+    void setMutableAdmissionBeforeLifeHookForTest(std::function<void()> hook)
+    {
+        mutable_admission_before_life_hook_for_test = std::move(hook);
+    }
+    void setMutableAdmissionAfterLifeHookForTest(std::function<void()> hook)
+    {
+        mutable_admission_after_life_hook_for_test = std::move(hook);
+    }
 
     /// Runs in `sweepStalePrecommitsNow` before each chunk's append.
     void setStalePrecommitSweepChunkHookForTest(std::function<void()> hook)
@@ -1218,6 +1228,8 @@ private:
     /// See `setRecoveryInstallProbeForTest`. Null in production.
     std::function<void()> recovery_install_probe_for_test;
     std::function<void()> append_after_runtime_capture_hook_for_test;
+    std::function<void()> mutable_admission_before_life_hook_for_test;
+    std::function<void()> mutable_admission_after_life_hook_for_test;
     std::function<void()> stale_precommit_sweep_chunk_hook_for_test;
     std::function<void()> epoch_open_before_epoch_read_hook_for_test;
     std::function<void()> after_epoch_open_hook_for_test;
@@ -1298,6 +1310,11 @@ private:
     /// constructing its runtime.
     std::shared_ptr<RefTableRuntime> acquireMutableRefTableRuntime(
         const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
+
+    /// `namespaceLife` for a caller admitted at `admitted_generation`: a cold resolution after the fence
+    /// moved refuses instead of reading or birthing the catalog under the new generation.
+    NamespaceLifeId namespaceLifeAdmittedAt(
+        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation);
 
     /// Common removal implementation. `expected_incarnation` is present for the decommission-only
     /// exact-life overload and is checked before every lifecycle branch, including stalled creation.

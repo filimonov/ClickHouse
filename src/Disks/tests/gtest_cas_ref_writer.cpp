@@ -7885,6 +7885,93 @@ TEST(CASRefWriterRemount, PrecommitWithoutARemountAppendsOnce)
     EXPECT_EQ(log_keys.size(), 1u) << "both creates name the same key";
 }
 
+/// A drop that resolved the namespace life before a self-remount must not take the runtime a later writer
+/// installs after it: the successor's binding of the same ref stays.
+TEST(CASRefWriterRemount, MutationAdmittedBeforeARemountCannotTakeTheSuccessorRuntime)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/admitted_mutation_successor_runtime"};
+    const ManifestId original = publishEmptyPart(store, ns, "a");
+
+    std::optional<ManifestId> replacement;
+    SCOPE_EXIT({ store->setMutableAdmissionAfterLifeHookForTest(nullptr); });
+    store->setMutableAdmissionAfterLifeHookForTest([&, fired = false]() mutable
+    {
+        if (std::exchange(fired, true))
+            return;
+        remountOf(backend, store)();
+        store->dropRef(ns, "a");
+        replacement = publishEmptyPart(store, ns, "a");
+    });
+
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropRef(ns, "a"); });
+    ASSERT_TRUE(replacement.has_value());
+    ASSERT_NE(replacement->ref, original.ref);
+    const auto resolved = store->resolveRef(ns, "a");
+    ASSERT_TRUE(resolved.has_value()) << "the drop admitted before the remount removed the successor's binding";
+    EXPECT_EQ(resolved->manifest_id.ref, replacement->ref);
+}
+
+/// A drop that captured its fence generation before a self-remount and finds no catalog row must not birth one
+/// under the new mount.
+TEST(CASRefWriterRemount, MutationAdmittedBeforeARemountBirthsNoNamespace)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/admitted_mutation_no_birth"};
+
+    bool remounted = false;
+    SCOPE_EXIT({ store->setMutableAdmissionBeforeLifeHookForTest(nullptr); });
+    store->setMutableAdmissionBeforeLifeHookForTest([&]
+    {
+        if (std::exchange(remounted, true))
+            return;
+        remountOf(backend, store)();
+    });
+
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropRef(ns, "a"); });
+    ASSERT_TRUE(remounted);
+    for (const CatalogEntry & entry : readCatalogForTest(backend, store->layout()).catalog.entries)
+        EXPECT_NE(entry.ns.string(), ns.string()) << "a catalog row was born for an admission from before the remount";
+}
+
+/// A checkpoint publication that resolved the namespace life before a self-remount must not publish the
+/// successor runtime's snapshot.
+TEST(CASRefWriterRemount, CheckpointAdmittedBeforeARemountCannotPublishOnTheSuccessorRuntime)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/admitted_checkpoint_successor_runtime"};
+    publishEmptyPart(store, ns, "a");
+    const NamespaceLifeId life = DB::Cas::tests::fixture::fixtureLife(ns);
+    const auto checkpointOf = [&]() -> std::optional<RefTxnId>
+    {
+        const auto sample = readCkptForTest(backend, store->layout(), life);
+        return sample ? sample->ckpt.checkpoint_snapshot_id : std::nullopt;
+    };
+
+    bool remounted = false;
+    SCOPE_EXIT({ store->setMutableAdmissionAfterLifeHookForTest(nullptr); });
+    store->setMutableAdmissionAfterLifeHookForTest([&]
+    {
+        if (std::exchange(remounted, true))
+            return;
+        remountOf(backend, store)();
+        publishEmptyPart(store, ns, "b");
+    });
+
+    const std::optional<RefTxnId> before = checkpointOf();
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->tryPublishSnapshotAndAdvanceCheckpointOnce(ns); });
+    ASSERT_TRUE(remounted);
+    EXPECT_EQ(checkpointOf(), before);
+
+    /// Positive control: an admission after the remount has a snapshot to publish.
+    store->setMutableAdmissionAfterLifeHookForTest(nullptr);
+    EXPECT_TRUE(store->tryPublishSnapshotAndAdvanceCheckpointOnce(ns));
+    EXPECT_NE(checkpointOf(), before);
+}
+
 namespace
 {
 

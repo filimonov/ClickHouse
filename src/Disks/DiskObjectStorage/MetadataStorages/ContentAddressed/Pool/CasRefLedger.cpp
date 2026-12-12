@@ -1049,13 +1049,18 @@ std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireReadableRefT
 std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireMutableRefTableRuntime(
     const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch)
 {
-    /// Captured before `namespaceLife`, whose answer may come from a runtime retired right after.
+    /// Captured before `namespaceLifeAdmittedAt`, whose answer may come from a runtime retired right after.
     const uint64_t admitted_generation = fence_generation_fn();
     ColdAdmission admission = beginColdAdmission(ns);
-    const NamespaceLifeId life = namespaceLife(ns, expected_writer_epoch);
+    if (mutable_admission_before_life_hook_for_test)
+        mutable_admission_before_life_hook_for_test();
+    const NamespaceLifeId life = namespaceLifeAdmittedAt(ns, expected_writer_epoch, admitted_generation);
+    if (mutable_admission_after_life_hook_for_test)
+        mutable_admission_after_life_hook_for_test();
+    /// A runtime installed after a remount carries the same life, so only the generation tells it apart.
     if (const auto current = lookupRefTableRuntime(ns))
     {
-        if (current->life == life)
+        if (current->life == life && current->admitted_fence_generation == admitted_generation)
             return current;
     }
     return acquireRefTableRuntime(life, /*observed_removing=*/false, admitted_generation, admission, RuntimeAdmission::Write);
@@ -5729,6 +5734,12 @@ void CasRefLedger::updateRefPublishedAt(const RootNamespace & ns, const String &
 
 NamespaceLifeId CasRefLedger::namespaceLife(const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch)
 {
+    return namespaceLifeAdmittedAt(ns, expected_writer_epoch, fence_generation_fn());
+}
+
+NamespaceLifeId CasRefLedger::namespaceLifeAdmittedAt(
+    const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation)
+{
     auto rt = lookupRefTableRuntime(ns);
     if (rt)
     {
@@ -5825,7 +5836,6 @@ NamespaceLifeId CasRefLedger::namespaceLife(const RootNamespace & ns, std::optio
     }
 
     /// A cold mutation observes or births the durable identity before allocating any local state.
-    const uint64_t admitted_generation = fence_generation_fn();
     ColdAdmission admission = beginColdAdmission(ns);
     CasOperation op = mount_requests.resume(admitted_generation);
     const CasRefCatalog::Snapshot catalog = CasRefCatalog::read(op, layout);

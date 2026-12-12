@@ -1120,6 +1120,14 @@ public:
     {
         ref_ledger.setAppendAfterRuntimeCaptureHookForTest(std::move(hook));
     }
+    void setMutableAdmissionBeforeLifeHookForTest(std::function<void()> hook)
+    {
+        ref_ledger.setMutableAdmissionBeforeLifeHookForTest(std::move(hook));
+    }
+    void setMutableAdmissionAfterLifeHookForTest(std::function<void()> hook)
+    {
+        ref_ledger.setMutableAdmissionAfterLifeHookForTest(std::move(hook));
+    }
     void setStalePrecommitSweepChunkHookForTest(std::function<void()> hook)
     {
         ref_ledger.setStalePrecommitSweepChunkHookForTest(std::move(hook));
