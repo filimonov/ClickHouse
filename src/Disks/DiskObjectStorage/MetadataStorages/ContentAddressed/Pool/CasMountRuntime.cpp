@@ -43,7 +43,7 @@ void configureMountRenewObservability(
 
 namespace
 {
-/// Wall-clock seconds since epoch — the `since` timestamp the lifecycle snapshot reports (spec §7). A
+/// Wall-clock seconds since epoch — the `since` timestamp the lifecycle snapshot reports. A
 /// wall clock, deliberately unlike the fence's `CLOCK_BOOTTIME`: this is an operator-facing DateTime, not
 /// an interval measured across a possible VM suspend.
 int64_t wallClockNowSeconds()
@@ -1199,7 +1199,7 @@ void CasMountRuntime::enterVanished(PoolLifecycle which, const String & reason)
         {
             transitioned = true;
 
-            /// Publish the terminal-intent latch (spec §3). For a natural transition this is the FIRST
+            /// Publish the terminal-intent latch. For a natural transition this is the FIRST
             /// publish; for FORGET, `publishVanishedIntent` already set it at step 1. Either way it is
             /// published before the state store below and while holding the mutex used by every
             /// `driver_cv` terminal predicate.
@@ -1236,7 +1236,7 @@ void CasMountRuntime::enterVanished(PoolLifecycle which, const String & reason)
 
 void CasMountRuntime::publishVanishedIntent()
 {
-    /// spec §5 step 1: publish the terminal-intent latch WITHOUT settling the state. The terminal consumer
+    /// Step 1 of FORGET: publish the terminal-intent latch WITHOUT settling the state. The terminal consumer
     /// and the remount loop both consult `vanished_intent` at their step boundaries, so
     /// this stops new remount scheduling and makes an in-flight remount loop bail at its next step —
     /// bounding FORGET's subsequent joins to one step + one backend timeout. The state store + WARN follow
