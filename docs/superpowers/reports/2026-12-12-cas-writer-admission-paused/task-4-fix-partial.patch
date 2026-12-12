@@ -1,0 +1,222 @@
+diff --git a/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h b/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h
+index 9cf93f822770..a3a302c737a9 100644
+--- a/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h
++++ b/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h
+@@ -546,7 +546,8 @@ public:
+     /// `ContentAddressedMetadataStorage::beginAccess` samples before classifying the pool.
+     /// Staging finalization validates the complete origin through `requireCurrent`.
+     uint64_t fenceGeneration() const { return mount_runtime.fenceGeneration(); }
+-    /// Fence tests check the transient refusal when the sampled generation is no longer held.
++    /// Throws `NETWORK_ERROR` (210) unless the fence is held at `admitted_generation`
++    /// and the lease deadline has not passed.
+     void checkFenceOrThrow(uint64_t admitted_generation) const { mount_runtime.checkFenceOrThrow(admitted_generation); }
+     void setIncarnationCaptureHookForTest(std::function<void()> hook) { incarnation_capture_hook_for_test = std::move(hook); }
+ 
+@@ -1170,6 +1171,10 @@ public:
+     {
+         ref_ledger.setWedgeBeforeSlotOccupyHookForTest(std::move(hook));
+     }
++    void setPresenceProbeRuntimeCheckHookForTest(std::function<void(CasRefLedger::PresenceProbeCheckForTest)> hook)
++    {
++        ref_ledger.setPresenceProbeRuntimeCheckHookForTest(std::move(hook));
++    }
+     void setNamespacePresenceProbeAfterFirstReadHookForTest(std::function<void()> hook)
+     {
+         ref_ledger.setNamespacePresenceProbeAfterFirstReadHookForTest(std::move(hook));
+diff --git a/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.cpp b/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.cpp
+index aad2c758d006..80d95907d608 100644
+--- a/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.cpp
++++ b/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.cpp
+@@ -438,10 +438,10 @@ std::optional<CasRefLedger::PinnedResolution> CasRefLedger::resolveRefOnRuntime(
+             pending_event = std::move(_ev0);
+         }
+     }
+-    if (pending_event)
+-        emitEvent(std::move(*pending_event));
+     if (!runtimeStillAttached(origin, *rt))
+         return std::nullopt;
++    if (pending_event)
++        emitEvent(std::move(*pending_event));
+     return PinnedResolution{
+         .resolved = Resolved{
+             .manifest_id = ManifestId{.root_namespace = ns, .ref = resolved_ref},
+@@ -962,7 +962,15 @@ std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireRefTableRunt
+             "the cached runtime identity changed while publishing catalog life {}; "
+             "retry from a fresh catalog observation",
+             renderIncarnation(life.incarnation)));
+-    requireAttachedRuntime(origin, *result);
++    if (kind == RuntimeAdmission::PresenceProbe && presence_probe_runtime_check_hook_for_test)
++        presence_probe_runtime_check_hook_for_test(PresenceProbeCheckForTest::FinalAdmission);
++    if (kind == RuntimeAdmission::PresenceProbe)
++    {
++        if (!runtimeStillAttached(origin, *result))
++            return nullptr;
++    }
++    else
++        requireAttachedRuntime(origin, *result);
+     return result;
+ }
+ 
+@@ -1077,8 +1085,8 @@ std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireMutableRefTa
+     const std::optional<NamespaceLifeId> life = namespaceLifeAdmittedAt(origin, ns, expected_writer_epoch, unborn);
+     if (!life)
+         return nullptr;
+-    /// Life resolution may itself have retired a predecessor. Pin its exact answer across
+-    /// the handoff so a later lookup cannot substitute a replacement for a detached runtime.
++    /// Look up before the hook and validate after it: a runtime detached in between refuses
++    /// instead of being replaced by a later lookup.
+     const auto current = lookupRefTableRuntime(ns);
+     if (mutable_admission_after_life_hook_for_test)
+         mutable_admission_after_life_hook_for_test();
+@@ -5993,16 +6001,19 @@ bool CasRefLedger::namespaceStillLogicallyPresent(const MountIncarnation & origi
+     {
+         refuseUnlessAdmitted(mount_requests.resume(origin), "resident namespace presence");
+         bool closed = false;
++        if (presence_probe_runtime_check_hook_for_test)
++            presence_probe_runtime_check_hook_for_test(PresenceProbeCheckForTest::QueueLock);
+         {
+             std::lock_guard<std::mutex> queue_lock(ref_queue_mutex);
+-            requireAttachedRuntime(origin, *current);
+-            closed = current->removal_admission_closed;
++            closed = !runtimeStillAttached(origin, *current) || current->removal_admission_closed;
+         }
+         if (!closed)
+         {
++            if (presence_probe_runtime_check_hook_for_test)
++                presence_probe_runtime_check_hook_for_test(PresenceProbeCheckForTest::StateLock);
+             std::lock_guard<std::mutex> state_lock(current->state_mutex);
+-            requireAttachedRuntime(origin, *current);
+-            if (current->recovered && current->state.getLifecycle() == RefLifecycle::Live)
++            if (runtimeStillAttached(origin, *current)
++                && current->recovered && current->state.getLifecycle() == RefLifecycle::Live)
+                 return true;
+         }
+     }
+diff --git a/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h b/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h
+index 8ac0a8dd9154..ec70eca2bed8 100644
+--- a/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h
++++ b/src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h
+@@ -153,6 +153,7 @@ public:
+         /// The mount plane. Every request this ledger makes is admitted on it, so a ref-lane write and
+         /// a mount-lease renewal are measured against the same fence and the same clock.
+         MountRequests & mount_requests_,
++        /// The same plane, retained for internals that still resume by integer generation.
+         CasRequests & raw_mount_requests_,
+         const Layout & layout_,
+         RefLedgerConfig config_,
+@@ -636,6 +637,19 @@ public:
+         readable_catalog_after_observation_hook_for_test = std::move(hook);
+     }
+ 
++    enum class PresenceProbeCheckForTest
++    {
++        QueueLock,
++        StateLock,
++        FinalAdmission,
++    };
++
++    /// Runs outside locks so a probe can observe an invalidation at each runtime check.
++    void setPresenceProbeRuntimeCheckHookForTest(std::function<void(PresenceProbeCheckForTest)> hook)
++    {
++        presence_probe_runtime_check_hook_for_test = std::move(hook);
++    }
++
+     /// Pauses `namespaceStillLogicallyPresent`'s cold path after its FIRST catalog `GET` but before any
+     /// decision is made from it (including the "no row" revalidation's own second read).
+     void setNamespacePresenceProbeAfterFirstReadHookForTest(std::function<void()> hook)
+@@ -1264,6 +1278,7 @@ private:
+     std::function<void()> readable_cache_miss_hook_for_test;
+     std::function<void()> readable_before_install_hook_for_test;
+     std::function<void()> readable_catalog_after_observation_hook_for_test;
++    std::function<void(PresenceProbeCheckForTest)> presence_probe_runtime_check_hook_for_test;
+     std::function<void()> namespace_presence_probe_after_first_read_hook_for_test;
+     std::function<void()> namespace_presence_probe_after_terminal_proven_hook_for_test;
+     std::function<void()> wedge_before_slot_occupy_hook_for_test;
+diff --git a/src/Disks/tests/gtest_cas_ref_read_contract.cpp b/src/Disks/tests/gtest_cas_ref_read_contract.cpp
+index 32035a39bbb8..c12b2b220c1f 100644
+--- a/src/Disks/tests/gtest_cas_ref_read_contract.cpp
++++ b/src/Disks/tests/gtest_cas_ref_read_contract.cpp
+@@ -395,3 +395,83 @@ TEST(CASRefReadContract, OldLookupCannotAcquireSameLifeAfterRearm)
+         EXPECT_EQ(backend->headCount(catalog), 0u);
+     }
+ }
++
++/// An invalidated held runtime cannot answer for the name; the catalog still carries its row.
++TEST(CASRefReadContract, PresenceProbeConsultsCatalogAfterRuntimeInvalidation)
++{
++    using Check = CasRefLedger::PresenceProbeCheckForTest;
++    for (const auto check : {Check::QueueLock, Check::StateLock, Check::FinalAdmission})
++    {
++        SCOPED_TRACE(static_cast<int>(check));
++        auto backend = std::make_shared<CountingBackend>();
++        auto store = openPoolForTest(backend);
++        const RootNamespace ns{"00/presence_invalidated@cas@"};
++        publishRefThroughPool(store, ns, "part");
++        const auto life = store->refTableLifeForTest(ns);
++        ASSERT_TRUE(life);
++        if (check == Check::FinalAdmission)
++            store->dropNamespace(ns);
++
++        backend->resetCounts();
++        EXPECT_EQ(store->namespaceStillLogicallyPresent(ns), check != Check::FinalAdmission);
++        EXPECT_EQ(backend->getCount(store->layout().refCatalogKey()), check == Check::FinalAdmission ? 2u : 0u);
++
++        bool invalidated = false;
++        store->setPresenceProbeRuntimeCheckHookForTest([&](Check at)
++        {
++            if (at == check)
++            {
++                store->invalidateRemovedCatalogLife(*life);
++                invalidated = true;
++            }
++        });
++        SCOPE_EXIT({ store->setPresenceProbeRuntimeCheckHookForTest({}); });
++        backend->resetCounts();
++        std::optional<bool> present;
++        const int code = exceptionCodeOf([&] { present = store->namespaceStillLogicallyPresent(ns); });
++        EXPECT_TRUE(invalidated);
++        EXPECT_EQ(code, 0);
++        EXPECT_EQ(present, std::optional<bool>{true});
++        EXPECT_EQ(backend->getCount(store->layout().refCatalogKey()), 1u);
++        EXPECT_EQ(backend->getCount(store->layout().refCkptKey(*life)), 0u);
++        EXPECT_FALSE(store->refTableLifeForTest(ns));
++    }
++}
++
++/// The synchronous sink may invalidate the runtime after the resolution's final check.
++TEST(CASRefReadContract, ResolvedEventIsEmittedAfterTheFinalRuntimeCheck)
++{
++    for (const bool supersede : {false, true})
++    {
++        SCOPED_TRACE(supersede);
++        auto backend = std::make_shared<CountingBackend>();
++        auto store = openPoolForTest(backend);
++        const RootNamespace ns{"00/resolve_event_final_check@cas@"};
++        const auto published = publishRefThroughPool(store, ns, "part");
++        const auto life = store->refTableLifeForTest(ns);
++        ASSERT_TRUE(life);
++        const auto origin = MountAccess::capture(*store);
++        ASSERT_TRUE(store->resolveRef(origin, ns, "part"));
++        size_t resolved_events = 0;
++        store->setEventSink([&, store_ptr = store.get()](CasEvent event)
++        {
++            if (event.type != CasEventType::RefResolve)
++                return;
++            ++resolved_events;
++            EXPECT_EQ(event.outcome, "resolved");
++            if (supersede)
++                store_ptr->tripMountLost();
++            else
++                store_ptr->invalidateRemovedCatalogLife(*life);
++        });
++        SCOPE_EXIT({ store->setEventSink({}); });
++        backend->resetCounts();
++        std::optional<Resolved> resolved;
++        const int code = exceptionCodeOf([&] { resolved = store->resolveRef(origin, ns, "part"); });
++        EXPECT_EQ(resolved_events, 1u);
++        EXPECT_EQ(code, 0);
++        ASSERT_TRUE(resolved);
++        EXPECT_EQ(resolved->manifest_id, published);
++        EXPECT_TRUE(backend->touchedKeys().empty());
++    }
++}
