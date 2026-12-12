@@ -2150,6 +2150,17 @@ TEST(CASTransactionRepoint, RewriteStalledAcrossARemountIsRefused)
     const DB::Cas::FsckReport report = storage->runFsckNow(/*detail=*/true);
     EXPECT_EQ(report.dangling, 0u) << DB::Cas::formatFsckSummary(report);
 
+    /// The refused transaction still owns its scratch build, whose abandon is refused as superseded. Its destruction
+    /// queues the removal duty; the next mutation finds the swept binding gone and retires the build.
+    const uint64_t floor_with_scratch = store->minActive();
+    ASSERT_LT(floor_with_scratch, store->peekNextBuildSeq()) << "no build is active, so the scratch build is gone";
+    ASSERT_FALSE(store->writerCleanupDutiesPendingForTest());
+    tx.reset();
+    EXPECT_TRUE(store->writerCleanupDutiesPendingForTest()) << "the destroyed scratch build queued no duty";
+    EXPECT_EQ(store->minActive(), floor_with_scratch) << "the scratch build retired before its duty drained";
+    store->updateRefPublishedAt(ns, "all_1_1_0", [](DB::Cas::RefPublishedAtUpdate & update) { update.published_at_ms = 18; });
+    EXPECT_FALSE(store->writerCleanupDutiesPendingForTest()) << "the mutation did not drain the duty";
+    EXPECT_GT(store->minActive(), floor_with_scratch) << "the drained duty did not retire the scratch build";
 }
 
 namespace
