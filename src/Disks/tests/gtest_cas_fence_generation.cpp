@@ -6,6 +6,9 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountRuntime.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPartWriteTxn.h>
 
+#include <IO/ReadBufferFromString.h>
+#include <base/defines.h>
+
 #include <functional>
 #include <memory>
 #include <stdexcept>
@@ -14,7 +17,9 @@
 
 namespace DB::ErrorCodes
 {
+    extern const int LOGICAL_ERROR;
     extern const int NETWORK_ERROR;
+    extern const int READONLY;
 }
 
 /// Task 4 (spec §1 "Gate lifetime [C2]"): every durable-effect path on the plain-object surface
@@ -135,6 +140,116 @@ private:
 PoolPtr openTestPool(BackendPtr backend)
 {
     return Pool::open(std::move(backend), PoolConfig{.pool_prefix = "p", .server_root_id = "test"});
+}
+
+#ifdef DEBUG_OR_SANITIZER_BUILD
+TEST(CASFenceGenerationDeathTest, ResumeRejectsForeignAndExpiredOrigins)
+#else
+TEST(CASFenceGeneration, ResumeRejectsForeignAndExpiredOrigins)
+#endif
+{
+    using tests::MountAccess;
+    const auto foreign = MountAccess::capture(*openTestPool(std::make_shared<InMemoryBackend>()));
+    auto backend = std::make_shared<tests::CountingBackend>();
+    uint64_t now = 100;
+    auto store = Pool::open(backend, PoolConfig{.pool_prefix = "p", .server_root_id = "test", .boot_ms_fn = [&] { return now; }});
+    const auto origin = MountAccess::capture(*store);
+    ASSERT_EQ(foreign.generation(), origin.generation());
+    ASSERT_EQ(foreign.epochs(), origin.epochs());
+    auto & requests = MountAccess::requests(*store);
+    EXPECT_FALSE(requests.resume(origin).head("absent", Retry::once()));
+    backend->clearJournal();
+
+#ifdef DEBUG_OR_SANITIZER_BUILD
+    CAS_EXPECT_DEATH({ (void)store->resumeMount(foreign); }, "");
+    CAS_EXPECT_DEATH({ (void)requests.resume(foreign); }, "");
+    CAS_EXPECT_DEATH({ store->requireCurrent(foreign); }, "");
+    CAS_EXPECT_DEATH({ requests.requireCurrent(foreign); }, "");
+#else
+    const auto expect_foreign = [](const auto & call)
+    {
+        const int code = tests::exceptionCodeOf(call);
+        EXPECT_EQ(code, DB::ErrorCodes::LOGICAL_ERROR);
+    };
+    expect_foreign([&] { (void)store->resumeMount(foreign); });
+    expect_foreign([&] { (void)requests.resume(foreign); });
+    expect_foreign([&] { store->requireCurrent(foreign); });
+    expect_foreign([&] { requests.requireCurrent(foreign); });
+    EXPECT_TRUE(backend->journal().empty());
+#endif
+
+    const auto expect_expired = [&](const MountIncarnation & saved)
+    {
+        const int code = tests::exceptionCodeOf([&] { store->requireCurrent(saved); });
+        EXPECT_EQ(code, 210);
+        EXPECT_EQ(tests::exceptionCodeOf([&] { requests.requireCurrent(saved); }), 210);
+        EXPECT_EQ(tests::exceptionCodeOf([&] { requests.resume(saved).head("absent", Retry::once()); }), 210);
+        EXPECT_EQ(tests::exceptionCodeOf([&] { store->resumeMount(saved).head("absent", Retry::once()); }), 210);
+        const auto sends = backend->journal().size();
+        EXPECT_EQ(sends, 0u);
+    };
+    store->tripMountLost();
+    expect_expired(origin);
+    tests::rearmMountFenceAfterAnomalyForTest(store);
+    ASSERT_TRUE(store->mayMutate());
+    expect_expired(origin);
+
+    const auto fresh = MountAccess::capture(*store);
+    store->setMountDeadline(now + 1);
+    EXPECT_NO_THROW(store->requireCurrent(fresh));
+    EXPECT_NO_THROW(requests.requireCurrent(fresh));
+    EXPECT_EQ(requests.resume(fresh).lostAdmission(), CasOperation::AdmissionLoss::Lease);
+    ++now;
+    expect_expired(fresh);
+}
+
+TEST(CASFenceGeneration, ObserveOnlyDeniesEveryWriteVerb)
+{
+    auto backend = std::make_shared<tests::CountingBackend>();
+    const String key = "p/present";
+    const auto once = Retry::once();
+    {
+        auto writer = openTestPool(backend);
+        auto op = writer->resumeMount(tests::MountAccess::capture(*writer));
+        ASSERT_TRUE(std::holds_alternative<Committed>(op.create(key, "original", once)));
+    }
+    auto store = Pool::open(backend, PoolConfig{.pool_prefix = "p", .server_root_id = "test", .read_only = true});
+    auto op = store->resumeMount(tests::MountAccess::capture(*store));
+    const auto seen = op.read(key, once);
+    ASSERT_TRUE(seen);
+    EXPECT_EQ(seen->bytes, "original");
+    ASSERT_TRUE(op.head(key, once));
+    backend->resetCounts();
+    backend->clearJournal();
+
+    const auto deny = [](const auto & call)
+    {
+        EXPECT_EQ(tests::exceptionCodeOf(call), DB::ErrorCodes::READONLY);
+    };
+    const auto decide = [](const auto &) -> std::optional<String> { return "replacement"; };
+    deny([&] { op.create("p/new", "value", once); });
+    deny([&] { op.replace(key, "changed", seen->etag, once); });
+    deny([&] { op.readModifyWrite(key, decide, once); });
+    deny([&] { op.readModifyWriteOnPresence(key, decide, once); });
+    deny([&] { op.hotKeys().submit(key, op, once, decide); });
+    deny([&] { op.remove(key, seen->etag, once); });
+    deny([&] { op.removeCurrent(key, once); });
+    deny([&] { op.removeManyWriteOnce({store->layout().writeOnceBlobIntentProbeKey("probe")}, once); });
+    deny([&] { op.removeManyByConditional({{key, seen->etag}}, once); });
+    const String payload = "payload";
+    deny([&]
+    {
+        op.publish(BlobPublishRequest{
+            .destination_key = "p/blob",
+            .publication = StreamingBlobPublication{
+                .payload_size = payload.size(),
+                .fresh_envelope = "fresh",
+                .open_payload = [payload] { return std::make_unique<DB::ReadBufferFromOwnString>(payload); },
+                .expected_ref = tests::idOf(payload)}}, once);
+    });
+    const auto mutations = backend->writeTotal() + backend->deleteTotal() + backend->publishTotal();
+    EXPECT_EQ(mutations, 0u);
+    EXPECT_TRUE(backend->journal().empty());
 }
 
 PartWriteTxnPtr precommittedBuildForBlob(
@@ -287,7 +402,7 @@ TEST(CASFenceGeneration, BlobPublicationHeadTripAndRearmCannotAdoptNewFenceGener
     }
     /// The mount is live again under a FRESH generation, so this read is admitted where the stale
     /// operation's writes were not.
-    CasOperation probe = store->mountRequests().admit();
+    CasOperation probe = store->resumeMount(tests::MountAccess::capture(*store));
     EXPECT_FALSE(probe.read(store->layout().blobMetaKey(ref), Retry::standard()).has_value())
         << "the stale operation must not act after trip-and-rearm";
     EXPECT_EQ(build->dependencyProof(ref), std::nullopt);

@@ -4870,7 +4870,7 @@ uint64_t ownCancels()
 /// Returns the row left behind, with the lease restored at the same fence generation.
 CatalogEntry failBirthAfterStep1(const PoolPtr & store, CasOperation & op, const RootNamespace & ns)
 {
-    CasHotKeys & lane = store->mountRequests().admit().hotKeys();
+    CasHotKeys & lane = tests::MountAccess::mount(*store).admit().hotKeys();
     bool fired = false;
     lane.cache_fill_hook_for_test = [&]
     {
@@ -5023,7 +5023,7 @@ TEST(CASOwnCreatingCancel, ASiblingParkedInsideCompletionKeepsItsLife)
     failBirthAfterStep1(store, op, a);
 
     /// `b`'s `_ckpt` key names the life its step 1 mints, so the park is armed on that commit.
-    CasHotKeys & lane = store->mountRequests().admit().hotKeys();
+    CasHotKeys & lane = tests::MountAccess::mount(*store).admit().hotKeys();
     std::optional<CatalogEntry> b_step1;
     bool park_armed = false;
     lane.cache_fill_hook_for_test = [&]
@@ -5085,12 +5085,13 @@ TEST(CASOwnCreatingCancel, AnAdmissionStartingInsideTheLaneKeepsTheRow)
     const RootNamespace a{"00/a@cas@"};
     const CatalogEntry row = failBirthAfterStep1(store, op, a);
 
-    CasOperation lane_op = store->mountRequests().admit();
+    const auto origin = tests::MountAccess::capture(*store);
+    CasOperation lane_op = store->resumeMount(origin);
     std::latch holding(1);
     std::latch release(1);
-    std::thread holder([&]
+    std::thread holder([&, origin]
     {
-        CasOperation holder_op = store->mountRequests().admit();
+        CasOperation holder_op = store->resumeMount(origin);
         (void)holder_op.hotKeys().submit(catalog_key, holder_op, Retry::standard(),
             [&](const std::optional<Object> &) -> std::optional<String>
             {
@@ -5375,7 +5376,7 @@ TEST(CASOwnCreatingCancel, ACatalogDeletedBeforeTheColdCancelDecidesIsReportedWi
     CasRequests requests = openRequestsForTest(backend);
     CasOperation op = requests.admit();
     seedStalledCreating(op, store, "00/a@cas@", UInt128{0xb0}, liveFenceOf(store));
-    ASSERT_EQ(store->mountRequests().admit().hotKeys().cacheEntriesForTest(), 0u) << "the lane starts cold";
+    ASSERT_EQ(tests::MountAccess::mount(*store).admit().hotKeys().cacheEntriesForTest(), 0u) << "the lane starts cold";
 
     backend->afterCatalogRead([&]
     {
@@ -5397,7 +5398,7 @@ TEST(CASOwnCreatingCancel, ACatalogDeletedUnderTheWarmCancelIsReportedWithoutThr
     CasOperation op = requests.admit();
     seedStalledCreating(op, store, "00/a@cas@", UInt128{0xb0}, liveFenceOf(store));
     publishBirth(store, RootNamespace{"00/warm@cas@"}, "w");
-    ASSERT_EQ(store->mountRequests().admit().hotKeys().cacheEntriesForTest(), 1u) << "the lane remembers the catalog";
+    ASSERT_EQ(tests::MountAccess::mount(*store).admit().hotKeys().cacheEntriesForTest(), 1u) << "the lane remembers the catalog";
 
     /// The scan reads the catalog, which is then deleted; the cancel writes from its cached body, is
     /// refused, and the read settling that refusal is the last request the lease admits.
@@ -5487,7 +5488,7 @@ TEST(CASOwnCreatingCancel, TeardownDuringARetryPauseEndsThePass)
     bool release_mount_pause = false;
     bool pass_done = false;
     size_t open_pauses = 0;
-    store->mountRequests().setSleepFnForTest([&](uint64_t)
+    tests::MountAccess::mount(*store).setSleepFnForTest([&](uint64_t)
     {
         store->beginTeardown();
         std::unique_lock lock(mutex);

@@ -15,6 +15,7 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasManifestReader.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountIncarnation.h>
+#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountRequests.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountRuntime.h>
 #include <atomic>
 #include <chrono>
@@ -831,6 +832,8 @@ public:
     /// The mount plane: the durable writes whose right to land IS this node's mount lease. An
     /// operation admitted here is refused the moment the fence trips, is re-armed under a fresh lease
     /// incarnation, or runs out of room before the lease expires.
+    CasOperation resumeMount(const MountIncarnation & origin, Liveness alive = {}, std::function<void(uint64_t)> pause = {});
+    void requireCurrent(const MountIncarnation & origin) const;
     CasRequests & mountRequests() { return mount_requests; }
     /// The lease plane, on an open fence: the renewer's claim and adoption, the remount re-anchor and
     /// the farewell. None of them may be refused for want of the lease they establish or hand back.
@@ -1369,6 +1372,7 @@ private:
     /// config they take their clock from. `mutable` because issuing a request is not a change to the
     /// pool: a `const` observer still has to read the store.
     mutable CasRequests mount_requests;
+    MountRequests mount_requests_for_origin;
     std::function<void()> incarnation_capture_hook_for_test;
     mutable CasRequests lease_requests;
     mutable CasRequests gc_requests;

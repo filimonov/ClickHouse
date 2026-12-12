@@ -378,7 +378,7 @@ public:
 
     bool bodyStored()
     {
-        auto op = store->mountRequests().admit();
+        auto op = store->resumeMount(tests::MountAccess::capture(*store));
         return op.head(body_key, Retry::standard()).has_value();
     }
 

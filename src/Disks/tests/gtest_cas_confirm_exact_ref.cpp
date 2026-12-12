@@ -2545,7 +2545,7 @@ TEST(CASConfirmExactRef, CopyConfirmStopsRetryingTheSlotReadAtItsOwnWindow)
     auto backend = std::make_shared<TimingOutSlotReadBackend>();
     /// A lease far longer than the window, so the read's window and not the lease ends the retries.
     auto store = openPoolOnClock(backend, clock, std::chrono::minutes(10));
-    store->mountRequests().setAttemptReservationForTest(kDefaultAttemptEnvelopeMs);
+    tests::MountAccess::mount(*store).setAttemptReservationForTest(kDefaultAttemptEnvelopeMs);
     const RootNamespace ns{"srv1/confirm_copy_slot_deadline"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
     const auto pinned = store->resolveRefPinned(ns, "x");
@@ -2753,7 +2753,7 @@ TEST(CASConfirmExactRef, APassWithLessThanOneEnvelopeLeftStillStarts)
     auto backend = std::make_shared<CountingBackend>();
     auto on_pause = std::make_shared<std::function<void()>>();
     auto store = openPoolOnFakeClock(backend, clock, on_pause);
-    store->mountRequests().setAttemptReservationForTest(kDefaultAttemptEnvelopeMs);
+    tests::MountAccess::mount(*store).setAttemptReservationForTest(kDefaultAttemptEnvelopeMs);
     const RootNamespace ns{"srv1/confirm_copy_short_tail"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
     const auto pinned = store->resolveRefPinned(ns, "x");

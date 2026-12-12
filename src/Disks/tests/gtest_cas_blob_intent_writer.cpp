@@ -382,7 +382,7 @@ TEST(CASBlobIntentWriter, AdoptionReadsReachTheStoreAfterAPrimedAbsence)
 
     /// The pool reads the intent while none exists.
     const String intent = intentKeyOfBody(*backend, pool->layout(), ref);
-    EXPECT_FALSE(pool->mountRequests().admit().read(intent, Retry::standard()).has_value());
+    EXPECT_FALSE(pool->resumeMount(tests::MountAccess::capture(*pool)).read(intent, Retry::standard()).has_value());
 
     DB::Cas::tests::dropRefTransition(*backend, pool->layout(), ns, "tbl", committed);
     const RoundReport condemning = DB::Cas::tests::runRegularRoundReclaiming(gc);

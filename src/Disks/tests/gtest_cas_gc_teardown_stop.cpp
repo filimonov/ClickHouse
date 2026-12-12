@@ -233,7 +233,7 @@ TEST(CASGCTeardownStop, OpenPlaneRefusesAfterTeardownBeganAndTheMountPlaneDoesNo
     expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)resumed.read("p/probe", Retry::standard()); });
     EXPECT_EQ(backend->getTotal(), 0u) << "a refused admission never reaches the backend";
 
-    CasOperation mount = store->mountRequests().admit();
+    CasOperation mount = store->resumeMount(tests::MountAccess::capture(*store));
     ASSERT_TRUE(mount.read("p/probe", Retry::once()).has_value())
         << "the mount plane is not the open plane: teardown's own drain and farewell run on it";
     EXPECT_EQ(backend->getTotal(), 1u);

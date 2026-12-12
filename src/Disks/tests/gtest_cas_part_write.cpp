@@ -96,10 +96,10 @@ VirtualRequestClock useVirtualMountRequestClock(const PoolPtr & store, uint64_t 
 {
     const VirtualRequestClock clock{std::make_shared<std::atomic<uint64_t>>(0),
                                     std::make_shared<std::atomic<uint64_t>>(0)};
-    store->mountRequests().setNowFnForTest([now = clock.now] { return now->load(); });
+    tests::MountAccess::mount(*store).setNowFnForTest([now = clock.now] { return now->load(); });
     /// `+ 1` because a jittered draw may be zero, and a clock that can stand still never closes the
     /// window.
-    store->mountRequests().setSleepFnForTest(
+    tests::MountAccess::mount(*store).setSleepFnForTest(
         [now = clock.now, sleeps = clock.sleeps, step_ms](uint64_t ms)
         {
             sleeps->fetch_add(1);
@@ -772,7 +772,7 @@ TEST(CASPartWriteTxn, AGiveUpReportsHowManyAttemptsItSent)
     b->attempts = 0;
 
     const BlobRef ref = idOf("give-up-attempt-count");
-    CasOperation op = s->mountRequests().admit();
+    CasOperation op = s->resumeMount(tests::MountAccess::capture(*s));
     const WriteResult result = op.create(s->layout().blobMetaKey(ref), encodeBlobMetaForTest(BlobMeta{.state = MetaState::Clean, .size = 7}), Retry::standard());
 
     const auto * gave_up = std::get_if<GaveUp>(&result);
@@ -801,7 +801,7 @@ TEST(CASPartWriteTxn, AGiveUpHonoursTheConfiguredRequestWindow)
     b->attempts = 0;
 
     const BlobRef ref = idOf("give-up-configured-window");
-    CasOperation op = s->mountRequests().admit();
+    CasOperation op = s->resumeMount(tests::MountAccess::capture(*s));
     const WriteResult result = op.create(s->layout().blobMetaKey(ref), encodeBlobMetaForTest(BlobMeta{.state = MetaState::Clean, .size = 7}), Retry::standard());
 
     const auto * gave_up = std::get_if<GaveUp>(&result);
@@ -828,7 +828,7 @@ TEST(CASPartWriteTxn, PutBlobCondemnedDedupNeverGetsTheDyingObject)
         auto build0 = precommittedBuildForPayload(
             s0, RootNamespace{"srv1/condemned-absent-seed"}, "part", "payload-Y");
         id = build0->putBlob(idOf("payload-Y"), BlobSource::fromString("payload-Y")).ref;
-        CasOperation op0 = s0->mountRequests().admit();
+        CasOperation op0 = s0->resumeMount(tests::MountAccess::capture(*s0));
         const String seed_key = s0->layout().blobKey(id);
         const auto seeded = op0.head(seed_key, Retry::standard());
         ASSERT_TRUE(seeded.has_value());
@@ -1503,7 +1503,7 @@ TEST(CASPartWriteTxn, ConvergesUnderProductiveGc)
         auto s0 = Pool::open(b, cfg);
         publishOneBlobPart(s0, ns, "part_1", "f", content);
         h = idOf(content);
-        CasOperation op0 = s0->mountRequests().admit();
+        CasOperation op0 = s0->resumeMount(tests::MountAccess::capture(*s0));
         const auto seeded = op0.head(s0->layout().blobKey(h), Retry::standard());
         ASSERT_TRUE(seeded.has_value());
         h_token0 = PersistedEtag::capture(seeded->etag);
@@ -1538,7 +1538,7 @@ TEST(CASPartWriteTxn, ConvergesUnderProductiveGc)
     const auto ref_b = build_b->putBlob(h, BlobSource::fromString(content));
     ASSERT_EQ(ref_b.ref, h);
 
-    CasOperation reupload_op = s->mountRequests().admit();
+    CasOperation reupload_op = s->resumeMount(tests::MountAccess::capture(*s));
     const auto after_reupload = reupload_op.head(blob_key, Retry::standard());
     ASSERT_TRUE(after_reupload.has_value());
     EXPECT_FALSE(h_token0.matches(after_reupload->etag));   /// a genuinely fresh incarnation
@@ -2723,8 +2723,8 @@ TEST(CASPartWrite, EnsureBlobPresentEndsAtTheEighthAmbiguousPublication)
     auto b = std::make_shared<BlobPutFaultBackend>();
     auto s = openBlobFaultPool(b);
     auto now = std::make_shared<std::atomic<uint64_t>>(0);
-    s->mountRequests().setNowFnForTest([now] { return now->load(); });
-    s->mountRequests().setSleepFnForTest([now](uint64_t ms) { now->fetch_add(ms + 1); });
+    tests::MountAccess::mount(*s).setNowFnForTest([now] { return now->load(); });
+    tests::MountAccess::mount(*s).setSleepFnForTest([now](uint64_t ms) { now->fetch_add(ms + 1); });
     b->on_publish = [now] { now->fetch_add(kDefaultRequestWindowMs * 4 / 9); };
 
     const RootNamespace ns{"srv/tbl"};
@@ -3321,7 +3321,7 @@ TEST(CASPartWrite, KillInPublicationRetryPauseKeepsThePublicationFailure)
     {
         DB::ThreadStatus thread_status;
         DB::Cas::tests::CasKillableQuery query(getContext().context);
-        s->mountRequests().setSleepFnForTest([&](uint64_t)
+        tests::MountAccess::mount(*s).setSleepFnForTest([&](uint64_t)
         {
             if (b->publish_stream_attempts > 0)
                 query.kill();
@@ -3334,7 +3334,7 @@ TEST(CASPartWrite, KillInPublicationRetryPauseKeepsThePublicationFailure)
         {
             failure = DB::getCurrentExceptionMessage(/*with_stacktrace=*/false);
         }
-        s->mountRequests().setSleepFnForTest([](uint64_t) {});
+        tests::MountAccess::mount(*s).setSleepFnForTest([](uint64_t) {});
     });
     killed.join();
 
@@ -3366,7 +3366,7 @@ TEST(CASPartWrite, KillBeforeAPublicationsCredentialRetryEndsAsRetryLater)
     {
         DB::ThreadStatus thread_status;
         DB::Cas::tests::CasKillableQuery query(getContext().context);
-        s->mountRequests().setSleepFnForTest([&](uint64_t)
+        tests::MountAccess::mount(*s).setSleepFnForTest([&](uint64_t)
         {
             if (b->publish_stream_attempts > 0)
                 query.kill();
@@ -3380,7 +3380,7 @@ TEST(CASPartWrite, KillBeforeAPublicationsCredentialRetryEndsAsRetryLater)
             code = e.code();
             failure = e.message();
         }
-        s->mountRequests().setSleepFnForTest([](uint64_t) {});
+        tests::MountAccess::mount(*s).setSleepFnForTest([](uint64_t) {});
     });
     killed.join();
 

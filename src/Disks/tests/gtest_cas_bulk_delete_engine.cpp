@@ -111,6 +111,32 @@ TEST(CASBulkDeleteEngine, AFailedAttemptReissuesTheWholeChunkAndAlreadyDeletedKe
         EXPECT_FALSE(op.head(key.str(), Retry::once()).has_value()) << key.str();
 }
 
+TEST(CASBulkDeleteEngine, RearmDuringBackoffRefusesTheRetryAndTheNextBatch)
+{
+    auto backend = std::make_shared<CountingBackend>();
+    auto store = DB::Cas::tests::openPoolForTest(backend);
+    const auto origin = DB::Cas::tests::MountAccess::capture(*store);
+    auto op = store->resumeMount(origin, {}, [&](uint64_t)
+    {
+        store->tripMountLost();
+        DB::Cas::tests::rearmMountFenceAfterAnomalyForTest(store);
+    });
+    const auto keys = manifestKeys(2);
+    std::vector<ConditionalRemove> removals;
+    for (const auto & key : keys)
+        removals.push_back({key.str(), std::get<Committed>(op.create(key.str(), "old", Retry::once())).etag});
+    ASSERT_GE(backend->conditionalBatchDeleteKeyLimit(), removals.size());
+    const auto before = backend->bulkRemoveCalls();
+    backend->resetCounts();
+    backend->failNextBulkRemoveWith(std::make_exception_ptr(Poco::TimeoutException("injected")));
+    DB::Cas::tests::expectThrowsCode(210, [&] { op.removeManyWriteOnce(keys, Retry::standard()); });
+    ASSERT_NE(store->fenceGeneration(), origin.generation());
+    ASSERT_TRUE(store->mayMutate());
+    DB::Cas::tests::expectThrowsCode(210, [&] { op.removeManyByConditional(removals, Retry::once()); });
+    EXPECT_EQ(backend->bulkRemoveCalls(), before + 1);
+    EXPECT_EQ(backend->deleteTotal(), keys.size());
+}
+
 TEST(CASBulkDeleteEngine, AnEmptyChunkIsNoRequest)
 {
     auto backend = std::make_shared<CountingBackend>();

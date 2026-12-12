@@ -5775,7 +5775,7 @@ TEST(CASRefWriterNamespaceRemoval, ResolveReadProvingRemovingLeavesNoUnresolvedW
     /// The loop keeps deciding until its window is nearly spent: the last decision's read and write each need an
     /// envelope, so the release lands no earlier than that much before the window's end. An earlier release came
     /// from a read inside the loop.
-    const uint64_t next_decision_reservation_ms = 2 * store->mountRequests().attemptReservationMs();
+    const uint64_t next_decision_reservation_ms = 2 * tests::MountAccess::mount(*store).attemptReservationMs();
     EXPECT_GE(*released_at_ms - drop_started_ms,
               kDefaultRequestWindowMs - kMaxBackoffDrawMs - next_decision_reservation_ms)
         << "the kept write was released inside the transition's retry loop, before it gave up; "

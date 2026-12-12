@@ -215,10 +215,12 @@ TEST(CASPool, EveryExposedRequestPlaneTakesTheConfiguredRequestWindow)
     const auto clock = DB::Cas::tests::VirtualRetryClock::installOn(store);
 
     const std::vector<std::pair<const char *, DB::Cas::CasRequests *>> planes{
-        {"mount", &store->mountRequests()}, {"lease", &store->leaseRequests()}, {"gc", &store->openRequests()}};
+        {"mount", &tests::MountAccess::mount(*store)}, {"lease", &store->leaseRequests()}, {"gc", &store->openRequests()}};
     for (const auto & [name, plane] : planes)
     {
-        DB::Cas::CasOperation op = plane->admit();
+        auto op = plane == &tests::MountAccess::mount(*store)
+            ? store->resumeMount(tests::MountAccess::capture(*store))
+            : plane->admit();
         plane->setAttemptReservationForTest(window_ms - 1'000);
         EXPECT_NO_THROW(op.head("k", DB::Cas::Retry::standard())) << name << ": sent when one envelope fits the window";
         plane->setAttemptReservationForTest(window_ms + 1'000);
@@ -6078,7 +6080,7 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
             Pool * pool = state->pool.load();
             std::lock_guard lock(state->mutex);
             if (!state->admitted_after_first_attempt && pool)
-                state->admitted_after_first_attempt = pool->mountRequests().admit().admitted();
+                state->admitted_after_first_attempt = tests::MountAccess::mount(*pool).admit().admitted();
             state->remount_results.push_back(std::move(event));
             state->cv.notify_all();
         },
@@ -6166,7 +6168,7 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
     result.recovered = true;
     result.schedule_calls_at_recovery = store->scheduleRemountCallCountForTest();
     result.writable_after_recovery = store->mayMutate();
-    result.admitted_after_recovery = store->mountRequests().admit().admitted();
+    result.admitted_after_recovery = tests::MountAccess::mount(*store).admit().admitted();
     store.reset();
 }
 

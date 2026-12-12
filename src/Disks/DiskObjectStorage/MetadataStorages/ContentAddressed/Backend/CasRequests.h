@@ -285,6 +285,8 @@ public:
 
 private:
     friend class CasOperation;
+    /// `MountRequests::requireCurrent` needs the fence check without a request reservation.
+    friend class MountRequests;
     /// `CasOperation::owner` is a `CasRequests &`: `CasOperation`'s own friendship with `CasHotKeys`
     /// does not extend to what that reference points at, so the lane needs its own grant to reach the
     /// clock and sleep it reads and paces through `op.owner`.
@@ -451,6 +453,7 @@ private:
     std::vector<Backend::RawConditionalRemove> prepareRawRemovals(const std::vector<ConditionalRemove> & removals) const;
 
     friend class CasRequests;
+    friend class MountRequests;
     /// The lane waits on this operation's own admission and reads and writes through its verbs; it
     /// needs the gate, the reservation, the resolve read and the give-up helpers, never the transport.
     friend class CasHotKeys;
@@ -462,6 +465,7 @@ private:
     {
     }
 
+    void requireWritable() const;
     void sleep(uint64_t ms) { own_sleep_ms ? own_sleep_ms(ms) : owner.sleep_ms(ms); }
 
     enum class Gate : uint8_t { Ok, FenceLost, NoBudget };
@@ -647,6 +651,8 @@ private:
 
     CasRequests & owner;
     uint64_t admitted_generation;
+    /// Only a resumed mount operation inherits an observe-only open's restriction.
+    bool writable = true;
     Liveness liveness;
     std::function<void(uint64_t)> own_sleep_ms;
     /// Written immediately before a read-class give-up throws, cleared and read only by the resolve

@@ -212,6 +212,7 @@ Pool::Pool(BackendPtr backend_, PoolConfig config_, PoolMeta meta_)
           config.boot_ms_fn,
           config.retry_sleep_fn ? config.retry_sleep_fn : mountPlaneSleepFn(),
           &hot_keys, config.cas_request_budget.request_window_ms)
+    , mount_requests_for_origin(mount_domain, mount_requests)
     , lease_requests(
           pool_backend,
           Fence::open(),
@@ -706,6 +707,37 @@ MountIncarnation Pool::finishCapture(uint64_t generation) const
     const LiveEpochPair epochs = mount_runtime.liveEpochPair();
     mount_runtime.checkFenceOrThrow(generation);
     return MountIncarnation(mount_domain, generation, epochs);
+}
+
+void MountRequests::requireDomain(const MountIncarnation & origin) const
+{
+    if (!origin.belongsTo(*domain))
+        throw Exception(ErrorCodes::LOGICAL_ERROR, "CAS mount admission belongs to a different pool open");
+}
+
+CasOperation MountRequests::resume(const MountIncarnation & origin, Liveness alive, std::function<void(uint64_t)> pause) const
+{
+    requireDomain(origin);
+    auto op = plane.resume(origin.generation(), std::move(alive), std::move(pause));
+    op.writable = domain->writable;
+    return op;
+}
+
+void MountRequests::requireCurrent(const MountIncarnation & origin) const
+{
+    requireDomain(origin);
+    /// A live lease can have too little time left to reserve another request.
+    plane.fence.check_or_throw(origin.generation());
+}
+
+CasOperation Pool::resumeMount(const MountIncarnation & origin, Liveness alive, std::function<void(uint64_t)> pause)
+{
+    return mount_requests_for_origin.resume(origin, std::move(alive), std::move(pause));
+}
+
+void Pool::requireCurrent(const MountIncarnation & origin) const
+{
+    mount_requests_for_origin.requireCurrent(origin);
 }
 
 void Pool::raiseReaderFloorToRefChain()

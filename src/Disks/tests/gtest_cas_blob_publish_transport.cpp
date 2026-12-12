@@ -131,8 +131,8 @@ DB::Cas::PoolPtr openPool(const std::string & endpoint)
     auto pool = DB::Cas::Pool::open(backend, DB::Cas::PoolConfig{.pool_prefix = "p", .server_root_id = "test"});
     /// The publication loop paces its attempts on the engine's clock; a virtual one skips the backoff.
     auto now = std::make_shared<std::atomic<uint64_t>>(0);
-    pool->mountRequests().setNowFnForTest([now] { return now->load(); });
-    pool->mountRequests().setSleepFnForTest([now](uint64_t ms) { now->fetch_add(ms + 1); });
+    DB::Cas::tests::MountAccess::mount(*pool).setNowFnForTest([now] { return now->load(); });
+    DB::Cas::tests::MountAccess::mount(*pool).setSleepFnForTest([now](uint64_t ms) { now->fetch_add(ms + 1); });
     return pool;
 }
 

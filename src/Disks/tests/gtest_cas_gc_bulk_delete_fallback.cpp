@@ -128,7 +128,7 @@ TEST(CASGCBulkDeleteFallback, TeardownBegunBetweenTwoFallbackKeysStopsTheRemaind
     /// -- the open plane -- refuses every further request, verification reads included. Read through the
     /// mount plane instead: a different fence over the SAME backend, unaffected by open-plane teardown
     /// (see `CASGCTeardownStop.OpenPlaneRefusesAfterTeardownBeganAndTheMountPlaneDoesNot`).
-    CasOperation verify = store->mountRequests().admit();
+    CasOperation verify = store->resumeMount(tests::MountAccess::capture(*store));
     EXPECT_FALSE(verify.head(keys[0].str(), Retry::once()).has_value()) << "deleted before teardown began";
     EXPECT_FALSE(verify.head(keys[1].str(), Retry::once()).has_value()) << "deleted before teardown began";
     EXPECT_TRUE(verify.head(keys[2].str(), Retry::once()).has_value()) << "refused at admission, never reached the backend";

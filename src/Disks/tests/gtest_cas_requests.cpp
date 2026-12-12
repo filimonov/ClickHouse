@@ -2178,6 +2178,25 @@ TEST(CASRequests, ForEachListedKeyThrowsRatherThanTruncateWhenAPageNeverArrives)
     EXPECT_EQ(seen, 10u);
 }
 
+TEST(CASRequests, ResumedMountKeepsItsLivenessAndPauseAcrossRetries)
+{
+    auto backend = std::make_shared<CountingBackend>();
+    auto store = tests::openPoolForTest(backend);
+    const auto origin = tests::MountAccess::capture(*store);
+    bool alive = true;
+    size_t pauses = 0;
+    auto op = store->resumeMount(origin, [&] { return alive; }, [&](uint64_t)
+    {
+        ++pauses;
+        alive = false;
+    });
+    backend->failNextReadWith("p/subject", std::make_exception_ptr(Poco::TimeoutException("injected")));
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { op.read("p/subject", Retry::standard()); });
+    EXPECT_EQ(pauses, 1u);
+    EXPECT_EQ(backend->getCount("p/subject"), 1u);
+    EXPECT_FALSE(op.admitted());
+}
+
 TEST(CASRequests, LivenessPredicateEndsTheOperationLikeAFenceLoss)
 {
     FakeClock clock;

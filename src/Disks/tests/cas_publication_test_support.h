@@ -118,8 +118,8 @@ inline DB::Cas::PoolPtr openPool(const DB::Cas::BackendPtr & backend)
 {
     auto pool = DB::Cas::Pool::open(backend, DB::Cas::PoolConfig{.pool_prefix = "p", .server_root_id = "test"});
     auto now = std::make_shared<std::atomic<uint64_t>>(0);
-    pool->mountRequests().setNowFnForTest([now] { return now->load(); });
-    pool->mountRequests().setSleepFnForTest([now](uint64_t ms) { now->fetch_add(ms + 1); });
+    MountAccess::mount(*pool).setNowFnForTest([now] { return now->load(); });
+    MountAccess::mount(*pool).setSleepFnForTest([now](uint64_t ms) { now->fetch_add(ms + 1); });
     return pool;
 }
 

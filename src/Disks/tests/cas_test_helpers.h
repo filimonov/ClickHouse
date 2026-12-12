@@ -83,6 +83,7 @@ namespace DB::Cas::tests
 struct MountAccess
 {
     static MountIncarnation capture(const Pool & pool) { return pool.captureMountIncarnation(); }
+    static MountRequests & requests(Pool & pool) { return pool.mount_requests_for_origin; }
     static void adopt(PartWriteTxn & build, const ManifestEntry & entry) { build.adoptEvidence(entry); }
 
     /// Raw planes are for setup, fault injection and observation only.

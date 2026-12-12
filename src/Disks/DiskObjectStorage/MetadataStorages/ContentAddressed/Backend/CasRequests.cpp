@@ -869,8 +869,15 @@ void CasOperation::forEachListedKey(const String & prefix, const ListedKeyFn & f
     }
 }
 
+void CasOperation::requireWritable() const
+{
+    if (!writable)
+        throw Exception(ErrorCodes::READONLY, "Cannot write through an observe-only CAS mount");
+}
+
 void CasOperation::removeManyWriteOnce(const std::vector<WriteOnceKey> & keys, const Retry & policy)
 {
+    requireWritable();
     if (keys.size() > kBulkDeleteMaxKeys)
         throw Exception(ErrorCodes::LOGICAL_ERROR,
             "CAS removeManyWriteOnce: {} keys in one chunk, the limit is {}; the consumer chunks its input",
@@ -917,6 +924,7 @@ std::vector<Removal> CasOperation::removeManyByConditional(
     const std::vector<ConditionalRemove> & removals, const Retry & policy, const ConditionalDeletePurpose purpose,
     ConditionalDeleteAttemptStats * stats, std::vector<std::optional<Removal>> * answered)
 {
+    requireWritable();
     const bool probing = purpose == ConditionalDeletePurpose::Probe;
     const size_t limit = probing ? kBulkDeleteMaxKeys : std::min(kBulkDeleteMaxKeys, owner.backend->conditionalBatchDeleteKeyLimit());
 
@@ -1080,11 +1088,13 @@ std::vector<Removal> CasOperation::removeManyByConditional(
 
 Removal CasOperation::remove(const String & key, const Etag & seen, const Retry & policy)
 {
+    requireWritable();
     return removeUnder(key, owner.valueFor(key, seen), policy);
 }
 
 Removal CasOperation::removeCurrent(const String & key, const Retry & policy)
 {
+    requireWritable();
     for (uint32_t attempt = 1;; ++attempt)
     {
         const std::optional<Meta> seen = headUnder(key, policy);
@@ -1246,6 +1256,7 @@ std::unique_ptr<ReadBuffer> CasOperation::stream(const String & key, const Retry
 
 void CasOperation::publish(const BlobPublishRequest & request, const Retry & policy)
 {
+    requireWritable();
     throwIfBackgroundStopped();
     readLoop("publish", request.destination_key, policy, [&](auto & access)
     {
@@ -1255,6 +1266,8 @@ void CasOperation::publish(const BlobPublishRequest & request, const Retry & pol
 
 CasOperation::Resolved CasOperation::observe(const String & key, const Retry & policy, ResolveWith what)
 {
+    /// Both read-modify-write verbs and the hot-key lane can read a base before entering `writeLoop`.
+    requireWritable();
     last_read_stop.reset();
     try
     {
@@ -1580,6 +1593,7 @@ WriteResult CasOperation::writeLoop(const String & key, const String & bytes, co
                                     const Retry & policy, WriteState & state, ResolveWith resolve_refusal_with,
                                     OnCleanRefusal on_clean_refusal)
 {
+    requireWritable();
     const Retry::Bound bound = owner.bindPolicy(policy);
     std::optional<String> expected_value;
     if (expected)

@@ -297,7 +297,7 @@ struct PoolOnManualClock
         store = Pool::open(backend, PoolConfig{.pool_prefix = "p", .server_root_id = "test"});
         store->setCasRequestNowFnForTest(ManualClock::nowFnOf(clock));
         store->setCasRetrySleepForTest(ManualClock::sleepFnOf(clock));
-        store->mountRequests().setAttemptReservationForTest(kEnvelopeMs);
+        tests::MountAccess::mount(*store).setAttemptReservationForTest(kEnvelopeMs);
         backend->stampWith(ManualClock::nowFnOf(clock));
     }
 
@@ -319,7 +319,7 @@ PoolPtr openOnBootClock(const std::shared_ptr<TimeTakingBackend> & backend, cons
     config.boot_ms_fn = ManualClock::nowFnOf(clock);
     PoolPtr store = Pool::open(backend, config);
     store->setCasRetrySleepForTest(ManualClock::sleepFnOf(clock));
-    store->mountRequests().setAttemptReservationForTest(kEnvelopeMs);
+    tests::MountAccess::mount(*store).setAttemptReservationForTest(kEnvelopeMs);
     backend->stampWith(ManualClock::nowFnOf(clock));
     return store;
 }

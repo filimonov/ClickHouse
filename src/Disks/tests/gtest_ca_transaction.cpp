@@ -1021,7 +1021,7 @@ TEST(CASTransactionSourceLiveness, HardLinkWhoseSourceBodyWasReclaimedIsNotPromo
     const std::string body_key = store->layout().blobKey(view->findFile("data.bin")->ref);
     const auto body_present = [&]
     {
-        auto op = store->mountRequests().admit();
+        auto op = store->resumeMount(DB::Cas::tests::MountAccess::capture(*store));
         return op.head(body_key, DB::Cas::Retry::standard()).has_value();
     };
     ASSERT_TRUE(body_present());
@@ -1475,7 +1475,7 @@ void stageCopyShape(DB::IMetadataTransaction & tx, const StagedCopyShape & shape
 
 bool bodyPresent(const DB::Cas::PoolPtr & store, const DB::Cas::BlobRef & ref)
 {
-    auto op = store->mountRequests().admit();
+    auto op = store->resumeMount(DB::Cas::tests::MountAccess::capture(*store));
     return op.head(store->layout().blobKey(ref), DB::Cas::Retry::standard()).has_value();
 }
 
@@ -2124,7 +2124,7 @@ TEST(CASTransactionRepoint, RewriteStalledAcrossARemountIsRefused)
     const std::string body_key = store->layout().blobKey(rewritten->ref);
     const auto body_present = [&]
     {
-        auto op = store->mountRequests().admit();
+        auto op = store->resumeMount(DB::Cas::tests::MountAccess::capture(*store));
         return op.head(body_key, DB::Cas::Retry::standard()).has_value();
     };
     ASSERT_TRUE(body_present());
