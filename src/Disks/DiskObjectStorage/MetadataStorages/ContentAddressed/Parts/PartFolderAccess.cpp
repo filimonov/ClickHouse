@@ -920,7 +920,8 @@ bool CachedPartFolderAccess::dropRefIfMatches(const PartRefKey & key, const Cas:
     }
 }
 
-Removal CachedPartFolderAccess::dropRefExact(const PartRefKey & key, const Cas::ManifestRef & expected)
+Removal CachedPartFolderAccess::dropRefExact(const PartRefKey & key, const Cas::ManifestRef & expected,
+                                            std::optional<uint64_t> admitting_epoch)
 {
     /// One `appendRefOps` builder does both the read and the conditional removal, mirroring
     /// `CasRefLedger::dropRef`'s protocol shape (read the committed binding, emit ONE `OwnerTransition`
@@ -933,6 +934,11 @@ Removal CachedPartFolderAccess::dropRefExact(const PartRefKey & key, const Cas::
     const RefTxnId txn_id = store->appendRefOps(key.ns, MutationScope::ref(key.ref),
         [&](const RefTableState & state) -> std::vector<RefOp>
         {
+            /// Checked where the removal is built: a remount after an earlier check would leave it unguarded.
+            if (admitting_epoch)
+                if (const uint64_t live = store->liveWriterEpoch(); *admitting_epoch != live)
+                    throw RefAdmissionRefusedException(
+                        makeCasWriteRetryLaterException(supersededMountIncarnationMessage(*admitting_epoch, live)));
             const auto it = state.getCommitted().find(key.ref);
             if (it == state.getCommitted().end())
             {
@@ -950,7 +956,7 @@ Removal CachedPartFolderAccess::dropRefExact(const PartRefKey & key, const Cas::
             op.old_binding = RefOwnerBinding{RefOwnerKind::Committed, key.ref, expected};
             return {op};
         },
-        RootMutationOrigin::Writer, RootMutationKind::Drop);
+        RootMutationOrigin::Writer, RootMutationKind::Drop, /*skip_stale_precommit_sweep=*/false, admitting_epoch);
     if (outcome == Removal::Removed)
         emitAuditBestEffort("dropRefExact: audit event failed after the drop landed", [&]
         {

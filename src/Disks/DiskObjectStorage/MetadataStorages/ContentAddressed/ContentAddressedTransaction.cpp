@@ -700,7 +700,8 @@ void ContentAddressedTransaction::publishStaging(const Cas::RootNamespace & ns, 
 
     if (should_drop_existing_ref)
     {
-        if (metadata_storage.partAccess()->dropRefExact({ns, ref}, existing_ref_view->manifestId().ref) == Cas::Removal::Mismatch)
+        if (metadata_storage.partAccess()->dropRefExact({ns, ref}, existing_ref_view->manifestId().ref, st.content_epoch)
+            == Cas::Removal::Mismatch)
             Cas::throwCasOwnershipConflict("ContentAddressedTransaction: scratch ref {}/{} was repointed while this transaction was staging the part",
                 ns.string(), ref);
 
@@ -1700,6 +1701,7 @@ void ContentAddressedTransaction::moveDirectory(const std::string & path_from, c
         /// The committed manifest the source staging was based on (a rename of a committed part with
         /// staged edits, e.g. a rollback's `delete_tmp_`); the re-key below drops it from the overlay.
         std::optional<Cas::ManifestRef> staged_source_base;
+        std::optional<uint64_t> staged_source_epoch;
         if (auto src_it = parts.find(src_key); src_it != parts.end())
         {
             had_staged_source = true;
@@ -1710,6 +1712,7 @@ void ContentAddressedTransaction::moveDirectory(const std::string & path_from, c
             if (!dst_st.content_epoch)
                 dst_st.content_epoch = src_st.content_epoch;
             staged_source_base = src_st.base_manifest_ref;
+            staged_source_epoch = src_st.content_epoch;
             for (auto & entry : src_st.entries)
             {
                 /// A genuine collision (both src and dst independently
@@ -1801,7 +1804,7 @@ void ContentAddressedTransaction::moveDirectory(const std::string & path_from, c
                     retargetCopySource(src->refKey(), dst->refKey(), *renamed);
                     return;
                 }
-                if (metadata_storage.partAccess()->dropRefExact(src->refKey(), committed_ref) == Cas::Removal::Mismatch)
+                if (metadata_storage.partAccess()->dropRefExact(src->refKey(), committed_ref, staged_source_epoch) == Cas::Removal::Mismatch)
                     Cas::throwCasOwnershipConflict("ContentAddressedTransaction: {} was repointed while a staged part was renamed from it", path_from);
             }
             return;

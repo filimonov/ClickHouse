@@ -385,7 +385,10 @@ public:
     /// Foreground exact removal: removes `key` only while it still names `expected` and reports what it
     /// found (`Removed`, `Gone`, `Mismatch`) instead of folding every outcome into a bool. Backend failures
     /// propagate — a rename decides between success and a conflict on this, so nothing is swallowed here.
-    Removal dropRefExact(const PartRefKey & key, const Cas::ManifestRef & expected);
+    /// With `admitting_epoch`, the removal is refused with `RefAdmissionRefusedException` unless that writer epoch is
+    /// still live when the removal is built, so a build a self-remount superseded cannot remove a successor's ref.
+    Removal dropRefExact(const PartRefKey & key, const Cas::ManifestRef & expected,
+                         std::optional<uint64_t> admitting_epoch = std::nullopt);
     /// Test seams inside a rename: each runs once right before the named step, so a test can inject a
     /// racing writer there. `republishRef` publishes the destination, then drops the source; `moveRefExact`
     /// appends the Move. `FollowerJoined` runs in a cold view build that found another build of the same

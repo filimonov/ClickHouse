@@ -2384,3 +2384,34 @@ TEST(CASTransactionRemount, HardLinkOfABlobFromBeforeARemountIsRefused)
     EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
 }
 
+/// A part staged before a remount meets the scratch a merge committed after it: the old commit must fail without
+/// removing that scratch.
+TEST(CASTransactionRemount, CommitFromBeforeARemountKeepsTheScratchCommittedAfterIt)
+{
+    auto storage = openTxStorage();
+    const DB::Cas::RootNamespace ns = storage->liveNamespace("a77a77a7-7777-4777-8777-777777777777");
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, scratch_tmp_part + "/data.bin", std::string(50000, 'D'));
+    writeFileTx(*tx, scratch_tmp_part + "/checksums.txt", "checksums");
+    remountForTest(*storage);
+    commitNestedScratch(*storage);
+
+    EXPECT_TRUE(refusedRetryLater([&] { tx->commit(DB::NoCommitOptions{}); }));
+    tx.reset();
+    EXPECT_TRUE(publishesFile(*storage, ns, "tmp_merge_all_1_1_0", "scratch.bin")) << "the old commit removed the new scratch";
+}
+
+/// The rename of a staged part applies the same rule to the scratch committed under its staged name.
+TEST(CASTransactionRemount, RenameFromBeforeARemountKeepsTheScratchCommittedAfterIt)
+{
+    auto storage = openTxStorage();
+    const DB::Cas::RootNamespace ns = storage->liveNamespace("a77a77a7-7777-4777-8777-777777777777");
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, scratch_tmp_part + "/data.bin", std::string(50000, 'D'));
+    remountForTest(*storage);
+    commitNestedScratch(*storage);
+
+    EXPECT_TRUE(refusedRetryLater([&] { tx->moveDirectory(scratch_tmp_part, scratch_table + "all_1_1_0"); }));
+    tx.reset();
+    EXPECT_TRUE(publishesFile(*storage, ns, "tmp_merge_all_1_1_0", "scratch.bin")) << "the old rename removed the new scratch";
+}
