@@ -6132,9 +6132,9 @@ DropNamespaceStats CasRefLedger::dropNamespaceImpl(
 
     const NamespaceLifeId observed_life
         = NamespaceLifeId::fromCatalogEntry(initial_it->ns, initial_it->incarnation);
-    const uint64_t runtime_generation = fence_generation_fn();
+    /// The row was read under `initial_op`'s generation, so only that generation may act on it.
     const auto rt = acquireRefTableRuntime(
-        observed_life, initial_it->state == NsState::Removing, runtime_generation, admission, RuntimeAdmission::Write);
+        observed_life, initial_it->state == NsState::Removing, initial_op.generation(), admission, RuntimeAdmission::Write);
     if (removal_runtime_acquired_hook_for_test)
         removal_runtime_acquired_hook_for_test();
     if (ensureRefTableRecovered(ns, *rt) == RefRecoveryOutcome::LifeRemoved)

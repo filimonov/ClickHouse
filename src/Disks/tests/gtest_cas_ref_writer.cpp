@@ -8119,6 +8119,30 @@ TEST(CASRefWriterRemount, AdmissionFromBeforeARemountDoesNotRecoverTheSuccessorR
         << "the admission from before the remount recovered the successor's runtime";
 }
 
+/// A removal that read a `Live` row before its mount's fence generation moved must not remove it under the new one.
+TEST(CASRefWriterRemount, NamespaceRemovalAdmittedBeforeAFenceMoveIsRefused)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/removal_across_fence_move"};
+    publishEmptyPart(store, ns, "a");
+    /// The remount clears the resident runtime, so the removal acquires a fresh one under its generation.
+    remountOf(backend, store)();
+
+    bool moved = false;
+    SCOPE_EXIT({ store->setRemovalAfterInitialReadHookForTest(nullptr); });
+    store->setRemovalAfterInitialReadHookForTest([&]
+    {
+        if (std::exchange(moved, true))
+            return;
+        DB::Cas::tests::rearmMountFenceAfterAnomalyForTest(store);
+    });
+
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropNamespace(ns); });
+    ASSERT_TRUE(moved);
+    EXPECT_TRUE(store->resolveRef(ns, "a").has_value()) << "the namespace was removed under the new generation";
+}
+
 namespace
 {
 
