@@ -7720,7 +7720,7 @@ TEST(CASRefWriter, AbandonEventsNameWhatWasDone)
         const ManifestId id = build->stageManifest({});
         const AbandonEvents events = abandonOf(build);
         EXPECT_EQ(events.precommit_removed, 0u);
-        expectReason(events, "abandoned", "no precommit attempted, staged bodies removed best-effort");
+        expectReason(events, "abandoned", "no precommit submitted, staged bodies removed best-effort");
         EXPECT_FALSE(bodyExists(id));
     }
     {
@@ -7740,7 +7740,7 @@ TEST(CASRefWriter, AbandonEventsNameWhatWasDone)
         EXPECT_TRUE(admissionRefusalOf([&] { build->precommitAdd(ns, "superseded", id); }).has_value());
         const AbandonEvents events = abandonOf(build);
         EXPECT_EQ(events.precommit_removed, 0u);
-        expectReason(events, "superseded", "no precommit attempted, staged bodies removed best-effort");
+        expectReason(events, "superseded", "no precommit submitted, staged bodies removed best-effort");
         EXPECT_FALSE(bodyExists(id));
         /// Only `requireAlive` dies here; a second pass through the superseded arm would return.
         CAS_EXPECT_DEATH(

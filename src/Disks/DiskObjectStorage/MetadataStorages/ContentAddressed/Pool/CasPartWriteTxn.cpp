@@ -1248,7 +1248,7 @@ void PartWriteTxn::abandon()
         alive = false;
         store->retireBuildSeq(build_seq);
         cleanupStagedManifestDebrisBestEffort();
-        emit_build_abort("superseded", "abandon: no precommit attempted, staged bodies removed best-effort");
+        emit_build_abort("superseded", "abandon: no precommit submitted, staged bodies removed best-effort");
         return;
     }
 
@@ -1349,7 +1349,7 @@ void PartWriteTxn::abandon()
 
     std::string_view reason;
     if (state_at_entry == PrecommitState::NotAttempted)
-        reason = "abandon: no precommit attempted, staged bodies removed best-effort";
+        reason = "abandon: no precommit submitted, staged bodies removed best-effort";
     else if (state_at_entry == PrecommitState::Settled)
         reason = "abandon: no outstanding precommit removal";
     else if (removal_appended)
