@@ -41,6 +41,7 @@ extern const int LOGICAL_ERROR;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::blobEntryFor;
 using DB::Cas::tests::displaceBlobToken;
 using DB::Cas::tests::idOf;
@@ -131,7 +132,7 @@ void assertPartReads(
     const std::shared_ptr<InMemoryBackend> & b, const PoolPtr & s,
     const RootNamespace & ns, const String & ref, const String & path, const String & payload)
 {
-    auto r = s->resolveRef(ns, ref);
+    auto r = s->resolveRef(MountAccess::capture(*s), ns, ref);
     ASSERT_TRUE(r.has_value());
 
     const PartManifest manifest = s->readManifest(r->manifest_id);
@@ -333,7 +334,7 @@ TEST(CASProtocol, EvidenceHitCondemnedPresentBlobCopiesForwardInClosure)
     EXPECT_NO_THROW(build->promote(ns, "part_1", build->buildId(), id));
 
     /// The ref stands; X rides its ORIGINAL token t0 (trust never displaces a trusted leaf).
-    EXPECT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
     EXPECT_EQ(tokenText(currentIncarnation(*b, blob_key)), tokenText(t0)) << "trust must not displace the adopted blob";
 
     /// The intent is untouched (the gate never reads or removes it under trust).
@@ -395,7 +396,7 @@ TEST(CASProtocol, AbandonLeavesDebrisAndDisables)
         EXPECT_TRUE((*op).head(s->layout().blobKey(blob.ref), Retry::once()).has_value());
         EXPECT_TRUE((*op).head(s->layout().manifestKey(id), Retry::once()).has_value());
     }
-    EXPECT_TRUE(s->listRefs(ns).empty());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).empty());
 
     /// Further build ops ⇒ LOGICAL_ERROR (requireAlive).
     CAS_EXPECT_DEATH(
@@ -421,24 +422,24 @@ TEST(CASProtocol, DropReattachThroughDetachedNamespace)
     const String blob_key = s->layout().blobKey(idOf("payload-X"));
     const Etag blob_tok = currentIncarnation(*b, blob_key);
 
-    EXPECT_TRUE(s->listRefs(ns).contains("part_1"));
-    EXPECT_TRUE(s->listRefs(detached).empty());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).contains("part_1"));
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), detached).empty());
 
     /// Move to detached: re-publish into detached (adopting the live blob), drop from ns.
     publishBlobPart(s, detached, "part_1", "data.bin", "payload-X");
     s->dropRef(ns, "part_1");
 
-    EXPECT_TRUE(s->listRefs(ns).empty());
-    ASSERT_TRUE(s->listRefs(detached).contains("part_1"));
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).empty());
+    ASSERT_TRUE(s->listRefs(MountAccess::capture(*s), detached).contains("part_1"));
     assertPartReads(b, s, detached, "part_1", "data.bin", "payload-X");
 
     /// Re-attach: re-publish part_1 back in ns, drop from detached.
     publishBlobPart(s, ns, "part_1", "data.bin", "payload-X");
     s->dropRef(detached, "part_1");
 
-    ASSERT_TRUE(s->listRefs(ns).contains("part_1"));
+    ASSERT_TRUE(s->listRefs(MountAccess::capture(*s), ns).contains("part_1"));
     assertPartReads(b, s, ns, "part_1", "data.bin", "payload-X");
-    EXPECT_TRUE(s->listRefs(detached).empty());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), detached).empty());
 
     /// The blob was never re-uploaded (token stable throughout — every publish dedup-adopted it).
     EXPECT_EQ(tokenText(currentIncarnation(*b, blob_key)), tokenText(blob_tok));
@@ -459,7 +460,7 @@ TEST(CASProtocol, FreezeIntoShadowNamespace)
     publishBlobPart(s, shadow, "part_1", "data.bin", "payload-X");
     s->dropRef(ns, "part_1");
 
-    EXPECT_TRUE(s->listRefs(ns).empty());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).empty());
     /// The shadow ref still resolves and reads after the live ref is gone.
     assertPartReads(b, s, shadow, "part_1", "data.bin", "payload-X");
 }
@@ -558,7 +559,7 @@ TEST(CASProtocol, NewNamespacePublishGatedByShardFenceFloor)
 
     /// The ref committed over the deleted blob (the D4 trade-off); the backstop is fsck's reachable-but-
     /// absent scan (INV-NO-DANGLE-via-fsck).
-    EXPECT_TRUE(s->resolveRef(RootNamespace{"srv2/new"}, "part_x").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), RootNamespace{"srv2/new"}, "part_x").has_value());
     const FsckReport rep = runFsck(*s, /*detail=*/true);
     EXPECT_GE(rep.dangling, 1u) << "§4 D4 backstop: part_x committed over the GC-deleted blob; fsck must "
                                    "report it dangling (dangling=" << rep.dangling << ")";
@@ -602,7 +603,7 @@ TEST(CASProtocol, FreshEvidenceDepWithViewHitIsResolvedByGate)
     EXPECT_NO_THROW(build->promote(ns, "part_1", build->buildId(), id));
 
     EXPECT_EQ(tokenText(currentIncarnation(*b, blob_key)), tokenText(t0)) << "trust must not displace the adopted blob";
-    EXPECT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 }
 
 TEST(CASProtocol, AdoptedLeafCarriesRealBlobSize)
@@ -633,7 +634,7 @@ TEST(CASProtocol, AdoptedLeafCarriesRealBlobSize)
     build_b->promote(ns, "ref_b", build_b->buildId(), id_b);
 
     /// Resolve ref B: the adopted leaf's blob_size must match ref A (round-trip invariant for B92).
-    const PartManifest manifest_b = s->readManifest(s->resolveRef(ns, "ref_b")->manifest_id);
+    const PartManifest manifest_b = s->readManifest(s->resolveRef(MountAccess::capture(*s), ns, "ref_b")->manifest_id);
     const auto * entry_b = findEntry(manifest_b.entries, "data.bin");
     ASSERT_TRUE(entry_b != nullptr);
     EXPECT_NE(entry_b->blob_size, 0u) << "adopted leaf blob_size must not be 0 (B92)";

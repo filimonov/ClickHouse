@@ -63,6 +63,7 @@ extern const Event CASRemountFailed;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::blobEntryFor;
 using DB::Cas::tests::expectThrowsCode;
 using DB::Cas::tests::idOf;
@@ -330,7 +331,7 @@ TEST(CASPool, SkipAccessCheckOpenSkipsProbeButStaysWritable)
         /// satisfy the two assertions above. Publish a part through the real PartWriteTxn write path
         /// (beginPartWrite/putBlob/stageManifest/precommitAdd/promote) and read it back.
         publishPart(s, "srv-2/tbl", "part_1", "payload-x");
-        const auto r = s->resolveRef(DB::Cas::RootNamespace{"srv-2/tbl"}, "part_1");
+        const auto r = s->resolveRef(MountAccess::capture(*s), DB::Cas::RootNamespace{"srv-2/tbl"}, "part_1");
         ASSERT_TRUE(r.has_value()) << "skip_access_check open must accept real writes, not just open";
     }
 }
@@ -852,7 +853,7 @@ TEST(CASPool, ResolveReturnsManifestId)
     build->putBlob(idOf(payload), BlobSource::fromString(payload));
     build->promote(ns, "part_1", build->buildId(), id);
 
-    auto r = s->resolveRef(ns, "part_1");
+    auto r = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
     ASSERT_TRUE(r.has_value());
     EXPECT_EQ(r->manifest_id, id);                  /// resolve yields the published ManifestId
 
@@ -937,7 +938,7 @@ TEST(CASPool, ReadManifestValidatesBodyAndFailsClosed)
             .last_epoch_seal = std::nullopt,
         });
 
-        auto r = s->resolveRef(ns, "part_dangle");
+        auto r = s->resolveRef(MountAccess::capture(*s), ns, "part_dangle");
         ASSERT_TRUE(r.has_value());
         expectThrowsCode(DB::ErrorCodes::FILE_DOESNT_EXIST, [&] { s->readManifest(r->manifest_id); });
     }
@@ -958,7 +959,7 @@ TEST(CASPool, LookupAndListOverManifestEntries)
     entries.push_back(blobEntryFor("p.proj/columns.txt", u128Of("proj-cols"), 5));
     const ManifestId id = publishPartWithEntries(s, ns.string(), "all_1_1_0", entries);
 
-    auto r = s->resolveRef(ns, "all_1_1_0");
+    auto r = s->resolveRef(MountAccess::capture(*s), ns, "all_1_1_0");
     ASSERT_TRUE(r.has_value());
     EXPECT_EQ(r->manifest_id, id);
     auto manifest = s->readManifest(r->manifest_id);
@@ -1002,7 +1003,7 @@ TEST(CASPool, ManifestCacheIsKeyedById)
 
     /// First read: a body GET populates the id1 cache entry.
     {
-        auto r = s->resolveRef(ns, "part_1");
+        auto r = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
         ASSERT_TRUE(r.has_value());
         auto m = s->readManifest(r->manifest_id);
         ASSERT_EQ(m.entries.size(), 1u);
@@ -1012,7 +1013,7 @@ TEST(CASPool, ManifestCacheIsKeyedById)
 
     /// Second read of the SAME id: the id-keyed cache must serve it — NO additional body GET.
     {
-        auto r = s->resolveRef(ns, "part_1");
+        auto r = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
         ASSERT_TRUE(r.has_value());
         EXPECT_EQ(r->manifest_id, id1);
         auto m = s->readManifest(r->manifest_id);
@@ -1029,7 +1030,7 @@ TEST(CASPool, ManifestCacheIsKeyedById)
     EXPECT_FALSE(id2 == id1);                       /// a new publish never reuses a ManifestId
     const String key2 = layout.manifestKey(id2);
 
-    auto r2 = s->resolveRef(ns, "part_2");
+    auto r2 = s->resolveRef(MountAccess::capture(*s), ns, "part_2");
     ASSERT_TRUE(r2.has_value());
     EXPECT_EQ(r2->manifest_id, id2);               /// resolve now sees the new manifest
     auto m2 = s->readManifest(r2->manifest_id);
@@ -1086,7 +1087,7 @@ TEST(CASPool, ManifestDecodeCacheIsByteBounded)
     for (int round = 0; round < 2; ++round)
         for (int i = 0; i < 8; ++i)
         {
-            auto resolved = store->resolveRef(ns, "part_" + std::to_string(i));
+            auto resolved = store->resolveRef(MountAccess::capture(*store), ns, "part_" + std::to_string(i));
             ASSERT_TRUE(resolved.has_value());
             auto m = store->readManifestShared(resolved->manifest_id);
             ASSERT_EQ(m->entries.size(), 1u);
@@ -1114,15 +1115,15 @@ TEST(CASPool, ResolveDecodeCacheInvalidatesOnWrite)
     publishPart(s, ns.string(), "part_1", "payload-1");
 
     /// First resolve decodes + caches; second is a cache hit — both must see part_1.
-    ASSERT_TRUE(s->resolveRef(ns, "part_1").has_value());
-    ASSERT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    ASSERT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
+    ASSERT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 
     /// Write through the Pool (mutateShard => new shard token), removing part_1.
     s->dropRef(ns, "part_1");
 
     /// The cache must invalidate on the token change: resolve now reflects the drop.
-    EXPECT_FALSE(s->resolveRef(ns, "part_1").has_value());
-    EXPECT_TRUE(s->listRefs(ns).empty());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).empty());
 }
 
 TEST(CASPool, ResolveAbsentRefAndAbsentNamespace)
@@ -1133,8 +1134,8 @@ TEST(CASPool, ResolveAbsentRefAndAbsentNamespace)
 
     /// A freshly-opened pool has no shard manifests: an absent shard is an empty manifest, so resolve
     /// yields nullopt and listRefs is empty (NOT an error).
-    EXPECT_FALSE(s->resolveRef(ns, "anything").has_value());
-    EXPECT_TRUE(s->listRefs(ns).empty());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, "anything").has_value());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).empty());
 }
 
 TEST(CASPool, ListRefsMergesAllShards)
@@ -1163,7 +1164,7 @@ TEST(CASPool, ListRefsMergesAllShards)
         .last_epoch_seal = std::nullopt,
     });
 
-    auto refs = s->listRefs(ns);
+    auto refs = s->listRefs(MountAccess::capture(*s), ns);
     ASSERT_EQ(refs.size(), 8u);
     for (char c = 'a'; c <= 'h'; ++c)
     {
@@ -1190,7 +1191,7 @@ TEST(CASPool, ListRefsEmptyNamespaceCostsZeroListsAndHeads)
     const uint64_t heads_before = b->headTotal();
     const uint64_t lists_before = b->listTotal();
 
-    auto refs = s->listRefs(ns);
+    auto refs = s->listRefs(MountAccess::capture(*s), ns);
 
     EXPECT_TRUE(refs.empty());
     EXPECT_EQ(b->headTotal() - heads_before, 0u)
@@ -1212,7 +1213,7 @@ TEST(CASPool, ListRefsOnANeverBornNamespaceCostsNoListAndNoHead)
     const uint64_t lists_before = b->listTotal();
     const uint64_t gets_before = b->getTotal();
 
-    auto refs = s->listRefs(ns);
+    auto refs = s->listRefs(MountAccess::capture(*s), ns);
 
     EXPECT_TRUE(refs.empty());
     EXPECT_EQ(b->listTotal() - lists_before, 0u)
@@ -1251,7 +1252,7 @@ TEST(CASPool, ListRefsReturnsSameContentAsBefore)
         .last_epoch_seal = std::nullopt,
     });
 
-    auto refs = s->listRefs(ns);
+    auto refs = s->listRefs(MountAccess::capture(*s), ns);
 
     ASSERT_EQ(refs.size(), 3u);
     for (const String & ref : {String("a"), String("m"), String("z")})
@@ -1289,7 +1290,7 @@ TEST(CASPool, ListRefsSkipsForeignKeys)
     createObj(*b, layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)) + "garbage", "not-a-ref-object");
 
     std::map<String, Resolved> refs;
-    EXPECT_NO_THROW(refs = s->listRefs(ns));
+    EXPECT_NO_THROW(refs = s->listRefs(MountAccess::capture(*s), ns));
     ASSERT_EQ(refs.size(), 1u);
     ASSERT_TRUE(refs.count(ref));
     EXPECT_EQ(refs.at(ref).manifest_id.ref, mref);
@@ -1333,11 +1334,11 @@ TEST(CASPool, DropRefAppendsJournalAtomically)
     RootNamespace ns{"srv1/tbl"};
 
     publishPart(s, ns.string(), "part_1", "payload-1");
-    ASSERT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    ASSERT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 
     s->dropRef(ns, "part_1");
-    EXPECT_FALSE(s->resolveRef(ns, "part_1").has_value());
-    EXPECT_TRUE(s->listRefs(ns).empty());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).empty());
 
     /// Dropping a missing ref is fail-closed, never a silent no-op.
     expectThrowsCode(DB::ErrorCodes::FILE_DOESNT_EXIST, [&] { s->dropRef(ns, "no_such_ref"); });
@@ -1364,7 +1365,7 @@ TEST(CASPool, UpdateRefPublishedAtUpdatesPublishedAtMs)
     s->updateRefPublishedAt(ns, "part_1", [](RefPublishedAtUpdate & r) { r.published_at_ms = 1; });
     s->updateRefPublishedAt(ns, "part_1", [](RefPublishedAtUpdate & r) { r.published_at_ms = 7; });
 
-    auto after = s->resolveRef(ns, "part_1");
+    auto after = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
     ASSERT_TRUE(after.has_value());
     EXPECT_EQ(after->published_at_ms, 7u);
     EXPECT_EQ(after->manifest_id.ref, manifest_ref);
@@ -1384,7 +1385,7 @@ TEST(CASPool, DropNamespaceRemovesEveryOwnerButLeavesFilesForGc)
     for (const String & name : ref_names)
         publishPart(s, ns.string(), name, "payload-" + name);
     for (const String & name : ref_names)
-        ASSERT_TRUE(s->resolveRef(ns, name).has_value());
+        ASSERT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, name).has_value());
 
     s->putNamespaceFile(DB::Cas::tests::fixture::fixtureLife(ns), "format_version.txt", "1\n");
     s->putNamespaceFile(DB::Cas::tests::fixture::fixtureLife(ns), "uuid.txt", "abc");
@@ -1392,8 +1393,8 @@ TEST(CASPool, DropNamespaceRemovesEveryOwnerButLeavesFilesForGc)
     s->dropNamespace(ns);
 
     for (const String & name : ref_names)
-        EXPECT_FALSE(s->resolveRef(ns, name).has_value());
-    EXPECT_TRUE(s->listRefs(ns).empty());
+        EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, name).has_value());
+    EXPECT_TRUE(s->listRefs(MountAccess::capture(*s), ns).empty());
 
     /// The writer performs NO physical deletion; verbatim files survive until the perpetual janitor
     /// reclaims the dead life.
@@ -3356,7 +3357,7 @@ TEST(CASRemountWaits, ALateTouchedTableIsClosedInBandHoweverItsPredecessorsDied)
 
     /// ns2's FIRST recovery under this incarnation happens now, at epoch 3 -- strictly after both
     /// remounts. Its only data is at epoch 1, so epochs 1 and 2 are both dead for it.
-    EXPECT_EQ(store->listRefs(ns2).size(), 1u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns2).size(), 1u);
 
     EXPECT_EQ(global_counters[ProfileEvents::CASRefRecoveryEpochSealed], sealed_before + 1)
         << "one tombstone closes the chain, independent of how each mount ended";
@@ -3394,7 +3395,7 @@ TEST(CASPool, ReadManifestSharedReturnsSharedDecodeWithoutCopy)
 
     auto store = DB::Cas::Pool::open(backend,
         DB::Cas::PoolConfig{.pool_prefix = "p", .server_root_id = "test"});
-    const auto resolved = store->resolveRef(ns, "part_1");
+    const auto resolved = store->resolveRef(MountAccess::capture(*store), ns, "part_1");
     ASSERT_TRUE(resolved.has_value());
 
     const String manifest_key = layout.manifestKey(id);
@@ -3460,7 +3461,7 @@ TEST(CASPool, StaleSnapshotServesCachedManifestAndBlobAbsenceSurfacesOnRead)
     const RootNamespace ns{"srv1/tbl"};
 
     const ManifestId id = publishPart(s, ns.string(), "part_1", "payload-1");
-    auto r = s->resolveRef(ns, "part_1");
+    auto r = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
     ASSERT_TRUE(r.has_value());
     auto m1 = s->readManifestShared(r->manifest_id);
     const String manifest_key = layout.manifestKey(id);
@@ -3510,7 +3511,7 @@ TEST(CASPool, CachedSourceDecodeLetsAdoptionCommitAnAbsentBlobThatFsckReports)
     const RootNamespace ns{"srv1/tbl"};
 
     const ManifestId src_id = publishPart(s, ns.string(), "part_src", "payload-src");
-    auto src = s->resolveRef(ns, "part_src");
+    auto src = s->resolveRef(MountAccess::capture(*s), ns, "part_src");
     ASSERT_TRUE(src.has_value());
     const auto src_manifest = s->readManifestShared(src->manifest_id);   /// warms the decode cache
     const String src_manifest_key = layout.manifestKey(src_id);
@@ -3551,7 +3552,7 @@ TEST(CASPool, CachedSourceDecodeLetsAdoptionCommitAnAbsentBlobThatFsckReports)
     EXPECT_EQ(b->getCount(blob_key), 0u);
 
     /// The documented outcome: a committed ref names an absent blob, and fsck reports it.
-    ASSERT_TRUE(s->resolveRef(ns, "part_dst").has_value());
+    ASSERT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_dst").has_value());
     const FsckReport rep = runFsck(*s, /*detail=*/true);
     EXPECT_GE(rep.dangling, 1u);
     bool blob_reported = false;
@@ -5982,7 +5983,7 @@ TEST(CASPool, SelfRemountRecoveryUsesTheRemountClaimsMarker)
     EXPECT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{remount_epoch, epoch}))
         << "a remount claims over a fenced body, so its own epoch ended uncleanly";
 
-    EXPECT_TRUE(store->listRefs(ns).contains("a"));
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("a"));
     const auto stored = readObj(*backend, store->layout().refLogKey(life, RefTxnId{epoch, 2}));
     ASSERT_TRUE(stored.has_value()) << "the first read under the new epoch seals the old one";
     const RefLogTxn tombstone = decodeRefLogTxn(openObject(FormatId::RefLog, stored->bytes), ns.string(), RefTxnId{epoch, 2});

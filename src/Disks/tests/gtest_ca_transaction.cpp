@@ -231,7 +231,8 @@ void commitAndRenamePart(DB::ContentAddressedMetadataStorage & storage, DB::IMet
 void expectAuthoritativeManifestOnly(DB::ContentAddressedMetadataStorage & storage)
 {
     const auto ns = storage.liveNamespace("a77a77a7-7777-4777-8777-777777777777");
-    const auto resolved = storage.store()->resolveRef(ns, "all_1_1_0");
+    const auto ref_pool = storage.store();
+    const auto resolved = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), ns, "all_1_1_0");
     ASSERT_TRUE(resolved.has_value());
     const auto manifest = storage.store()->readManifest(resolved->manifest_id);
     EXPECT_TRUE(findByName(manifest.entries, "data.bin"));
@@ -459,7 +460,8 @@ TEST(CASTransactionInlining, EagerFileInlinedDataBinBlobbed)
     /// Resolve the published part to its manifest and inspect placements (the Pool read API, as in
     /// gtest_cas_pool.cpp: resolveRef -> readManifest).
     const auto ns = storage->liveNamespace("a99a99a9-9999-4999-8999-999999999999");
-    const auto resolved = storage->store()->resolveRef(ns, "all_1_1_0");
+    const auto ref_pool = storage->store();
+    const auto resolved = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), ns, "all_1_1_0");
     ASSERT_TRUE(resolved.has_value());
     const DB::Cas::PartManifest manifest = storage->store()->readManifest(resolved->manifest_id);
     const auto & entries = manifest.entries;
@@ -492,7 +494,8 @@ TEST(CASTransactionPackedManifest, ExactArchivesAreBlobs)
     tx->commit(DB::NoCommitOptions{});
 
     const auto ns = storage->liveNamespace("c01c01c0-0101-4101-8101-010101010101");
-    const auto resolved = storage->store()->resolveRef(ns, "all_1_1_0");
+    const auto ref_pool = storage->store();
+    const auto resolved = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), ns, "all_1_1_0");
     ASSERT_TRUE(resolved.has_value());
     const auto manifest = storage->store()->readManifest(resolved->manifest_id);
 
@@ -611,7 +614,8 @@ TEST(CASTransactionAllTree, BuildTimeSidecarsLandInManifest)
     tx->commit(DB::NoCommitOptions{});
 
     const auto ns = storage->liveNamespace("b04b04b0-0404-4404-8404-040404040404");
-    const auto resolved = storage->store()->resolveRef(ns, "all_1_1_0");
+    const auto ref_pool = storage->store();
+    const auto resolved = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), ns, "all_1_1_0");
     ASSERT_TRUE(resolved.has_value());
 
     const DB::Cas::PartManifest manifest = storage->store()->readManifest(resolved->manifest_id);
@@ -1057,12 +1061,14 @@ TEST(CASTransactionSourceLiveness, ManyEntriesFromOneSourceConfirmItOnceBetweenP
 
     ConfirmCounter counter(storage->store());
     bool precommit_live_at_confirm = false;
+    const auto ref_pool = storage->store();
+    const auto read_origin = DB::Cas::tests::MountAccess::capture(*ref_pool);
     bool committed_at_confirm = true;
-    counter.on_call = [&]
+    counter.on_call = [&, read_origin]
     {
         for (const auto & [ref, manifest] : storage->store()->livePrecommitsForTest(ns))
             precommit_live_at_confirm |= ref == "tmp_mut_all_75_75_0_2";
-        committed_at_confirm = storage->store()->resolveRef(ns, "tmp_mut_all_75_75_0_2").has_value();
+        committed_at_confirm = ref_pool->resolveRef(read_origin, ns, "tmp_mut_all_75_75_0_2").has_value();
     };
 
     auto tx = storage->createTransaction();
@@ -2093,7 +2099,7 @@ TEST(CASTransactionRepoint, RewriteStalledAcrossARemountIsRefused)
     const DB::Cas::RootNamespace ns = storage->liveNamespace("a14a14a1-1414-4141-8141-141414141414");
     const DB::Cas::PoolPtr store = storage->store();
     commitPartTx(*storage, table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
-    const auto base = store->resolveRef(ns, "all_1_1_0");
+    const auto base = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(base.has_value());
 
     DB::Cas::tests::ManualBarrier park;
@@ -2144,7 +2150,7 @@ TEST(CASTransactionRepoint, RewriteStalledAcrossARemountIsRefused)
     park.release();
     ASSERT_EQ(commit.wait_for(std::chrono::seconds(10)), std::future_status::ready);
     EXPECT_EQ(commit.get(), DB::ErrorCodes::NETWORK_ERROR);
-    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    const auto committed = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(committed.has_value());
     EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
     const DB::Cas::FsckReport report = storage->runFsckNow(/*detail=*/true);
@@ -2276,7 +2282,8 @@ void commitIgnoringFailure(DB::IMetadataTransaction & tx)
 bool publishesFile(DB::ContentAddressedMetadataStorage & storage, const DB::Cas::RootNamespace & ns, const std::string & ref,
                    const std::string & file)
 {
-    const auto resolved = storage.store()->resolveRef(ns, ref);
+    const auto ref_pool = storage.store();
+    const auto resolved = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), ns, ref);
     return resolved && findByName(storage.store()->readManifest(resolved->manifest_id).entries, file);
 }
 
@@ -2311,7 +2318,7 @@ TEST(CASTransactionRemount, CrossPartMoveFileOfABlobFromBeforeARemountIsRefused)
     const DB::Cas::RootNamespace ns = storage->liveNamespace(remount_uuid);
     const DB::Cas::PoolPtr store = storage->store();
     commitPartTx(*storage, remount_table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
-    const auto base = store->resolveRef(ns, "all_1_1_0");
+    const auto base = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(base.has_value());
 
     auto tx = storage->createTransaction();
@@ -2325,7 +2332,7 @@ TEST(CASTransactionRemount, CrossPartMoveFileOfABlobFromBeforeARemountIsRefused)
         commitIgnoringFailure(*tx);
     tx.reset();
     EXPECT_FALSE(publishesFile(*storage, ns, "tmp_insert_all_2_2_0", "extra.bin")) << "content staged before the remount was published";
-    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    const auto committed = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(committed.has_value());
     EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
 }
@@ -2338,7 +2345,7 @@ TEST(CASTransactionRemount, MoveFileOfInlineContentFromBeforeARemountIsRefusedAt
     const DB::Cas::RootNamespace ns = storage->liveNamespace(remount_uuid);
     const DB::Cas::PoolPtr store = storage->store();
     commitPartTx(*storage, remount_table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
-    const auto base = store->resolveRef(ns, "all_1_1_0");
+    const auto base = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(base.has_value());
 
     auto tx = storage->createTransaction();
@@ -2349,7 +2356,7 @@ TEST(CASTransactionRemount, MoveFileOfInlineContentFromBeforeARemountIsRefusedAt
     EXPECT_TRUE(refusedRetryLater([&] { tx->commit(DB::NoCommitOptions{}); })) << "the commit published content staged before the remount";
     tx.reset();
     EXPECT_FALSE(publishesFile(*storage, ns, "all_1_1_0", "small.txt")) << "content staged before the remount was published";
-    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    const auto committed = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(committed.has_value());
     EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
 }
@@ -2361,7 +2368,7 @@ TEST(CASTransactionRemount, HardLinkOfABlobFromBeforeARemountIsRefused)
     const DB::Cas::RootNamespace ns = storage->liveNamespace(remount_uuid);
     const DB::Cas::PoolPtr store = storage->store();
     commitPartTx(*storage, remount_table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
-    const auto base = store->resolveRef(ns, "all_1_1_0");
+    const auto base = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(base.has_value());
 
     auto tx = storage->createTransaction();
@@ -2379,7 +2386,7 @@ TEST(CASTransactionRemount, HardLinkOfABlobFromBeforeARemountIsRefused)
     }
     tx.reset();
     EXPECT_FALSE(publishesFile(*storage, ns, "tmp_insert_all_2_2_0", "extra.bin")) << "content staged before the remount was published";
-    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    const auto committed = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "all_1_1_0");
     ASSERT_TRUE(committed.has_value());
     EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
 }

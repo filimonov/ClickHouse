@@ -33,6 +33,7 @@ namespace DB::ErrorCodes
 /// shadow/detached/mutable rows the later tasks route on.
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 
 TEST(CASPartPathParser, ParsePartFilePathAtomic)
 {
@@ -1726,7 +1727,8 @@ TEST(CASWiringGc, DisplacedTreeBlobsReclaimedThroughRealPath)
         writeThroughTransaction(*tx, "a11/a11a11a1-1111-4111-8111-111111111111/all_0_0_0/data.cmrk3", "mark-A");
         tx->commit(DB::NoCommitOptions{});
     }
-    const auto resolved_a = storage->store()->resolveRef(storage->liveNamespace("a11a11a1-1111-4111-8111-111111111111"), "all_0_0_0");
+    const auto ref_pool = storage->store();
+    const auto resolved_a = ref_pool->resolveRef(MountAccess::capture(*ref_pool), storage->liveNamespace("a11a11a1-1111-4111-8111-111111111111"), "all_0_0_0");
     ASSERT_TRUE(resolved_a.has_value());
     const DB::Cas::ManifestId manifest_a = resolved_a->manifest_id;
 
@@ -1746,7 +1748,7 @@ TEST(CASWiringGc, DisplacedTreeBlobsReclaimedThroughRealPath)
         writeThroughTransaction(*tx, "a11/a11a11a1-1111-4111-8111-111111111111/all_0_0_0/data.cmrk3", "mark-B");
         tx->commit(DB::NoCommitOptions{});
     }
-    const auto resolved_b = storage->store()->resolveRef(storage->liveNamespace("a11a11a1-1111-4111-8111-111111111111"), "all_0_0_0");
+    const auto resolved_b = ref_pool->resolveRef(MountAccess::capture(*ref_pool), storage->liveNamespace("a11a11a1-1111-4111-8111-111111111111"), "all_0_0_0");
     ASSERT_TRUE(resolved_b.has_value());
     ASSERT_FALSE(manifest_a == resolved_b->manifest_id)
         << "the second write must displace the ref to a distinct part manifest (last-op-wins)";
@@ -1861,8 +1863,9 @@ TEST(CASWiringExchange, AdoptPartFromManifestPublishesFreshLocalManifest)
     auto offer = exchange->getRelinkOffer("a11/a11a11a1-1111-4111-8111-111111111111/all_1_1_0");
     ASSERT_TRUE(offer.has_value());
     const String & bytes = offer->manifest_bytes;
+    const auto ref_pool = storage->store();
     const DB::Cas::ManifestId sender_id =
-        storage->store()->resolveRef(sender_ns, "all_1_1_0")->manifest_id;
+        ref_pool->resolveRef(MountAccess::capture(*ref_pool), sender_ns, "all_1_1_0")->manifest_id;
 
     /// Count blob PUTs over the adopt: a manifest relink must NOT upload any blob body (the blobs are
     /// already in the shared pool, adopted by hash). We assert via the blob keys' presence/incarnation:
@@ -1879,7 +1882,7 @@ TEST(CASWiringExchange, AdoptPartFromManifestPublishesFreshLocalManifest)
 
     /// The adopted ref is live in the RECEIVER namespace and loadable.
     const auto receiver_ns = storage->liveNamespace("a22a22a2-2222-4222-8222-222222222222");
-    auto receiver_resolved = storage->store()->resolveRef(receiver_ns, "tmp-fetch_all_1_1_0");
+    auto receiver_resolved = ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "tmp-fetch_all_1_1_0");
     ASSERT_TRUE(receiver_resolved.has_value());
     const DB::Cas::PartManifest receiver_manifest =
         storage->store()->readManifest(receiver_resolved->manifest_id);
@@ -1936,7 +1939,8 @@ TEST(CASWiringExchange, AdoptFailsClosedAndFallsBackOnCondemnedBlob)
 
     /// The receiver ref publishes (the D4 trade-off), and the deleted pool blob surfaces via fsck's
     /// reachable-but-absent scan (the backstop — INV-NO-DANGLE-via-fsck).
-    EXPECT_TRUE(storage->store()->resolveRef(storage->liveNamespace("a22a22a2-2222-4222-8222-222222222222"), "tmp-fetch_all_1_1_0").has_value());
+    const auto ref_pool = storage->store();
+    EXPECT_TRUE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), storage->liveNamespace("a22a22a2-2222-4222-8222-222222222222"), "tmp-fetch_all_1_1_0").has_value());
     const DB::Cas::FsckReport rep = DB::Cas::runFsck(*storage->store(), /*detail=*/true);
     EXPECT_GE(rep.dangling, 1u) << "§4 D4 backstop: the deleted pool blob must surface as an fsck dangling "
                                    "finding (dangling=" << rep.dangling << ")";
@@ -1981,7 +1985,8 @@ TEST(CASWiringExchange, AdoptPartFromManifestSelfContainedWithoutMutableFilesSid
     EXPECT_TRUE(ok);
 
     const auto receiver_ns = storage->liveNamespace("a22a22a2-2222-4222-8222-222222222222");
-    auto resolved = storage->store()->resolveRef(receiver_ns, "tmp-fetch_all_1_1_0");
+    const auto ref_pool = storage->store();
+    auto resolved = ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "tmp-fetch_all_1_1_0");
     ASSERT_TRUE(resolved.has_value());
 
     const DB::Cas::PartManifest receiver_manifest = storage->store()->readManifest(resolved->manifest_id);
@@ -2020,13 +2025,14 @@ TEST(CASWiringExchange, PrepareAdoptIsDurableButPublishesNothingUntilPromote)
               DB::CaRelinkPrepare::Prepared);
     ASSERT_NE(prepared, nullptr);
 
-    EXPECT_FALSE(storage->store()->resolveRef(receiver_ns, "tmp-fetch_all_1_1_0").has_value())
+    const auto ref_pool = storage->store();
+    EXPECT_FALSE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "tmp-fetch_all_1_1_0").has_value())
         << "prepare must not commit the ref -- the source has not been asked anything yet";
     EXPECT_EQ(storage->store()->livePrecommitsForTest(receiver_ns).size(), 1u)
         << "prepare must leave the receiver's +1 durable, or a later confirm proves nothing";
 
     EXPECT_EQ(prepared->promote(), DB::CaRelinkPromote::Committed);
-    EXPECT_TRUE(storage->store()->resolveRef(receiver_ns, "tmp-fetch_all_1_1_0").has_value());
+    EXPECT_TRUE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "tmp-fetch_all_1_1_0").has_value());
     EXPECT_TRUE(storage->store()->livePrecommitsForTest(receiver_ns).empty())
         << "promote moves the binding out of the precommit view";
 }
@@ -2056,7 +2062,8 @@ TEST(CASWiringExchange, AbortedPrepareReleasesThePrecommitAndPublishesNothing)
     prepared->abort();
     EXPECT_TRUE(storage->store()->livePrecommitsForTest(receiver_ns).empty())
         << "abort must append the exact precommit removal, not merely drop the transaction";
-    EXPECT_FALSE(storage->store()->resolveRef(receiver_ns, "tmp-fetch_all_1_1_0").has_value())
+    const auto ref_pool = storage->store();
+    EXPECT_FALSE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "tmp-fetch_all_1_1_0").has_value())
         << "an aborted relink must leave no committed ref behind";
 
     /// A second `abort` -- what the scope guard does after an explicit one -- must be a silent no-op
@@ -2081,7 +2088,8 @@ TEST(CASWiringExchange, PrepareAdoptOfAnUndecodableManifestAllowsTheByteFallback
               DB::CaRelinkPrepare::MechanismFallbackAllowed);
     EXPECT_EQ(prepared, nullptr) << "no handle may be returned when nothing was staged";
     EXPECT_TRUE(storage->store()->livePrecommitsForTest(receiver_ns).empty());
-    EXPECT_FALSE(storage->store()->resolveRef(receiver_ns, "tmp-fetch_all_1_1_0").has_value());
+    const auto ref_pool = storage->store();
+    EXPECT_FALSE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "tmp-fetch_all_1_1_0").has_value());
 }
 
 /// B66b: a relink whose TARGET is a DETACHED part dir -- what `FETCH PARTITION ... TO detached` now
@@ -2111,9 +2119,10 @@ TEST(CASWiringExchange, AdoptIntoADetachedTargetPublishesADetachedRefAndNoLiveRe
     EXPECT_TRUE(adoptPartFromManifestAndPromote(*exchange, detached_tmp_path, offer->manifest_bytes));
 
     const auto receiver_ns = storage->liveNamespace("a22a22a2-2222-4222-8222-222222222222");
-    EXPECT_TRUE(storage->store()->resolveRef(receiver_ns, "detached/tmp-fetch_all_1_1_0").has_value())
+    const auto ref_pool = storage->store();
+    EXPECT_TRUE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "detached/tmp-fetch_all_1_1_0").has_value())
         << "the detached target must publish the `detached/`-prefixed ref in the table's own namespace";
-    EXPECT_FALSE(storage->store()->resolveRef(receiver_ns, "tmp-fetch_all_1_1_0").has_value())
+    EXPECT_FALSE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "tmp-fetch_all_1_1_0").has_value())
         << "a detached fetch must NOT publish a live ref of the same name";
 
     /// The adopted part reads back through the ordinary path surface, blobs and per-part files alike --
@@ -2134,9 +2143,9 @@ TEST(CASWiringExchange, AdoptIntoADetachedTargetPublishesADetachedRefAndNoLiveRe
     }
     EXPECT_TRUE(storage->existsFile(
         "a22/a22a22a2-2222-4222-8222-222222222222/detached/all_1_1_0/data.bin"));
-    EXPECT_FALSE(storage->store()->resolveRef(receiver_ns, "detached/tmp-fetch_all_1_1_0").has_value());
+    EXPECT_FALSE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "detached/tmp-fetch_all_1_1_0").has_value());
     EXPECT_EQ(storage->detachedRefNames(receiver_ns), (std::vector<std::string>{"detached/all_1_1_0"}));
-    EXPECT_FALSE(storage->store()->resolveRef(receiver_ns, "all_1_1_0").has_value())
+    EXPECT_FALSE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), receiver_ns, "all_1_1_0").has_value())
         << "the detached finalization must stay inside the `detached/` ref space";
 }
 
@@ -3116,7 +3125,7 @@ TEST(CASWiringResurrect, PromoteIgnoresCondemnedMaterializedBlobEdgeProtected)
 
     /// The ref is committed and the blob's token is unchanged — no replacement PUT ran (`Materialized` leaves are
     /// not re-validated: EDGE-BEFORE-OBSERVE guarantees the condemnation is doomed, not the blob).
-    EXPECT_TRUE(store->resolveRef(ns, ref).has_value()) << "the ref must resolve after promote";
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, ref).has_value()) << "the ref must resolve after promote";
     EXPECT_EQ(tokenText(headIncarnationOf(store, blob_key)), tokenText(t0))
         << "materialized leaf is edge-protected: promote must not re-upload it (token unchanged)";
 }

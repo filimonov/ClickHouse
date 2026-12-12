@@ -152,7 +152,7 @@ void expectNoAnomalies(const RoundEvidence & evidence, const char * where)
 std::map<String, String> refsOf(const PoolPtr & store, const RootNamespace & ns)
 {
     std::map<String, String> out;
-    for (const auto & [ref_name, resolved] : store->listRefs(ns))
+    for (const auto & [ref_name, resolved] : store->listRefs(MountAccess::capture(*store), ns))
         out[ref_name] = std::to_string(resolved.manifest_id.ref.writer_epoch) + "/"
             + std::to_string(resolved.manifest_id.ref.build_sequence) + "/"
             + std::to_string(resolved.manifest_id.ref.manifest_ordinal);

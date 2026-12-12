@@ -59,6 +59,7 @@ extern const int UNKNOWN_EXCEPTION;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::expectThrowsCode;
 using DB::Cas::tests::expectThrowsCodeWithMessage;
 using DB::Cas::tests::idOf;
@@ -964,7 +965,7 @@ TEST(CASPartWriteTxn, PromoteTrustsAdoptedLeafNoProbeManifestTrust)
 
     build->promote(ns, "part_1", build->buildId(), id);
 
-    EXPECT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASBlobAdoptTrusted] - trusted_before, 1);
     EXPECT_EQ(counting->headCount(blob_key) - head_before, 0u) << "trust must not HEAD the adopted blob";
     EXPECT_EQ(counting->getCount(meta_key) - meta_get_before, 0u) << "trust must not loadMeta the adopted blob";
@@ -994,7 +995,7 @@ TEST(CASPartWriteTxn, PromotionAcceptsBothDependencyProofs)
     ASSERT_EQ(build->dependencyProof(trusted.ref), BlobDependencyProof::TrustedManifest);
 
     EXPECT_NO_THROW(build->promote(ns, "part_1", build->buildId(), id));
-    EXPECT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 }
 
 TEST(CASPartWriteTxn, InvalidDependencyProofFailsClosed)
@@ -1065,7 +1066,7 @@ TEST(CASPartWriteTxn, PromoteTrustsAdoptedLeafEvenIfBackendRaced)
     ASSERT_FALSE((*op).head(blob_key, Retry::once()).has_value());
 
     EXPECT_NO_THROW(build->promote(ns, "part_1", build->buildId(), id));
-    EXPECT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 }
 
 TEST(CASPartWriteTxn, PromoteSwallowsPostDurableEventSinkFailure)
@@ -1094,7 +1095,7 @@ TEST(CASPartWriteTxn, PromoteSwallowsPostDurableEventSinkFailure)
     });
 
     EXPECT_NO_THROW(build->promote(ns, "part_1", build->buildId(), id));
-    const auto resolved = s->resolveRef(ns, "part_1");
+    const auto resolved = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
     ASSERT_TRUE(resolved);
     EXPECT_EQ(resolved->manifest_id, id);
     s->setEventSink(nullptr);
@@ -1147,7 +1148,7 @@ TEST(CASPartWriteTxn, MissingDependencyProofFailsClosed)
             build->promote(ns, "part_1", build->buildId(), id);
         },
         "no dependency proof");
-    EXPECT_FALSE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
     /// The pool blob was never touched (no probe, no displacement).
     const auto head1 = (*op).head(blob_key, Retry::once());
     ASSERT_TRUE(head1.has_value());
@@ -1178,7 +1179,7 @@ TEST(CASPartWriteTxn, PromoteRevalidatesBlobPresenceFailClosed)
             build->promote(ns, "part_1", build->buildId(), mid);
         },
         "no dependency proof");
-    EXPECT_FALSE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 
     /// After uploading the blob, a fresh build's promote succeeds — the same manifest content is now
     /// fully present.
@@ -1187,7 +1188,7 @@ TEST(CASPartWriteTxn, PromoteRevalidatesBlobPresenceFailClosed)
     build2->precommitAdd(ns, "part_1", mid2);
     build2->putBlob(idOf("never-uploaded"), BlobSource::fromString("never-uploaded"));
     EXPECT_NO_THROW(build2->promote(ns, "part_1", build2->buildId(), mid2));
-    EXPECT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 }
 
 TEST(CASPartWriteTxn, AdoptEvidenceRecordsTrustedManifestProof)
@@ -1277,7 +1278,7 @@ TEST(CASPartWriteTxn, PublishHappyPathRoundTrip)
 
     build->promote(ns, "part_1", build->buildId(), id);
 
-    auto r = s->resolveRef(ns, "part_1");
+    auto r = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
     ASSERT_TRUE(r.has_value());
     EXPECT_EQ(r->manifest_id, id);
 
@@ -1363,8 +1364,8 @@ TEST(CASPartWriteTxn, PublishIntoSecondNamespaceSameBlob)
     build2->putBlob(idOf("hello world"), BlobSource::fromString("hello world"));
     build2->promote(ns2, "part_1", build2->buildId(), id2);
 
-    auto r1 = s->resolveRef(ns1, "part_1");
-    auto r2 = s->resolveRef(ns2, "part_1");
+    auto r1 = s->resolveRef(MountAccess::capture(*s), ns1, "part_1");
+    auto r2 = s->resolveRef(MountAccess::capture(*s), ns2, "part_1");
     ASSERT_TRUE(r1.has_value());
     ASSERT_TRUE(r2.has_value());
     EXPECT_EQ(r1->manifest_id, id1);
@@ -1401,13 +1402,13 @@ TEST(CASPartWriteTxn, TwoBuildsPublishToSameNamespaceBothLand)
     build_b->putBlob(idOf("content-b"), BlobSource::fromString("content-b"));
     build_b->promote(ns, ref2, build_b->buildId(), id_b);
 
-    auto r1 = s->resolveRef(ns, ref1);
-    auto r2 = s->resolveRef(ns, ref2);
+    auto r1 = s->resolveRef(MountAccess::capture(*s), ns, ref1);
+    auto r2 = s->resolveRef(MountAccess::capture(*s), ns, ref2);
     ASSERT_TRUE(r1.has_value());
     ASSERT_TRUE(r2.has_value());
     EXPECT_EQ(r1->manifest_id, id_a);
     EXPECT_EQ(r2->manifest_id, id_b);
-    EXPECT_EQ(s->listRefs(ns).size(), 2u);
+    EXPECT_EQ(s->listRefs(MountAccess::capture(*s), ns).size(), 2u);
 }
 
 TEST(CASPartWriteTxn, FirstPublishMakesNamespaceDiscoverable)
@@ -1600,7 +1601,7 @@ TEST(CASPartWriteTxn, ConvergesUnderProductiveGc)
     ASSERT_TRUE(published) << "build B never published — the B167 livelock is back";
     EXPECT_LE(rounds_run, MAX_GC_ROUNDS);
 
-    const auto resolved = s->resolveRef(ns, "part_2");
+    const auto resolved = s->resolveRef(MountAccess::capture(*s), ns, "part_2");
     ASSERT_TRUE(resolved.has_value());
     EXPECT_EQ(resolved->manifest_id, mid_b);
 
@@ -1651,7 +1652,7 @@ TEST(CASPartWriteTxn, PromoteFailsClosedWhenPrecommitNoLongerLiveOwner)
     expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR,
         [&] { build->promote(ns, "part_1", build->buildId(), id); });
     /// No ref committed.
-    EXPECT_FALSE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 }
 
 /// BUG 1 happy path: a promote whose precommit is STILL the live owner succeeds (the guard must not
@@ -1668,8 +1669,8 @@ TEST(CASPartWriteTxn, PromoteSucceedsWhenPrecommitIsLiveOwner)
     build->putBlob(idOf("hello world"), BlobSource::fromString("hello world"));
 
     EXPECT_NO_THROW(build->promote(ns, "part_1", build->buildId(), id));
-    ASSERT_TRUE(s->resolveRef(ns, "part_1").has_value());
-    EXPECT_EQ(s->resolveRef(ns, "part_1")->manifest_id, id);
+    ASSERT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
+    EXPECT_EQ(s->resolveRef(MountAccess::capture(*s), ns, "part_1")->manifest_id, id);
 }
 
 /// all-tree-part-files Task 2 (TLA+ `WRepoint`):
@@ -1697,8 +1698,8 @@ TEST(CASPartWriteTxnRepoint, PromoteRepointsCommittedRef)
     build1->precommitAdd(ns, "part_1", m1_id);
     build1->putBlob(idOf("m1"), BlobSource::fromString("m1"));
     build1->promote(ns, "part_1", build1->buildId(), m1_id);
-    ASSERT_TRUE(s->resolveRef(ns, "part_1").has_value());
-    EXPECT_EQ(s->resolveRef(ns, "part_1")->manifest_id, m1_id);
+    ASSERT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
+    EXPECT_EQ(s->resolveRef(MountAccess::capture(*s), ns, "part_1")->manifest_id, m1_id);
 
     /// A second build stages M2 (one extra entry) onto the SAME ref.
     auto build2 = startBuildFor(s, ns, "part_1");
@@ -1711,7 +1712,7 @@ TEST(CASPartWriteTxnRepoint, PromoteRepointsCommittedRef)
     /// untouched; M1 still resolves.
     expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR,
         [&] { build2->promote(ns, "part_1", build2->buildId(), m2_id); });
-    EXPECT_EQ(s->resolveRef(ns, "part_1")->manifest_id, m1_id);
+    EXPECT_EQ(s->resolveRef(MountAccess::capture(*s), ns, "part_1")->manifest_id, m1_id);
 
     /// The failed no-flag attempt threw BEFORE appendRefOps returned, so build2's precommit is still the
     /// live owner (no removal was appended) -- the SAME build/manifest can be retried with the flag.
@@ -1720,7 +1721,7 @@ TEST(CASPartWriteTxnRepoint, PromoteRepointsCommittedRef)
         events->push(e);
     });
     EXPECT_NO_THROW(build2->promote(ns, "part_1", build2->buildId(), m2_id, PublishPolicy::replaceIfCurrent(m1_id.ref)));
-    auto resolved = s->resolveRef(ns, "part_1");
+    auto resolved = s->resolveRef(MountAccess::capture(*s), ns, "part_1");
     ASSERT_TRUE(resolved);
     EXPECT_EQ(resolved->manifest_id.ref, m2_id.ref);
 
@@ -2122,7 +2123,7 @@ TEST(CASPartWriteTxn, StageManifestRejectsOversizedEntryRecordBeforeBodyWrite)
 
         OperationForTest op(*backend);
         EXPECT_TRUE((*op).list(store->layout().manifestNamespacePrefix(ns), "", 10, Retry::once()).keys.empty());
-        EXPECT_FALSE(store->resolveRef(ns, "part"));
+        EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "part"));
     }
 }
 
@@ -2146,7 +2147,7 @@ TEST(CASPartWriteTxn, PromoteSendsNoManifestGet)
     EXPECT_EQ(b->headCount(key), 0u);
     EXPECT_EQ(b->writeCount(key), 1u) << "the counters must observe the manifest key at all";
     /// After the counts: a reader may read the body.
-    EXPECT_TRUE(s->resolveRef(ns, "part_1").has_value());
+    EXPECT_TRUE(s->resolveRef(MountAccess::capture(*s), ns, "part_1").has_value());
 }
 
 namespace
@@ -2194,7 +2195,7 @@ TEST(CASPartWriteTxn, PromoteOfAManifestStagedElsewhereIsRefused)
         EXPECT_NE(e.message().find("'part_1' in namespace '" + f.ns.string() + "'"), String::npos) << e.message();
     }
     EXPECT_EQ(f.store->tailSinceSnapshotCountForTest(f.ns), tail);
-    EXPECT_FALSE(f.store->resolveRef(f.ns, "part_1").has_value());
+    EXPECT_FALSE(f.store->resolveRef(MountAccess::capture(*f.store), f.ns, "part_1").has_value());
 
     EXPECT_TRUE(f.owner->promote(f.ns, "part_1", f.owner->buildId(), f.id)) << "the transaction that staged it still promotes";
 }
@@ -2233,7 +2234,7 @@ TEST(CASPartWriteTxn, PromoteOfAnAbandonedForeignManifestIsRefusedAsNotStaged)
         EXPECT_NE(e.message().find("was not staged by this transaction"), String::npos) << e.message();
     }
     EXPECT_EQ(f.store->tailSinceSnapshotCountForTest(f.ns), tail);
-    EXPECT_FALSE(f.store->resolveRef(f.ns, "part_1").has_value());
+    EXPECT_FALSE(f.store->resolveRef(MountAccess::capture(*f.store), f.ns, "part_1").has_value());
 }
 #endif
 
@@ -2301,7 +2302,7 @@ TEST(CASPartWriteTxn, WDepSetCrossAlgoSatisfactionFailsClosed)
         "no dependency proof");
 
     /// No committed ref appears — the promote aborted before installing one.
-    EXPECT_FALSE(s->resolveRef(ns, "part_mixed").has_value());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, "part_mixed").has_value());
 }
 
 /// =====================================================================================

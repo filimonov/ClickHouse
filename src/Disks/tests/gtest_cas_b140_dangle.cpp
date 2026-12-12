@@ -113,7 +113,7 @@ TEST(CASGCDangle, SharedBlobSurvivesDropOfOneOfTwoLiveRefs)
     const size_t rounds = runGcToFixpoint(gc);
 
     /// rb_cur is still LIVE and still resolves through a present manifest — its blob B must survive.
-    ASSERT_TRUE(s->resolveRef(ns, "rb_cur").has_value());
+    ASSERT_TRUE(s->resolveRef(DB::Cas::tests::MountAccess::capture(*s), ns, "rb_cur").has_value());
 
     const FsckReport rep = runFsck(*s, /*detail=*/true);
 

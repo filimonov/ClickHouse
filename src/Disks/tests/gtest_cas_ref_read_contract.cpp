@@ -7,7 +7,12 @@
 #include <Disks/tests/cas_test_helpers.h>
 #include <Common/Exception.h>
 
+#include <base/scope_guard.h>
+
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <future>
 #include <memory>
 #include <optional>
 
@@ -132,7 +137,7 @@ TEST(CASRefReadContract, HeldRuntimeAfterSameNameRebirthReadsStaleOrNotFoundNeve
     const ManifestId life1_manifest = publishRefThroughPool(store, ns, ref_name);
 
     /// Hold the reader runtime resident: one read.
-    const auto held_before = store->resolveRef(ns, ref_name);
+    const auto held_before = store->resolveRef(MountAccess::capture(*store), ns, ref_name);
     ASSERT_TRUE(held_before.has_value());
     EXPECT_EQ(held_before->manifest_id, life1_manifest);
     ASSERT_TRUE(store->refTableLifeForTest(ns).has_value());
@@ -151,7 +156,7 @@ TEST(CASRefReadContract, HeldRuntimeAfterSameNameRebirthReadsStaleOrNotFoundNeve
 
     /// The held runtime never re-validates the catalog: it answers from its resident cache -- stale or
     /// not-found -- but never the successor's value.
-    const auto held_after = store->resolveRef(ns, ref_name);
+    const auto held_after = store->resolveRef(MountAccess::capture(*store), ns, ref_name);
     EXPECT_NE(
         held_after.has_value() ? std::optional<ManifestId>(held_after->manifest_id) : std::nullopt,
         std::optional<ManifestId>(life2_manifest));
@@ -165,7 +170,7 @@ TEST(CASRefReadContract, HeldRuntimeAfterSameNameRebirthReadsStaleOrNotFoundNeve
 
     /// Positive control: a fresh resolution -- through the SAME Pool, now cold -- sees life 2. Not
     /// vacuous: the value really did move, and an unrefreshed handle really would have missed it.
-    const auto fresh = store->resolveRef(ns, ref_name);
+    const auto fresh = store->resolveRef(MountAccess::capture(*store), ns, ref_name);
     ASSERT_TRUE(fresh.has_value());
     EXPECT_EQ(fresh->manifest_id, life2_manifest);
 }
@@ -182,7 +187,7 @@ TEST(CASRefReadContract, HotRefReadsThroughHeldRuntimeIssueZeroCatalogRequests)
     const String ref_name = "part_1";
 
     const ManifestId published = publishRefThroughPool(store, ns, ref_name);
-    const auto warm = store->resolveRef(ns, ref_name);
+    const auto warm = store->resolveRef(MountAccess::capture(*store), ns, ref_name);
     ASSERT_TRUE(warm.has_value());
     EXPECT_EQ(warm->manifest_id, published);
     ASSERT_TRUE(store->refTableLifeForTest(ns).has_value());
@@ -200,9 +205,9 @@ TEST(CASRefReadContract, HotRefReadsThroughHeldRuntimeIssueZeroCatalogRequests)
 
     backend->resetCounts();
 
-    (void)store->resolveRef(ns, ref_name);
-    (void)store->listRefs(ns);
-    (void)store->hasAnyRefWithPrefix(ns, "");
+    (void)store->resolveRef(MountAccess::capture(*store), ns, ref_name);
+    (void)store->listRefs(MountAccess::capture(*store), ns);
+    (void)store->hasAnyRefWithPrefix(MountAccess::capture(*store), ns, "");
 
     EXPECT_EQ(backend->headCount(layout.refCatalogKey()), 0u);
     EXPECT_EQ(backend->getCount(layout.refCatalogKey()), 0u);
@@ -260,7 +265,133 @@ TEST(CASRefReadContract, StaleLifeDropRefusesAfterRebirthAndNeverTouchesSuccesso
     /// exactly like `CASRefWriterRuntimeIdentity.ColdReadRejectsReplacementByExternalPoolActor`'s
     /// `external_store`) still sees exactly the value published above.
     auto verify_store = Pool::open(backend, PoolConfig{.pool_prefix = "p", .server_root_id = "verify"});
-    const auto resolved = verify_store->resolveRef(ns, ref_name);
+    const auto resolved = verify_store->resolveRef(MountAccess::capture(*verify_store), ns, ref_name);
     ASSERT_TRUE(resolved.has_value());
     EXPECT_EQ(resolved->manifest_id, life2_manifest);
+}
+
+TEST(CASRefReadContract, OldLookupCannotAcquireSameLifeAfterRearm)
+{
+    class CatalogBackend final : public CountingBackend
+    {
+    public:
+        std::function<void(const String &)> after_read;
+
+        std::optional<Raw> read(const String & key, TransportAccess & access) override
+        {
+            auto result = CountingBackend::read(key, access);
+            if (after_read)
+                after_read(key);
+            return result;
+        }
+    };
+
+    enum class Pause
+    {
+        Resident,
+        ColdMiss,
+        FirstObservation,
+        CatalogRefresh,
+        ColdInstall,
+    };
+
+    for (const auto pause : {Pause::Resident, Pause::ColdMiss, Pause::FirstObservation, Pause::CatalogRefresh, Pause::ColdInstall})
+    {
+        SCOPED_TRACE(static_cast<int>(pause));
+        auto backend = std::make_shared<CatalogBackend>();
+        auto store = Pool::open(backend, PoolConfig{.pool_prefix = "p", .server_root_id = "test", .ref_table_cache_bytes = 1});
+        const RootNamespace ns{"00/ref_read_rearm@cas@"};
+        const auto published = publishRefThroughPool(store, ns, "part");
+        const auto life = store->refTableLifeForTest(ns);
+        ASSERT_TRUE(life);
+        if (pause != Pause::Resident)
+        {
+            publishRefThroughPool(store, RootNamespace{"00/evict@cas@"}, "other");
+            ASSERT_FALSE(store->refTableCachedForTest(ns));
+        }
+
+        const auto old = MountAccess::capture(*store);
+        ManualBarrier parked;
+        std::atomic<bool> entered{false};
+        const auto park_once = [&]
+        {
+            if (!entered.exchange(true))
+                parked.arriveAndWait();
+        };
+        const auto & layout = store->layout();
+        const auto catalog = layout.refCatalogKey();
+        uint64_t expected_reads = 0;
+        switch (pause)
+        {
+            case Pause::Resident:
+                store->setReadBeforeStateLockHookForTest(park_once);
+                break;
+            case Pause::ColdMiss:
+                store->setReadableCacheMissHookForTest(park_once);
+                break;
+            case Pause::FirstObservation:
+                expected_reads = 1;
+                store->setReadableCatalogAfterObservationHookForTest(park_once);
+                break;
+            case Pause::CatalogRefresh:
+                expected_reads = 2;
+                backend->after_read = [&](const String & key)
+                {
+                    if (key == catalog && backend->getCount(key) == 2)
+                        park_once();
+                };
+                break;
+            case Pause::ColdInstall:
+                expected_reads = 2;
+                store->setReadableBeforeInstallHookForTest(park_once);
+                break;
+        }
+
+        SCOPE_EXIT({
+            backend->after_read = {};
+            store->setReadBeforeStateLockHookForTest({});
+            store->setReadableCacheMissHookForTest({});
+            store->setReadableCatalogAfterObservationHookForTest({});
+            store->setReadableBeforeInstallHookForTest({});
+        });
+        backend->resetCounts();
+        auto reader = std::async(std::launch::async, [&, old]
+        {
+            return exceptionCodeOf([&] { (void)store->resolveRef(old, ns, "part"); });
+        });
+        SCOPE_EXIT({ parked.release(); });
+        parked.waitUntilArrived();
+        ASSERT_TRUE(entered.load());
+        EXPECT_EQ(backend->getCount(catalog), expected_reads);
+
+        store->tripMountLost();
+        ASSERT_EQ(store->lifecycle(), PoolLifecycle::TransientNotLive);
+        fenceOutMountForTest(*backend, layout.mountKey("test"));
+        ASSERT_TRUE(store->tryRemountOnce());
+        const auto fresh = MountAccess::capture(*store);
+        ASSERT_NE(old.generation(), fresh.generation());
+        ASSERT_EQ(fresh.writerEpoch(), old.writerEpoch() + 1);
+        const auto before = store->recoveryInstallCountForTest();
+        const auto resolved = store->resolveRef(fresh, ns, "part");
+        ASSERT_TRUE(resolved);
+        ASSERT_EQ(resolved->manifest_id, published);
+        ASSERT_EQ(store->refTableLifeForTest(ns), life);
+        const auto replacement = store->refTableRuntimeIdentityForTest(ns);
+        const auto installed = store->recoveryInstallCountForTest();
+        const auto new_installs = installed - before;
+        EXPECT_EQ(new_installs, 1u);
+
+        backend->resetCounts();
+        parked.release();
+        ASSERT_EQ(reader.wait_for(std::chrono::seconds(20)), std::future_status::ready);
+        const int code = reader.get();
+        const auto old_recoveries = store->recoveryInstallCountForTest() - installed;
+        EXPECT_EQ(code, 210);
+        EXPECT_EQ(old_recoveries, 0u);
+        EXPECT_EQ(backend->getCount(layout.refCkptKey(*life)), 0u);
+        EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), replacement);
+        ASSERT_TRUE(store->resolveRef(fresh, ns, "part"));
+        EXPECT_EQ(backend->getCount(catalog), 0u);
+        EXPECT_EQ(backend->headCount(catalog), 0u);
+    }
 }

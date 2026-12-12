@@ -676,7 +676,7 @@ TEST(CASPartFolderAccess, RepublishRefConfirmsItsSourceBetweenPrecommitAndPromot
             ++confirmations;
             for (const auto & [ref, manifest] : store->livePrecommitsForTest(to))
                 precommit_live |= ref == "dst";
-            committed = store->resolveRef(to, "dst").has_value();
+            committed = store->resolveRef(MountAccess::capture(*store), to, "dst").has_value();
         });
         SCOPE_EXIT({ store->setConfirmAfterOwnershipCaptureHookForTest(nullptr); });
 
@@ -832,7 +832,7 @@ TEST(CASPartFolderAccess, CopySourceOfAnEvictedTableIsLoadedWhenResolved)
 
     evict_source("y1");
     backend->resetCounts();
-    ASSERT_TRUE(store->resolveRef(from, "src").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), from, "src").has_value());
     const uint64_t load_requests = requests();
     ASSERT_GT(load_requests, 0u) << "positive control: loading an evicted table reads the store";
 

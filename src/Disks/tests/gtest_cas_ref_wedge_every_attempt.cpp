@@ -74,6 +74,7 @@ extern const int NETWORK_ERROR;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::VirtualRetryClock;
 using DB::Cas::tests::CountingBackend;
 using DB::Cas::tests::expectThrowsCode;
@@ -579,7 +580,7 @@ TEST(CASRefWedgeEveryAttempt, AmbiguousPutWedgesTheLaneAndTheNextFlushsCreateAdo
     publishEmptyPart(store, ns, "y");
 
     wedgeLaneOnUnresolvedAppend(*clock, *backend, store, ns, [&] { store->dropRef(ns, "x"); });
-    ASSERT_TRUE(store->resolveRef(ns, "x").has_value()) << "a wedged transaction is not applied";
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "a wedged transaction is not applied";
     const String wedged_key = store->wedgedKeyForTest(ns);
     ASSERT_FALSE(readObj(*backend, wedged_key).has_value()) << "the ambiguous attempt wrote nothing";
     const size_t tail_before = store->tailSinceSnapshotCountForTest(ns);
@@ -589,8 +590,8 @@ TEST(CASRefWedgeEveryAttempt, AmbiguousPutWedgesTheLaneAndTheNextFlushsCreateAdo
     EXPECT_NO_THROW(store->dropRef(ns, "y"));
 
     EXPECT_FALSE(store->refLaneWedgedForTest(ns));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "the adopted wedge applied its drop";
-    EXPECT_FALSE(store->resolveRef(ns, "y").has_value()) << "the resolving flush committed its own drop";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the adopted wedge applied its drop";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value()) << "the resolving flush committed its own drop";
     EXPECT_TRUE(readObj(*backend, wedged_key).has_value()) << "the wedged transaction is durable at its own key";
     EXPECT_EQ(store->tailSinceSnapshotCountForTest(ns), tail_before + 2)
         << "the adopted wedge and the ordinary commit must each join the tail exactly once";
@@ -667,7 +668,7 @@ TEST(CASRefWedgeEveryAttempt, RetiredLifeRefusesWedgeRetryBeforeAnyRequestOrAdop
     EXPECT_EQ(backend->putCount(wedged_key), 0u) << "retirement must refuse before the retry send";
     EXPECT_EQ(backend->getCount(wedged_key), 0u) << "a refused retry needs no occupant resolution read";
     EXPECT_FALSE(readObj(*backend, wedged_key)) << "the predecessor wedge was adopted or made durable";
-    EXPECT_NO_THROW((void)store->listRefs(ns));
+    EXPECT_NO_THROW((void)store->listRefs(MountAccess::capture(*store), ns));
     ASSERT_TRUE(store->refTableLifeForTest(ns));
     EXPECT_EQ(*store->refTableLifeForTest(ns), successor_life);
 }
@@ -691,14 +692,14 @@ TEST(CASRefWedgeEveryAttempt, OwnLandedAttemptIsAdoptedFromOccupiedWithoutDouble
     wedgeLaneOverADurableObject(*clock, *backend, store, ns, "x");
     const String wedged_key = store->wedgedKeyForTest(ns);
     ASSERT_TRUE(readObj(*backend, wedged_key).has_value()) << "this fault LANDS the write; only the ack was lost";
-    ASSERT_TRUE(store->resolveRef(ns, "x").has_value()) << "durable, but not applied while wedged";
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "durable, but not applied while wedged";
     const size_t tail_before = store->tailSinceSnapshotCountForTest(ns);
     const uint64_t puts_before = backend->putCount(wedged_key);
 
     EXPECT_NO_THROW(store->dropRef(ns, "y"));
 
     EXPECT_FALSE(store->refLaneWedgedForTest(ns));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "the landed transaction is adopted on resolution";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the landed transaction is adopted on resolution";
     EXPECT_EQ(store->tailSinceSnapshotCountForTest(ns), tail_before + 2)
         << "adopted exactly once: a double-apply would bump the tail twice for one transaction";
     EXPECT_EQ(backend->putCount(wedged_key), puts_before + 1)
@@ -730,7 +731,7 @@ TEST(CASRefWedgeEveryAttempt, DefiniteRefusalOfARetryAttemptKeepsTheLaneWedged)
 
     EXPECT_TRUE(store->refLaneWedgedForTest(ns)) << "a definite refusal AFTER an ambiguous attempt must not unwedge";
     EXPECT_EQ(store->wedgedKeyForTest(ns), wedged_key) << "the SAME wedge, not a fresh one";
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value()) << "nothing was adopted";
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "nothing was adopted";
     EXPECT_FALSE(readObj(*backend, wedged_key).has_value()) << "and nothing became durable";
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Wedged)
         << "a wedged lane's steady state is 'may be durable, not applied'";
@@ -845,7 +846,7 @@ TEST(CASRefWedgeEveryAttempt, ADefiniteRefusalAfterAnAmbiguousAttemptOfTheSameCa
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendDefiniteFailure], definite_before)
         << "this append was never definitively rejected -- only one of its attempts was";
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendWedged], wedged_before + 1);
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value()) << "nothing is applied while the lane is wedged";
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "nothing is applied while the lane is wedged";
     const String wedged_key = store->wedgedKeyForTest(ns);
     EXPECT_FALSE(readObj(*backend, wedged_key).has_value()) << "and nothing became durable";
 
@@ -853,8 +854,8 @@ TEST(CASRefWedgeEveryAttempt, ADefiniteRefusalAfterAnAmbiguousAttemptOfTheSameCa
     /// transaction and adopts it, so wedging costs availability only until the next caller arrives.
     EXPECT_NO_THROW(store->dropRef(ns, "y"));
     EXPECT_FALSE(store->refLaneWedgedForTest(ns));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "the adopted wedge applied its drop";
-    EXPECT_FALSE(store->resolveRef(ns, "y").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the adopted wedge applied its drop";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value());
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready);
 #endif
 }
@@ -895,7 +896,7 @@ TEST(CASRefWedgeEveryAttempt, SuccessorSealAtTheWedgedKeyRejectsConclusively)
         [&] { store->dropRef(ns, "y"); });
 
     EXPECT_FALSE(store->refLaneWedgedForTest(ns)) << "a conclusive rejection clears the wedge";
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value()) << "the rejected transaction was never applied";
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the rejected transaction was never applied";
     EXPECT_EQ(store->tailSinceSnapshotCountForTest(ns), tail_before) << "and never joined the tail";
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Closed)
         << "the successor seal closes this epoch's lane";
@@ -1183,7 +1184,7 @@ TEST(CASRefWedgeEveryAttempt, ResultReleasedAfterTheWedgeIdentityChangedIsInert)
     EXPECT_TRUE(store->refLaneWedgedForTest(ns)) << "no unwedge";
     EXPECT_EQ(store->tailSinceSnapshotCountForTest(ns), tail_before)
         << "no install: the released result described a wedge that is no longer installed";
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value());
 }
 
 /// A resolution that proves the exact attempt durable but cannot install it has one successor:
@@ -1215,9 +1216,9 @@ TEST(CASRefWedgeEveryAttempt, KnownDurableInstallFailureMovesDirectlyToRecovery)
 
     /// The next flush first replays the durable drop of `x`, then admits the drop of `y`.
     EXPECT_NO_THROW(store->dropRef(ns, "y"));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value())
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value())
         << "replay must install the already-durable drop of `x` before the next write";
-    EXPECT_FALSE(store->resolveRef(ns, "y").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value());
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready)
         << "only completed replay returns the lane to Ready";
 }
@@ -1254,7 +1255,7 @@ TEST(CASRefWedgeEveryAttempt, AppendSiteMeetingASuccessorSealIsAConclusiveReject
     expectThrowsCode(DB::ErrorCodes::INVALID_STATE, [&] { store->dropRef(ns, "x"); });
 
     EXPECT_FALSE(store->refLaneWedgedForTest(ns)) << "a conclusive rejection is not an uncertain outcome";
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value()) << "the rejected transaction never applied";
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the rejected transaction never applied";
     EXPECT_EQ(store->lastEpochSealForTest(ns), std::nullopt)
         << "the rejected attempt is not applied, so the table crossed no tombstone";
     EXPECT_TRUE(store->mayMutate()) << "the designed path must not fence the mount";
@@ -1490,7 +1491,7 @@ TEST(CASRefWedgeEveryAttempt, AppendSiteWedgesWhenTheSettlingReadNamesNoOccupant
     backend->refuse_precondition_substr.clear();
     EXPECT_NO_THROW(publishEmptyPart(store, ns, "y"));
     EXPECT_FALSE(store->refLaneWedgedForTest(ns));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "the adopted wedge applied its drop";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the adopted wedge applied its drop";
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready);
 }
 
@@ -1529,7 +1530,7 @@ TEST(CASRefWedgeEveryAttempt, AppendSiteWedgesWhenTheSettlingReadItselfIsRefused
     backend->refuse_read_after_precondition = false;
     backend->refuse_precondition_substr.clear();
     EXPECT_NO_THROW(publishEmptyPart(store, ns, "y"));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "the adopted wedge applied its drop";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the adopted wedge applied its drop";
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready);
 }
 #endif
@@ -1570,16 +1571,21 @@ TEST(CASRefWedgeEveryAttempt, WellFormedNonSealOccupantIsStillForeign)
 TEST(CASRefWedgeEveryAttempt, ChainEpochBelowTheLiveEpochWritesTheLaneTombstoneBeforeTheRecord)
 {
     auto backend = std::make_shared<CountingBackend>();
-    auto store = openPool(backend);
-    const Layout & layout = store->layout();
     const RootNamespace ns{"srv1/live_epoch_seal"};
     const NamespaceLifeId life = DB::Cas::tests::fixture::fixtureLife(ns);
-    admitProperlyBornEntry(backend, store->layout(), ns);   /// Stage B (Task 4-C): pin to the sentinel before the first real touch
-    publishEmptyPart(store, ns, "x");
+    auto predecessor = openPool(backend);
+    admitProperlyBornEntry(backend, predecessor->layout(), ns);
+    publishEmptyPart(predecessor, ns, "x");
+    const uint64_t epoch = predecessor->liveWriterEpoch();
 
-    const uint64_t epoch = store->liveWriterEpoch();
-    /// Keep this a local test: moving the mount-fence generation would make the runtime stale first.
-    store->setLiveWriterEpochForTest(epoch + 1);
+    /// A clean close leaves the chain open for the next writer. Warm the new runtime before
+    /// counting the lane's writes so a recovery tombstone cannot satisfy the assertion.
+    predecessor.reset();
+    auto store = openPool(backend);
+    const Layout & layout = store->layout();
+    ASSERT_EQ(store->liveWriterEpoch(), epoch + 1);
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x"));
+    ASSERT_FALSE(readObj(*backend, layout.refLogKey(life, RefTxnId{epoch, 3})));
 
     const uint64_t remounts_before = store->scheduleRemountCallCountForTest();
     const uint64_t writes_before = backend->writeTotal();
@@ -1634,11 +1640,11 @@ TEST(CASRefLane, RefusedReturnsTheAttemptToReadyAndDoesNotWedge)
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready);
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendDefiniteFailure], definite_before + 1);
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendWedged], wedged_before);
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value()) << "the refused drop applied nothing";
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the refused drop applied nothing";
 
     /// And the id was never consumed: the next caller re-derives it and lands the same transaction.
     EXPECT_NO_THROW(store->dropRef(ns, "x"));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value());
 }
 #endif
 

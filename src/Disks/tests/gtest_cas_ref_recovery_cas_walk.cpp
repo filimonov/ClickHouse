@@ -83,6 +83,7 @@ extern const Event CASRefRecoveryRetries;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::VirtualRetryClock;
 using DB::Cas::tests::onKillableQueryThread;
 using DB::Cas::tests::committedRow;
@@ -687,7 +688,7 @@ TEST(CASRefRecoveryCasWalk, HiddenMiddleLogDoesNotAffectCheckpointRecovery)
     ASSERT_TRUE(store);
     backend->resetCounts();
 
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_EQ(backend->listCount(layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns))), 0u);
     EXPECT_EQ(refs.size(), 3u) << "the arithmetic walk must fetch {1,2} by exact key";
     EXPECT_TRUE(refs.contains("a"));
@@ -712,7 +713,7 @@ TEST(CASRefRecoveryCasWalk, HiddenTailLogDoesNotAffectCheckpointRecovery)
     ASSERT_TRUE(store);
     backend->resetCounts();
 
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_EQ(backend->listCount(layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns))), 0u);
     EXPECT_EQ(refs.size(), 2u) << "an omitted TAIL id is indistinguishable from the end of the stream to a "
                                   "listing; recovery never enumerates it and exact-reads the checkpoint range";
@@ -742,7 +743,7 @@ TEST(CASRefRecoveryCasWalk, CkptNamedBaseIsRecoveredWithoutStreamList)
     ASSERT_TRUE(store);
     backend->resetCounts();
 
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_EQ(backend->listCount(layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns))), 0u);
     EXPECT_EQ(refs.size(), 2u) << "the checkpoint names the base; the listing's omission is irrelevant";
     EXPECT_TRUE(refs.contains("a")) << "'a' exists inside the checkpoint-named snapshot";
@@ -768,7 +769,7 @@ TEST(CASRefRecoveryCasWalk, MissingExactIdAtOrBelowCommittedFrontierIsCorruption
     ASSERT_TRUE(ckpt_before);
 
     auto store = openWalkPool(backend);
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
 
     const auto ckpt_after = readCkptForTest(backend, layout, life);
     ASSERT_TRUE(ckpt_after);
@@ -798,7 +799,7 @@ TEST(CASRefRecoveryCasWalk, UncommittedSnapshotIsUnobservedWithoutStreamList)
 
     auto store = openWalkPool(backend);
     backend->resetCounts();
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
 
     EXPECT_EQ(backend->listCount(layout.namespaceStreamPrefix(life)), 0u);
     EXPECT_TRUE(refs.contains("committed"));
@@ -863,7 +864,7 @@ TEST(CASRefRecoveryCasWalk, ListingShapeDoesNotAffectCheckpointRecovery)
     {
         auto store = openWalkPool(backend);
         backend->resetCounts();
-        const auto refs = store->listRefs(ns);
+        const auto refs = store->listRefs(MountAccess::capture(*store), ns);
         EXPECT_EQ(backend->listCount(layout.namespaceStreamPrefix(life)), 0u);
         return refs;
     };
@@ -907,7 +908,7 @@ TEST(CASRefRecoveryCasWalk, PhantomListedSnapshotIsUnobserved)
 
     auto store = openWalkPool(backend);
     backend->resetCounts();
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
 
     EXPECT_EQ(backend->listCount(layout.namespaceStreamPrefix(life)), 0u);
     EXPECT_TRUE(refs.contains("a"));
@@ -927,7 +928,7 @@ TEST(CASRefRecoveryCasWalk, ListedFPlusTwoWithoutFPlusOneIsInertUncommittedDebri
 
     auto store = openWalkPool(backend);
     backend->resetCounts();
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
 
     EXPECT_EQ(backend->listCount(layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns))), 0u);
     EXPECT_TRUE(refs.contains("a"));
@@ -958,7 +959,7 @@ TEST(CASRefRecoveryCasWalk, DuplicateCatalogLifeIsCorruptionBeforeColdRuntimeAdm
     expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&]
     {
         auto cold_store = openWalkPool(backend);
-        (void)cold_store->listRefs(ns);
+        (void)cold_store->listRefs(MountAccess::capture(*cold_store), ns);
     });
 }
 
@@ -986,7 +987,7 @@ TEST(CASRefRecoveryCasWalk, CheckpointAdvanceAfterLastLogProbeRestartsBeforeInst
 
     auto store = openWalkPool(backend);
     const uint64_t restarts_before = store->refRecoveryRestartsForTest(ns);
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
 
     EXPECT_TRUE(refs.contains("a"));
     EXPECT_TRUE(refs.contains("b"))
@@ -1007,7 +1008,7 @@ TEST(CASRefRecoveryCasWalk, LiveCatalogLifeWithoutReadableCheckpointIsCorruption
     ASSERT_FALSE(readCkptForTest(backend, layout, life));
 
     auto store = openWalkPool(backend);
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
 }
 
 /// A 404 BELOW the exact committed frontier is not the end of the stream -- it is a HOLE, and a hole
@@ -1029,7 +1030,7 @@ TEST(CASRefRecoveryCasWalk, AbsentIdBelowADurableHigherIdFailsClosed)
     ASSERT_TRUE(store);
     store->setCasRetrySleepForTest([](uint64_t) {});
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(MountAccess::capture(*store), ns); });
 }
 
 /// ---------------------------------------------------------------------------------------------
@@ -1054,7 +1055,7 @@ TEST(CASRefRecoveryCasWalk, DeadEpochIsClosedByOurOwnSealAtTPlusOne)
     ASSERT_EQ(store->liveWriterEpoch(), 2u);
 
     const uint64_t sealed_before = counterOf(ProfileEvents::CASRefRecoveryEpochSealed);
-    ASSERT_EQ(store->listRefs(ns).size(), 1u);
+    ASSERT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u);
     EXPECT_EQ(counterOf(ProfileEvents::CASRefRecoveryEpochSealed), sealed_before + 1);
 
     const RefTxnId seal_id{1, 2};
@@ -1087,7 +1088,7 @@ TEST(CASRefRecoveryCasWalk, ConcurrentRecoverersSealIsAdoptedNotContested)
     ASSERT_TRUE(store);
 
     const uint64_t adopted_before = counterOf(ProfileEvents::CASRefRecoveryEpochSealAdopted);
-    ASSERT_EQ(store->listRefs(ns).size(), 1u);
+    ASSERT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u);
     EXPECT_GT(counterOf(ProfileEvents::CASRefRecoveryEpochSealAdopted), adopted_before);
     EXPECT_EQ(store->lastEpochSealForTest(ns), std::optional<RefTxnId>(RefTxnId{1, 2}))
         << "an adopted seal is this namespace's chain link exactly as a minted one is";
@@ -1116,7 +1117,7 @@ TEST(CASRefRecoveryCasWalk, StragglerAtTPlusOneIsAdoptedAndResealedAtTheNewTPlus
     ASSERT_TRUE(store);
 
     const uint64_t straggler_before = counterOf(ProfileEvents::CASRefRecoveryStragglerAdopted);
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_EQ(refs.size(), 2u) << "the straggler's transaction is durable and must be applied, not skipped";
     EXPECT_TRUE(refs.contains("late"));
     EXPECT_GT(counterOf(ProfileEvents::CASRefRecoveryStragglerAdopted), straggler_before);
@@ -1156,7 +1157,7 @@ TEST(CASRefRecoveryCasWalk, UnresolvedRecoveryStampWritesNoTombstoneAndInstallsN
     backend->ambiguous_cas_substr = ckpt_key;
     backend->ambiguous_cas_count = kFaultsBeyondTheRetryWindow;
     backend->resetCounts();
-    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
     const int stamp_attempts = kFaultsBeyondTheRetryWindow - backend->ambiguous_cas_count;
     backend->ambiguous_cas_count = 0;
 
@@ -1233,7 +1234,7 @@ StoppedConflictRun runRecoveryWithARefusedWrite(bool refuse_stamp, bool kill)
             };
         try
         {
-            (void)store->listRefs(ns);
+            (void)store->listRefs(MountAccess::capture(*store), ns);
         }
         catch (const DB::Exception & e)
         {
@@ -1302,7 +1303,7 @@ TEST(CASRefRecoveryCasWalk, GenesisAtEpochFiveWritesNoPhantomSealsBelowLifeEpoch
     ASSERT_TRUE(store);
     ASSERT_EQ(store->liveWriterEpoch(), 5u);
 
-    ASSERT_EQ(store->listRefs(ns).size(), 1u);
+    ASSERT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u);
 
     for (uint64_t e = 1; e <= 4; ++e)
         EXPECT_FALSE(readLogTxn(*backend, layout, ns, RefTxnId{e, 1}).has_value())
@@ -1339,14 +1340,14 @@ TEST(CASRefRecoveryCasWalk, FenceBumpedMidWalkRefusesTheInstallAndTheRetrySuccee
             rearmMountFenceAfterAnomalyForTest(store);
     };
 
-    EXPECT_ANY_THROW(store->listRefs(ns)) << "a recovery whose I/O window straddled a fence bump must install nothing";
+    EXPECT_ANY_THROW(store->listRefs(MountAccess::capture(*store), ns)) << "a recovery whose I/O window straddled a fence bump must install nothing";
 
     backend->on_key = nullptr;
     fenceOutMountForRemount(*backend, layout.mountKey("test"));
     ASSERT_TRUE(store->tryRemountOnce())
         << "a generation bump cannot rebind the captured runtime; the production remount must publish "
            "a distinct runtime at the accepted generation";
-    EXPECT_EQ(store->listRefs(ns).size(), 1u) << "the retry through the remounted runtime succeeds";
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u) << "the retry through the remounted runtime succeeds";
 }
 
 TEST(CASRefRecoveryCasWalk, RetiredLifePausedInRealRecoveryIoWritesAndInstallsNothing)
@@ -1382,11 +1383,11 @@ TEST(CASRefRecoveryCasWalk, RetiredLifePausedInRealRecoveryIoWritesAndInstallsNo
     };
 
     std::exception_ptr recovery_error;
-    std::thread recovery([&]
+    std::thread recovery([&, read_origin = MountAccess::capture(*store)]
     {
         try
         {
-            (void)store->listRefs(ns);
+            (void)store->listRefs(read_origin, ns);
         }
         catch (...)
         {
@@ -1456,7 +1457,7 @@ TEST(CASRefRecoveryCasWalk, FenceBumpedAfterTheTombstoneInstallsNothingAndWrites
     backend->watched_substr = "_log/";
     backend->on_key = [&] { rearmMountFenceAfterAnomalyForTest(store); };
 
-    EXPECT_ANY_THROW(store->listRefs(ns));
+    EXPECT_ANY_THROW(store->listRefs(MountAccess::capture(*store), ns));
     EXPECT_FALSE(store->refTableRecoveredForTest(ns));
     EXPECT_TRUE(readLogTxn(*backend, layout, ns, RefTxnId{1, 2}).has_value()) << "the tombstone is durable";
 
@@ -1467,7 +1468,7 @@ TEST(CASRefRecoveryCasWalk, FenceBumpedAfterTheTombstoneInstallsNothingAndWrites
     backend->on_key = nullptr;
     fenceOutMountForRemount(*backend, layout.mountKey("test"));
     ASSERT_TRUE(store->tryRemountOnce());
-    EXPECT_EQ(store->listRefs(ns).size(), 1u) << "the retry through the remounted runtime installs normally";
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u) << "the retry through the remounted runtime installs normally";
 }
 
 /// Bump AFTER the generation 3 stamp landed and BEFORE the tombstone: the stamp is harmless, the
@@ -1488,7 +1489,7 @@ TEST(CASRefRecoveryCasWalk, FenceBumpedAfterTheStampWritesNoTombstoneAndInstalls
     backend->watched_substr = "/_ckpt";
     backend->on_key = [&] { rearmMountFenceAfterAnomalyForTest(store); };
 
-    EXPECT_ANY_THROW(store->listRefs(ns)) << "a recovery whose generation moved must install nothing";
+    EXPECT_ANY_THROW(store->listRefs(MountAccess::capture(*store), ns)) << "a recovery whose generation moved must install nothing";
     EXPECT_FALSE(store->refTableRecoveredForTest(ns));
 
     const auto ckpt_after = readCkptForTest(backend, layout, DB::Cas::tests::fixture::fixtureLife(ns));
@@ -1502,7 +1503,7 @@ TEST(CASRefRecoveryCasWalk, FenceBumpedAfterTheStampWritesNoTombstoneAndInstalls
     ASSERT_TRUE(store->tryRemountOnce())
         << "a generation bump cannot rebind the captured runtime; the production remount must publish "
            "a distinct runtime at the accepted generation";
-    EXPECT_EQ(store->listRefs(ns).size(), 1u) << "the retry through the remounted runtime installs normally";
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u) << "the retry through the remounted runtime installs normally";
 }
 
 /// ---------------------------------------------------------------------------------------------
@@ -1549,7 +1550,7 @@ TEST(CASRefRecoveryCasWalk, RemountBarrierBlocksUntilAPausedRecoveryAcknowledges
     const uint64_t ckpt_before = counterOf(ProfileEvents::CASRefCheckpointPublished);
     const uint64_t cancelled_before = counterOf(ProfileEvents::CASRefRecoveryCancelled);
 
-    std::thread recovery([&] { try { store->listRefs(ns); } catch (...) {} }); // NOLINT(bugprone-empty-catch): the outcome is asserted below via the ProfileEvents counters, not this thread's exception
+    std::thread recovery([&, read_origin = MountAccess::capture(*store)] { try { store->listRefs(read_origin, ns); } catch (...) {} }); // NOLINT(bugprone-empty-catch): the outcome is asserted below via the ProfileEvents counters, not this thread's exception
 
     {
         std::unique_lock lock(m);
@@ -1636,7 +1637,7 @@ TEST(CASRefRecoveryCasWalk, CancellationStopsTheWalkBetweenTwoReadsOfOneCall)
         cv.wait(lock, [&] { return release_recovery; });
     };
 
-    std::thread recovery([&] { try { store->listRefs(ns); } catch (...) {} }); // NOLINT(bugprone-empty-catch): the outcome is asserted below through the request counts
+    std::thread recovery([&, read_origin = MountAccess::capture(*store)] { try { store->listRefs(read_origin, ns); } catch (...) {} }); // NOLINT(bugprone-empty-catch): the outcome is asserted below through the request counts
 
     {
         std::unique_lock lock(m);
@@ -1728,7 +1729,7 @@ TEST(CASRefRecoveryCasWalk, NeedsRecoveryReplaysTheStrandedTxn)
     }
 
     /// The next touch drives recovery again -- this is the structural closure Task 3 deferred here.
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_EQ(refs.size(), 2u);
     EXPECT_TRUE(refs.contains("b")) << "the walk re-derived the stranded transaction from the durable log";
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready)
@@ -1750,7 +1751,7 @@ TEST(CASRefRecoveryCasWalk, ColdWriterRecoveryAdoptsTheDurableUnacknowledgedAppe
 
     auto cold_store = openWalkPool(backend);
     ASSERT_EQ(cold_store->liveEpochPairForTest(), (LiveEpochPair{2, 0}));
-    const auto refs = cold_store->listRefs(ns);
+    const auto refs = cold_store->listRefs(MountAccess::capture(*cold_store), ns);
 
     EXPECT_TRUE(refs.contains("b"));
     EXPECT_EQ(cold_store->laneStateForTest(ns), RefLaneState::Ready);
@@ -1787,7 +1788,7 @@ TEST(CASRefRecoveryCasWalk, WriterRecoveryRejectsDifferentOrdinaryBytesAtTheReta
 
     const auto ckpt_before = readCkptForTest(backend, layout, life);
     ASSERT_TRUE(ckpt_before);
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::NeedsRecovery);
     EXPECT_EQ(tokenText(readCkptForTest(backend, layout, life)->etag), tokenText(ckpt_before->etag)) << "a refused recovery writes no `_ckpt`";
 }
@@ -1813,7 +1814,7 @@ TEST(CASRefRecoveryCasWalk, RetainedOldWriterAttemptLosesConclusiveToASuccessorS
             original->etag, Retry::once())));
     }
 
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
 
     EXPECT_FALSE(refs.contains("b")) << "the old writer's retained ordinary bytes lost at the tombstone's slot";
     EXPECT_EQ(store->lastEpochSealForTest(ns), std::make_optional(successor_id));
@@ -1862,7 +1863,7 @@ TEST(CASRefRecoveryCasWalk, UnresolvedSealSlotFailsClosedWithoutInstalling)
     backend->ambiguous_put_substr = "/_log/";
 
     const uint64_t fake_now_before = fake_now->load();
-    EXPECT_ANY_THROW(store->listRefs(ns));
+    EXPECT_ANY_THROW(store->listRefs(MountAccess::capture(*store), ns));
     EXPECT_FALSE(store->refTableRecoveredForTest(ns))
         << "a table whose dead epoch may or may not be closed must never be exposed as recovered";
     /// The engine reissued -- more than one physical attempt -- and paid a real retry pause on the
@@ -1895,7 +1896,7 @@ TEST(CASRefRecoveryCasWalk, ALatePredecessorPutAtTheSealedSlotIsRefusedByTheStor
 
     auto store = openWalkPool(backend);
     ASSERT_TRUE(store);
-    ASSERT_EQ(store->listRefs(ns).size(), 1u);
+    ASSERT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u);
 
     /// The ghost: the exact append the dead epoch's writer had in flight, arriving late.
     const RefTxnId ghost_id{1, 2};
@@ -1933,12 +1934,12 @@ TEST(CASRefRecoveryCasWalk, UndecodableOccupantAtTheSealSlotFailsClosedAndLeaves
     auto store = openWalkPool(backend);
     ASSERT_TRUE(store);
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(MountAccess::capture(*store), ns); });
     EXPECT_FALSE(store->refTableRecoveredForTest(ns));
 
     /// Restartable: a second touch runs a WHOLE new attempt (it fails the same way, which is the point --
     /// it reaches the failure again rather than hanging on a stuck `recovery_in_progress`).
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(MountAccess::capture(*store), ns); });
 }
 
 /// A second caller that arrives while a recovery is mid-walk WAITS for it rather than racing an
@@ -1974,7 +1975,7 @@ TEST(CASRefRecoveryCasWalk, ASecondCallerWaitsForTheWalkInsteadOfRacingIt)
     };
 
     const uint64_t adopted_before = counterOf(ProfileEvents::CASRefRecoveryEpochSealAdopted);
-    std::thread first([&] { store->listRefs(ns); });
+    std::thread first([&, read_origin = MountAccess::capture(*store)] { store->listRefs(read_origin, ns); });
     {
         std::unique_lock lock(m);
         cv.wait(lock, [&] { return parked; });
@@ -1983,7 +1984,7 @@ TEST(CASRefRecoveryCasWalk, ASecondCallerWaitsForTheWalkInsteadOfRacingIt)
     /// The second caller blocks on `recovery_in_progress`. Its own recovery would have to LIST, and the
     /// walk holds no lock while parked, so nothing but the serialization flag can be keeping it out.
     std::atomic<bool> second_done{false};
-    std::thread second([&] { store->listRefs(ns); second_done.store(true); });
+    std::thread second([&, read_origin = MountAccess::capture(*store)] { store->listRefs(read_origin, ns); second_done.store(true); });
     for (int i = 0; i < 50 && !second_done.load(); ++i)
         std::this_thread::yield();
     EXPECT_FALSE(second_done.load()) << "a second caller must wait out the in-flight walk, not race it";
@@ -2040,7 +2041,7 @@ TEST(CASRefRecoveryCasWalk, RecoveryStartsAtRecreatedLifeGenesisAndLeavesPredece
     ASSERT_TRUE(store);
     ASSERT_EQ(store->liveWriterEpoch(), 3u);
 
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_EQ(refs.size(), 1u);
     EXPECT_TRUE(refs.contains("reborn")) << "recovery must begin at the recreated life's genesis";
 
@@ -2086,7 +2087,7 @@ TEST(CASRefRecoveryCasWalk, RecoveryRequestSequenceStampsThenWritesOneTombstone)
     const uint64_t stamped_before = ProfileEvents::global_counters[ProfileEvents::CASRefCheckpointStamped];
     const uint64_t sealed_before = ProfileEvents::global_counters[ProfileEvents::CASRefRecoveryEpochSealed];
     const uint64_t lane_before = ProfileEvents::global_counters[ProfileEvents::CASRefAppendTombstoneWritten];
-    EXPECT_EQ(store->listRefs(ns).size(), 3u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 3u);
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefCheckpointStamped] - stamped_before, 1u);
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefRecoveryEpochSealed] - sealed_before, 1u);
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendTombstoneWritten] - lane_before, 0u);
@@ -2133,13 +2134,13 @@ TEST(CASRefRecoveryCasWalk, KilledColdReaderStillRecoversWithStampOrTombstone)
     const uint64_t sealed_before = ProfileEvents::global_counters[ProfileEvents::CASRefRecoveryEpochSealed];
 
     size_t refs = 0;
-    std::thread reader([&]
+    std::thread reader([&, read_origin = MountAccess::capture(*store)]
     {
         std::optional<DB::ThreadStatus> thread_status;
         thread_status.emplace();
         DB::Cas::tests::CasKillableQuery query(getContext().context);
         query.kill();
-        EXPECT_NO_THROW(refs = store->listRefs(ns).size());
+        EXPECT_NO_THROW(refs = store->listRefs(read_origin, ns).size());
     });
     reader.join();
 
@@ -2278,7 +2279,7 @@ TEST(CASRefWriterTombstone, LaneStampMismatchNeedsRecovery)
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveWriterEpoch(), 1u);
     backend->clearJournal();
-    EXPECT_TRUE(store->listRefs(ns).empty());
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready);
     EXPECT_EQ(writes_to_ns(), 0u) << "a recovery whose chain is in the live epoch writes nothing";
     EXPECT_EQ(storedCkptHeader(*backend, layout, life), 1u);
@@ -2322,7 +2323,7 @@ TEST(CASRefWriterTombstone, LaneStampUnresolvedNeedsRecovery)
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveWriterEpoch(), 1u);
-    EXPECT_TRUE(store->listRefs(ns).empty());
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
 
     backend->ambiguous_cas_substr = layout.refCkptKey(life);
     backend->ambiguous_cas_count = 1;
@@ -2332,7 +2333,7 @@ TEST(CASRefWriterTombstone, LaneStampUnresolvedNeedsRecovery)
     EXPECT_TRUE(logIdsInEpochs(*backend, layout, life, 1, 1).empty());
 
     publishRefForTest(store, ns, "a", manifestRef(1, 1, 1));
-    EXPECT_TRUE(store->listRefs(ns).contains("a"));
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("a"));
     EXPECT_EQ(storedCkptHeader(*backend, layout, life), 3u);
 }
 
@@ -2372,7 +2373,7 @@ TEST(CASRefWriterAppendLane, FirstHeadAfterATombstonePreviewsAndAppendsWithItsBa
     const auto second = readLogTxn(*backend, layout, ns, RefTxnId{4, 2});
     ASSERT_TRUE(second);
     EXPECT_EQ(second->prev_epoch_seal, std::nullopt);
-    EXPECT_TRUE(store->listRefs(ns).contains("d"));
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("d"));
 }
 
 TEST(CASRefWriterTombstone, BacklinkSkipsEpochsThatNeverOpenedTheNamespace)
@@ -2428,7 +2429,7 @@ TEST(CASRefWriterTombstone, LatePredecessorAppendIsAdoptedAndTheTombstoneMovesOn
         encodeRefLogTxn(makeOrdinaryTxn(ns, RefTxnId{1, 3}, "late", /*birth=*/false)));
 
     auto store = openWalkPool(backend);
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_TRUE(backend->late_key.empty()) << "the late append must land between the read and the create";
     EXPECT_TRUE(refs.contains("late"));
     EXPECT_TRUE(isTombstoneTo(readLogTxn(*backend, layout, ns, RefTxnId{1, 4}), 4));
@@ -2445,7 +2446,7 @@ TEST(CASRefWriterTombstone, LatePredecessorTombstoneIsAdoptedAndTheNextOneLinksT
     backend->late_bytes = sealObject(FormatId::RefLog, encodeRefLogTxn(tombstoneTxn(ns.string(), RefTxnId{1, 3}, 4)));
 
     auto store = openWalkPool(backend);
-    ASSERT_EQ(store->listRefs(ns).size(), 2u);
+    ASSERT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
     EXPECT_TRUE(backend->late_key.empty());
     EXPECT_TRUE(isTombstoneTo(readLogTxn(*backend, layout, ns, RefTxnId{1, 3}), 4));
     const auto next = readLogTxn(*backend, layout, ns, RefTxnId{4, 1});
@@ -2475,7 +2476,7 @@ TEST(CASRefWriterTombstone, NewerTombstoneClosesTheLane)
     const NamespaceLifeId recovered_life = seedTwoRecordChain(backend, layout, recovered_ns);
     createTxnAt(*backend, layout, recovered_life, tombstoneTxn(recovered_ns.string(), RefTxnId{1, 3}, 7));
     const uint64_t writes = backend->writeTotal();
-    EXPECT_EQ(store->listRefs(recovered_ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), recovered_ns).size(), 2u);
     EXPECT_EQ(store->laneStateForTest(recovered_ns), RefLaneState::Closed);
     EXPECT_EQ(backend->writeTotal(), writes) << "a recovery that finds the chain in a later epoch writes nothing";
 }
@@ -2497,7 +2498,7 @@ TEST(CASRefWriterTombstone, TerminalOccupantEndsTheStream)
     backend->late_bytes = sealObject(FormatId::RefLog, encodeRefLogTxn(removal));
 
     auto store = openWalkPool(backend);
-    EXPECT_TRUE(store->listRefs(ns).empty());
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
     EXPECT_TRUE(backend->late_key.empty());
     EXPECT_TRUE(store->refTableRecoveredForTest(ns));
     const auto occupant = readLogTxn(*backend, layout, ns, RefTxnId{1, 3});
@@ -2524,7 +2525,7 @@ TEST(CASRefWriterRecovery, DeadEpochIsSealedInOneWriteWithoutACkptWrite)
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveWriterEpoch(), 4u);
     backend->resetCounts();
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
     EXPECT_EQ(backend->getCount(ckpt_key), 2u);
     EXPECT_EQ(backend->getCount(layout.refLogKey(life, RefTxnId{1, 2})), 1u);
@@ -2553,7 +2554,7 @@ TEST(CASRefWriterRecovery, UnresolvedTombstoneInstallsNothing)
     store->setCasRetrySleepForTest([fake_now](uint64_t ms) { *fake_now += ms; });
     backend->ambiguous_put_substr = layout.refLogKey(life, RefTxnId{1, 2});
 
-    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
     EXPECT_FALSE(store->refTableRecoveredForTest(ns));
     EXPECT_GE(backend->ambiguous_put_attempts.load(), 1u);
 }
@@ -2578,7 +2579,7 @@ TEST(CASRefWriterRecovery, StampsCkptBeforeTheFirstNewWrite)
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveWriterEpoch(), 4u);
     backend->clearJournal();
-    EXPECT_EQ(store->listRefs(framed).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), framed).size(), 2u);
 
     const auto journal = backend->journal();
     const String ckpt_key = layout.refCkptKey(framed_life);
@@ -2595,7 +2596,7 @@ TEST(CASRefWriterRecovery, StampsCkptBeforeTheFirstNewWrite)
     expected.generation = 3;
     EXPECT_EQ(stamped->ckpt, expected) << "the stamp keeps life_epoch and drops the old frontier";
 
-    EXPECT_EQ(store->listRefs(bare).size(), 1u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), bare).size(), 1u);
     EXPECT_EQ(storedCkptHeader(*backend, layout, bare_life), 3u) << "the stamp compares the generation, not the fields";
 }
 
@@ -2618,7 +2619,7 @@ TEST(CASRefWriterRecovery, RestartsWhenTheBaseMovesUnderTheWalk)
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveWriterEpoch(), 1u);
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_FALSE(backend->on_key);
     EXPECT_EQ(store->refRecoveryRestartsForTest(ns), 1u);
     EXPECT_EQ(refs.size(), 2u);
@@ -2655,7 +2656,7 @@ TEST(CASRefWriterRecovery, RestartsWhenTheBaseMovesUnderTheTombstoneCreate)
 
         auto store = openWalkPool(backend);
         ASSERT_EQ(store->liveWriterEpoch(), 4u);
-        const auto refs = store->listRefs(ns);
+        const auto refs = store->listRefs(MountAccess::capture(*store), ns);
         EXPECT_EQ(fired, 1u);
         EXPECT_EQ(store->refRecoveryRestartsForTest(ns), 1u);
         EXPECT_TRUE(refs.contains("c"));
@@ -2668,7 +2669,7 @@ TEST(CASRefWriterRecovery, RestartsWhenTheBaseMovesUnderTheTombstoneCreate)
         burnEpochsUpTo(backend, layout, 4);
         seedTwoRecordChain(backend, layout, ns);
         auto store = openWalkPool(backend);
-        EXPECT_EQ(store->listRefs(ns).size(), 2u);
+        EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
         EXPECT_EQ(store->refRecoveryRestartsForTest(ns), 0u);
         EXPECT_TRUE(isTombstoneTo(readLogTxn(*backend, layout, ns, RefTxnId{1, 3}), 4));
     }
@@ -2751,7 +2752,7 @@ TEST(CASRefWriterGenesis, LateBirthOfAPredecessorIsAdoptedOrRefused)
 
         auto store = openWalkPool(backend);
         ASSERT_EQ(store->liveWriterEpoch(), 5u);
-        EXPECT_TRUE(store->listRefs(ns).contains("late"));
+        EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("late"));
         EXPECT_TRUE(backend->late_key.empty());
         EXPECT_TRUE(isTombstoneTo(readLogTxn(*backend, layout, ns, RefTxnId{2, 2}), 5));
     }
@@ -2765,7 +2766,7 @@ TEST(CASRefWriterGenesis, LateBirthOfAPredecessorIsAdoptedOrRefused)
 
         auto store = openWalkPool(backend);
         ASSERT_EQ(store->liveWriterEpoch(), 2u);
-        EXPECT_TRUE(store->listRefs(ns).empty());
+        EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
         createTxnAt(*backend, layout, life, tombstoneTxn(ns.string(), RefTxnId{2, 1}, 5));
         expectThrowsCode(DB::ErrorCodes::INVALID_STATE, [&] { publishRefForTest(store, ns, "late", manifestRef(2, 1, 1)); });
         EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Closed);
@@ -2888,7 +2889,7 @@ TEST(CASRefWriterRecovery, OccupantThatDoesNotChainRestartsWhenTheBaseMoved)
     ASSERT_EQ(store->liveWriterEpoch(), 6u);
 
     std::map<String, Resolved> refs;
-    ASSERT_NO_THROW(refs = store->listRefs(fixture.ns));
+    ASSERT_NO_THROW(refs = store->listRefs(MountAccess::capture(*store), fixture.ns));
     EXPECT_EQ(fixture.fired, 1u);
     EXPECT_EQ(store->refRecoveryRestartsForTest(fixture.ns), 1u);
     EXPECT_TRUE(refs.contains("c"));
@@ -2903,7 +2904,7 @@ TEST(CASRefWriterRecovery, OccupantThatDoesNotChainIsCorruptionUnderAnUnchangedB
     auto store = openWalkPool(fixture.backend);
     ASSERT_EQ(store->liveWriterEpoch(), 6u);
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(fixture.ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), fixture.ns); });
     EXPECT_EQ(fixture.fired, 1u);
     EXPECT_EQ(store->refRecoveryRestartsForTest(fixture.ns), 0u) << "an unchanged base is a verdict, not a restart";
     EXPECT_FALSE(store->refTableRecoveredForTest(fixture.ns));
@@ -2916,7 +2917,7 @@ TEST(CASRefWriterRecovery, OccupantThatDoesNotDecodeRestartsWhenTheBaseMoved)
     ASSERT_EQ(store->liveWriterEpoch(), 6u);
 
     std::map<String, Resolved> refs;
-    ASSERT_NO_THROW(refs = store->listRefs(fixture.ns));
+    ASSERT_NO_THROW(refs = store->listRefs(MountAccess::capture(*store), fixture.ns));
     EXPECT_EQ(fixture.fired, 1u);
     EXPECT_EQ(store->refRecoveryRestartsForTest(fixture.ns), 1u);
     EXPECT_TRUE(refs.contains("d"));
@@ -2929,7 +2930,7 @@ TEST(CASRefWriterRecovery, OccupantThatDoesNotDecodeIsCorruptionUnderAnUnchanged
     auto store = openWalkPool(fixture.backend);
     ASSERT_EQ(store->liveWriterEpoch(), 6u);
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(fixture.ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), fixture.ns); });
     EXPECT_EQ(fixture.fired, 1u);
     EXPECT_EQ(store->refRecoveryRestartsForTest(fixture.ns), 0u);
     EXPECT_FALSE(store->refTableRecoveredForTest(fixture.ns));
@@ -2981,7 +2982,7 @@ TEST(CASRefWriterRecovery, WalkedRecordThatDoesNotApplyRestartsWhenTheBaseMoved)
     ASSERT_EQ(store->liveWriterEpoch(), 6u);
 
     std::map<String, Resolved> refs;
-    ASSERT_NO_THROW(refs = store->listRefs(fixture.ns));
+    ASSERT_NO_THROW(refs = store->listRefs(MountAccess::capture(*store), fixture.ns));
     EXPECT_EQ(fixture.fired, 1u);
     EXPECT_EQ(store->refRecoveryRestartsForTest(fixture.ns), 1u);
     EXPECT_TRUE(refs.contains("c"));
@@ -2995,7 +2996,7 @@ TEST(CASRefWriterRecovery, WalkedRecordThatDoesNotApplyIsCorruptionUnderAnUnchan
     auto store = openWalkPool(fixture.backend);
     ASSERT_EQ(store->liveWriterEpoch(), 6u);
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(fixture.ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), fixture.ns); });
     EXPECT_EQ(fixture.fired, 1u);
     EXPECT_EQ(store->refRecoveryRestartsForTest(fixture.ns), 0u) << "an unchanged base is a verdict, not a restart";
     EXPECT_FALSE(store->refTableRecoveredForTest(fixture.ns));
@@ -3038,7 +3039,7 @@ TEST(CASRefWriterRecovery, CleanPredecessorCostsSixReadsAndNoWrite)
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{4, 0}));
     backend->resetCounts();
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
     EXPECT_EQ(backend->getCount(ckpt_key), 2u);
     EXPECT_EQ(backend->getCount(layout.refLogKey(life, RefTxnId{1, 2})), 1u);
@@ -3064,7 +3065,7 @@ TEST(CASRefWriterRecovery, UncleanPredecessorSealsBeforeInstall)
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{4, 3})) << "no slot: every earlier epoch counts as unclean";
     backend->resetCounts();
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
     EXPECT_EQ(backend->getCount(ckpt_key), 2u);
     EXPECT_EQ(backend->getCount(layout.refLogKey(life, RefTxnId{1, 2})), 1u);
@@ -3090,7 +3091,7 @@ TEST(CASRefWriterRecovery, EagerRuleSurvivesACleanEpochThatNeverReadTheNamespace
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{3, 1}));
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
     EXPECT_TRUE(isTombstoneTo(readLogTxn(*backend, layout, ns, RefTxnId{1, 3}), 3));
 }
 
@@ -3107,14 +3108,14 @@ TEST(CASRefWriterRecovery, UncleanReaderIsSealedByTheNextReaderAndTheWriterLinks
     {
         auto reader = openWalkPool(backend);
         ASSERT_EQ(reader->liveEpochPairForTest(), (LiveEpochPair{3, 2}));
-        EXPECT_EQ(reader->listRefs(ns).size(), 2u);
+        EXPECT_EQ(reader->listRefs(MountAccess::capture(*reader), ns).size(), 2u);
         EXPECT_TRUE(isTombstoneTo(readLogTxn(*backend, layout, ns, RefTxnId{1, 3}), 3))
             << "the chain's epoch 1 is at or below the marker 2, so reader 3 seals it";
     }   /// a clean farewell carrying marker 2
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{4, 2}));
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
     EXPECT_FALSE(readLogTxn(*backend, layout, ns, RefTxnId{3, 1}))
         << "the chain's epoch 3 is above the marker 2, so the read in epoch 4 writes nothing";
     publishRefForTest(store, ns, "c", manifestRef(4, 1, 1));
@@ -3140,7 +3141,7 @@ TEST(CASRefWriterGenesis, EagerRuleSealsANeverBornStream)
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{4, 3}));
-    EXPECT_TRUE(store->listRefs(ns).empty());
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
     EXPECT_TRUE(isTombstoneTo(readLogTxn(*backend, layout, ns, RefTxnId{2, 1}), 4));
 }
 
@@ -3155,7 +3156,7 @@ TEST(CASRefWriterTombstone, BacklinkSkipsEpochsThatOnlyRead)
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{3, 0}));
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
     EXPECT_EQ(backend->writeCount(layout.refLogKey(life, RefTxnId{1, 3})), 0u) << "the read writes nothing";
 
     /// The tombstone and the head come from one batch, so the head's preview sees the tombstone.
@@ -3168,7 +3169,7 @@ TEST(CASRefWriterTombstone, BacklinkSkipsEpochsThatOnlyRead)
     ASSERT_TRUE(head);
     EXPECT_EQ(head->prev_epoch_seal, std::make_optional(RefTxnId{1, 3}));
     EXPECT_TRUE(logIdsInEpochs(*backend, layout, life, 2, 2).empty());
-    EXPECT_TRUE(store->listRefs(ns).contains("c"));
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("c"));
 }
 
 TEST(CASRefWriterTombstone, AmbiguousTombstoneWedgesAndBlocksTheHead)
@@ -3183,7 +3184,7 @@ TEST(CASRefWriterTombstone, AmbiguousTombstoneWedgesAndBlocksTheHead)
     auto store = openWalkPool(backend);
     auto clock = VirtualRetryClock::installOn(store);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{3, 0}));
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
     const uint64_t lane_before = ProfileEvents::global_counters[ProfileEvents::CASRefAppendTombstoneWritten];
     backend->ambiguous_put_substr = layout.refLogKey(life, RefTxnId{1, 3});
@@ -3252,7 +3253,7 @@ TEST(CASRefWriterTombstone, DetachedRuntimeInARemountWindowWritesNoTombstone)
     auto store = openWalkPool(backend, config);
     window->store = store;
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{3, 0}));
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
     fenceOutMountForRemount(*backend, layout.mountKey("test"));
     EXPECT_THROW(store->renewWatermarkOnce(), DB::Exception);
@@ -3277,7 +3278,7 @@ TEST(CASRefWriterTombstone, LateRecoveryTombstoneOfAnEarlierBuildIsAdopted)
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{3, 0}));
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
     EXPECT_EQ(store->laneStateForTest(ns), RefLaneState::Ready);
 
     /// An unresolved recovery tombstone of epoch 2 that landed after epoch 2's clean farewell.
@@ -3294,7 +3295,7 @@ TEST(CASRefWriterTombstone, LateRecoveryTombstoneOfAnEarlierBuildIsAdopted)
     const auto head = readLogTxn(*backend, layout, ns, RefTxnId{3, 1});
     ASSERT_TRUE(head);
     EXPECT_EQ(head->prev_epoch_seal, std::make_optional(RefTxnId{2, 1}));
-    EXPECT_TRUE(store->listRefs(ns).contains("c"));
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("c"));
 }
 
 TEST(CASRefWriterTombstone, WedgedTombstoneThatMeetsAnEarlierTombstoneNeedsRecovery)
@@ -3307,7 +3308,7 @@ TEST(CASRefWriterTombstone, WedgedTombstoneThatMeetsAnEarlierTombstoneNeedsRecov
         const NamespaceLifeId life = seedTwoRecordChain(backend, layout, ns);
         auto store = openWalkPool(backend);
         VirtualRetryClock::installOn(store);
-        EXPECT_EQ(store->listRefs(ns).size(), 2u);
+        EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
         backend->ambiguous_put_substr = layout.refLogKey(life, RefTxnId{1, 3});
         expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { publishRefForTest(store, ns, "c", manifestRef(3, 1, 1)); });
         EXPECT_TRUE(store->refLaneWedgedForTest(ns));
@@ -3329,7 +3330,7 @@ TEST(CASRefWriterTombstone, WedgedTombstoneThatMeetsAnEarlierTombstoneNeedsRecov
         EXPECT_TRUE(isTombstoneTo(closing, 3));
         ASSERT_TRUE(closing);
         EXPECT_EQ(closing->prev_epoch_seal, std::make_optional(RefTxnId{1, 3}));
-        EXPECT_TRUE(store->listRefs(ns).contains("c"));
+        EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("c"));
     }
     {
         auto backend = std::make_shared<HidingListBackend>();
@@ -3387,7 +3388,7 @@ TEST(CASRefWriterTombstone, LaneTombstoneFollowsTheStampOfAnOldCheckpoint)
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{3, 0}));
     backend->clearJournal();
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
     for (const auto & [method, key] : backend->journal())
         EXPECT_FALSE((method == "PUT" || method == "CAS") && (key == ckpt_key || key.starts_with(layout.namespaceStreamPrefix(life))))
             << "the read writes nothing: " << method << " " << key;
@@ -3437,7 +3438,7 @@ TEST(CASRefWriterTombstone, LaneTombstoneStampMismatchOrUnresolvedNeedsRecoveryW
         const NamespaceLifeId life = seedOldCheckpointChain(backend, layout, ns);
         const String ckpt_key = layout.refCkptKey(life);
         auto store = openWalkPool(backend);
-        EXPECT_EQ(store->listRefs(ns).size(), 2u);
+        EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
         bool armed = true;
         backend->before_cas_put = [&](const String & key, const String &, const std::optional<String> &)
@@ -3460,7 +3461,7 @@ TEST(CASRefWriterTombstone, LaneTombstoneStampMismatchOrUnresolvedNeedsRecoveryW
         const RootNamespace ns{"srv1/lane_tombstone_stamp_unresolved"};
         const NamespaceLifeId life = seedOldCheckpointChain(backend, layout, ns);
         auto store = openWalkPool(backend);
-        EXPECT_EQ(store->listRefs(ns).size(), 2u);
+        EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
         backend->ambiguous_cas_substr = layout.refCkptKey(life);
         backend->ambiguous_cas_count = 1;
@@ -3481,7 +3482,7 @@ TEST(CASRefWriterTombstone, UndecodableOccupantOfTheSlotFaultsTheLane)
         seedCleanFarewell(*backend, layout, 2, 0);
         const NamespaceLifeId life = seedTwoRecordChain(backend, layout, ns);
         auto store = openWalkPool(backend);
-        EXPECT_EQ(store->listRefs(ns).size(), 2u);
+        EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
         const String garbage = undecodableAtTheTombstoneSlot(ns);
         createAt(*backend, layout.refLogKey(life, RefTxnId{1, 3}), garbage);
 
@@ -3501,7 +3502,7 @@ TEST(CASRefWriterTombstone, UndecodableOccupantOfTheSlotFaultsTheLane)
         const NamespaceLifeId life = seedTwoRecordChain(backend, layout, ns);
         auto store = openWalkPool(backend);
         VirtualRetryClock::installOn(store);
-        EXPECT_EQ(store->listRefs(ns).size(), 2u);
+        EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
         backend->ambiguous_put_substr = layout.refLogKey(life, RefTxnId{1, 3});
         expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { publishRefForTest(store, ns, "c", manifestRef(3, 1, 1)); });
         ASSERT_TRUE(store->refLaneWedgedForTest(ns));
@@ -3521,7 +3522,7 @@ TEST(CASRefWriterTombstone, UndecodableOccupantOfTheSlotFaultsTheLane)
         const NamespaceLifeId life = seedTwoRecordChain(backend, layout, ns);
         auto store = openWalkPool(backend);
         ASSERT_EQ(store->liveWriterEpoch(), 1u);
-        EXPECT_EQ(store->listRefs(ns).size(), 2u);
+        EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
         createAt(*backend, layout.refLogKey(life, RefTxnId{1, 3}), undecodableAtTheTombstoneSlot(ns));
 
         expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { publishRefForTest(store, ns, "c", manifestRef(1, 3, 1)); });
@@ -3540,7 +3541,7 @@ TEST(CASRefWriterTombstone, TombstoneInstallRefusedAfterItsCreateNeedsRecoveryAn
 
     auto store = openWalkPool(backend);
     ASSERT_EQ(store->liveEpochPairForTest(), (LiveEpochPair{3, 0}));
-    EXPECT_EQ(store->listRefs(ns).size(), 2u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u);
 
     /// The admission is lost between the create and the install hold: the lease deadline is reached.
     Pool * const pool = store.get();
@@ -3564,7 +3565,7 @@ TEST(CASRefWriterTombstone, TombstoneInstallRefusedAfterItsCreateNeedsRecoveryAn
     std::sort(ids.begin(), ids.end());
     EXPECT_EQ(ids, (std::vector<RefTxnId>{RefTxnId{1, 1}, RefTxnId{1, 2}, RefTxnId{1, 3}, RefTxnId{3, 1}}))
         << "no second tombstone";
-    EXPECT_TRUE(store->listRefs(ns).contains("c"));
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).contains("c"));
 }
 
 /// ---------------------------------------------------------------------------------------------

@@ -36,6 +36,7 @@ extern const int LOGICAL_ERROR;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 
 namespace
 {
@@ -212,14 +213,15 @@ TEST(CASPromoteRepublish, RepublishReDriveOverCommittedDstIsIdempotent)
         tx->moveDirectory("b09/b09b09b0-0909-4909-8909-090909090909/tmp_insert_" + src_ref, src_path);
         tx->commit(DB::NoCommitOptions{});
     }
-    ASSERT_TRUE(storage->store()->resolveRef(ns, src_ref).has_value());
+    const auto ref_pool = storage->store();
+    ASSERT_TRUE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, src_ref).has_value());
 
     /// 2. Construct the "crash-before-dropRef(src)" state of a PRIOR republishRef drive by replaying
     ///    its exact body (resolve src -> adoptEvidence every entry -> stageManifest(same entries) ->
     ///    precommitAdd -> promote) WITHOUT the trailing dropRef(src). This leaves BOTH src and dst
     ///    committed, with dst holding the SAME content as src -- precisely the state a re-driven
     ///    republishRef must handle idempotently (ContentAddressedTransaction.cpp:143-169).
-    const auto resolved_src = storage->store()->resolveRef(ns, src_ref);
+    const auto resolved_src = ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, src_ref);
     ASSERT_TRUE(resolved_src.has_value());
     const PartManifest src_manifest = storage->store()->readManifest(resolved_src->manifest_id);
     {
@@ -232,9 +234,9 @@ TEST(CASPromoteRepublish, RepublishReDriveOverCommittedDstIsIdempotent)
         build->promote(ns, dst_ref, build->buildId(), id);
         /// Deliberately NO dropRef(ns, src_ref) here -- this is the simulated crash.
     }
-    ASSERT_TRUE(storage->store()->resolveRef(ns, src_ref).has_value())
+    ASSERT_TRUE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, src_ref).has_value())
         << "src must still be committed (the simulated crash happened before dropRef)";
-    const auto resolved_dst_before = storage->store()->resolveRef(ns, dst_ref);
+    const auto resolved_dst_before = ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, dst_ref);
     ASSERT_TRUE(resolved_dst_before.has_value());
     const ManifestId dst_id_before = resolved_dst_before->manifest_id;
 
@@ -250,9 +252,9 @@ TEST(CASPromoteRepublish, RepublishReDriveOverCommittedDstIsIdempotent)
 
     /// 4. Idempotency: src dropped, dst unchanged (SAME ManifestId -- no second manifest minted for
     ///    identical content, so nothing orphaned).
-    EXPECT_FALSE(storage->store()->resolveRef(ns, src_ref).has_value())
+    EXPECT_FALSE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, src_ref).has_value())
         << "src ref must be dropped by the re-drive";
-    const auto resolved_dst_after = storage->store()->resolveRef(ns, dst_ref);
+    const auto resolved_dst_after = ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, dst_ref);
     ASSERT_TRUE(resolved_dst_after.has_value());
     EXPECT_EQ(resolved_dst_after->manifest_id, dst_id_before)
         << "PRE-FIX: republishRef re-drive mints a FRESH manifest for identical content, orphaning the "
@@ -294,8 +296,9 @@ TEST(CASPromoteRepublish, RepublishReDriveOverDifferentContentDstFailsClosed)
     /// dst ALREADY committed with genuinely DIFFERENT content (not a re-drive artifact -- a real
     /// name collision), via a completely independent build.
     publishCommitted(storage->store(), ns, dst_ref, inlineEntries("data.bin", "different-content"));
-    ASSERT_TRUE(storage->store()->resolveRef(ns, src_ref).has_value());
-    ASSERT_TRUE(storage->store()->resolveRef(ns, dst_ref).has_value());
+    const auto ref_pool = storage->store();
+    ASSERT_TRUE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, src_ref).has_value());
+    ASSERT_TRUE(ref_pool->resolveRef(MountAccess::capture(*ref_pool), ns, dst_ref).has_value());
 
     try
     {
@@ -423,7 +426,7 @@ TEST(CASPromoteRepublish, PrecommitAddRejectsAnIdThisTxnDidNotStage)
 
     /// Nothing was appended: the ref-log tail is unchanged and `ref` still has no owner at all.
     EXPECT_EQ(s->tailSinceSnapshotCountForTest(ns), tail_before);
-    EXPECT_FALSE(s->resolveRef(ns, ref).has_value());
+    EXPECT_FALSE(s->resolveRef(MountAccess::capture(*s), ns, ref).has_value());
 }
 #endif
 

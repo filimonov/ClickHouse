@@ -263,7 +263,7 @@ Pool::Pool(BackendPtr backend_, PoolConfig config_, PoolMeta meta_)
     /// mount raw-members that also followed `ref_ledger`. Declared/constructed BEFORE `mount_runtime`,
     /// preserving the original member order verbatim (see the header note).
     , ref_ledger(
-          mount_requests, pool_layout, config.refLedgerConfig(), event_sink_, config.cas_request_budget,
+          mount_requests_for_origin, mount_requests, pool_layout, config.refLedgerConfig(), event_sink_, config.cas_request_budget,
           config.server_root_id,
           [this] { return liveWriterEpoch(); },
           [this] { return mount_runtime.liveEpochPair(); },
@@ -1921,7 +1921,7 @@ bool Pool::writerCleanupDrainingForTest(const RootNamespace & ns) const
     return it != writer_cleanup_queues.end() && it->second.draining;
 }
 
-void Pool::drainWriterCleanupDuties(const RootNamespace & ns)
+void Pool::drainWriterCleanupDuties(const MountIncarnation & origin, const RootNamespace & ns)
 {
     {
         std::unique_lock lock(writer_cleanup_mutex);
@@ -1962,7 +1962,7 @@ void Pool::drainWriterCleanupDuties(const RootNamespace & ns)
 
             /// A name with no `Live` catalog row holds no precommit, so the duty settles without birthing it.
             ref_ledger.appendRefOpsIfBorn(
-                ns,
+                origin, ns,
                 MutationScope::ref(duty->ref_name),
                 [ref_name = duty->ref_name, manifest = duty->manifest]
                 (const RefTableState & state) -> std::vector<RefOp>
@@ -2263,57 +2263,77 @@ void Pool::setRefRecoveryRetrySliceSleepForTest(std::function<void(uint64_t)> sl
     ref_ledger.setRefRecoveryRetrySliceSleepForTest(std::move(sleep_fn));
 }
 
+std::optional<Resolved> Pool::resolveRef(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name, bool allow_stale, ResolveAudit audit)
+{
+    return ref_ledger.resolveRef(origin, ns, ref_name, allow_stale, audit);
+}
+
 std::optional<Resolved> Pool::resolveRef(const RootNamespace & ns, const String & ref_name, bool allow_stale, ResolveAudit audit)
 {
-    return ref_ledger.resolveRef(ns, ref_name, allow_stale, audit);
+    return resolveRef(captureMountIncarnation(), ns, ref_name, allow_stale, audit);
+}
+
+std::map<String, Resolved> Pool::listRefs(const MountIncarnation & origin, const RootNamespace & ns)
+{
+    return ref_ledger.listRefs(origin, ns);
 }
 
 std::map<String, Resolved> Pool::listRefs(const RootNamespace & ns)
 {
-    return ref_ledger.listRefs(ns);
+    return listRefs(captureMountIncarnation(), ns);
+}
+
+bool Pool::hasAnyRefWithPrefix(const MountIncarnation & origin, const RootNamespace & ns, std::string_view prefix)
+{
+    return ref_ledger.hasAnyRefWithPrefix(origin, ns, prefix);
 }
 
 bool Pool::hasAnyRefWithPrefix(const RootNamespace & ns, std::string_view prefix)
 {
-    return ref_ledger.hasAnyRefWithPrefix(ns, prefix);
+    return hasAnyRefWithPrefix(captureMountIncarnation(), ns, prefix);
 }
 
 void Pool::dropRef(const RootNamespace & ns, const String & ref_name)
 {
-    mutateRefsAfterWriterCleanup(ns, [&]
+    mutateRefsAfterWriterCleanup(ns, [&](const MountIncarnation & origin)
     {
-        ref_ledger.dropRef(ns, ref_name);
+        ref_ledger.dropRef(origin, ns, ref_name);
     });
 }
 
 void Pool::updateRefPublishedAt(const RootNamespace & ns, const String & ref_name,
                              std::function<void(RefPublishedAtUpdate &)> mutator)
 {
-    mutateRefsAfterWriterCleanup(ns, [&]
+    mutateRefsAfterWriterCleanup(ns, [&](const MountIncarnation & origin)
     {
-        ref_ledger.updateRefPublishedAt(ns, ref_name, std::move(mutator));
+        ref_ledger.updateRefPublishedAt(origin, ns, ref_name, std::move(mutator));
     });
 }
 
 DropNamespaceStats Pool::dropNamespace(const RootNamespace & ns)
 {
-    return mutateRefsAfterWriterCleanup(ns, [&]
+    return mutateRefsAfterWriterCleanup(ns, [&](const MountIncarnation & origin)
     {
-        return ref_ledger.dropNamespace(ns);
+        return ref_ledger.dropNamespace(origin, ns);
     });
 }
 
 DropNamespaceStats Pool::dropNamespace(const NamespaceLifeId & life)
 {
-    return mutateRefsAfterWriterCleanup(life.ns, [&]
+    return mutateRefsAfterWriterCleanup(life.ns, [&](const MountIncarnation & origin)
     {
-        return ref_ledger.dropNamespace(life);
+        return ref_ledger.dropNamespace(origin, life);
     });
+}
+
+std::optional<CasRefLedger::PinnedResolution> Pool::resolveRefPinned(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name)
+{
+    return ref_ledger.resolveRefPinned(origin, ns, ref_name);
 }
 
 std::optional<CasRefLedger::PinnedResolution> Pool::resolveRefPinned(const RootNamespace & ns, const String & ref_name)
 {
-    return ref_ledger.resolveRefPinned(ns, ref_name);
+    return resolveRefPinned(captureMountIncarnation(), ns, ref_name);
 }
 
 ConfirmAnswer Pool::confirmExactRef(const RootNamespace & ns, const String & ref_name, const ManifestRef & manifest_ref) const
@@ -2415,17 +2435,17 @@ ConfirmVerdict Pool::confirmUnderSlot(const RootNamespace & ns, const String & r
 
 NamespaceLifeId Pool::namespaceLife(const RootNamespace & ns)
 {
-    return ref_ledger.namespaceLife(ns);
+    return ref_ledger.namespaceLife(captureMountIncarnation(), ns);
 }
 
 std::optional<NamespaceLifeId> Pool::namespaceFilesLifeIfReadable(const RootNamespace & ns)
 {
-    return ref_ledger.namespaceFilesLifeIfReadable(ns);
+    return ref_ledger.namespaceFilesLifeIfReadable(captureMountIncarnation(), ns);
 }
 
 bool Pool::namespaceStillLogicallyPresent(const RootNamespace & ns)
 {
-    return ref_ledger.namespaceStillLogicallyPresent(ns);
+    return ref_ledger.namespaceStillLogicallyPresent(captureMountIncarnation(), ns);
 }
 
 void Pool::invalidateRemovedCatalogLife(const NamespaceLifeId & life)
@@ -2440,22 +2460,22 @@ void Pool::reconcileRefCatalogCut(const CasRefCatalog::Snapshot & catalog_cut)
 
 RefTxnId Pool::appendRefOps(const RootNamespace & ns, MutationScope scope,
                              std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
-                             RootMutationOrigin origin, RootMutationKind kind,
+                             RootMutationOrigin source, RootMutationKind kind,
                              bool skip_stale_precommit_sweep, std::optional<uint64_t> expected_writer_epoch)
 {
-    return mutateRefsAfterWriterCleanup(ns, [&]
+    return mutateRefsAfterWriterCleanup(ns, [&](const MountIncarnation & origin)
     {
         return ref_ledger.appendRefOps(
-            ns, std::move(scope), std::move(build_ops), origin, kind, skip_stale_precommit_sweep,
+            origin, ns, std::move(scope), std::move(build_ops), source, kind, skip_stale_precommit_sweep,
             expected_writer_epoch);
     });
 }
 
 bool Pool::tryPublishSnapshotAndAdvanceCheckpointOnce(const RootNamespace & ns)
 {
-    return mutateRefsAfterWriterCleanup(ns, [&]
+    return mutateRefsAfterWriterCleanup(ns, [&](const MountIncarnation & origin)
     {
-        return ref_ledger.tryPublishSnapshotAndAdvanceCheckpointOnce(ns);
+        return ref_ledger.tryPublishSnapshotAndAdvanceCheckpointOnce(origin, ns);
     });
 }
 
@@ -2496,7 +2516,7 @@ void Pool::forceWedgeForTest(const RootNamespace & ns, uint64_t writer_epoch, ui
                               const String & key, const String & bytes,
                               std::optional<uint64_t> admitted_generation)
 {
-    ref_ledger.forceWedgeForTest(ns, writer_epoch, ref_sequence, key, bytes, admitted_generation);
+    ref_ledger.forceWedgeForTest(captureMountIncarnation(), ns, writer_epoch, ref_sequence, key, bytes, admitted_generation);
 }
 
 uint64_t Pool::wedgedAdmittedGenerationForTest(const RootNamespace & ns)

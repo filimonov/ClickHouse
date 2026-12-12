@@ -66,7 +66,7 @@ TEST(CASRepoint, ByteEqualIsNoOp)
     EXPECT_EQ(oc.manifest_ref, id.ref) << "the byte-equal outcome must name the manifest ALREADY committed, unchanged";
 
     EXPECT_EQ(backend->putTotal(), 0u) << "byte-equal repoint must perform ZERO pool mutations";
-    EXPECT_EQ(store->resolveRef(ns, "part_1")->manifest_id, id)
+    EXPECT_EQ(store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "part_1")->manifest_id, id)
         << "the committed manifest identity must be untouched";
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefRepoint], repoints_before);
 }
@@ -94,7 +94,7 @@ TEST(CASRepoint, AddFileRepoints)
     EXPECT_FALSE(oc.created);
     EXPECT_NE(oc.manifest_ref, id_before.ref);
 
-    const auto resolved = store->resolveRef(ns, "part_1");
+    const auto resolved = store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "part_1");
     ASSERT_TRUE(resolved.has_value());
     EXPECT_NE(resolved->manifest_id, id_before) << "a genuine content change must mint a fresh manifest";
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefRepoint], repoints_before + 1);

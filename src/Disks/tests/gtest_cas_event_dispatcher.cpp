@@ -143,21 +143,22 @@ TEST(CASEventDispatcher, LedgerEmissionOutsideLocks)
     /// code relies on (e.g. `CasPool.cpp`'s `[s = store.get()]`): the hook can only run while some other
     /// `shared_ptr` keeps the Pool alive.
     Pool * const s_ptr = s.get();
-    s->setEventSink([seen, reentered, s_ptr, ns, ref](CasEvent e)
+    const auto origin = DB::Cas::tests::MountAccess::capture(*s);
+    s->setEventSink([seen, reentered, s_ptr, ns, ref, origin](CasEvent e)
     {
         seen->push(e);
         /// Re-enter a ledger read that takes `state_mutex`, exactly once (`Deferred` => this read
         /// itself emits nothing, so there is no unbounded emit recursion). Under the pre-fix code the
         /// outer `resolveRef` still holds `state_mutex` here, so this call self-deadlocks.
         if (e.type == CasEventType::RefResolve && !reentered->exchange(true))
-            (void)s_ptr->resolveRef(ns, ref, false, ResolveAudit::Deferred);
+            (void)s_ptr->resolveRef(origin, ns, ref, false, ResolveAudit::Deferred);
     });
 
     auto resolve_done = std::make_shared<std::promise<void>>();
     auto resolve_future = resolve_done->get_future();
     std::thread resolver([&]
     {
-        (void)s->resolveRef(ns, ref);   /// ResolveAudit::Emit (default) -> emits RefResolve -> drives the sink
+        (void)s->resolveRef(origin, ns, ref);   /// ResolveAudit::Emit (default) -> emits RefResolve -> drives the sink
         resolve_done->set_value();
     });
 

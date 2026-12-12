@@ -75,18 +75,18 @@ TEST(CASThrottlingGate, EveryUserVisibleStatementSucceedsUnderFirstPerKeyThrottl
 
     /// CREATE-shaped: the namespace's first part write births it.
     ASSERT_NO_THROW(publishEmptyPart(store, ns, "created"));
-    EXPECT_TRUE(store->resolveRef(ns, "created").has_value());
+    EXPECT_TRUE(store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "created").has_value());
 
     /// INSERT-shaped: a second part write into the now-live namespace.
     ASSERT_NO_THROW(publishEmptyPart(store, ns, "inserted"));
-    EXPECT_TRUE(store->resolveRef(ns, "inserted").has_value());
+    EXPECT_TRUE(store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "inserted").has_value());
 
     /// RENAME-shaped: content addressing has no rename primitive (`PartFolderAccess::republishRef`'s own
     /// comment) -- a rename publishes equivalent content at the destination ref and drops the source.
     ASSERT_NO_THROW(publishEmptyPart(store, ns, "renamed"));
     ASSERT_NO_THROW(store->dropRef(ns, "inserted"));
-    EXPECT_TRUE(store->resolveRef(ns, "renamed").has_value());
-    EXPECT_FALSE(store->resolveRef(ns, "inserted").has_value());
+    EXPECT_TRUE(store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "renamed").has_value());
+    EXPECT_FALSE(store->resolveRef(DB::Cas::tests::MountAccess::capture(*store), ns, "inserted").has_value());
 
     /// One GC round, still under throttling.
     Gc gc(store, UInt128{7101});

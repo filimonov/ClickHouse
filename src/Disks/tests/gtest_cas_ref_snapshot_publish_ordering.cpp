@@ -51,6 +51,7 @@ extern const int NETWORK_ERROR;
 /// The suite name is prefixed `CAS` so it is covered by the `CAS*` unit-test gate filter.
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::CountingBackend;
 using DB::Cas::tests::OrderedFaultBackend;
 using DB::Cas::tests::expectThrowsCode;
@@ -327,7 +328,7 @@ TEST(CASRefSnapshotPublishOrdering, NeedsRecoveryLaneRecoversBeforeAnySnapshotPu
     /// resolves the removed ref.
     EXPECT_EQ(store->newestPublishedSnapshotIdForTest(ns), std::make_optional(missing_durable_txn))
         << "the published snapshot's frontier IS the durable transaction the stale cache was missing";
-    EXPECT_FALSE(store->resolveRef(ns, "ref_1").has_value())
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "ref_1").has_value())
         << "the recovered (and now snapshotted) cache reflects the durable removal the stale view lacked";
 }
 
@@ -406,19 +407,19 @@ TEST(CASRefSnapshotPublishOrdering, PublishBackoffDecisionsAreCharacterized)
         << "the failed attempt must not have advanced the published snapshot";
 
     /// Still within the 1000ms window: a further trigger must NOT re-dispatch.
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d1) << "a read within the initial backoff window must not re-dispatch";
 
     /// Cross the 1000ms deadline: exactly one retry dispatches (and fails again, doubling to 2000ms).
     *fake_now += 1000;
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d1 + 1) << "past the first deadline, exactly one retry dispatches";
 
     /// Short of the DOUBLED (2000ms) deadline: still refused.
     *fake_now += 1000;
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d1 + 1)
         << "advancePublishBackoff doubled the interval to 2000ms; 1000ms elapsed is not enough";
@@ -426,7 +427,7 @@ TEST(CASRefSnapshotPublishOrdering, PublishBackoffDecisionsAreCharacterized)
     /// Cross the doubled deadline: one more retry dispatches (and fails again -- the third and last armed
     /// failure -- doubling to the 4000ms cap).
     *fake_now += 1000;
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d1 + 2) << "past the doubled deadline, exactly one more retry dispatches";
 
@@ -435,7 +436,7 @@ TEST(CASRefSnapshotPublishOrdering, PublishBackoffDecisionsAreCharacterized)
     /// is AT the +4000 crossing below. 2000ms past the doubled deadline is still short of the capped
     /// 4000ms backoff, so no third retry may dispatch yet.
     *fake_now += 2000;
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d1 + 2)
         << "2000ms past the doubled deadline is still short of the capped 4000ms backoff";
@@ -445,7 +446,7 @@ TEST(CASRefSnapshotPublishOrdering, PublishBackoffDecisionsAreCharacterized)
     /// at all.
     backend->armWriteFailure("_snap/", 0);
     *fake_now += 2000;
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d1 + 3) << "past the second (capped) deadline, the retry dispatches and succeeds";
     EXPECT_NE(store->newestPublishedSnapshotIdForTest(ns), snapshot_after_birth)
@@ -468,11 +469,11 @@ TEST(CASRefSnapshotPublishOrdering, PublishBackoffDecisionsAreCharacterized)
     store->waitForSnapshotPublishSettleForTest(ns);
     const uint64_t d2 = dispatchCount();
     *fake_now += 500;
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d2) << "short of 1000ms since the reset, no retry may dispatch yet";
     *fake_now += 500;
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatchCount(), d2 + 1)
         << "resetPublishBackoff must have restarted the schedule at the INITIAL 1000ms interval, not "
@@ -570,7 +571,7 @@ TEST(CASRefSnapshotPublishOrdering, NotReadyRefusalBacksOffAndResetsAfterDurable
     const uint64_t production_dispatches = dispatch_count();
     const uint64_t production_backoffs = backoff_count();
 
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     ASSERT_EQ(dispatch_count(), production_dispatches + 1)
         << "the over-threshold table must dispatch one admitted refusal";
@@ -579,7 +580,7 @@ TEST(CASRefSnapshotPublishOrdering, NotReadyRefusalBacksOffAndResetsAfterDurable
 
     /// Settlement re-evaluates immediately. The armed deadline must stop that handoff from becoming a
     /// second dispatch, and an ordinary trigger at the same BOOTTIME instant must also remain refused.
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatch_count(), production_dispatches + 1);
     EXPECT_EQ(backoff_count(), production_backoffs + 1);
@@ -591,14 +592,14 @@ TEST(CASRefSnapshotPublishOrdering, NotReadyRefusalBacksOffAndResetsAfterDurable
     for (const uint64_t next_delay_ms : next_delays)
     {
         *fake_now += delay_ms - 1;
-        store->resolveRef(ns, "ref_1");
+        store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
         store->waitForSnapshotPublishSettleForTest(ns);
         EXPECT_EQ(dispatch_count(), production_dispatches + 1 + admitted_retries)
             << "no retry may dispatch one millisecond before the current deadline";
         EXPECT_EQ(backoff_count(), production_backoffs + 1 + admitted_retries);
 
         ++(*fake_now);
-        store->resolveRef(ns, "ref_1");
+        store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
         store->waitForSnapshotPublishSettleForTest(ns);
         ++admitted_retries;
         EXPECT_EQ(dispatch_count(), production_dispatches + 1 + admitted_retries)
@@ -633,7 +634,7 @@ TEST(CASRefSnapshotPublishOrdering, NotReadyRefusalBacksOffAndResetsAfterDurable
         std::make_optional(RefTxnId{store->writerEpoch(), 6}));
 
     const uint64_t dispatches_before_reset_probe = dispatch_count();
-    store->resolveRef(ns, "ref_1");
+    store->resolveRef(MountAccess::capture(*store), ns, "ref_1");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(dispatch_count(), dispatches_before_reset_probe + 1)
         << "durable publication must clear the capped cooldown for an immediate same-clock trigger";

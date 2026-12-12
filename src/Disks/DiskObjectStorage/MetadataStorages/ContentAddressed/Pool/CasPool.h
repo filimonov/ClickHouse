@@ -632,9 +632,12 @@ public:
     /// ---- read side ----
     /// `audit` defaults to `Emit` so every existing caller keeps emitting `RefResolve` unchanged; see
     /// `ResolveAudit`'s doc comment (`CasRefLedger.h`) for the one `Deferred` call site.
+    std::optional<Resolved> resolveRef(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name, bool allow_stale = false,
+                                       ResolveAudit audit = ResolveAudit::Emit);
     std::optional<Resolved> resolveRef(const RootNamespace & ns, const String & ref_name, bool allow_stale = false,
                                        ResolveAudit audit = ResolveAudit::Emit);
     /// `resolveRef` that also returns the table runtime it read (`CasRefLedger::resolveRefPinned`).
+    std::optional<CasRefLedger::PinnedResolution> resolveRefPinned(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name);
     std::optional<CasRefLedger::PinnedResolution> resolveRefPinned(const RootNamespace & ns, const String & ref_name);
     /// Gate 1 of the relink confirm. The ledger (`CasRefLedger::confirmExactRef`) decides from memory;
     /// only its `Yes` is re-checked, by one `GET` of the mount slot after the ledger locks are
@@ -677,9 +680,11 @@ public:
     std::shared_ptr<const PartManifest> readManifestShared(
         const ManifestId & id, OnMemoryLimit on_memory_limit = OnMemoryLimit::Reissue);
     BlobLocation locate(const ManifestEntry & entry) const;       /// Blob placement only
+    std::map<String, Resolved> listRefs(const MountIncarnation & origin, const RootNamespace & ns);
     std::map<String, Resolved> listRefs(const RootNamespace & ns);
     /// Pure existence probe: whether any committed ref name starts with `prefix`, without
     /// materializing `listRefs`'s full map. Empty `prefix` means "any ref at all".
+    bool hasAnyRefWithPrefix(const MountIncarnation & origin, const RootNamespace & ns, std::string_view prefix);
     bool hasAnyRefWithPrefix(const RootNamespace & ns, std::string_view prefix);
     /// Catalog-authoritative namespaces with the given logical prefix, returned unordered.
     ///
@@ -779,7 +784,7 @@ public:
     /// row for `ns`, the call is refused with `RefAdmissionRefusedException` before any catalog write.
     RefTxnId appendRefOps(const RootNamespace & ns, MutationScope scope,
                          std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
-                         RootMutationOrigin origin, RootMutationKind kind,
+                         RootMutationOrigin source, RootMutationKind kind,
                          bool skip_stale_precommit_sweep = false,
                          std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
@@ -1149,6 +1154,14 @@ public:
     {
         ref_ledger.setReadBeforeStateLockHookForTest(std::move(hook));
     }
+    void setReadableCacheMissHookForTest(std::function<void()> hook)
+    {
+        ref_ledger.setReadableCacheMissHookForTest(std::move(hook));
+    }
+    void setReadableBeforeInstallHookForTest(std::function<void()> hook)
+    {
+        ref_ledger.setReadableBeforeInstallHookForTest(std::move(hook));
+    }
     void setReadableCatalogAfterObservationHookForTest(std::function<void()> hook)
     {
         ref_ledger.setReadableCatalogAfterObservationHookForTest(std::move(hook));
@@ -1321,7 +1334,7 @@ private:
     /// Drain `ns` before admitting its next ordinary mutation. Only one caller drains a namespace at a
     /// time; concurrent callers wait so none can overtake a cleanup whose build still holds the active
     /// watermark floor. The drain calls `ref_ledger` directly to avoid re-entering this Pool wrapper.
-    void drainWriterCleanupDuties(const RootNamespace & ns);
+    void drainWriterCleanupDuties(const MountIncarnation & origin, const RootNamespace & ns);
     bool writerCleanupDutiesPending() const;
 
     /// The single admission seam for durable ref mutations exposed by `Pool`. Keeping drain-before-call
@@ -1330,8 +1343,9 @@ private:
     template <typename Mutation>
     decltype(auto) mutateRefsAfterWriterCleanup(const RootNamespace & ns, Mutation && mutation)
     {
-        drainWriterCleanupDuties(ns);
-        return std::forward<Mutation>(mutation)();
+        const auto origin = captureMountIncarnation();
+        drainWriterCleanupDuties(origin, ns);
+        return std::forward<Mutation>(mutation)(origin);
     }
 
     /// The mount and lease planes' inter-attempt sleep: interruptible, so a parked or stopping renewal is

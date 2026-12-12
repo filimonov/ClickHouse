@@ -108,7 +108,8 @@ std::string commitErrorOf(DB::IMetadataTransaction & tx)
 DB::Cas::PartManifest manifestOf(
     DB::ContentAddressedMetadataStorage & storage, const std::string & table_uuid, const std::string & ref)
 {
-    const auto resolved = storage.store()->resolveRef(storage.liveNamespace(table_uuid), ref);
+    const auto ref_pool = storage.store();
+    const auto resolved = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), storage.liveNamespace(table_uuid), ref);
     if (!resolved)
         throw std::runtime_error("ref " + ref + " does not resolve");
     return storage.store()->readManifest(resolved->manifest_id);
@@ -519,7 +520,8 @@ void checkSpillFailure(Publication mode)
             writeFileTx(*tx, dst + "/text_index_tmp/segment", "scratch");
         tx->commit(DB::NoCommitOptions{});
     }
-    const auto base = storage->store()->resolveRef(ns, ref);
+    const auto ref_pool = storage->store();
+    const auto base = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), ns, ref);
     const auto bytes = repoint ? std::string("fresh") : payload(mib, 0);
     objects->fail_key = storage->store()->layout().blobKey(DB::Cas::poolContentHash(storage->store()->writeAlgo(), bytes));
     auto publish = [&]
@@ -534,7 +536,7 @@ void checkSpillFailure(Publication mode)
     EXPECT_THROW(publish(), DB::Exception);
     ASSERT_GT(objects->failures.load(), 0);
     EXPECT_TRUE(storage->store()->livePrecommitsForTest(ns).empty());
-    const auto after = storage->store()->resolveRef(ns, ref);
+    const auto after = ref_pool->resolveRef(DB::Cas::tests::MountAccess::capture(*ref_pool), ns, ref);
     if (repoint)
     {
         ASSERT_TRUE(after && base);

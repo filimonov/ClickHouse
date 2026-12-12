@@ -33,6 +33,7 @@ extern const int NETWORK_ERROR;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::SharedWaitLog;
 using DB::Cas::tests::StoppedBy;
 using DB::Cas::tests::exceptionCodeOf;
@@ -313,7 +314,7 @@ TEST(CASWriterDuties, DropRefServicesPendingDutyBeforeRemovingTheRef)
 
     store->dropRef(ns, "target");
 
-    EXPECT_FALSE(store->resolveRef(ns, "target").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "target").has_value());
     EXPECT_EQ(store->minActive(), store->peekNextBuildSeq());
 }
 
@@ -330,7 +331,7 @@ TEST(CASWriterDuties, UpdateRefPublishedAtServicesPendingDutyBeforeUpdatingTheRe
 
     store->updateRefPublishedAt(ns, "target", [](RefPublishedAtUpdate & update) { update.published_at_ms = 17; });
 
-    const auto resolved = store->resolveRef(ns, "target");
+    const auto resolved = store->resolveRef(MountAccess::capture(*store), ns, "target");
     ASSERT_TRUE(resolved.has_value());
     EXPECT_EQ(resolved->published_at_ms, 17);
     EXPECT_EQ(store->minActive(), store->peekNextBuildSeq());
@@ -350,7 +351,7 @@ TEST(CASWriterDuties, DropNamespaceOverloadsServicePendingDutyBeforeRemoval)
 
         store->dropNamespace(ns);
 
-        EXPECT_TRUE(store->listRefs(ns).empty());
+        EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
         EXPECT_EQ(store->minActive(), store->peekNextBuildSeq());
     }
 
@@ -364,7 +365,7 @@ TEST(CASWriterDuties, DropNamespaceOverloadsServicePendingDutyBeforeRemoval)
 
         store->dropNamespace(life);
 
-        EXPECT_TRUE(store->listRefs(ns).empty());
+        EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
         EXPECT_EQ(store->minActive(), store->peekNextBuildSeq());
     }
 }
@@ -660,14 +661,14 @@ TEST(CASWriterDuties, DutySurvivesSettlementFailureForRetry)
 
     EXPECT_TRUE(store->writerCleanupDutiesPendingForTest())
         << "a settlement that throws must retain the duty for retry, never lose it";
-    EXPECT_TRUE(store->resolveRef(ns, "target").has_value())
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "target").has_value())
         << "the settlement's failure must abort the mutation it was blocking too, not just its own append";
     EXPECT_EQ(store->minActive(), durable_seq);
 
     store->dropRef(ns, "target");
 
     EXPECT_FALSE(store->writerCleanupDutiesPendingForTest());
-    EXPECT_FALSE(store->resolveRef(ns, "target").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "target").has_value());
     EXPECT_EQ(store->minActive(), store->peekNextBuildSeq())
         << "the retried drain settles the retained duty and lets the mutation proceed";
 }

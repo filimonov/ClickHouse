@@ -132,12 +132,14 @@ private:
     std::atomic<bool> final_authority_returned{false};
 };
 
-CasRequestBudget oneAttemptBudget()
+PoolPtr openDetachedLedgerPool(const std::shared_ptr<FinalAuthorityBackend> & backend)
 {
-    CasRequestBudget budget;
-    budget.attempt_timeout_ms = 100;
-    budget.lease_safety_margin_ms = 100;
-    return budget;
+    PoolConfig config{.pool_prefix = "p", .server_root_id = "test"};
+    config.cas_request_budget.attempt_timeout_ms = 100;
+    config.cas_request_budget.lease_safety_margin_ms = 100;
+    config.cas_request_budget.connect_timeout_cap_ms = 0;
+    backend->setAttemptTimeoutMs(config.cas_request_budget.attempt_timeout_ms);
+    return Pool::open(backend, config);
 }
 
 /// A ledger-level fixture keeps the real detached publisher but arms `CasRefLedger`'s recovery-install
@@ -148,9 +150,12 @@ class ManualDetachedLedger
 public:
     ManualDetachedLedger()
         : backend(std::make_shared<FinalAuthorityBackend>())
-        , mount_requests(DB::Cas::tests::openRequestsForTest(backend))
+        , pool(openDetachedLedgerPool(backend))
+        , origin(DB::Cas::tests::MountAccess::capture(*pool))
+        , layout(pool->layout())
         , ledger(
-              mount_requests,
+              DB::Cas::tests::MountAccess::requests(*pool),
+              DB::Cas::tests::MountAccess::mount(*pool),
               layout,
               RefLedgerConfig{
                   .server_root_id = "test",
@@ -160,14 +165,14 @@ public:
                   .snapshot_publish_backoff_initial_ms = 0,
                   .snapshot_publish_backoff_max_ms = 0},
               event_sink,
-              oneAttemptBudget(),
-              "test",
-              [] { return uint64_t{1}; },
-              [] { return LiveEpochPair{1, 0}; },
-              [] { return true; },
-              [] { return uint64_t{1}; },
-              [] { return uint64_t{0}; },
-              [] { return true; },
+              pool->poolConfig().cas_request_budget,
+              pool->poolConfig().server_root_id,
+              [this] { return pool->liveWriterEpoch(); },
+              [this] { return origin.epochs(); },
+              [this] { return pool->mayMutate(); },
+              [this] { return pool->fenceGeneration(); },
+              [this] { return pool->bootMsNow(); },
+              [this] { return pool->mayMutate(); },
               [](const String &, const String &, const std::optional<String> &) {},
               [this](std::function<void(DetachedStopToken)> task)
               {
@@ -178,19 +183,10 @@ public:
               {},
               [](const RootNamespace &) {})
     {
-        /// What the request engine reserves per attempt is the BACKEND's attempt timeout, not the
-        /// `oneAttemptBudget()` field alone; pair the two so the ledger's own admission arithmetic sees
-        /// what the budget claims.
-        backend->setAttemptTimeoutMs(oneAttemptBudget().attempt_timeout_ms);
-        /// The engine's own retry pauses, on a clock the engine reads: one call reaches its retry
-        /// deadline against a latched fault with no real time passing. `setCasRetrySleepForTest`
-        /// installs the sleep on both `mount_requests` and the recovery retry loop.
+        /// The pool bootstraps the catalog. Only the retry clock and dispatch queue are manual.
         auto clock = std::make_shared<DB::Cas::tests::VirtualRetryClock>();
-        mount_requests.setNowFnForTest(DB::Cas::tests::VirtualRetryClock::nowFnOf(clock));
+        pool->setCasRequestNowFnForTest(DB::Cas::tests::VirtualRetryClock::nowFnOf(clock));
         ledger.setCasRetrySleepForTest(DB::Cas::tests::VirtualRetryClock::sleepFnOf(clock));
-
-        CasOperation op = mount_requests.admit();
-        CasRefCatalog::initializeEmptyForNewPool(op, layout);
 
         /// The deterministic boundary a test pauses on: after recovery's final authority read and O(N)
         /// materialization, immediately before a materialized result installs. A no-op for every test
@@ -223,14 +219,13 @@ public:
     }
 
     std::shared_ptr<FinalAuthorityBackend> backend;
-    Layout layout{"p"};
+    PoolPtr pool;
+    const MountIncarnation origin;
+    const Layout & layout;
     CasEventSink event_sink;
     std::shared_ptr<DetachedRegistryState> registry = std::make_shared<DetachedRegistryState>();
     Gate final_install_reached;
     Gate release_final_install;
-    /// The mount plane the ledger admits every request on. Declared before it, and never moved: the
-    /// ledger holds a reference to this member.
-    CasRequests mount_requests;
     CasRefLedger ledger;
 
 private:
@@ -318,15 +313,15 @@ RefTxnId publishRef(const PoolPtr & store, const RootNamespace & ns, const Strin
         RootMutationOrigin::Writer, RootMutationKind::Publish);
 }
 
-RefTxnId publishRef(CasRefLedger & ledger, const RootNamespace & ns, const String & ref, uint64_t ordinal)
+RefTxnId publishRef(ManualDetachedLedger & fixture, const RootNamespace & ns, const String & ref, uint64_t ordinal)
 {
-    return ledger.appendRefOps(ns, MutationScope::ref(ref),
-        [&ref, ordinal](const RefTableState & state)
+    return fixture.ledger.appendRefOps(fixture.origin, ns, MutationScope::ref(ref),
+        [&ref, ordinal, epoch = fixture.origin.writerEpoch()](const RefTableState & state)
         {
             std::vector<RefOp> ops;
             if (state.getLifecycle() != RefLifecycle::Live)
                 ops.push_back(DB::Cas::tests::namespaceBirthOp());
-            for (const RefOp & op : DB::Cas::tests::publishCommittedOps(ref, ManifestRef{1, ordinal, 1}))
+            for (const RefOp & op : DB::Cas::tests::publishCommittedOps(ref, ManifestRef{epoch, ordinal, 1}))
                 ops.push_back(op);
             return ops;
         },
@@ -852,7 +847,10 @@ TEST(CASDetachedWork, StopWakesAConcurrentRecoveryWaiter)
     /// A synchronous caller owns the first recovery. It is deliberately not detached work, so the
     /// drain below waits only for the publisher parked behind it.
     recovery_hook_armed->store(true);
-    auto first_recovery = std::async(std::launch::async, [&store, &ns] { store->listRefs(ns); });
+    auto first_recovery = std::async(std::launch::async, [&store, &ns, origin = DB::Cas::tests::MountAccess::capture(*store)]
+    {
+        store->listRefs(origin, ns);
+    });
     /// Declared AFTER the future, so it is destroyed BEFORE it: `first_recovery`'s destructor joins
     /// the recovery thread, which cannot leave the hook until this gate is open.
     GateOpenedOnExit recovery_released{*release_recovery};
@@ -967,7 +965,7 @@ TEST(CASDetachedWork, StopBetweenSnapshotBaseRequestsPreventsThePredecessorGet)
             .committed_through = base_id,
             .checkpoint_snapshot_id = base_id,
             .last_epoch_seal = predecessor_seal_id});
-    ASSERT_NO_THROW(store->listRefs(ns));
+    ASSERT_NO_THROW(store->listRefs(DB::Cas::tests::MountAccess::capture(*store), ns));
 
     auto first_publisher_captured = std::make_shared<Gate>();
     auto release_first_publisher = std::make_shared<Gate>();
@@ -1004,14 +1002,14 @@ TEST(CASDetachedWork, StopAfterRecoveryMaterializationPreventsFinalInstall)
 {
     ManualDetachedLedger fixture;
     const RootNamespace ns{"srv1/stop_before_recovery_install"};
-    ASSERT_NO_THROW(publishRef(fixture.ledger, ns, "ref_1", 1));
+    ASSERT_NO_THROW(publishRef(fixture, ns, "ref_1", 1));
 
     CasRequests catalog_requests = DB::Cas::tests::openRequestsForTest(fixture.backend);
     CasOperation catalog_op = catalog_requests.admit();
     const NamespaceLifeId life = CasRefCatalog::lifeIfCataloged(catalog_op, fixture.layout, ns).value();
     const String ckpt_key = fixture.layout.refCkptKey(life);
     armOneShotInstallFailure(fixture.ledger);
-    EXPECT_ANY_THROW(fixture.ledger.dropRef(ns, "ref_1"));
+    EXPECT_ANY_THROW(fixture.ledger.dropRef(fixture.origin, ns, "ref_1"));
     fixture.ledger.setInstallRegionProbeForTest(nullptr);
     ASSERT_EQ(fixture.ledger.laneStateForTest(ns), RefLaneState::NeedsRecovery);
 

@@ -337,7 +337,7 @@ void makeTableWithRefs(Pool & victim, const String & ns_str, uint64_t committed,
     });
 
     /// Self-checking: `listRefs` must observe exactly `committed` committed refs before returning.
-    ASSERT_EQ(victim.listRefs(ns).size(), committed);
+    ASSERT_EQ(victim.listRefs(MountAccess::capture(victim), ns).size(), committed);
 }
 
 /// Manifest debris: a staged manifest body under `ns_str` at the store's own `writer_epoch` that no owner
@@ -731,7 +731,7 @@ TEST_F(CASDecommission, VictimNameMatchesOneCanonicalPathComponent)
     EXPECT_EQ(report.namespaces_removed, 0u);
 
     auto neighbor = Pool::open(backend, PoolConfig{.pool_prefix = "p", .server_root_id = "victim2"});
-    EXPECT_EQ(neighbor->listRefs(neighbor_ns).size(), 1u)
+    EXPECT_EQ(neighbor->listRefs(MountAccess::capture(*neighbor), neighbor_ns).size(), 1u)
         << "decommissioning victim must not select victim2 by raw string prefix";
 }
 
@@ -2642,7 +2642,7 @@ void expectWriteSurvivesGc(const std::shared_ptr<InMemoryBackend> & backend, con
     }
 
     const Layout layout("p");
-    EXPECT_EQ(member->listRefs(ns).size(), 1u);
+    EXPECT_EQ(member->listRefs(MountAccess::capture(*member), ns).size(), 1u);
     OperationForTest op(*backend);
     EXPECT_TRUE((*op).head(layout.manifestKey(manifest), Retry::once()).has_value());
     EXPECT_TRUE((*op).head(layout.blobKey(idOf(payload)), Retry::once()).has_value());

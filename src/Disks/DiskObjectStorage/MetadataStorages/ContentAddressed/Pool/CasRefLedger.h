@@ -1,7 +1,7 @@
 #pragma once
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasBackend.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasRequestBudget.h>
-#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasRequests.h>
+#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountRequests.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasWriteResult.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasLayout.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasServerRootFormats.h>
@@ -152,7 +152,8 @@ public:
     CasRefLedger(
         /// The mount plane. Every request this ledger makes is admitted on it, so a ref-lane write and
         /// a mount-lease renewal are measured against the same fence and the same clock.
-        CasRequests & mount_requests_,
+        MountRequests & mount_requests_,
+        CasRequests & raw_mount_requests_,
         const Layout & layout_,
         RefLedgerConfig config_,
         const CasEventSink & event_sink_,
@@ -173,7 +174,7 @@ public:
         /// `CasPlainObjects` takes it. `fence_ok_fn` above answers "may this mount write AT ALL, right
         /// now"; this answers the different question an append lane must ask across an I/O window: "is
         /// this still the SAME mount incarnation that admitted the transaction I am about to act on?" A
-        /// wedge captures the generation at admission and presents it back -- through `mount_requests`,
+        /// wedge captures the generation at admission and presents it back -- through `raw_mount_requests`,
         /// by resuming an operation under it -- on every later retry and before every install, so a
         /// result that returns after a fence loss or a re-arm is inert for the superseded runtime instead
         /// of installing a stale view: the generation is captured at admission and required on every
@@ -197,22 +198,22 @@ public:
     /// alternate shard cache, so the recovered table is always the view used for the result.
     /// `audit` defaults to `Emit` so every existing caller keeps emitting `RefResolve` unchanged;
     /// `Deferred` suppresses the emit for a caller that re-emits it conditionally itself.
-    std::optional<Resolved> resolveRef(const RootNamespace & ns, const String & ref_name, bool allow_stale = false,
+    std::optional<Resolved> resolveRef(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name, bool allow_stale = false,
                                        ResolveAudit audit = ResolveAudit::Emit);
     /// `resolveRef` that also returns the table runtime it read, for a later `confirmPinnedRef`. Recovery of a cold
     /// table happens here.
-    std::optional<PinnedResolution> resolveRefPinned(const RootNamespace & ns, const String & ref_name);
+    std::optional<PinnedResolution> resolveRefPinned(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name);
 
     /// Recovers `ns` on first access and returns every committed ref in canonical name order. Read-side
     /// maintenance may schedule snapshot publication and stale-precommit cleanup, but those actions do
     /// not change the returned committed view or make a read fail when maintenance has an uncertain `PUT`.
-    std::map<String, Resolved> listRefs(const RootNamespace & ns);
+    std::map<String, Resolved> listRefs(const MountIncarnation & origin, const RootNamespace & ns);
 
     /// Recovers `ns` on first access and reports whether any committed ref name starts with `prefix`,
     /// without materializing the full ref map `listRefs` returns. An empty `prefix` means "any ref at
     /// all" and short-circuits on the first entry, so this is O(1) for that (dominant, emptiness-probe)
     /// case; a non-empty prefix still stays a no-allocation scan.
-    bool hasAnyRefWithPrefix(const RootNamespace & ns, std::string_view prefix);
+    bool hasAnyRefWithPrefix(const MountIncarnation & origin, const RootNamespace & ns, std::string_view prefix);
 
     /// Gate 1 of the relink confirm (spec §confirm-primitive): does `ref_name` in `ns` still name
     /// EXACTLY `manifest_ref` in this writer's committed view, read under a lane snapshot that cannot
@@ -248,21 +249,21 @@ public:
 
     /// Appends the transaction that removes one ref and waits for its durable result. A failed append
     /// propagates its exception and does not apply the removal to the in-memory table.
-    void dropRef(const RootNamespace & ns, const String & ref_name);
+    void dropRef(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name);
 
     /// Builds and appends a published_at_ms update for one ref. The mutator is invoked while
     /// constructing the transaction, and its changes become visible only after the append is durable.
-    void updateRefPublishedAt(const RootNamespace & ns, const String & ref_name,
+    void updateRefPublishedAt(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name,
                           std::function<void(RefPublishedAtUpdate &)> mutator);
 
     /// Durably removes the complete namespace, including its current ref/precommit state, then performs
     /// the associated cancellation work. The catalog transition to `Removing` happens first; a failed
     /// terminal append after that leaves the namespace `Removing` (not `Live`) and propagates.
-    DropNamespaceStats dropNamespace(const RootNamespace & ns);
+    DropNamespaceStats dropNamespace(const MountIncarnation & origin, const RootNamespace & ns);
 
     /// Decommission-only exact-life form. Pins recovery to the immutable catalog cut selected by the
     /// admin command, so a same-name replacement can never redirect destructive work.
-    DropNamespaceStats dropNamespace(const NamespaceLifeId & life);
+    DropNamespaceStats dropNamespace(const MountIncarnation & origin, const NamespaceLifeId & life);
 
     /// The catalog life every one of this namespace's objects -- ref-layer AND namespace-file -- is keyed
     /// under, resolved ONCE per table-open and read from the cache afterwards. This is the WRITE-side
@@ -273,7 +274,7 @@ public:
     /// a life whose terminal removal is already applied, since the janitor sweeps whatever is written there.
     /// `expected_writer_epoch`, when given and no longer live, refuses a call that finds no `Live` catalog row,
     /// before any catalog write.
-    NamespaceLifeId namespaceLife(const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
+    NamespaceLifeId namespaceLife(const MountIncarnation & origin, const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// The life a READER (or a REMOVER) of this namespace's files must use, or `nullopt` when there are
     /// no readable files at all -- which is the same answer for a namespace that never existed, one
@@ -294,7 +295,7 @@ public:
     /// prefix. Absence is the fail-closed direction: only a KNOWN-readable namespace surfaces files, and
     /// every failure mode of the underlying reads throws rather than degrading to `nullopt`, so "no life"
     /// is only ever reached for a namespace whose absence is durable knowledge.
-    std::optional<NamespaceLifeId> namespaceFilesLifeIfReadable(const RootNamespace & ns);
+    std::optional<NamespaceLifeId> namespaceFilesLifeIfReadable(const MountIncarnation & origin, const RootNamespace & ns);
 
     /// Table-root cleanup-completeness probe: whether this logical namespace still has foreground
     /// removal work outstanding, or has never proven that none remains. `true` for `Creating`, every
@@ -311,7 +312,7 @@ public:
     /// catalog churn between the probe's reads is permitted -- it says nothing about this row. A resident runtime already proven `Live` is trusted as an O(1) fast
     /// path so an ordinary warm table does not pay a `ref_catalog` fetch per probe; every other shape
     /// re-reads the exact catalog row.
-    bool namespaceStillLogicallyPresent(const RootNamespace & ns);
+    bool namespaceStillLogicallyPresent(const MountIncarnation & origin, const RootNamespace & ns);
 
     /// Called after a complete catalog observation proves an exact resident life absent or replaced,
     /// and by GC before its first attempt to erase a row whose terminal removal is folded (the erase
@@ -335,22 +336,22 @@ public:
     ///
     /// Nothing of the mutation is sent before it is queued. A failure before that point while `expected_writer_epoch`
     /// is no longer live is therefore rethrown as `RefAdmissionRefusedException`, except a stop, which keeps its own.
-    RefTxnId appendRefOps(const RootNamespace & ns, MutationScope scope,
+    RefTxnId appendRefOps(const MountIncarnation & origin, const RootNamespace & ns, MutationScope scope,
                          std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
-                         RootMutationOrigin origin, RootMutationKind kind,
+                         RootMutationOrigin source, RootMutationKind kind,
                          bool skip_stale_precommit_sweep = false,
                          std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// `appendRefOps` for a namespace that already has a life. A namespace with no `Live` catalog row is not born:
     /// nothing is written and the result is `nullopt`.
-    std::optional<RefTxnId> appendRefOpsIfBorn(const RootNamespace & ns, MutationScope scope,
+    std::optional<RefTxnId> appendRefOpsIfBorn(const MountIncarnation & origin, const RootNamespace & ns, MutationScope scope,
                                                std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
-                                               RootMutationOrigin origin, RootMutationKind kind);
+                                               RootMutationOrigin source, RootMutationKind kind);
 
     /// Attempts one snapshot publication from a copy of the live state. The copy is made under
     /// `state_mutex`, the conditional `PUT` is performed without that mutex, and counters are adopted
     /// only when this attempt successfully publishes the captured snapshot.
-    bool tryPublishSnapshotAndAdvanceCheckpointOnce(const RootNamespace & ns);
+    bool tryPublishSnapshotAndAdvanceCheckpointOnce(const MountIncarnation & origin, const RootNamespace & ns);
 
     /// Counts tables with an unresolved append `PUT`; the walk takes each table lock briefly and never
     /// waits for the network operation that caused a wedge.
@@ -473,9 +474,9 @@ public:
     /// Returns the fence generation retained with the unresolved append of `ns` (0 when not wedged).
     uint64_t wedgedAdmittedGenerationForTest(const RootNamespace & ns);
     /// Installs a synthetic unresolved append for `ns` so callers can exercise resolution and blocking.
-    /// `admitted_generation` defaults to the CURRENT fence generation, which is what a real wedge born
+    /// `admitted_generation` defaults to the runtime's generation, which is what a real wedge born
     /// now would carry; pass an explicit value to model a wedge admitted under an older incarnation.
-    void forceWedgeForTest(const RootNamespace & ns, uint64_t writer_epoch, uint64_t ref_sequence,
+    void forceWedgeForTest(const MountIncarnation & origin, const RootNamespace & ns, uint64_t writer_epoch, uint64_t ref_sequence,
                            const String & key, const String & bytes,
                            std::optional<uint64_t> admitted_generation = std::nullopt);
     /// Returns the tombstone the table's last applied record crossed while its head is not applied --
@@ -618,6 +619,16 @@ public:
         read_before_state_lock_hook_for_test = std::move(hook);
     }
 
+    void setReadableCacheMissHookForTest(std::function<void()> hook)
+    {
+        readable_cache_miss_hook_for_test = std::move(hook);
+    }
+
+    void setReadableBeforeInstallHookForTest(std::function<void()> hook)
+    {
+        readable_before_install_hook_for_test = std::move(hook);
+    }
+
     /// Pauses a cold read after its catalog `GET` returned but before the observed life can be
     /// published into the local name slot.
     void setReadableCatalogAfterObservationHookForTest(std::function<void()> hook)
@@ -748,7 +759,7 @@ public:
     {
         std::lock_guard<std::mutex> g(ref_queue_mutex);
         const auto it = ref_name_slots.find(ns.string());
-        return it == ref_name_slots.end() || !it->second.current ? 0 : it->second.current->admitted_fence_generation;
+        return it == ref_name_slots.end() || !it->second.current ? 0 : it->second.current->origin.generation();
     }
     /// The retirement count of `ns`'s slot; zero when the name has no slot.
     uint64_t refNameRetirementsForTest(const RootNamespace & ns) const
@@ -896,7 +907,8 @@ public:
 private:
     /// Injected storage and mount environment. The member order is part of construction/destruction
     /// behavior because the callbacks and references are used by the runtime owned below.
-    CasRequests & mount_requests;
+    MountRequests & mount_requests;
+    CasRequests & raw_mount_requests;
     const Layout & layout;
     RefLedgerConfig config;
     const CasEventSink & event_sink;
@@ -959,15 +971,15 @@ private:
         /// never be rebound; a same-name successor is a different runtime object.
         const NamespaceLifeId life;
 
-        RefTableRuntime(uint64_t runtime_id_, NamespaceLifeId life_, uint64_t admitted_fence_generation_)
+        RefTableRuntime(uint64_t runtime_id_, NamespaceLifeId life_, MountIncarnation origin_)
             : runtime_id(runtime_id_)
             , life(std::move(life_))
-            , admitted_fence_generation(admitted_fence_generation_)
+            , origin(origin_)
         {
         }
 
         /// A later re-arm cannot retarget this runtime; it creates a distinct object instead.
-        const uint64_t admitted_fence_generation;
+        const MountIncarnation origin;
 
         std::mutex state_mutex;
         bool recovered = false;
@@ -1118,7 +1130,7 @@ private:
     RefTxnId appendRefOpsOnRuntime(
         const RootNamespace & ns, const std::shared_ptr<RefTableRuntime> & rt, MutationScope scope,
         std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
-        RootMutationOrigin origin, RootMutationKind kind, bool skip_stale_precommit_sweep,
+        RootMutationOrigin source, RootMutationKind kind, bool skip_stale_precommit_sweep,
         bool terminal_removal_authorized, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// Publishes only from the exact runtime captured by the caller. Background dispatch carries this
@@ -1249,6 +1261,8 @@ private:
     std::function<void()> epoch_open_before_epoch_read_hook_for_test;
     std::function<void()> after_epoch_open_hook_for_test;
     std::function<void()> read_before_state_lock_hook_for_test;
+    std::function<void()> readable_cache_miss_hook_for_test;
+    std::function<void()> readable_before_install_hook_for_test;
     std::function<void()> readable_catalog_after_observation_hook_for_test;
     std::function<void()> namespace_presence_probe_after_first_read_hook_for_test;
     std::function<void()> namespace_presence_probe_after_terminal_proven_hook_for_test;
@@ -1266,7 +1280,7 @@ private:
     ConfirmVerdict confirmLocked(const RefTableRuntime & rt, const RootNamespace & ns, const String & ref_name,
                                  const ManifestRef & manifest_ref) const;
 
-    std::optional<PinnedResolution> resolveRefOnRuntime(const RootNamespace & ns, const String & ref_name, ResolveAudit audit);
+    std::optional<PinnedResolution> resolveRefOnRuntime(const MountIncarnation & origin, const RootNamespace & ns, const String & ref_name, ResolveAudit audit);
 
     /// Non-materializing diagnostic/cache lookup. It never observes the catalog and never creates a
     /// name slot or runtime.
@@ -1282,8 +1296,8 @@ private:
         PresenceProbe,
     };
 
-    /// Publishes or returns one runtime for an exact catalog-observed life and admitted mount-fence
-    /// generation. A conflicting attached identity is a stale observation and fails closed rather than
+    /// Publishes or returns one runtime for an exact catalog-observed life and mount incarnation.
+    /// A conflicting attached identity is a stale observation and fails closed rather than
     /// retargeting either runtime. `admission` was begun before the catalog read that produced `life`;
     /// if a retirement of this name landed since, the observation is stale and the call throws
     /// retry-later instead of republishing a possibly retired life; a `PresenceProbe` gets `nullptr`
@@ -1291,7 +1305,7 @@ private:
     /// returned runtime, new or resident, then has its lane closed and `removing_observed` set. Releases
     /// `admission` in its critical section; if it throws before that, the caller's guard releases it.
     std::shared_ptr<RefTableRuntime> acquireRefTableRuntime(
-        const NamespaceLifeId & life, bool observed_removing, uint64_t admitted_generation,
+        const MountIncarnation & origin, const NamespaceLifeId & life, bool observed_removing,
         ColdAdmission & admission, RuntimeAdmission kind);
 
     /// Closes the lane of `rt` for a row read as `Removing`, sets `removing_observed` and clears
@@ -1318,9 +1332,16 @@ private:
     /// Throws retry-later when `rt` (already recovered) has applied its namespace's terminal removal.
     void refuseTerminalLife(const RootNamespace & ns, RefTableRuntime & rt);
 
+    /// A held runtime cannot be evicted. A same-mount retirement can yield absence, but a
+    /// superseded admission must fail even when the replacement has the same namespace life.
+    bool runtimeStillAttached(const MountIncarnation & origin, const RefTableRuntime & rt) const;
+    void requireAttachedRuntime(const MountIncarnation & origin, const RefTableRuntime & rt) const;
+
+    std::shared_ptr<RefTableRuntime> acquireRecoveredReadTable(const MountIncarnation & origin, const RootNamespace & ns);
+
     /// Lookup-first non-minting read acquisition. A cold name consults the catalog and materializes only
     /// an exact `Live` life; absence/`Creating`/`Removing` returns no runtime.
-    std::shared_ptr<RefTableRuntime> acquireReadableRefTableRuntime(const RootNamespace & ns);
+    std::shared_ptr<RefTableRuntime> acquireReadableRefTableRuntime(const MountIncarnation & origin, const RootNamespace & ns);
 
     /// What a mutable admission does with a name that has no `Live` catalog row.
     enum class UnbornNamespace : uint8_t { Birth, Report };
@@ -1328,14 +1349,14 @@ private:
     /// Lookup-first mutation acquisition. A cold name resolves or births the catalog life before
     /// constructing its runtime; under `UnbornNamespace::Report` it births nothing and returns null instead.
     std::shared_ptr<RefTableRuntime> acquireMutableRefTableRuntime(
-        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt,
+        const MountIncarnation & origin, const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt,
         UnbornNamespace unborn = UnbornNamespace::Birth);
 
-    /// `namespaceLife` for a caller admitted at `admitted_generation`: a resident runtime admitted under another
+    /// `namespaceLife` for a caller admitted under `origin`: a resident runtime admitted under another
     /// generation, or a cold resolution after the fence moved, refuses instead of serving the caller.
     /// `nullopt` only under `UnbornNamespace::Report`, for a name with no `Live` row.
     std::optional<NamespaceLifeId> namespaceLifeAdmittedAt(
-        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation,
+        const MountIncarnation & origin, const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch,
         UnbornNamespace unborn);
 
     /// For a catch handler before a mutation is queued: see `appendRefOps`.
@@ -1344,7 +1365,7 @@ private:
     /// Common removal implementation. `expected_incarnation` is present for the decommission-only
     /// exact-life overload and is checked before every lifecycle branch, including stalled creation.
     DropNamespaceStats dropNamespaceImpl(
-        const RootNamespace & ns, const std::optional<UInt128> & expected_incarnation);
+        const MountIncarnation & origin, const RootNamespace & ns, const std::optional<UInt128> & expected_incarnation);
 
     /// Lazily recovers `rt` for the life its admission resolved: `_ckpt` -> exact base snapshot ->
     /// `walkRefChain` over the tail -> a `_ckpt` re-read -> one catalog read that confirms `rt.life` -> install.

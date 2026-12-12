@@ -82,6 +82,7 @@ extern const Event CASRefAppendSealRejected;
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::CountingBackend;
 using DB::Cas::tests::exceptionCodeOf;
 using DB::Cas::tests::onKillableQueryThread;
@@ -982,8 +983,8 @@ TEST(CASRefWriterRecovery, EmptyNamespaceRecoversToEmptyState)
     auto store = openPool(backend);
     const RootNamespace ns{"srv1/never_touched"};
 
-    EXPECT_TRUE(store->listRefs(ns).empty());
-    EXPECT_FALSE(store->resolveRef(ns, "anything").has_value());
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "anything").has_value());
     EXPECT_EQ(store->refRecoveryRestartsForTest(ns), 0u);
 }
 
@@ -997,7 +998,7 @@ TEST(CASRefWriterNonMinting, ListRefsOnAbsentNamespaceDoesNotMutateCatalog)
     ASSERT_TRUE(catalog_before);
     backend->resetCounts();
 
-    EXPECT_TRUE(store->listRefs(ns).empty());
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
 
     EXPECT_EQ(backend->putCount(layout.refCatalogKey()), 0u);
     EXPECT_EQ(backend->putOverwriteCount(layout.refCatalogKey()), 0u);
@@ -1032,11 +1033,11 @@ TEST(CASRefWriterRuntimeIdentity, ColdReadRejectsCatalogLifeReplacedWithoutLocal
     });
 
     std::exception_ptr stale_error;
-    std::thread stale_reader([&]
+    std::thread stale_reader([&, read_origin = MountAccess::capture(*store)]
     {
         try
         {
-            (void)store->listRefs(ns);
+            (void)store->listRefs(read_origin, ns);
         }
         catch (...)
         {
@@ -1066,7 +1067,7 @@ TEST(CASRefWriterRuntimeIdentity, ColdReadRejectsCatalogLifeReplacedWithoutLocal
 
     EXPECT_TRUE(stale_error) << "the stale catalog life was published instead of refused";
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), 0u);
-    EXPECT_NO_THROW((void)store->listRefs(ns));
+    EXPECT_NO_THROW((void)store->listRefs(MountAccess::capture(*store), ns));
     ASSERT_TRUE(store->refTableLifeForTest(ns));
     EXPECT_EQ(*store->refTableLifeForTest(ns), successor_life);
 }
@@ -1100,11 +1101,11 @@ TEST(CASRefWriterRuntimeIdentity, ColdReadRejectsReplacementByExternalPoolActor)
             throw std::runtime_error("test failed to publish external successor checkpoint");
     });
 
-    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
     store->setReadableCatalogAfterObservationHookForTest(nullptr);
 
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), 0u);
-    EXPECT_NO_THROW((void)store->listRefs(ns));
+    EXPECT_NO_THROW((void)store->listRefs(MountAccess::capture(*store), ns));
     ASSERT_TRUE(store->refTableLifeForTest(ns));
     EXPECT_EQ(*store->refTableLifeForTest(ns),
         NamespaceLifeId::fromCatalogEntry(successor.ns, successor.incarnation));
@@ -1129,7 +1130,7 @@ TEST(CASRefWriterRuntimeIdentity, ColdReadAdmitsThroughUnrelatedCatalogMutationB
         DB::Cas::tests::fixture::admitLive(*backend, layout, unrelated);
     });
 
-    EXPECT_NO_THROW((void)store->listRefs(ns));
+    EXPECT_NO_THROW((void)store->listRefs(MountAccess::capture(*store), ns));
     store->setReadableCatalogAfterObservationHookForTest(nullptr);
 
     EXPECT_NE(store->refTableRuntimeIdentityForTest(ns), 0u);
@@ -1162,7 +1163,7 @@ TEST(CASRefWriterRuntimeIdentity, ColdReadRejectsAliasingIncarnationAdmittedBetw
         casAdmitEntryForTest(backend, layout, 1, thief);
     });
 
-    EXPECT_THROW((void)store->listRefs(ns), DB::Exception);
+    EXPECT_THROW((void)store->listRefs(MountAccess::capture(*store), ns), DB::Exception);
     store->setReadableCatalogAfterObservationHookForTest(nullptr);
 
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), 0u);
@@ -1176,11 +1177,11 @@ TEST(CASRefWriterRuntimeIdentity, WarmReadableRuntimeDoesNotReadCatalog)
     const RootNamespace ns{"srv1/warm-runtime-zero-catalog-get"};
     DB::Cas::tests::casAdmitRecoverableEntry(*backend, layout, ns, store->liveWriterEpoch());
 
-    EXPECT_NO_THROW((void)store->listRefs(ns));
+    EXPECT_NO_THROW((void)store->listRefs(MountAccess::capture(*store), ns));
     ASSERT_NE(store->refTableRuntimeIdentityForTest(ns), 0u);
     backend->resetCounts();
 
-    EXPECT_NO_THROW((void)store->listRefs(ns));
+    EXPECT_NO_THROW((void)store->listRefs(MountAccess::capture(*store), ns));
     EXPECT_EQ(backend->getCount(layout.refCatalogKey()), 0u);
 }
 
@@ -1196,7 +1197,7 @@ TEST(CASRefWriterNonMinting, ResolveRefOnAbsentNamespaceDoesNotMutateCatalog)
     ASSERT_TRUE(catalog_before);
     backend->resetCounts();
 
-    EXPECT_FALSE(store->resolveRef(ns, "detached_part").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "detached_part").has_value());
 
     EXPECT_EQ(backend->putCount(layout.refCatalogKey()), 0u);
     EXPECT_EQ(backend->putOverwriteCount(layout.refCatalogKey()), 0u);
@@ -1247,7 +1248,7 @@ TEST(CASRefWriterRecovery, BirthOnlyLogNoSnapshotRecoversToEmptyLiveTable)
         .last_epoch_seal = std::nullopt}, 1)));
 
     auto store = openPool(backend);
-    EXPECT_TRUE(store->listRefs(ns).empty());
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), ns).empty());
 }
 
 /// Empty base + birth log recovery (spec unit test list): birth and the first precommit->promote span
@@ -1271,12 +1272,12 @@ TEST(CASRefWriterRecovery, BirthPlusPrecommitPromoteAcrossTwoLogsNoSnapshot)
         .last_epoch_seal = std::nullopt}, 1)));
 
     auto store = openPool(backend);
-    const auto resolved = store->resolveRef(ns, "part_1");
+    const auto resolved = store->resolveRef(MountAccess::capture(*store), ns, "part_1");
     ASSERT_TRUE(resolved.has_value());
     EXPECT_EQ(resolved->manifest_id.ref, m1);
     EXPECT_EQ(resolved->manifest_id.root_namespace, ns);
 
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     ASSERT_EQ(refs.size(), 1u);
     EXPECT_TRUE(refs.contains("part_1"));
 }
@@ -1307,7 +1308,7 @@ TEST(CASRefWriterRecovery, TerminalGapBelowCheckpointFrontierIsCorruptionNotSame
     auto store = openPool(backend);
     const uint64_t installs_before = store->recoveryInstallCountForTest();
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
     EXPECT_FALSE(store->refTableRecoveredForTest(ns));
     EXPECT_EQ(store->recoveryInstallCountForTest(), installs_before);
 
@@ -1354,11 +1355,11 @@ TEST(CASRefWriterRecovery, SnapshotPlusTailRecovery)
 
     backend->resetCounts();
     auto store = openPool(backend);
-    EXPECT_FALSE(store->resolveRef(ns, "a").has_value());
-    const auto b = store->resolveRef(ns, "b");
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
+    const auto b = store->resolveRef(MountAccess::capture(*store), ns, "b");
     ASSERT_TRUE(b.has_value());
     EXPECT_EQ(b->manifest_id.ref, mb);
-    EXPECT_EQ(store->listRefs(ns).size(), 1u);
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 1u);
     EXPECT_EQ(backend->getCount(layout.refLogKey(life, RefTxnId{1, 5})), 1u)
         << "recovery must validate the selected base's retained ordinary log";
     EXPECT_EQ(backend->getCount(layout.refSnapshotKey(life, RefTxnId{1, 5})), 1u)
@@ -1419,10 +1420,10 @@ TEST(CASRefWriterRecovery, RestartOnVanishConvergesOnNewerSnapshot)
 
     backend->resetCounts();
     auto store = openPool(backend);
-    const auto b = store->resolveRef(ns, "b");
+    const auto b = store->resolveRef(MountAccess::capture(*store), ns, "b");
     ASSERT_TRUE(b.has_value());
     EXPECT_EQ(b->manifest_id.ref, mb);
-    EXPECT_FALSE(store->resolveRef(ns, "a").has_value()) << "must converge on snapshot Y, not a mix of X and Y";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value()) << "must converge on snapshot Y, not a mix of X and Y";
     EXPECT_EQ(store->refRecoveryRestartsForTest(ns), 1u);
     EXPECT_TRUE(vanish_fired) << "the fixture must reach the old snapshot GET and fire the replacement hook";
     EXPECT_FALSE(backend->vanish_once_keys.contains(layout.refSnapshotKey(life, snap_x)));
@@ -1467,7 +1468,7 @@ TEST(CASRefWriterRecovery, DifferentBytesAtSelectedSnapshotIsCorruptionNotRestar
 
     auto store = openPool(backend);
     backend->resetCounts();
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->resolveRef(ns, "anything"); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->resolveRef(MountAccess::capture(*store), ns, "anything"); });
     EXPECT_EQ(backend->getCount(layout.refLogKey(life, snap_x)), 1u)
         << "the matching ordinary log must be validated before the selected snapshot";
     EXPECT_EQ(backend->getCount(snapshot_key), 1u)
@@ -1615,9 +1616,9 @@ TEST(CASRefWriterRecovery, LifeErasedUnderTheWalkIsRemovedNotInstalled)
         EraseDuringRecovery erase;
         auto store = openPoolWithConfig(backend, erase.config());
         erase.arm([&] { eraseLifeForTest(backend, layout, read); });
-        EXPECT_EQ(store->resolveRef(read.ns, "part_1"), std::nullopt);
+        EXPECT_EQ(store->resolveRef(MountAccess::capture(*store), read.ns, "part_1"), std::nullopt);
         EXPECT_TRUE(erase.fired());
-        EXPECT_TRUE(store->listRefs(read.ns).empty());
+        EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), read.ns).empty());
     }
 }
 
@@ -1705,8 +1706,8 @@ TEST(CASRefWriterRecovery, ReadersOfALifeErasedUnderTheWalkAnswerAbsent)
         std::function<bool(const RootNamespace &)> answers_absent;
     };
     const std::vector<Row> rows{
-        {"list_refs", [&](const RootNamespace & ns) { return store->listRefs(ns).empty(); }},
-        {"has_any_ref_with_prefix", [&](const RootNamespace & ns) { return !store->hasAnyRefWithPrefix(ns, ""); }},
+        {"list_refs", [&](const RootNamespace & ns) { return store->listRefs(MountAccess::capture(*store), ns).empty(); }},
+        {"has_any_ref_with_prefix", [&](const RootNamespace & ns) { return !store->hasAnyRefWithPrefix(MountAccess::capture(*store), ns, ""); }},
         {"files_life_if_readable", [&](const RootNamespace & ns) { return !store->namespaceFilesLifeIfReadable(ns); }},
         {"drop_namespace", [&](const RootNamespace & ns) { return store->dropNamespace(ns).committed_refs == 0; }},
     };
@@ -1793,7 +1794,7 @@ TEST(CASRefWriterRecovery, WaiterOnARecoveryThatFindsTheLifeErasedAnswersAbsent)
 
     /// The objects stay, so the walk succeeds and only the catalog confirmation finds the life gone.
     auto [first, second] = runWithAWaiter(park, store, life.ns,
-        [&] { return store->resolveRef(life.ns, "part_1"); },
+        [&] { return store->resolveRef(MountAccess::capture(*store), life.ns, "part_1"); },
         [&] { rewriteCatalogRow(backend, layout, life.ns, std::nullopt); });
     EXPECT_EQ(first.get(), std::nullopt);
     std::optional<Resolved> waiter_answer;
@@ -1831,7 +1832,7 @@ TEST(CASRefWriterRecovery, WaiterOnAFailedRecoveryRecoversItself)
     const uint64_t installs_before = store->recoveryInstallCountForTest();
 
     auto [first, second] = runWithAWaiter(park, store, life.ns,
-        [&] { return store->resolveRef(life.ns, "part_1"); },
+        [&] { return store->resolveRef(MountAccess::capture(*store), life.ns, "part_1"); },
         [] {});
     expectThrowsCode(DB::ErrorCodes::ABORTED, [&] { (void)first.get(); });
     EXPECT_TRUE(second.get().has_value());
@@ -1870,7 +1871,7 @@ TEST(CASRefWriterRecovery, AppendWhoseRecoveryFindsTheLifeErasedRetriesLater)
     const NamespaceLifeId life = seedRecoverablePart(backend, layout, RootNamespace{"srv1/append_erased_under_recovery"});
     EraseDuringRecovery erase;
     auto store = openPoolWithConfig(backend, erase.config());
-    ASSERT_TRUE(store->resolveRef(life.ns, "part_1").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), life.ns, "part_1").has_value());
 
     /// After admission resolved the recovered runtime and before the append recovers it again.
     bool captured = false;
@@ -1898,7 +1899,7 @@ TEST(CASRefWriterRecovery, CallerAfterARecoveryThatFoundTheLifeErasedStartsNoRec
     const NamespaceLifeId life = seedRecoverablePart(backend, layout, RootNamespace{"srv1/after_erased_recovery"});
     EraseDuringRecovery erase;
     auto store = openPoolWithConfig(backend, erase.config());
-    ASSERT_TRUE(store->resolveRef(life.ns, "part_1").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), life.ns, "part_1").has_value());
 
     const auto requests = [&]
     {
@@ -1915,7 +1916,7 @@ TEST(CASRefWriterRecovery, CallerAfterARecoveryThatFoundTheLifeErasedStartsNoRec
             return;
         strandAppendUnderLostDeadline(store, life.ns);
         erase.arm([&] { eraseLifeForTest(backend, layout, life); });
-        EXPECT_EQ(store->resolveRef(life.ns, "part_1"), std::nullopt);
+        EXPECT_EQ(store->resolveRef(MountAccess::capture(*store), life.ns, "part_1"), std::nullopt);
         EXPECT_TRUE(erase.fired());
         requests_after_nested_read = requests();
     });
@@ -1936,7 +1937,7 @@ TEST(CASRefWriterRecovery, ResidentLifeErasedUnderItsRecoveryFallsToColdAdmissio
     const NamespaceLifeId life = seedRecoverablePart(backend, layout, RootNamespace{"srv1/resident_erased_under_recovery"});
     EraseDuringRecovery erase;
     auto store = openPoolWithConfig(backend, erase.config());
-    ASSERT_TRUE(store->resolveRef(life.ns, "part_1").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), life.ns, "part_1").has_value());
     strandAppendUnderLostDeadline(store, life.ns);
 
     erase.arm([&] { eraseLifeForTest(backend, layout, life); });
@@ -1956,7 +1957,7 @@ TEST(CASRefWriterRecovery, ConfirmationCostsOneCatalogReadPerInstall)
     auto store = openPool(backend);
 
     const size_t catalog_reads_before = backend->getCount(layout.refCatalogKey());
-    ASSERT_TRUE(store->resolveRef(life.ns, "part_1").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), life.ns, "part_1").has_value());
     /// Cold read admission reads the catalog twice; the confirmation after the walk is the third.
     EXPECT_EQ(backend->getCount(layout.refCatalogKey()) - catalog_reads_before, 3u);
 }
@@ -1971,7 +1972,7 @@ TEST(CASRefWriterAppendLane, PositiveAppendIsOneCreate)
     auto store = openPool(backend);
     const RootNamespace ns{"srv1/one_request_positive"};
     publishEmptyPart(store, ns, "a");
-    ASSERT_TRUE(store->resolveRef(ns, "a").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
     const NamespaceLifeId life = lifeIfCatalogedForTest(backend, store->layout(), ns).value();
     const String ckpt_key = store->layout().refCkptKey(life);
     const String log_prefix = store->layout().namespaceStreamPrefix(life) + "_log/";
@@ -2013,7 +2014,7 @@ TEST(CASRefWriterAppendLane, MoveAppendIsOneCreate)
     ASSERT_EQ(journal.size(), 1u) << ::testing::PrintToString(journal);
     EXPECT_EQ(journal[0].find("PUT " + log_prefix), 0u) << journal[0];
     EXPECT_EQ(backend->getCount(store->layout().refCatalogKey()), catalog_gets);
-    EXPECT_TRUE(store->resolveRef(ns, "a"));
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a"));
 }
 
 TEST(CASRefWriterAppendLane, RefRemovalIsOneRequest)
@@ -2022,7 +2023,7 @@ TEST(CASRefWriterAppendLane, RefRemovalIsOneRequest)
     auto store = openPool(backend);
     const RootNamespace ns{"srv1/one_request_removal"};
     publishEmptyPart(store, ns, "a");
-    ASSERT_TRUE(store->resolveRef(ns, "a").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
     const NamespaceLifeId life = lifeIfCatalogedForTest(backend, store->layout(), ns).value();
     const String log_prefix = store->layout().namespaceStreamPrefix(life) + "_log/";
     const uint64_t total = totalRequests(*backend);
@@ -2078,8 +2079,8 @@ TEST(CASRefWriterAppendLane, CommittedChunkInstallsBeforeAck)
     const RootNamespace ns{"srv1/warm"};
     publishEmptyPart(store, ns, "part_1");
     publishEmptyPart(store, ns, "part_2");
-    ASSERT_TRUE(store->resolveRef(ns, "part_1").has_value());
-    ASSERT_TRUE(store->resolveRef(ns, "part_2").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "part_1").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "part_2").has_value());
 
     const NamespaceLifeId life = lifeIfCatalogedForTest(backend, store->layout(), ns).value();
     const String log_prefix = store->layout().namespaceStreamPrefix(life) + "_log/";
@@ -2168,8 +2169,8 @@ TEST(CASRefWriterAppendLane, CommittedChunkInstallsBeforeAck)
     bool part_2_visible = true;
     try
     {
-        part_1_visible = store->resolveRef(ns, "part_1").has_value();
-        part_2_visible = store->resolveRef(ns, "part_2").has_value();
+        part_1_visible = store->resolveRef(MountAccess::capture(*store), ns, "part_1").has_value();
+        part_2_visible = store->resolveRef(MountAccess::capture(*store), ns, "part_2").has_value();
     }
     catch (...)
     {
@@ -2221,7 +2222,7 @@ TEST(CASRefWriterAppendLane, MaterializeKeepsOverlaySmallAcrossManyIsolatedFlush
         publishEmptyPart(store, ns, "ref" + std::to_string(i));
 
     EXPECT_LE(store->committedOverlayEntriesForTest(ns), 1u);
-    EXPECT_EQ(store->listRefs(ns).size(), static_cast<size_t>(kRefs));   /// sanity: all N really committed
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), static_cast<size_t>(kRefs));   /// sanity: all N really committed
 }
 
 /// `B` compatible queued mutations share one create (spec §Writer Budget).
@@ -2232,8 +2233,8 @@ TEST(CASRefWriterAppendLane, CompatibleMutationsShareOneCreate)
     const RootNamespace ns{"srv1/cobatch"};
     publishEmptyPart(store, ns, "a");
     publishEmptyPart(store, ns, "b");
-    ASSERT_TRUE(store->resolveRef(ns, "a").has_value());
-    ASSERT_TRUE(store->resolveRef(ns, "b").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "b").has_value());
 
     std::mutex m;
     std::condition_variable cv;
@@ -2263,8 +2264,8 @@ TEST(CASRefWriterAppendLane, CompatibleMutationsShareOneCreate)
     store->setRefPreCarveHookForTest(nullptr);
 
     EXPECT_EQ(backend->putTotal(), put_before + 1) << "both drops must land in ONE created log object";
-    EXPECT_FALSE(store->resolveRef(ns, "a").has_value());
-    EXPECT_FALSE(store->resolveRef(ns, "b").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "b").has_value());
 }
 
 /// An invalid queued request returns its own exception without entering the transaction; the
@@ -2311,7 +2312,7 @@ TEST(CASRefWriterAppendLane, InvalidBatchEntryGetsOwnExceptionBatchSurvives)
     ASSERT_TRUE(bad_error != nullptr) << "the invalid item's OWN caller must receive its exception";
     expectThrowsCode(DB::ErrorCodes::FILE_DOESNT_EXIST, [&] { std::rethrow_exception(bad_error); });
     EXPECT_EQ(backend->putTotal(), put_before + 1) << "the survivor's own transaction still costs one create";
-    EXPECT_FALSE(store->resolveRef(ns, "good").has_value()) << "the innocent co-batched drop must land";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "good").has_value()) << "the innocent co-batched drop must land";
 }
 
 /// ===================================================================================
@@ -2338,7 +2339,7 @@ TEST(CASRefWriterAppendLane, WedgedLaneBlocksSameTableWhileOtherTableProceeds)
 
     /// A different table proceeds normally while ns_a stays wedged.
     EXPECT_NO_THROW(store->dropRef(ns_b, "y"));
-    EXPECT_FALSE(store->resolveRef(ns_b, "y").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns_b, "y").has_value());
 
     /// Retrying ns_a does not allocate a later id -- it re-attempts the SAME one. The wedge's key was
     /// never actually written (the fault never wrote through), and under the every-attempt rule the
@@ -2348,7 +2349,7 @@ TEST(CASRefWriterAppendLane, WedgedLaneBlocksSameTableWhileOtherTableProceeds)
     /// a key nothing had written. See `gtest_cas_ref_wedge_every_attempt.cpp` for the full rule.
     EXPECT_NO_THROW(store->dropRef(ns_a, "x_second"));
     EXPECT_FALSE(store->refLaneWedgedForTest(ns_a)) << "the retry's own create resolves the lane";
-    EXPECT_FALSE(store->resolveRef(ns_a, "x").has_value()) << "the wedged drop was adopted on resolution";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns_a, "x").has_value()) << "the wedged drop was adopted on resolution";
 }
 
 TEST(CASRefWriterAppendLane, WedgedAppendObservedDurableAppliesBeforeNextId)
@@ -2366,7 +2367,7 @@ TEST(CASRefWriterAppendLane, WedgedAppendObservedDurableAppliesBeforeNextId)
     backend->fault_key_substr = layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)) + "_log/";
     driveToTheWedge(*clock, *backend, [&] { store->dropRef(ns, "x"); });
     ASSERT_TRUE(store->refLaneWedgedForTest(ns));
-    ASSERT_TRUE(store->resolveRef(ns, "x").has_value()) << "not yet applied while wedged";
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "not yet applied while wedged";
 
     /// The earlier request eventually lands server-side; the caller just never saw the ack.
     backend->materializePendingDelayedWrite();
@@ -2376,8 +2377,8 @@ TEST(CASRefWriterAppendLane, WedgedAppendObservedDurableAppliesBeforeNextId)
     EXPECT_NO_THROW(store->dropRef(ns, "y"));
 
     EXPECT_FALSE(store->refLaneWedgedForTest(ns));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "the wedged drop was applied on resolution";
-    EXPECT_FALSE(store->resolveRef(ns, "y").has_value()) << "the next mutation committed normally afterward";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the wedged drop was applied on resolution";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value()) << "the next mutation committed normally afterward";
 }
 
 /// Wedge tail-counter accounting across the three states (xhigh review, item F): an UNRESOLVED wedge
@@ -2405,7 +2406,7 @@ TEST(CASRefWriterAppendLane, WedgeResolutionJoinsTailCountersAndFoldsOverlay)
     backend->fault_key_substr = layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)) + "_log/";
     driveToTheWedge(*clock, *backend, [&] { store->dropRef(ns, "x"); });
     ASSERT_TRUE(store->refLaneWedgedForTest(ns));
-    ASSERT_TRUE(store->resolveRef(ns, "x").has_value()) << "not applied while merely wedged";
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "not applied while merely wedged";
     EXPECT_EQ(store->tailSinceSnapshotCountForTest(ns), tail_after_setup)
         << "an UNRESOLVED wedge applied nothing and must not join the tail counters";
 
@@ -2415,8 +2416,8 @@ TEST(CASRefWriterAppendLane, WedgeResolutionJoinsTailCountersAndFoldsOverlay)
     EXPECT_NO_THROW(store->dropRef(ns, "y"));
 
     EXPECT_FALSE(store->refLaneWedgedForTest(ns));
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "the wedged drop was applied on resolution";
-    EXPECT_FALSE(store->resolveRef(ns, "y").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "the wedged drop was applied on resolution";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value());
     EXPECT_EQ(store->tailSinceSnapshotCountForTest(ns), tail_after_setup + 2)
         << "the RESOLVED wedge (drop x) and the ordinary commit (drop y) must each bump the tail once";
     EXPECT_EQ(store->committedOverlayEntriesForTest(ns), 0u)
@@ -2532,7 +2533,7 @@ TEST(CASRefWriterAppendLane, I1AppendCorruptionSurfacesAndFencesTheMountForRemou
     auto indep = std::async(std::launch::async, [&] { store->dropRef(other, "z"); });
     ASSERT_EQ(indep.wait_for(std::chrono::seconds(10)), std::future_status::ready);
     indep.get();
-    EXPECT_FALSE(store->resolveRef(other, "z").has_value())
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), other, "z").has_value())
         << "an unrelated table's stream is independent and must be entirely unaffected by the damage";
 }
 
@@ -2843,7 +2844,7 @@ TEST(CASRefTableCacheEviction, WholeTableEvictionUnderBudgetReRecovers)
     EXPECT_FALSE(store->refTableCachedForTest(ns_b));
 
     /// The evicted table re-recovers its exact committed state on next touch.
-    const auto resolved = store->resolveRef(ns_a, "x");
+    const auto resolved = store->resolveRef(MountAccess::capture(*store), ns_a, "x");
     ASSERT_TRUE(resolved.has_value()) << "an evicted table must re-recover its committed ref";
     /// That touch, in turn, evicted the previously-resident table under the same budget.
     EXPECT_TRUE(store->refTableCachedForTest(ns_a));
@@ -3017,7 +3018,7 @@ TEST(CASRefWriterSnapshotPublish, CapturedPredecessorCannotPublishAfterSameNameR
     EXPECT_EQ(predecessor_ckpt_after_resume->bytes, predecessor_ckpt_before_resume->bytes)
         << "a stale publisher changed the retired predecessor checkpoint";
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), successor_runtime);
-    EXPECT_TRUE(store->resolveRef(ns, "successor"));
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "successor"));
 }
 
 /// The runtime admission check belongs inside every retrying `_ckpt` CAS attempt, not merely before
@@ -3103,7 +3104,7 @@ TEST(CASRefWriterSnapshotPublish, RetiredPredecessorCannotAdvanceCkptAfterSnapsh
     EXPECT_EQ(tokenText(predecessor_ckpt_after_resume->etag), tokenText(predecessor_ckpt_before_resume->etag));
     EXPECT_EQ(predecessor_ckpt_after_resume->bytes, predecessor_ckpt_before_resume->bytes);
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), successor_runtime);
-    EXPECT_TRUE(store->resolveRef(ns, "successor"));
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "successor"));
 }
 
 /// A read that already owns the predecessor runtime does not consult the name slot again after a
@@ -3122,7 +3123,7 @@ TEST(CASRefWriterRuntimeIdentity, CapturedReaderCannotRetargetSameNameSuccessor)
     const RootNamespace ns{"srv1/captured-reader-rebirth"};
 
     publishWithProductionBirth(store, ns, "shared");
-    ASSERT_TRUE(store->resolveRef(ns, "shared"));
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "shared"));
     const CatalogEntry predecessor = catalogEntryOrThrow(backend, layout, ns);
     Gc gc(store, UInt128{107});
     ASSERT_FALSE(runRegularRoundReclaiming(gc).deferred);
@@ -3140,9 +3141,9 @@ TEST(CASRefWriterRuntimeIdentity, CapturedReaderCannotRetargetSameNameSuccessor)
         cv.notify_all();
         cv.wait(lock, [&] { return release; });
     });
-    auto reader = std::async(std::launch::async, [&]
+    auto reader = std::async(std::launch::async, [&, read_origin = MountAccess::capture(*store)]
     {
-        return store->resolveRef(ns, "shared");
+        return store->resolveRef(read_origin, ns, "shared");
     });
     SCOPE_EXIT({
         {
@@ -3163,7 +3164,7 @@ TEST(CASRefWriterRuntimeIdentity, CapturedReaderCannotRetargetSameNameSuccessor)
     const CatalogEntry successor = catalogEntryOrThrow(backend, layout, ns);
     EXPECT_NE(successor.incarnation, predecessor.incarnation);
     const uint64_t successor_runtime = store->refTableRuntimeIdentityForTest(ns);
-    const auto successor_ref = store->resolveRef(ns, "shared");
+    const auto successor_ref = store->resolveRef(MountAccess::capture(*store), ns, "shared");
     ASSERT_TRUE(successor_ref);
 
     {
@@ -3176,7 +3177,7 @@ TEST(CASRefWriterRuntimeIdentity, CapturedReaderCannotRetargetSameNameSuccessor)
     store->setReadBeforeStateLockHookForTest(nullptr);
 
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), successor_runtime);
-    const auto successor_after = store->resolveRef(ns, "shared");
+    const auto successor_after = store->resolveRef(MountAccess::capture(*store), ns, "shared");
     ASSERT_TRUE(successor_after);
     EXPECT_EQ(successor_after->manifest_id.ref, successor_ref->manifest_id.ref);
 }
@@ -3237,7 +3238,7 @@ TEST(CASRefWriterRuntimeIdentity, CapturedAppendCannotEnqueueIntoSameNameSuccess
     const CatalogEntry successor = catalogEntryOrThrow(backend, layout, ns);
     EXPECT_NE(successor.incarnation, predecessor.incarnation);
     const uint64_t successor_runtime = store->refTableRuntimeIdentityForTest(ns);
-    const auto successor_ref = store->resolveRef(ns, "shared");
+    const auto successor_ref = store->resolveRef(MountAccess::capture(*store), ns, "shared");
     ASSERT_TRUE(successor_ref);
 
     {
@@ -3250,7 +3251,7 @@ TEST(CASRefWriterRuntimeIdentity, CapturedAppendCannotEnqueueIntoSameNameSuccess
     store->setAppendAfterRuntimeCaptureHookForTest(nullptr);
 
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), successor_runtime);
-    const auto successor_after = store->resolveRef(ns, "shared");
+    const auto successor_after = store->resolveRef(MountAccess::capture(*store), ns, "shared");
     ASSERT_TRUE(successor_after);
     EXPECT_EQ(successor_after->manifest_id.ref, successor_ref->manifest_id.ref);
 }
@@ -3283,14 +3284,14 @@ TEST(CASRefWriterRuntimeIdentity, LatePredecessorInvalidationLeavesSuccessorAtta
     const NamespaceLifeId successor_life
         = NamespaceLifeId::fromCatalogEntry(ns, successor.incarnation);
     const uint64_t successor_runtime = store->refTableRuntimeIdentityForTest(ns);
-    const auto successor_ref = store->resolveRef(ns, "successor");
+    const auto successor_ref = store->resolveRef(MountAccess::capture(*store), ns, "successor");
     ASSERT_TRUE(successor_ref);
 
     store->invalidateRemovedCatalogLife(predecessor_life);
 
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), successor_runtime);
     EXPECT_EQ(store->refTableLifeForTest(ns), successor_life);
-    const auto successor_after = store->resolveRef(ns, "successor");
+    const auto successor_after = store->resolveRef(MountAccess::capture(*store), ns, "successor");
     ASSERT_TRUE(successor_after);
     EXPECT_EQ(successor_after->manifest_id.ref, successor_ref->manifest_id.ref);
 }
@@ -3457,7 +3458,7 @@ TEST(CASRefWriterSnapshotPublish, MountTimeRecoveredLargeTailPublishesAfterOrdin
 
     /// A mere read triggers recovery. The recovered tail is already above threshold, but its greatest
     /// applied record is the terminal seal, so there is deliberately no snapshot candidate yet.
-    EXPECT_EQ(successor->listRefs(ns).size(), 3u);
+    EXPECT_EQ(successor->listRefs(MountAccess::capture(*successor), ns).size(), 3u);
     successor->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_GT(successor->tailSinceSnapshotCountForTest(ns), config.snapshot_log_count_threshold)
         << "the mount must retain the predecessor's large uncovered tail";
@@ -3599,7 +3600,7 @@ TEST(CASRefWriterSnapshotPublish, PublicationNeverBlocksConcurrentAppend)
 
     /// An unrelated mutation on the SAME table must complete without waiting for the stuck publish.
     EXPECT_NO_THROW(store->dropRef(ns, "a"));
-    EXPECT_FALSE(store->resolveRef(ns, "a").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
 
     backend->releaseBlock();
     store->waitForSnapshotPublishSettleForTest(ns);
@@ -3774,7 +3775,7 @@ TEST(CASRefWriterSnapshotPublish, ClampedCounterSubClampsInsteadOfUnderflowingOn
     /// mean the counter is corrupted -- a clamped counter of 0 never crosses it.
     const auto dispatched_before = global_counters[ProfileEvents::CASRefSnapshotPublishDispatched];
     for (int i = 0; i < 5; ++i)
-        store->resolveRef(ns, "a");
+        store->resolveRef(MountAccess::capture(*store), ns, "a");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(global_counters[ProfileEvents::CASRefSnapshotPublishDispatched], dispatched_before)
         << "a correctly-clamped counter must never latch the threshold trigger";
@@ -3830,7 +3831,7 @@ TEST(CASRefWriterSnapshotPublish, C4LatchBoundedUnderSustainedNonCommittedPublis
     const auto dispatched_before = global_counters[ProfileEvents::CASRefSnapshotPublishDispatched];
     for (int i = 0; i < 30; ++i)
     {
-        store->resolveRef(ns, "a");
+        store->resolveRef(MountAccess::capture(*store), ns, "a");
         store->waitForSnapshotPublishSettleForTest(ns);
     }
     EXPECT_EQ(global_counters[ProfileEvents::CASRefSnapshotPublishDispatched], dispatched_before)
@@ -3868,11 +3869,11 @@ TEST(CASRefWriterSnapshotPublish, RecoveredSealAboveThresholdDoesNotRedispatchUn
     successor_config.snapshot_log_bytes_threshold = 1ULL << 40;
     auto successor = openPoolWithConfig(backend, successor_config);
 
-    EXPECT_TRUE(successor->resolveRef(ns, "before_seal").has_value());
+    EXPECT_TRUE(successor->resolveRef(MountAccess::capture(*successor), ns, "before_seal").has_value());
     successor->waitForSnapshotPublishSettleForTest(ns);
     const auto dispatched_at_seal = global_counters[ProfileEvents::CASRefSnapshotPublishDispatched];
     for (int i = 0; i < 5; ++i)
-        EXPECT_TRUE(successor->resolveRef(ns, "before_seal").has_value());
+        EXPECT_TRUE(successor->resolveRef(MountAccess::capture(*successor), ns, "before_seal").has_value());
     successor->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(global_counters[ProfileEvents::CASRefSnapshotPublishDispatched], dispatched_at_seal)
         << "a recovered seal must not dispatch or re-dispatch an unpublishable snapshot candidate";
@@ -3911,7 +3912,7 @@ TEST(CASRefWriterSnapshotPublish, C4InFlightGateAdmitsAtMostOne)
 
     /// Many more reads while it is blocked must not admit a second publisher.
     for (int i = 0; i < 20; ++i)
-        store->resolveRef(ns, "a");
+        store->resolveRef(MountAccess::capture(*store), ns, "a");
     EXPECT_EQ(store->pendingSnapshotPublishesForTest(ns), 1)
         << "the in-flight gate must hold background publishes to at most one per table";
 
@@ -3962,7 +3963,7 @@ TEST(CASRefWriterSnapshotPublish, C4BackoffDefersThenRetriesAndPublishes)
 
     /// A read within the backoff window (frozen clock) must not re-dispatch.
     const auto d1 = global_counters[ProfileEvents::CASRefSnapshotPublishDispatched];
-    store->resolveRef(ns, "a");
+    store->resolveRef(MountAccess::capture(*store), ns, "a");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(global_counters[ProfileEvents::CASRefSnapshotPublishDispatched], d1)
         << "a read within the backoff window must not re-dispatch";
@@ -3971,7 +3972,7 @@ TEST(CASRefWriterSnapshotPublish, C4BackoffDefersThenRetriesAndPublishes)
     /// Advance past the backoff, with the fault cleared: exactly one retry is dispatched and it publishes.
     backend->disarmFaults();
     *fake_now += 2000;
-    store->resolveRef(ns, "a");
+    store->resolveRef(MountAccess::capture(*store), ns, "a");
     store->waitForSnapshotPublishSettleForTest(ns);
     EXPECT_EQ(global_counters[ProfileEvents::CASRefSnapshotPublishDispatched], d1 + 1)
         << "after the backoff elapses exactly one retry is dispatched";
@@ -4157,7 +4158,7 @@ TEST(CASRefWriterStalePrecommitSweep, BoundedBatchesAndInterruptionResumeAcrossM
     /// from the read (resolveRef/listRefs call `sweepStalePrecommitsForRead`, not
     /// `maybeSweepStalePrecommits` directly): the read itself still succeeds, the failure is counted.
     const uint64_t deferred_before = ProfileEvents::global_counters[ProfileEvents::CASRefSweepDeferred];
-    EXPECT_NO_THROW(successor->listRefs(ns));
+    EXPECT_NO_THROW(successor->listRefs(MountAccess::capture(*successor), ns));
     const uint64_t deferred_after = ProfileEvents::global_counters[ProfileEvents::CASRefSweepDeferred];
     EXPECT_EQ(deferred_after, deferred_before + 1)
         << "the read-only caller must observe (and count) the deferred sweep failure, not throw";
@@ -4185,7 +4186,7 @@ TEST(CASRefWriterStalePrecommitSweep, BoundedBatchesAndInterruptionResumeAcrossM
     resumer_config.boot_ms_fn = [resumer_fake_boot] { return resumer_fake_boot->load(); };
     resumer_config.wait_sleep_fn = [resumer_fake_boot](uint64_t ms) { *resumer_fake_boot += ms; };
     auto resumer = openPoolWithConfig(backend, resumer_config);
-    EXPECT_NO_THROW(resumer->listRefs(ns));
+    EXPECT_NO_THROW(resumer->listRefs(MountAccess::capture(*resumer), ns));
 
     const RefTableState final_state = independentFullReplayForTest(*backend, layout, ns);
     EXPECT_EQ(final_state.getLifecycle(), RefLifecycle::Live);
@@ -4301,7 +4302,7 @@ TEST(CASRefWriterStalePrecommitSweep, FailedSweepRearmsAndRetriesUntilClean)
     const uint64_t deferred_before = global_counters[ProfileEvents::CASRefSweepDeferred];
     const uint64_t rearmed_before = global_counters[ProfileEvents::CASRefSweepRearmed];
     const uint64_t reclaimed_before = global_counters[ProfileEvents::CASRefStalePrecommitsReclaimed];
-    EXPECT_NO_THROW(successor->listRefs(ns));
+    EXPECT_NO_THROW(successor->listRefs(MountAccess::capture(*successor), ns));
     EXPECT_EQ(global_counters[ProfileEvents::CASRefSweepDeferred], deferred_before + 1);
     EXPECT_TRUE(successor->refLaneWedgedForTest(ns));
     EXPECT_TRUE(successor->needsStalePrecommitSweepForTest(ns))
@@ -4313,7 +4314,7 @@ TEST(CASRefWriterStalePrecommitSweep, FailedSweepRearmsAndRetriesUntilClean)
 
     /// Within the backoff window (the injected clock has not advanced) a read must NOT re-attempt --
     /// the bounded-backoff storm latch: no new deferral, flag still armed.
-    EXPECT_NO_THROW(successor->listRefs(ns));
+    EXPECT_NO_THROW(successor->listRefs(MountAccess::capture(*successor), ns));
     EXPECT_EQ(global_counters[ProfileEvents::CASRefSweepDeferred], deferred_before + 1)
         << "within the backoff window the sweep must not re-attempt (PUT-storm latch)";
     EXPECT_TRUE(successor->needsStalePrecommitSweepForTest(ns));
@@ -4371,7 +4372,7 @@ TEST(CASRefWriterStalePrecommitSweep, VerifiedCleanSweepClearsFlagWithoutEvents)
 
     const uint64_t deferred_before = ProfileEvents::global_counters[ProfileEvents::CASRefSweepDeferred];
     const uint64_t reclaimed_before = global_counters[ProfileEvents::CASRefStalePrecommitsReclaimed];
-    EXPECT_NO_THROW(successor->listRefs(ns));
+    EXPECT_NO_THROW(successor->listRefs(MountAccess::capture(*successor), ns));
     EXPECT_FALSE(successor->needsStalePrecommitSweepForTest(ns))
         << "a clean first pass IS the verified-clean sweep: the flag clears without any removal";
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefSweepDeferred], deferred_before);
@@ -4446,7 +4447,7 @@ TEST(CASRefWriterStalePrecommitSweep, ReadingEpochWithStalePrecommitsWritesATomb
     const RefTxnId tombstone_id{1, last.ref_sequence + 1};
     const uint64_t ckpt_writes = backend->writeCount(layout.refCkptKey(life));
 
-    EXPECT_NO_THROW(reader->listRefs(ns));
+    EXPECT_NO_THROW(reader->listRefs(MountAccess::capture(*reader), ns));
 
     std::vector<RefTxnId> expected = before;
     expected.push_back(tombstone_id);
@@ -4488,7 +4489,7 @@ TEST(CASRefWriterSnapshotPublish, ReadingEpochDoesNotPublish)
     const Layout & layout = reader->layout();
     const uint64_t ckpt_writes = backend->writeCount(layout.refCkptKey(life));
 
-    EXPECT_EQ(reader->listRefs(ns).size(), 3u);
+    EXPECT_EQ(reader->listRefs(MountAccess::capture(*reader), ns).size(), 3u);
     EXPECT_GT(reader->tailSinceSnapshotCountForTest(ns), config.snapshot_log_count_threshold);
     EXPECT_EQ(reader->pendingSnapshotPublishesForTest(ns), 0);
     reader->waitForSnapshotPublishSettleForTest(ns);
@@ -4592,7 +4593,7 @@ void strandDurableDropAfterLostAdmission(const PoolPtr & store, const BackendPtr
                                          const RootNamespace & ns, const String & ref)
 {
     publishEmptyPart(store, ns, ref);
-    ASSERT_TRUE(store->resolveRef(ns, ref).has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, ref).has_value());
     const NamespaceLifeId life = lifeIfCatalogedForTest(backend, store->layout(), ns).value();
     const std::optional<RefTxnId> before = listGreatestLogIdForLifeForTest(*backend, store->layout(), life);
     ASSERT_TRUE(before);
@@ -4709,7 +4710,7 @@ TEST(CASRefWriterAppendLane, OlderEpochPrecommitOpIsRefusedByTheLedger)
     ASSERT_TRUE(bad_error != nullptr) << "the older-epoch precommit was appended";
     expectThrowsCodeWithMessage(DB::ErrorCodes::LOGICAL_ERROR, "older than the epoch of its record",
         [&] { std::rethrow_exception(bad_error); });
-    EXPECT_FALSE(store->resolveRef(ns, "good").has_value()) << "the neighbour in the batch is appended";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "good").has_value()) << "the neighbour in the batch is appended";
     EXPECT_TRUE(store->livePrecommitsForTest(ns).empty());
 }
 #else
@@ -4820,7 +4821,7 @@ TEST(CASRefWriterAppendLane, DurableUnacknowledgedAppendIsReplayedByRecovery)
 
     fenceOutRefMount(*backend, store->layout().mountKey("test"));
     ASSERT_TRUE(store->tryRemountOnce());
-    EXPECT_FALSE(store->resolveRef(ns, "x").has_value()) << "a durable log on the chain is history";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value()) << "a durable log on the chain is history";
 }
 
 /// A fence-loss generation is a rejection marker, not a runtime admission token. If remount then loses
@@ -4854,14 +4855,15 @@ TEST(CASRefWriterRemount, FailedRemountPublishesNoRuntimeUnderFenceLossGeneratio
         ASSERT_TRUE(std::holds_alternative<Committed>(op.replace(mount_key, encodeMountLease(foreign), got->etag, Retry::standard())));
     }
 
+    const auto old = MountAccess::capture(*store);
     store->tripMountLost();
     const uint64_t rejected_generation = store->fenceGeneration();
     ASSERT_NE(rejected_generation, predecessor_generation);
     EXPECT_FALSE(store->tryRemountOnce());
     EXPECT_FALSE(store->mayMutate());
 
-    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->resolveRef(existing, "a"); });
-    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->resolveRef(never_seen, "a"); });
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->resolveRef(old, existing, "a"); });
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { (void)store->resolveRef(old, never_seen, "a"); });
     EXPECT_EQ(store->refTablesCachedCountForTest(), cached_before);
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(existing), predecessor_runtime);
     EXPECT_EQ(store->refTableRuntimeAdmittedFenceGenerationForTest(existing), predecessor_generation);
@@ -4882,7 +4884,7 @@ TEST(CASRefWriterRemount, ReRecoversStaleCacheToTwinDrop)
     const RootNamespace ns{"srv1/remount_twin_view"};
 
     const ManifestId a_id = publishEmptyPart(store, ns, "a");
-    ASSERT_TRUE(store->resolveRef(ns, "a").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
     const uint64_t e1 = store->liveWriterEpoch();
     const uint64_t predecessor_runtime = store->refTableRuntimeIdentityForTest(ns);
     const NamespaceLifeId predecessor_life = *store->refTableLifeForTest(ns);
@@ -4892,7 +4894,7 @@ TEST(CASRefWriterRemount, ReRecoversStaleCacheToTwinDrop)
     /// observed it.
     const uint64_t twin_epoch = seedTwinDrop(backend, layout, ns, "a", a_id.ref);
     ASSERT_GT(twin_epoch, e1);
-    ASSERT_TRUE(store->resolveRef(ns, "a").has_value()) << "precondition: the warm cache is stale";
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value()) << "precondition: the warm cache is stale";
 
     fenceOutRefMount(*backend, layout.mountKey("test"));
     ASSERT_TRUE(store->tryRemountOnce());
@@ -4900,7 +4902,7 @@ TEST(CASRefWriterRemount, ReRecoversStaleCacheToTwinDrop)
 
     /// The remount dropped the stale runtime: the next read re-recovers from the durable objects and
     /// adopts the twin's drop -- "a" is gone.
-    EXPECT_FALSE(store->resolveRef(ns, "a").has_value())
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value())
         << "a self-remount must re-recover the table under the new epoch, adopting the twin's drop";
     EXPECT_NE(store->refTableRuntimeIdentityForTest(ns), predecessor_runtime);
     EXPECT_EQ(store->refTableLifeForTest(ns), predecessor_life);
@@ -4978,7 +4980,7 @@ TEST(CASRefWriterRemount, DiscardsWedgeAndLaneRemainsUsable)
 
     /// The lane is usable, not hung: a fresh append completes and carries the live epoch.
     EXPECT_NO_THROW(store->dropRef(ns, "y"));
-    EXPECT_FALSE(store->resolveRef(ns, "y").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value());
     const auto greatest = listGreatestLogIdForTest(*backend, layout, ns);
     ASSERT_TRUE(greatest.has_value());
     EXPECT_EQ(greatest->writer_epoch, store->liveWriterEpoch());
@@ -5109,7 +5111,7 @@ TEST(CASRefWriterNamespaceRemoval, RowTurnedRemovingUnderAnOpenLaneKeepsItsAppen
 
     ASSERT_EQ(writer.wait_for(std::chrono::seconds(10)), std::future_status::ready);
     const ManifestId late_id = writer.get();
-    ASSERT_TRUE(store->resolveRef(ns, "late"));
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "late"));
 
     const std::vector<RefTxnId> logs = listLogIdsForTest(*backend, layout, ns);
     const auto stuck = ProfileEvents::global_counters[ProfileEvents::CASGCStuckRemovals];
@@ -5126,7 +5128,7 @@ TEST(CASRefWriterNamespaceRemoval, RowTurnedRemovingUnderAnOpenLaneKeepsItsAppen
     EXPECT_TRUE(readOf(backend, layout.blobKey(blob)));
     EXPECT_GT(ProfileEvents::global_counters[ProfileEvents::CASGCStuckRemovals], stuck);
     /// The GC rounds read the row as `Removing` and closed this pool's runtime.
-    EXPECT_FALSE(store->resolveRef(ns, "late"));
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "late"));
 
     fenceOutRefMount(*backend, layout.mountKey("test"));
     ASSERT_TRUE(store->tryRemountOnce());
@@ -5134,7 +5136,7 @@ TEST(CASRefWriterNamespaceRemoval, RowTurnedRemovingUnderAnOpenLaneKeepsItsAppen
     {
         store->updateRefPublishedAt(ns, "late", [](RefPublishedAtUpdate & update) { update.published_at_ms = 17; });
     });
-    EXPECT_FALSE(store->resolveRef(ns, "late"));
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "late"));
     EXPECT_TRUE(readOf(backend, layout.manifestKey(late_id)));
 }
 
@@ -5262,7 +5264,7 @@ TEST(CASRefWriterNamespaceRemoval, MalformedShapeWithRemoveNamespaceNotFinalReje
     });
 
     EXPECT_EQ(backend->putTotal(), put_before) << "the malformed shape must be rejected before any object is created";
-    ASSERT_TRUE(store->resolveRef(ns, "a").has_value()) << "the malformed attempt left no trace on the table";
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value()) << "the malformed attempt left no trace on the table";
 }
 
 /// A caller cannot turn the generic append surface into a second namespace-removal capability, even
@@ -5308,7 +5310,7 @@ TEST(CASRefWriterNamespaceRemoval, GenericAppendCannotWriteTerminalWhileCatalogI
     EXPECT_EQ(listGreatestLogIdForLifeForTest(
         *backend, layout, NamespaceLifeId::fromCatalogEntry(ns, live.incarnation)), greatest_before)
         << "an unauthorized terminal must allocate no id and create no ref-log object";
-    EXPECT_TRUE(store->resolveRef(ns, "owned"));
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "owned"));
 }
 
 /// The public generic surface must reject the terminal-capable operation kind before resolving or
@@ -5716,7 +5718,7 @@ TEST(CASRefWriterNamespaceRemoval, AmbiguousBeginRemovingSurvivesRefTableEvictio
     /// load and accept a write.
     const RootNamespace later{"srv1/other_c"};
     EXPECT_NO_THROW(publishEmptyPart(store, later, "w"));
-    EXPECT_TRUE(store->resolveRef(later, "w").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), later, "w").has_value());
     EXPECT_TRUE(store->refTableCachedForTest(ns));
     EXPECT_NO_THROW(store->dropNamespace(ns));
 }
@@ -6865,7 +6867,7 @@ TEST(CASRefWriterNamespaceRemoval, DropSupersededAfterItsDrainLeavesTheRowLive)
     ASSERT_EQ(drop.wait_for(std::chrono::seconds(30)), std::future_status::ready);
     expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "beginning removal", [&] { drop.get(); });
     EXPECT_EQ(catalogEntryOrThrow(backend, layout, ns).state, NsState::Live);
-    EXPECT_TRUE(store->resolveRef(ns, "owned"));
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "owned"));
 
     EXPECT_NO_THROW(store->dropNamespace(ns));
     const CatalogEntry row = catalogEntryOrThrow(backend, layout, ns);
@@ -6925,7 +6927,7 @@ TEST(CASRefWriterRemount, PromoteStalledAcrossARemountAfterTheStaleSweepIsRefuse
     EXPECT_EQ(code, DB::ErrorCodes::NETWORK_ERROR) << message;
     EXPECT_NE(message.find("is no longer the live owner"), String::npos) << message;
     EXPECT_EQ(listLogIdsForTest(*backend, layout, ns), logs);
-    EXPECT_FALSE(store->resolveRef(ns, "late"));
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "late"));
 }
 
 namespace
@@ -7035,7 +7037,7 @@ TEST(CASRefWriterRemount, PrecommitStalledAcrossARemountIsRefused)
     const ManifestId retry_id = retry->stageManifest({});
     EXPECT_NO_THROW(retry->precommitAdd(ns, "late", retry_id));
     EXPECT_NO_THROW(retry->promote(ns, "late", retry->buildId(), retry_id));
-    EXPECT_TRUE(store->resolveRef(ns, "late").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "late").has_value());
 }
 
 /// A superseded build re-adding the manifest its target already commits is refused, not answered as an
@@ -7117,7 +7119,7 @@ TEST(CASRefWriterRemount, RewriteWhoseScratchPrecommitWasSweptIsRefused)
     {
         access.repointRef({ns, "p"}, {rewrite.entry}, ProvenanceOp::Other, rewrite.base.ref, rewrite.scratch->writerEpoch());
     });
-    const auto committed = store->resolveRef(ns, "p");
+    const auto committed = store->resolveRef(MountAccess::capture(*store), ns, "p");
     ASSERT_TRUE(committed);
     EXPECT_TRUE(committed->manifest_id.ref == rewrite.base.ref);
 }
@@ -7143,7 +7145,7 @@ TEST(CASRefWriterRemount, RewriteWithItsScratchPrecommitLiveCommitsAndKeepsTheBl
     store->renewWatermarkOnce();
     Gc gc(store, UInt128{1});
     EXPECT_FALSE(DB::Cas::tests::runRoundsUntilAbsent(store, gc, *backend, layout, blob));
-    const auto committed = store->resolveRef(ns, "p");
+    const auto committed = store->resolveRef(MountAccess::capture(*store), ns, "p");
     ASSERT_TRUE(committed);
     EXPECT_TRUE(committed->manifest_id.ref == outcome.manifest_ref);
     EXPECT_FALSE(committed->manifest_id.ref == rewrite.base.ref);
@@ -7648,7 +7650,7 @@ TEST(CASRefWriterRemount, AdmittedFlushAtARemountStartRetriesLater)
     EXPECT_EQ(code, DB::ErrorCodes::NETWORK_ERROR) << message;
     EXPECT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefAppendSealRejected], seal_rejected_before);
     EXPECT_EQ(log_keys_after, log_keys_before) << "the refused flush wrote to the ref log";
-    EXPECT_TRUE(store->resolveRef(ns, "a").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
 }
 
 /// Each `abandon` event says what this abandon did: a removal it appended, a binding it did not find, staged
@@ -7852,7 +7854,7 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitFailsAloneInItsBatch)
     EXPECT_EQ(grantsOf(backend, store->layout(), ns, stale_id.ref), 0u);
 
     EXPECT_NO_THROW(healthy->promote(ns, "healthy", healthy->buildId(), healthy_id));
-    EXPECT_TRUE(store->resolveRef(ns, "healthy").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "healthy").has_value());
 }
 
 /// Without a remount the precommit appends as before, once, across a request retry.
@@ -7912,7 +7914,7 @@ TEST(CASRefWriterRemount, MutationAdmittedBeforeARemountCannotTakeTheSuccessorRu
     expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropRef(ns, "a"); });
     ASSERT_TRUE(replacement.has_value());
     ASSERT_NE(replacement->ref, original.ref);
-    const auto resolved = store->resolveRef(ns, "a");
+    const auto resolved = store->resolveRef(MountAccess::capture(*store), ns, "a");
     ASSERT_TRUE(resolved.has_value()) << "the drop admitted before the remount removed the successor's binding";
     EXPECT_EQ(resolved->manifest_id.ref, replacement->ref);
 }
@@ -8141,7 +8143,7 @@ TEST(CASRefWriterRemount, NamespaceRemovalAdmittedBeforeAFenceMoveIsRefused)
 
     expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropNamespace(ns); });
     ASSERT_TRUE(moved);
-    EXPECT_TRUE(store->resolveRef(ns, "a").has_value()) << "the namespace was removed under the new generation";
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value()) << "the namespace was removed under the new generation";
 }
 
 /// A precommit whose append cannot even be built, here for want of memory, never attempted the append and records
@@ -8207,7 +8209,7 @@ TEST(CASRefWriterNamespaceRemoval, RuntimeAdmittedForARemovingRowRefusesWrites)
     const String log_prefix = layout.namespaceStreamPrefix(life) + "_log/";
 
     EXPECT_TRUE(store->namespaceStillLogicallyPresent(ns));
-    EXPECT_FALSE(store->resolveRef(ns, "owned"));
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "owned"));
 
     backend->clearRequestJournal();
     expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "is Removing in the catalog", [&] { updatePublishedAt(store, ns); });
@@ -8381,7 +8383,7 @@ TEST(CASRefWriterNamespaceRemoval, QueuedAppendDrainsBeforeTheTerminalOfADropTha
     const DropNamespaceStats stats = drop.get();
     EXPECT_EQ(stats.committed_refs, 2u);
     EXPECT_EQ(stats.precommits, 0u);
-    EXPECT_FALSE(store->resolveRef(ns, "late"));
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "late"));
     EXPECT_FALSE(store->namespaceStillLogicallyPresent(ns));
 }
 
@@ -8482,10 +8484,10 @@ TEST(CASRefWriterNamespaceRemoval, GcRoundClosesAResidentRuntimeWhoseRowIsRemovi
     EXPECT_NE(writer.get().find("is Removing in the catalog"), String::npos);
     EXPECT_EQ(backend->getCount(layout.refCatalogKey()), catalog_gets);
     EXPECT_FALSE(journalHasLogPut(backend, log_prefix));
-    EXPECT_FALSE(store->resolveRef(ns, "owned"));
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "owned"));
 
     EXPECT_NO_THROW(updatePublishedAt(store, live_ns));
-    EXPECT_TRUE(store->resolveRef(live_ns, "owned"));
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), live_ns, "owned"));
 }
 
 namespace
@@ -8570,8 +8572,8 @@ TEST(CASRefWriterRecovery, RemovingRowSeenByTheConfirmationClosesTheLane)
     EXPECT_TRUE(store->refTableRecoveredForTest(life.ns));
     EXPECT_EQ(store->recoveryInstallCountForTest(), installs_before + 1);
     EXPECT_FALSE(journalHasLogPut(backend, log_prefix));
-    EXPECT_FALSE(store->resolveRef(life.ns, "part_1"));
-    EXPECT_TRUE(store->listRefs(life.ns).empty());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), life.ns, "part_1"));
+    EXPECT_TRUE(store->listRefs(MountAccess::capture(*store), life.ns).empty());
 
     expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "is Removing in the catalog", update_published_at);
     Gc gc(store, UInt128{1});
@@ -8618,7 +8620,7 @@ TEST(CASRefWriterNamespaceRemoval, StaleCutDoesNotCloseASuccessorOfTheSameName)
     store->reconcileRefCatalogCut(stale_cut);
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), runtime_identity);
     EXPECT_NO_THROW(updatePublishedAt(store, ns));
-    EXPECT_TRUE(store->resolveRef(ns, "owned"));
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "owned"));
 }
 
 /// The way out of a row left `Removing` under an open lane that acknowledged appends: a `DROP` on this pool
@@ -8648,7 +8650,7 @@ TEST(CASRefWriterNamespaceRemoval, DropFinishesARowTurnedRemovingUnderAnOpenLane
     build->putBlob(blob, BlobSource::fromString(payload));
     build->promote(ns, "late", build->buildId(), late_id);
     build.reset();
-    ASSERT_TRUE(store->resolveRef(ns, "late"));
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "late"));
 
     DropNamespaceStats stats;
     ASSERT_NO_THROW(stats = store->dropNamespace(ns));
@@ -8704,8 +8706,8 @@ TEST(CASRefWriterNamespaceRemoval, DropNamespaceCancelsInFlightBuildAndNextOpThr
     expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { build->promote(ns, "inflight", build->buildId(), id); });
 
     /// The cancelled build did not recreate anything in the removed namespace.
-    EXPECT_FALSE(store->resolveRef(ns, "inflight").has_value());
-    EXPECT_FALSE(store->resolveRef(ns, "committed").has_value()) << "the whole namespace was removed";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "inflight").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "committed").has_value()) << "the whole namespace was removed";
 }
 
 /// The catalog transition precedes the terminal append. If that append is unresolved, the namespace
@@ -8730,7 +8732,7 @@ TEST(CASRefWriterNamespaceRemoval, RemovalAppendFailureLeavesRemovingAndRetryCom
     driveToTheWedge(*clock, *backend, [&] { store->dropNamespace(ns); });
 
     EXPECT_EQ(catalogEntryOrThrow(backend, layout, ns).state, NsState::Removing);
-    EXPECT_FALSE(store->resolveRef(ns, "committed"))
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "committed"))
         << "a fresh name lookup must not expose a catalog-Removing life";
     /// The build was NOT cancelled: a non-append operation (`stageManifest` -- it never touches the now
     /// wedged ref-append lane) still succeeds; it would throw ABORTED had the build been cancelled.
@@ -8994,7 +8996,7 @@ TEST(CASRefWriterNamespaceRemoval, PresenceProbeFacadeConsistencyAcrossRemovalLi
 
     publishEmptyPart(store, ns, "committed");
     EXPECT_TRUE(store->namespaceStillLogicallyPresent(ns));
-    EXPECT_FALSE(store->listRefs(ns).empty());
+    EXPECT_FALSE(store->listRefs(MountAccess::capture(*store), ns).empty());
 
     backend->fault_key_substr = layout.namespaceStreamPrefix(DB::Cas::tests::fixture::fixtureLife(ns)) + "_log/";
     driveToTheWedge(*clock, *backend, [&] { store->dropNamespace(ns); });
@@ -9002,7 +9004,7 @@ TEST(CASRefWriterNamespaceRemoval, PresenceProbeFacadeConsistencyAcrossRemovalLi
     EXPECT_TRUE(store->namespaceStillLogicallyPresent(ns))
         << "present for cleanup, even though content below is about to prove unreadable";
     EXPECT_FALSE(store->namespaceFilesLifeIfReadable(ns).has_value());
-    EXPECT_FALSE(store->resolveRef(ns, "committed").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "committed").has_value());
 
     EXPECT_NO_THROW(store->dropNamespace(ns));
     EXPECT_FALSE(store->namespaceStillLogicallyPresent(ns));
@@ -9195,7 +9197,7 @@ TEST(CASRefWriterNamespaceRemoval, DropNamespaceDoesNotCancelBuildsInOtherNamesp
 
     /// The other namespace's build is untouched: it promotes successfully and its ref resolves.
     EXPECT_NO_THROW(other_build->promote(ns_other, "y", other_build->buildId(), id));
-    EXPECT_TRUE(store->resolveRef(ns_other, "y").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns_other, "y").has_value());
 }
 
 /// A writer-side create/resolution cannot reuse the predecessor while its catalog row is `Removing`.
@@ -9521,7 +9523,7 @@ TEST(CASRefWriterNamespaceBirth, NeverBornReadAllocatesNoRuntime)
     const RootNamespace ns{"srv1/never-born-read-no-runtime"};
 
     ASSERT_EQ(store->refTablesCachedCountForTest(), 0u);
-    EXPECT_FALSE(store->resolveRef(ns, "missing").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "missing").has_value());
     EXPECT_EQ(store->refTablesCachedCountForTest(), 0u)
         << "catalog absence must be decided before a runtime is constructed";
     EXPECT_EQ(store->refTableRuntimeIdentityForTest(ns), 0u);
@@ -9535,7 +9537,7 @@ TEST(CASRefWriterNamespaceBirth, BirthFromNeverBornUsesOrdinaryPath)
     const RootNamespace ns{"srv1/virgin"};
 
     EXPECT_NO_THROW(publishEmptyPart(store, ns, "first"));
-    EXPECT_TRUE(store->resolveRef(ns, "first").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "first").has_value());
 }
 
 /// Coverage gap (Task 13a): the "one op per ref name per batch" cut in `flushRefBatch` (the `seen_refs`
@@ -9550,7 +9552,7 @@ TEST(CASRefWriterAppendLane, SameRefMutationsSplitAcrossFlushes)
     auto store = openPool(backend);
     const RootNamespace ns{"srv1/samerefsplit"};
     publishEmptyPart(store, ns, "a");
-    ASSERT_TRUE(store->resolveRef(ns, "a").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
 
     std::mutex m;
     std::condition_variable cv;
@@ -9581,7 +9583,7 @@ TEST(CASRefWriterAppendLane, SameRefMutationsSplitAcrossFlushes)
 
     EXPECT_EQ(backend->putTotal(), put_before + 2) << "same-ref mutations must flush as two separate logs";
     /// Neither mutation was lost or corrupted -- the ref still resolves with one of the two writes.
-    const auto resolved = store->resolveRef(ns, "a");
+    const auto resolved = store->resolveRef(MountAccess::capture(*store), ns, "a");
     ASSERT_TRUE(resolved.has_value());
     EXPECT_TRUE(resolved->published_at_ms == 1 || resolved->published_at_ms == 2);
 }
@@ -9673,10 +9675,10 @@ TEST(CASRefWriterAppendLane, TwoMovesOnDisjointRefsCoBatch)
         });
 
     EXPECT_EQ(puts, 1u) << "moves on disjoint refs must flush as one log";
-    EXPECT_FALSE(store->resolveRef(ns, "a").has_value());
-    EXPECT_FALSE(store->resolveRef(ns, "c").has_value());
-    EXPECT_TRUE(store->resolveRef(ns, "b").has_value());
-    EXPECT_TRUE(store->resolveRef(ns, "d").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "c").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "b").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "d").has_value());
 }
 
 /// A move and a mutation of the move's destination name touch the same ref, so they must not share a
@@ -9848,7 +9850,7 @@ TEST(CASRefWriterRecoveryRetry, TransientSealFailureIsRetriedThenSucceeds)
     const auto retries_before = global_counters[ProfileEvents::CASRefRecoveryRetries];
     const auto sealed_before = global_counters[ProfileEvents::CASRefRecoveryEpochSealed];
 
-    EXPECT_EQ(store->listRefs(ns).size(), 2u) << "recovery must succeed after retrying past the fault";
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u) << "recovery must succeed after retrying past the fault";
 
     EXPECT_EQ(global_counters[ProfileEvents::CASRefRecoveryRetries], retries_before + 1);
     /// One tombstone closes the chain, minted by the retried attempt.
@@ -9936,7 +9938,7 @@ TEST(CASRefWriterRecoveryRetry, TransientFailureThatNeverClearsPropagatesAfterTh
     using ProfileEvents::global_counters;
     const auto retries_before = global_counters[ProfileEvents::CASRefRecoveryRetries];
     const uint64_t clock_before = fake_now->load();
-    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->listRefs(MountAccess::capture(*store), ns); });
 
     EXPECT_EQ(global_counters[ProfileEvents::CASRefRecoveryRetries], retries_before + (kCasMaxRecoveryWalks - 1))
         << "eight walks mean seven pauses";
@@ -9970,7 +9972,7 @@ TEST(CASRefWriterRecoveryRetry, NonNetworkErrorIsNotRetried)
     backend->corrupt_key_substr = layout.refLogKey(DB::Cas::tests::fixture::fixtureLife(ns), seal_id);
     backend->corrupt_count = 1;
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(MountAccess::capture(*store), ns); });
     EXPECT_EQ(backend->corrupt_count, 0)
         << "the test must reach the injected foreign seal conflict, not fail on fixture validation";
     EXPECT_EQ(sleep_calls->load(), 0u) << "a non-transient error must fail fast with zero backoff sleeps";
@@ -10015,7 +10017,7 @@ TEST(CASRefWriterRecoveryRetry, VanishBrakeStaysTerminalNotRetried)
     using ProfileEvents::global_counters;
     const auto retries_before = global_counters[ProfileEvents::CASRefRecoveryRetries];
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->listRefs(MountAccess::capture(*store), ns); });
 
     EXPECT_FALSE(backend->vanish_once_keys.contains(vkey))
         << "the test must reach the checkpoint-named snapshot GET, not fail on earlier fixture validation";
@@ -10059,13 +10061,13 @@ TEST(CASRefWriterRecoveryRetry, ThrowingBackoffSleepDoesNotWedgeRecovery)
     backend->fault_key_substr = layout.refLogKey(DB::Cas::tests::fixture::fixtureLife(ns), seal_id);
     backend->fault_count = 1;
 
-    EXPECT_ANY_THROW(store->listRefs(ns));   /// the sleep failure propagates
+    EXPECT_ANY_THROW(store->listRefs(MountAccess::capture(*store), ns));   /// the sleep failure propagates
 
     /// The lane must NOT be wedged: with the fault now spent and the sleep no longer throwing, a second
     /// touch recovers cleanly. If recovery_in_progress had leaked (SCOPE_EXIT run unlocked / not run), a
     /// concurrent-safe second recovery would deadlock or mis-behave.
     sleep_should_throw->store(false);
-    EXPECT_EQ(store->listRefs(ns).size(), 2u) << "a second touch must recover; the retry lane is not wedged";
+    EXPECT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), 2u) << "a second touch must recover; the retry lane is not wedged";
 }
 
 /// ===================================================================================
@@ -10194,7 +10196,7 @@ TEST(CASRefWriterRecoveryRetry, SuccessOnTheEighthWalkInstalls)
 {
     auto scripted = openScriptedRecovery(std::vector<WalkFate>(7, WalkFate::FailTransiently));
 
-    EXPECT_EQ(scripted.store->listRefs(scripted.ns).size(), 2u);
+    EXPECT_EQ(scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns).size(), 2u);
     EXPECT_EQ(scripted.script->walks.load(), 8u);
 }
 
@@ -10204,7 +10206,7 @@ TEST(CASRefWriterRecoveryRetry, ATransientFailureOnTheEighthWalkRethrows)
 
     /// The failure of the last walk propagates unchanged, not recoded as a retry-later error.
     expectThrowsCodeWithMessage(DB::ErrorCodes::S3_ERROR, "scripted walk failure",
-        [&] { scripted.store->listRefs(scripted.ns); });
+        [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
     EXPECT_EQ(scripted.script->walks.load(), 8u) << "no ninth walk after the cap";
     EXPECT_EQ(scripted.script->pauses.load(), 7u) << "a pause follows every failed walk except the last";
 }
@@ -10216,7 +10218,7 @@ TEST(CASRefWriterRecoveryRetry, AStructuralRestartOnTheEighthWalkReportsExhausti
     auto scripted = openScriptedRecovery(std::move(fates));
 
     expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "the last walk restarted because the checkpoint or its base moved",
-        [&] { scripted.store->listRefs(scripted.ns); });
+        [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
     EXPECT_EQ(scripted.script->walks.load(), 8u) << "no ninth walk after the cap";
     EXPECT_EQ(scripted.script->pauses.load(), 5u);
 }
@@ -10229,7 +10231,7 @@ TEST(CASRefWriterRecoveryRetry, MixedFailuresEndAtEightWalks)
 
     /// Transient failures end at walks 2, 5, 7 and 8; the last one is not followed by a pause.
     expectThrowsCodeWithMessage(DB::ErrorCodes::S3_ERROR, "scripted walk failure",
-        [&] { scripted.store->listRefs(scripted.ns); });
+        [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
     EXPECT_EQ(scripted.script->walks.load(), 8u) << "no ninth walk after the cap";
     EXPECT_EQ(scripted.script->pauses.load(), 3u);
 }
@@ -10242,7 +10244,7 @@ TEST(CASRefWriterRecoveryRetry, TheEighthWalkAsTheFourthConsecutiveRestartHitsTh
     auto scripted = openScriptedRecovery(std::move(fates));
 
     expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "restarted 3 times",
-        [&] { scripted.store->listRefs(scripted.ns); });
+        [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
     EXPECT_EQ(scripted.script->walks.load(), 8u);
 }
 
@@ -10253,7 +10255,7 @@ TEST(CASRefWriterRecoveryRetry, TheStructuralBrakeEndsBeforeEightWalks)
     auto scripted = openScriptedRecovery(std::vector<WalkFate>(20, WalkFate::Restart));
 
     expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "restarted 3 times",
-        [&] { scripted.store->listRefs(scripted.ns); });
+        [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
     EXPECT_EQ(scripted.script->walks.load(), 4u);
 }
 
@@ -10281,7 +10283,7 @@ TEST(CASRefWriterRecoveryRetry, OwnerTimeoutEndsAfterFailedWalkTransportTimeoutC
         {
             scripted.script->before_walk = [&query](uint32_t) { query.kill(queryTimeout()); };
             expectThrowsCodeWithMessage(DB::ErrorCodes::S3_ERROR, "scripted walk failure",
-                [&] { scripted.store->listRefs(scripted.ns); });
+                [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
             scripted.script->before_walk = {};
         });
         EXPECT_EQ(scripted.script->walks.load(), 1u) << "no walk after the owner's timeout";
@@ -10294,7 +10296,7 @@ TEST(CASRefWriterRecoveryRetry, OwnerTimeoutEndsAfterFailedWalkTransportTimeoutC
         onKillableQueryThread([&](DB::Cas::tests::CasKillableQuery &)
         {
             size_t refs = 0;
-            EXPECT_NO_THROW(refs = scripted.store->listRefs(scripted.ns).size());
+            EXPECT_NO_THROW(refs = scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns).size());
             EXPECT_EQ(refs, 2u);
         });
         EXPECT_EQ(scripted.script->walks.load(), 2u);
@@ -10314,7 +10316,7 @@ TEST(CASRefWriterRecoveryRetry, StopAfterTransientFailureStartsNoNewWalk)
             else
                 scripted.script->before_walk = [&query](uint32_t) { query.kill(); };
             expectThrowsCodeWithMessage(DB::ErrorCodes::S3_ERROR, "scripted walk failure",
-                [&] { scripted.store->listRefs(scripted.ns); });
+                [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
             scripted.script->on_pause = {};
             scripted.script->before_walk = {};
         });
@@ -10352,7 +10354,7 @@ TEST(CASRefWriterRecoveryRetry, StopDuringBackoffEndsWithinASlice)
             cv.notify_all();
         });
         expectThrowsCodeWithMessage(DB::ErrorCodes::S3_ERROR, "scripted walk failure",
-            [&] { scripted.store->listRefs(scripted.ns); });
+            [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
         killer.join();
     });
     ASSERT_EQ(slices.size(), 1u) << "a slice started after the kill";
@@ -10382,7 +10384,7 @@ TEST(CASRefWriterRecoveryRetry, StopDuringCorruptionConfirmationIsNotCorruption)
         String error;
         try
         {
-            scripted.store->listRefs(scripted.ns);
+            scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns);
         }
         catch (const Poco::TimeoutException & e)
         {
@@ -10403,11 +10405,11 @@ TEST(CASRefWriterRecoveryRetry, StopDuringCorruptionConfirmationIsNotCorruption)
     /// keeps its own references to the pool, so its thread is left behind.
     auto next_recovery = std::make_shared<std::promise<size_t>>();
     auto recovered = next_recovery->get_future();
-    std::thread next([store = scripted.store, ns = scripted.ns, next_recovery]
+    std::thread next([store = scripted.store, ns = scripted.ns, next_recovery, origin = MountAccess::capture(*scripted.store)]
     {
         try
         {
-            next_recovery->set_value(store->listRefs(ns).size());
+            next_recovery->set_value(store->listRefs(origin, ns).size());
         }
         catch (...)
         {
@@ -10447,7 +10449,7 @@ TEST(CASRefWriterRecoveryRetry, FailedCorruptionConfirmationUnderALiveOwnerIsNot
         };
         try
         {
-            scripted.store->listRefs(scripted.ns);
+            scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns);
         }
         catch (const DB::Exception & e)
         {
@@ -10475,7 +10477,7 @@ TEST(CASRefWriterRecoveryRetry, KillInBackoffAfterNetworkFailureKeepsTheNetworkE
         scripted.script->on_pause = [&query] { query.kill(); };
         try
         {
-            scripted.store->listRefs(scripted.ns);
+            scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns);
         }
         catch (...)
         {
@@ -10511,7 +10513,7 @@ TEST(CASRefWriterRecoveryRetry, KilledQuerysCorruptionOfARemovedLifeIsConfirmed)
             };
             try
             {
-                outcome.second = std::to_string(scripted.store->listRefs(scripted.ns).size());
+                outcome.second = std::to_string(scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns).size());
             }
             catch (const DB::Exception & e)
             {
@@ -10569,7 +10571,7 @@ TEST(CASRefWriterRecoveryRetry, StoredCorruptedDataStartsNoCheckpointReread)
         ckpt_reads_before = backend->getCount(ckpt_key);
         try
         {
-            (void)store->resolveRef(ns, "a");
+            (void)store->resolveRef(MountAccess::capture(*store), ns, "a");
         }
         catch (...)
         {
@@ -10599,12 +10601,12 @@ TEST(CASRefWriterRecoveryRetry, KilledFollowerConsumesSuccessfulRecovery)
         [&]() -> std::optional<Resolved>
         {
             if (calls.fetch_add(1) == 0)
-                return store->resolveRef(life.ns, "part_1");
+                return store->resolveRef(MountAccess::capture(*store), life.ns, "part_1");
             std::optional<DB::ThreadStatus> thread_status;
             thread_status.emplace();
             DB::Cas::tests::CasKillableQuery query(getContext().context);
             query.kill();
-            return store->resolveRef(life.ns, "part_1");
+            return store->resolveRef(MountAccess::capture(*store), life.ns, "part_1");
         },
         [] {});
     EXPECT_TRUE(leader.get().has_value());
@@ -10622,7 +10624,7 @@ TEST(CASRefWriterRecoveryRetry, CheckpointMovedRestartRunsForStoppedReader)
     {
         query.kill();
         size_t refs = 0;
-        EXPECT_NO_THROW(refs = scripted.store->listRefs(scripted.ns).size());
+        EXPECT_NO_THROW(refs = scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns).size());
         EXPECT_EQ(refs, 2u);
     });
     EXPECT_EQ(scripted.script->walks.load(), 2u) << "the restart walk ran";
@@ -10639,7 +10641,7 @@ TEST(CASRefWriterRecoveryRetry, StoppedReaderAtStructuralBrakeAndWalkCapGets210)
         {
             query.kill();
             expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "restarted 3 times",
-                [&] { scripted.store->listRefs(scripted.ns); });
+                [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
         });
         EXPECT_EQ(scripted.script->walks.load(), 4u);
     }
@@ -10657,7 +10659,7 @@ TEST(CASRefWriterRecoveryRetry, StoppedReaderAtStructuralBrakeAndWalkCapGets210)
                     query.kill();
             };
             expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, "the last walk restarted because the checkpoint or its base moved",
-                [&] { scripted.store->listRefs(scripted.ns); });
+                [&] { scripted.store->listRefs(MountAccess::capture(*scripted.store), scripted.ns); });
             scripted.script->before_walk = {};
         });
         EXPECT_EQ(scripted.script->walks.load(), 8u);
@@ -10676,15 +10678,15 @@ TEST(CASRefWriterListRefs, HasAnyRefWithPrefixMatchesListRefsEmptiness)
     const RootNamespace ns{"srv1/prefix_probe"};
     const RootNamespace empty_ns{"srv1/prefix_probe_empty"};
 
-    EXPECT_FALSE(store->hasAnyRefWithPrefix(empty_ns, "")) << "a never-touched namespace has no refs";
+    EXPECT_FALSE(store->hasAnyRefWithPrefix(MountAccess::capture(*store), empty_ns, "")) << "a never-touched namespace has no refs";
 
     publishEmptyPart(store, ns, "all_1_1_0");
     publishEmptyPart(store, ns, "detached-x");
 
-    EXPECT_TRUE(store->hasAnyRefWithPrefix(ns, "")) << "empty prefix means \"any ref at all\"";
-    EXPECT_TRUE(store->hasAnyRefWithPrefix(ns, "detached-"));
-    EXPECT_FALSE(store->hasAnyRefWithPrefix(ns, "moving-")) << "no ref carries this prefix";
+    EXPECT_TRUE(store->hasAnyRefWithPrefix(MountAccess::capture(*store), ns, "")) << "empty prefix means \"any ref at all\"";
+    EXPECT_TRUE(store->hasAnyRefWithPrefix(MountAccess::capture(*store), ns, "detached-"));
+    EXPECT_FALSE(store->hasAnyRefWithPrefix(MountAccess::capture(*store), ns, "moving-")) << "no ref carries this prefix";
 
     store->dropNamespace(ns);
-    EXPECT_FALSE(store->hasAnyRefWithPrefix(ns, "")) << "a tombstoned namespace has no committed refs";
+    EXPECT_FALSE(store->hasAnyRefWithPrefix(MountAccess::capture(*store), ns, "")) << "a tombstoned namespace has no committed refs";
 }

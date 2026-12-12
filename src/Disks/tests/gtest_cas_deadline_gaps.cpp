@@ -18,6 +18,7 @@
 #include <vector>
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::OperationForTest;
 using DB::Cas::tests::TimeTakingBackend;
 using DB::Cas::tests::VirtualRetryClock;
@@ -190,7 +191,7 @@ TEST_P(CASDeadlineGapsLongPublication, Commits)
     ASSERT_FALSE(failure.has_value()) << *failure;
     EXPECT_EQ(backend->publicationsOf(key), 1u);
     EXPECT_EQ(backend->serverSideCopiesOf(key), GetParam() == BodyTransport::ServerSideCopy ? 1u : 0u);
-    EXPECT_TRUE(pool.store->resolveRef(ns, "part").has_value());
+    EXPECT_TRUE(pool.store->resolveRef(MountAccess::capture(*pool.store), ns, "part").has_value());
 }
 
 namespace
@@ -246,7 +247,7 @@ TEST_P(CASDeadlineGapsLostLongPublication, IsReissuedInPlaceAndCommits)
         << "after " << backend->publicationsOf(key) << " publication(s) the build failed: " << *failure;
     /// A stored body has no deletion intent, so the reissue adopts it; an absent one is published again.
     EXPECT_EQ(backend->publicationsOf(key), lost.landed ? 1u : 2u);
-    EXPECT_TRUE(pool.store->resolveRef(ns, "part").has_value());
+    EXPECT_TRUE(pool.store->resolveRef(MountAccess::capture(*pool.store), ns, "part").has_value());
 }
 
 /// A part of sixteen bodies whose last upload takes ten minutes. The fifteen dependency proofs taken
@@ -288,7 +289,7 @@ TEST(CASDeadlineGaps, BodiesPublishedBeforeASlowOneAreStillAcceptedAtPromote)
     ASSERT_FALSE(failure.has_value()) << *failure;
     for (const String & payload : payloads)
         EXPECT_EQ(backend->publicationsOf(pool.store->layout().blobKey(idOf(payload))), 1u);
-    EXPECT_TRUE(pool.store->resolveRef(ns, "part").has_value());
+    EXPECT_TRUE(pool.store->resolveRef(MountAccess::capture(*pool.store), ns, "part").has_value());
 }
 
 /// GC rounds run while a body uploads for ten minutes. The build's precommit was durable before the
@@ -339,7 +340,7 @@ TEST(CASDeadlineGaps, GcRoundsDuringALongPublicationSpareTheBuild)
     EXPECT_EQ(backend->publicationsOf(key_b), 1u);
     EXPECT_TRUE(DB::Cas::tests::objectPresent(*backend, key_a));
     EXPECT_TRUE(DB::Cas::tests::objectPresent(*backend, key_b));
-    ASSERT_TRUE(pool.store->resolveRef(ns, "part").has_value());
+    ASSERT_TRUE(pool.store->resolveRef(MountAccess::capture(*pool.store), ns, "part").has_value());
     EXPECT_EQ(pool.store->readManifest(id).entries.size(), 2u);
 }
 
@@ -386,7 +387,7 @@ TEST(CASDeadlineGaps, ABuildSurvivesAnUploadLongerThanManyLeaseTtls)
     ASSERT_FALSE(failure.has_value()) << *failure;
     EXPECT_EQ(store->fenceGeneration(), generation_before);
     EXPECT_EQ(backend->publicationsOf(key), 1u);
-    EXPECT_TRUE(store->resolveRef(ns, "part").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "part").has_value());
 }
 
 /// The eighth publication is the last the loop makes. When its response is lost after the body landed
@@ -440,8 +441,8 @@ TEST(CASDeadlineGaps, RemovalOfATableWhoseRecoveryOutlastsTheWindowCompletes)
     ASSERT_TRUE(recovery_took_ms.has_value()) << "the removal never reached its first request";
     ASSERT_GT(*recovery_took_ms, kDefaultRequestWindowMs);
     ASSERT_FALSE(failure.has_value()) << *failure;
-    EXPECT_FALSE(store->resolveRef(table.ns, "part_a").has_value());
-    EXPECT_FALSE(store->resolveRef(table.ns, "part_b").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), table.ns, "part_a").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), table.ns, "part_b").has_value());
 }
 
 /// The recovery a failed removal paid for stays in memory, so the next removal of the same table has
@@ -478,6 +479,6 @@ TEST(CASDeadlineGaps, RepeatedRemovalAfterASlowRecoveryCompletes)
     const auto failure = failureOf([&] { store->dropNamespace(table.ns); });
     ASSERT_FALSE(failure.has_value()) << *failure;
     EXPECT_EQ(store->recoveryInstallCountForTest(), recoveries_before) << "the repeated removal recovered the table again";
-    EXPECT_FALSE(store->resolveRef(table.ns, "part_a").has_value());
-    EXPECT_FALSE(store->resolveRef(table.ns, "part_b").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), table.ns, "part_a").has_value());
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), table.ns, "part_b").has_value());
 }

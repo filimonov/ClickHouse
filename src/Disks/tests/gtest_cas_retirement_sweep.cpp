@@ -437,7 +437,7 @@ TEST(CASRetirementSweep, AStragglerFromTheDyingEpochLosesItsCreateToTheRecoveryS
     /// ref itself is still THERE -- the removal's PUT was the undecided one and (in this fixture) never
     /// landed, which is precisely the state that leaves a straggler outstanding.
     backend->fault_key_substr.clear();
-    EXPECT_EQ(store->listRefs(ns).size(), 1u);
+    EXPECT_EQ(store->listRefs(DB::Cas::tests::MountAccess::capture(*store), ns).size(), 1u);
     ASSERT_TRUE(headExists(*backend, layout.refLogKey(DB::Cas::tests::fixture::fixtureLife(ns), straggler_slot)))
         << "recovery did not seal the dead epoch at the slot a straggler would take -- without that "
            "seal there is nothing for the straggler's create to lose to";

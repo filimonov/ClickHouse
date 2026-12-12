@@ -44,6 +44,7 @@
 /// The suite name is prefixed `RefWriter` so it is covered by the `RefWriter*` unit-test gate filter.
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using Phase = CasRefLedger::CarvePhaseForTest;
 
 namespace
@@ -261,11 +262,11 @@ bool runPlanPointCase(Phase target_phase, int target_ordinal, const char * label
     store->setCarveHookForTest(nullptr);
     EXPECT_EQ(store->refQueuePendingForTest(ns), 0u) << label << ": the append queue did not fully drain";
     /// The leader ("a") is the item whose plan threw; the guard fails it, so its drop must NOT commit.
-    EXPECT_TRUE(store->resolveRef(ns, "a").has_value())
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "a").has_value())
         << label << ": the failed leader's drop must not have committed";
     /// The untouched followers commit on retry.
-    EXPECT_FALSE(store->resolveRef(ns, "b").has_value()) << label << ": survivor 'b' must have been dropped";
-    EXPECT_FALSE(store->resolveRef(ns, "c").has_value()) << label << ": survivor 'c' must have been dropped";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "b").has_value()) << label << ": survivor 'b' must have been dropped";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "c").has_value()) << label << ": survivor 'c' must have been dropped";
     return false;
 }
 
@@ -297,8 +298,8 @@ TEST(CASRefWriterCarve, ValidationAllocFailureLeavesWorkingClean)
     const RootNamespace ns{"srv1/carve_validate"};
     publishEmptyPart(store, ns, "x");
     publishEmptyPart(store, ns, "y");
-    ASSERT_TRUE(store->resolveRef(ns, "x").has_value());
-    ASSERT_TRUE(store->resolveRef(ns, "y").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value());
 
     auto sync = std::make_shared<CaseSync>();
     store->setRefPreCarveHookForTest([sync, store, ns]
@@ -348,9 +349,9 @@ TEST(CASRefWriterCarve, ValidationAllocFailureLeavesWorkingClean)
 
     /// (1) `working`/committed state stays clean: x's drop, whose caller failed, must NOT have taken
     /// effect — x remains resolvable.
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value())
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value())
         << "the failed item's drop leaked into the committed state — `working` was not kept clean";
-    EXPECT_FALSE(store->resolveRef(ns, "y").has_value()) << "survivor drop y must be committed";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value()) << "survivor drop y must be committed";
 
     /// (2) Decode the committed object: no committed ref-log transaction may carry x's removal op, and
     /// exactly the survivor's removal must be present.

@@ -694,7 +694,7 @@ TEST(CASSharedDeadline, ResolveNamespaceLifeSendsItsNextRequestAfterASlowCatalog
     EXPECT_FALSE(failure.has_value())
         << sharedWindow(kWindowMs, started_ms, first_ended_ms, "the next catalog read", sentSince(*pool.backend, first_ended_ms, Verb::Read, key))
         << "error: " << orNone(failure);
-    EXPECT_TRUE(pool.store->resolveRef(ns, "part").has_value());
+    EXPECT_TRUE(pool.store->resolveRef(DB::Cas::tests::MountAccess::capture(*pool.store), ns, "part").has_value());
 }
 
 /// The first cancel of `cancelIdleOwnCreatingRows` is slow and lands; the second row's cancel is a
@@ -744,7 +744,7 @@ TEST(CASSharedDeadline, DropNamespaceSendsItsNextRequestAfterASlowFirstRead)
     EXPECT_FALSE(failure.has_value())
         << "catalog reads after the slow read: " << sentSince(*pool.backend, first_ended_ms, Verb::Read, key)
         << "; error: " << orNone(failure);
-    EXPECT_FALSE(pool.store->resolveRef(ns, "part").has_value());
+    EXPECT_FALSE(pool.store->resolveRef(DB::Cas::tests::MountAccess::capture(*pool.store), ns, "part").has_value());
 }
 
 /// The body `HEAD` is slow and finds nothing; the publication that follows is a request of its own and
@@ -1237,7 +1237,7 @@ TEST(CASSharedDeadline, ConfirmPinnedRefSendsItsSlotReadAfterASlowLedgerCheck)
     const PoolPtr store = openOnBootClock(backend, clock);
     const RootNamespace ns{"srv/source"};
     const ManifestId id = publishOnePart(store, ns, "x", "payload");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(DB::Cas::tests::MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
     const String slot_key = store->layout().mountKey("test");
 
@@ -1292,7 +1292,7 @@ TEST(CASSharedDeadline, RecoveryRetriesAWalkThatFailedLateInItsBudget)
     {
         try
         {
-            refs = store->listRefs(ns).size();
+            refs = store->listRefs(DB::Cas::tests::MountAccess::capture(*store), ns).size();
         }
         catch (...)
         {

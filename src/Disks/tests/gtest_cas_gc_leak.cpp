@@ -152,7 +152,7 @@ ManifestId publishPartBReplacement(
     build->precommitAdd(ns, ref, id);
     build->putBlob(idOf(payload_a), BlobSource::fromString(payload_a));
     build->putBlob(idOf(payload_b), BlobSource::fromString(payload_b));
-    const auto current = s->resolveRef(ns, ref);
+    const auto current = s->resolveRef(DB::Cas::tests::MountAccess::capture(*s), ns, ref);
     build->promote(ns, ref, build->buildId(), id, current ? PublishPolicy::replaceIfCurrent(current->manifest_id.ref) : PublishPolicy::create());
     return id;
 }
@@ -180,7 +180,7 @@ FsckReport displaceAndGc(
             << "partA manifest body must still be present so GC can read its -1 edges at removal-fold";
     }
 
-    const auto resolved = s->resolveRef(ns, ref);
+    const auto resolved = s->resolveRef(DB::Cas::tests::MountAccess::capture(*s), ns, ref);
     EXPECT_TRUE(resolved.has_value());
     if (resolved)
         EXPECT_EQ(resolved->manifest_id, part_b) << "the real writer promotion must leave the ref on partB";

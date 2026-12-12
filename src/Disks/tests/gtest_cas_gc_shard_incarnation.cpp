@@ -534,7 +534,7 @@ TEST(CASGCShardIncarnation, NewbornPrecommitProtectsDedupBlobAgainstConcurrentDr
         EXPECT_NO_THROW(build_b->promote(ns_b, "part_b1", build_b->buildId(), id_b))
             << "gc_shards=" << gc_shards << ": promote must commit — the durable edge protects the "
                "condemned-but-present tokenless leaf without any refresh or copy-forward";
-        EXPECT_TRUE(store->resolveRef(ns_b, "part_b1").has_value())
+        EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns_b, "part_b1").has_value())
             << "gc_shards=" << gc_shards << ": the ref must commit";
         /// The condemned token is bound UNCHANGED — no displacement happens (and none is needed).
         const std::optional<Meta> b1_after = op.head(b1_key, Retry::once());

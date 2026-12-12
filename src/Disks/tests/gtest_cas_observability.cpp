@@ -426,7 +426,7 @@ TEST(CASObservability, RepointCompletesWhenItsAuditEventsCannotAllocate)
         base->precommitAdd(ns, "all_0_0_0", base_id);
         base->promote(ns, "all_0_0_0", base->buildId(), base_id);
     }
-    const ManifestRef old_ref = s->resolveRef(ns, "all_0_0_0").value().manifest_id.ref;
+    const ManifestRef old_ref = s->resolveRef(DB::Cas::tests::MountAccess::capture(*s), ns, "all_0_0_0").value().manifest_id.ref;
     auto build = stagedBuild(s, ns);
     ManifestEntry e;
     e.path = "f";
@@ -465,7 +465,7 @@ TEST(CASObservability, RepointCompletesWhenItsAuditEventsCannotAllocate)
         }
         return {};
     }();
-    EXPECT_TRUE(s->resolveRef(ns, "all_0_0_0").value().manifest_id.ref == id.ref) << "the repoint did not land";
+    EXPECT_TRUE(s->resolveRef(DB::Cas::tests::MountAccess::capture(*s), ns, "all_0_0_0").value().manifest_id.ref == id.ref) << "the repoint did not land";
 }
 
 /// A republication that supersedes a stale retired entry is one physical condemnation: the supersede branch in

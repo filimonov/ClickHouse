@@ -85,6 +85,7 @@ namespace ProfileEvents
 }
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::CountingBackend;
 
 namespace
@@ -327,7 +328,7 @@ ManifestId publishEmptyPart(const PoolPtr & s, const RootNamespace & ns, const S
     auto build = s->beginPartWrite(info);
     const ManifestId id = build->stageManifest({});
     build->precommitAdd(ns, ref, id);
-    build->promote(ns, ref, build->buildId(), id, replace ? PublishPolicy::replaceIfCurrent(s->resolveRef(ns, ref).value().manifest_id.ref) : PublishPolicy::create());
+    build->promote(ns, ref, build->buildId(), id, replace ? PublishPolicy::replaceIfCurrent(s->resolveRef(MountAccess::capture(*s), ns, ref).value().manifest_id.ref) : PublishPolicy::create());
     return id;
 }
 
@@ -536,7 +537,7 @@ TEST(CASConfirmExactRef, UnrecoveredResidentTableIsUnknownWithZeroBackendRequest
 
     const size_t cached_before = store->refTablesCachedCountForTest();
     backend->fail_get_once_key = store->layout().refCkptKey(DB::Cas::tests::fixture::fixtureLife(ns));
-    EXPECT_THROW(store->resolveRef(ns, "x"), DB::Exception);
+    EXPECT_THROW(store->resolveRef(MountAccess::capture(*store), ns, "x"), DB::Exception);
 
     ASSERT_EQ(store->refTablesCachedCountForTest(), cached_before + 1u)
         << "the failed recovery must still leave a runtime resident";
@@ -571,11 +572,11 @@ TEST(CASConfirmExactRef, RecoveryInProgressIsUnknownWithZeroBackendRequests)
     DB::Cas::tests::casAdmitRecoverableEntry(*backend, store->layout(), ns);
     backend->armBlockedGet(store->layout().refCkptKey(DB::Cas::tests::fixture::fixtureLife(ns)));
     std::exception_ptr recovery_error;
-    std::thread recoverer([&]
+    std::thread recoverer([&, read_origin = MountAccess::capture(*store)]
     {
         try
         {
-            store->resolveRef(ns, "x");
+            store->resolveRef(read_origin, ns, "x");
         }
         catch (...)
         {
@@ -2073,7 +2074,7 @@ TEST(CASConfirmExactRef, RemountBetweenSnapshotAndGetAnswersUnknown)
     ASSERT_NE(store->liveWriterEpoch(), epoch_before);
     EXPECT_EQ(slotMovedCount() - moved_before, 1u);
 
-    ASSERT_TRUE(store->resolveRef(ns, "x").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value());
     EXPECT_EQ(store->confirmExactRef(ns, "x", id.ref), ConfirmAnswer::Yes);
 }
 
@@ -2098,7 +2099,7 @@ TEST(CASConfirmExactRef, RemountBetweenCaptureAndSnapshotAnswersUnknown)
             lease.seq += 1;
         });
         remounted = store->tryRemountOnce();
-        store->resolveRef(ns, "x");
+        store->resolveRef(MountAccess::capture(*store), ns, "x");
     });
 
     const uint64_t moved_before = slotMovedCount();
@@ -2368,7 +2369,7 @@ TEST(CASConfirmExactRef, NoRenewerAnswersUnknownWithoutARead)
     PoolConfig read_only_config{.pool_prefix = "p", .server_root_id = "test"};
     read_only_config.read_only = true;
     auto reader = openPoolWithConfig(backend, std::move(read_only_config));
-    ASSERT_TRUE(reader->resolveRef(ns, "x").has_value()) << "the read-only pool must have the table warm";
+    ASSERT_TRUE(reader->resolveRef(MountAccess::capture(*reader), ns, "x").has_value()) << "the read-only pool must have the table warm";
 
     backend->resetCounts();
     const uint64_t moved_before = slotMovedCount();
@@ -2498,7 +2499,7 @@ TEST(CASConfirmExactRef, CopyConfirmRetriesATransientSlotReadTimeout)
     auto store = openPoolOnClock(backend, clock);
     const RootNamespace ns{"srv1/confirm_copy_slot_transient"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     backend->watched_key = mountSlotKey(store);
@@ -2520,7 +2521,7 @@ TEST(CASConfirmExactRef, CopyConfirmPropagatesAPersistentSlotReadFailureCountedO
     auto store = openPoolOnClock(backend, clock);
     const RootNamespace ns{"srv1/confirm_copy_slot_persistent"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     backend->watched_key = mountSlotKey(store);
@@ -2548,7 +2549,7 @@ TEST(CASConfirmExactRef, CopyConfirmStopsRetryingTheSlotReadAtItsOwnWindow)
     tests::MountAccess::mount(*store).setAttemptReservationForTest(kDefaultAttemptEnvelopeMs);
     const RootNamespace ns{"srv1/confirm_copy_slot_deadline"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     const uint64_t window_ms = PoolConfig{}.cas_request_budget.request_window_ms;
@@ -2641,7 +2642,7 @@ TEST(CASConfirmExactRef, CopyConfirmReconfirmsWhenOwnRenewalLandsDuringTheSlotRe
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_renewal_during_read"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     size_t passes = 0;
@@ -2674,7 +2675,7 @@ TEST(CASConfirmExactRef, CopyConfirmReconfirmsOnceAMutationNamingTheSourceComple
     auto store = openPoolOnFakeClock(backend, clock, on_pause);
     const RootNamespace ns{"srv1/confirm_copy_mutation_clears"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     LeaderLatch latch;
@@ -2715,7 +2716,7 @@ TEST(CASConfirmExactRef, CopyConfirmRefusesAtItsDeadlineWhileAMutationNamingTheS
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_mutation_stays"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     LeaderLatch latch;
@@ -2756,7 +2757,7 @@ TEST(CASConfirmExactRef, APassWithLessThanOneEnvelopeLeftStillStarts)
     tests::MountAccess::mount(*store).setAttemptReservationForTest(kDefaultAttemptEnvelopeMs);
     const RootNamespace ns{"srv1/confirm_copy_short_tail"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     LeaderLatch latch;
@@ -2796,7 +2797,7 @@ TEST(CASConfirmExactRef, ALedgerCheckThatCrossesThePollEndStillSendsItsSlotRead)
     auto store = openPoolOnClock(backend, clock, std::chrono::minutes(10));
     const RootNamespace ns{"srv1/confirm_copy_check_crosses_end"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     const uint64_t window_ms = PoolConfig{}.cas_request_budget.request_window_ms;
@@ -2822,7 +2823,7 @@ TEST(CASConfirmExactRef, APauseThatReachesThePollEndStartsNoPass)
     auto store = openPoolOnFakeClock(backend, clock, on_pause);
     const RootNamespace ns{"srv1/confirm_copy_pause_reaches_end"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     LeaderLatch latch;
@@ -2862,7 +2863,7 @@ TEST(CASConfirmExactRef, CopyConfirmAnswersNoAfterOnePass)
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_no"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
     publishEmptyPart(store, ns, "x", /*replace=*/true);
 
@@ -2888,7 +2889,7 @@ TEST(CASConfirmExactRef, CopyConfirmRefusesAfterOnePassOnceTheMountFenceIsLost)
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_fence_lost"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
     store->tripMountLost();
 
@@ -2915,7 +2916,7 @@ TEST(CASConfirmExactRef, CopyConfirmRefusesAfterOnePassOnASourceResolvedBeforeAR
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_remounted"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
     rewriteMountSlot(*backend, mountSlotKey(store), [](MountLease & lease)
     {
@@ -2923,7 +2924,7 @@ TEST(CASConfirmExactRef, CopyConfirmRefusesAfterOnePassOnASourceResolvedBeforeAR
         lease.seq += 1;
     });
     ASSERT_TRUE(store->tryRemountOnce());
-    const auto repinned = store->resolveRefPinned(ns, "x");
+    const auto repinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(repinned.has_value());
     ASSERT_EQ(confirmPinned(store, *repinned, ns, id).answer, std::optional<ConfirmAnswer>(ConfirmAnswer::Yes))
         << "positive control: the source itself is confirmable after the remount";
@@ -2955,7 +2956,7 @@ ConfirmOutcome confirmWhileTheSourceChangesDuringThePause(const RootNamespace & 
     auto on_pause = std::make_shared<std::function<void()>>();
     auto store = openPoolOnFakeClock(backend, clock, on_pause);
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     EXPECT_TRUE(pinned.has_value());
     if (!pinned)
         return {};
@@ -3054,7 +3055,7 @@ TEST(CASConfirmExactRef, CopyConfirmEndsWhenTeardownBeginsDuringThePause)
     auto store = openPoolOnFakeClock(backend, clock, on_pause);
     const RootNamespace ns{"srv1/confirm_copy_teardown_in_pause"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     size_t passes = 0;
@@ -3105,7 +3106,7 @@ TEST(CASConfirmExactRef, CopyConfirmEndsWithoutPausingWhenTeardownBeginsDuringAP
     auto store = openPoolOnFakeClock(backend, clock, on_pause);
     const RootNamespace ns{"srv1/confirm_copy_teardown_in_pass"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     LeaderLatch latch;
@@ -3149,7 +3150,7 @@ TEST(CASConfirmExactRef, CopyConfirmEndsWhenTeardownBeginsDuringASlotReadThatHol
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_teardown_in_slot_read"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     size_t ledger_yes = 0;
@@ -3184,7 +3185,7 @@ TEST(CASConfirmExactRef, CopyConfirmStopsRetryingTheSlotReadOnceTeardownBegins)
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_teardown_in_slot_retry"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
 
     backend->watched_key = mountSlotKey(store);
@@ -3214,7 +3215,7 @@ TEST(CASConfirmExactRef, CopyConfirmRefusesAfterOnePassOnAClosedLane)
     auto store = openPoolOnFakeClock(backend, clock, std::make_shared<std::function<void()>>());
     const RootNamespace ns{"srv1/confirm_copy_closed_lane"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
     closeLaneBySuccessorTombstone(store, *backend, ns);
     if (HasFatalFailure())
@@ -3244,7 +3245,7 @@ TEST(CASConfirmExactRef, CopyConfirmReconfirmsOnceALaneNeedingRecoveryRecovers)
     auto store = openPoolOnFakeClock(backend, clock, on_pause);
     const RootNamespace ns{"srv1/confirm_copy_needs_recovery"};
     const ManifestId id = publishEmptyPart(store, ns, "x");
-    const auto pinned = store->resolveRefPinned(ns, "x");
+    const auto pinned = store->resolveRefPinned(MountAccess::capture(*store), ns, "x");
     ASSERT_TRUE(pinned.has_value());
     armOneShotInstallFailure(store);
     EXPECT_THROW(publishEmptyPart(store, ns, "other"), DB::Exception);
@@ -3255,7 +3256,7 @@ TEST(CASConfirmExactRef, CopyConfirmReconfirmsOnceALaneNeedingRecoveryRecovers)
     *on_pause = [&]
     {
         if (++pauses == 1)
-            ASSERT_TRUE(store->resolveRef(ns, "x").has_value());
+            ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value());
     };
     SCOPE_EXIT({ *on_pause = nullptr; });
     const uint64_t broken_before = refusalCount(ProfileEvents::CASRelinkConfirmRefusedLaneBroken);

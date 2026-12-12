@@ -362,7 +362,7 @@ TEST(CASRecoveryStreaming, MidTailVanishedObjectFailsClosedAgainstStableAuthorit
     backend->target_log_key = layout.refLogKey(fixture::fixtureLife(ns), RefTxnId{1, seq2});   /// vanish a mid-tail object
     backend->armed = true;
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(ns); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { (void)store->listRefs(MountAccess::capture(*store), ns); });
     EXPECT_TRUE(backend->vanished.load()) << "the selected committed object must actually have vanished";
     EXPECT_EQ(backend->fresh_list_count.load(), 0)
         << "the exact checkpoint frontier makes recovery stream enumeration unnecessary";
@@ -396,7 +396,7 @@ TEST(CASRecoveryStreaming, CorruptObjectFailsFast)
     backend->target_log_key = layout.refLogKey(fixture::fixtureLife(ns), RefTxnId{1, seq2});
     backend->armed = true;
 
-    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->resolveRef(ns, "a"); });
+    expectThrowsCode(DB::ErrorCodes::CORRUPTED_DATA, [&] { store->resolveRef(MountAccess::capture(*store), ns, "a"); });
     /// The exact checkpoint frontier determines this GET. A corrupt committed object fails fast without
     /// asking a stream enumeration to reinterpret the durable recovery boundary.
     EXPECT_EQ(backend->refs_list_count.load(), 0) << "durable corruption must not trigger recovery LIST";
@@ -428,11 +428,11 @@ TEST(CASRecoveryStreaming, AStoppedBackgroundOwnerLeavesTheWaitForAnotherRecover
     backend->armed = true;
 
     std::exception_ptr recovering_error;
-    std::thread recovering([&]
+    std::thread recovering([&, origin = MountAccess::capture(*store)]
     {
         try
         {
-            store->listRefs(ns);
+            store->listRefs(origin, ns);
         }
         catch (...)
         {
@@ -464,14 +464,14 @@ TEST(CASRecoveryStreaming, AStoppedBackgroundOwnerLeavesTheWaitForAnotherRecover
 
     std::atomic<bool> query_done{false};
     std::atomic<int> query_code{-1};
-    std::thread query_reader([&]
+    std::thread query_reader([&, origin = MountAccess::capture(*store)]
     {
         onKillableQueryThread([&](CasKillableQuery & query)
         {
             query.kill();
             try
             {
-                store->listRefs(ns);
+                store->listRefs(origin, ns);
                 query_code = 0;
             }
             catch (const DB::Exception & e)
@@ -499,7 +499,7 @@ TEST(CASRecoveryStreaming, AStoppedBackgroundOwnerLeavesTheWaitForAnotherRecover
     EXPECT_TRUE(query_still_waiting) << "a killed query is not a stop for this wait";
     EXPECT_EQ(query_code.load(), 0);
     EXPECT_FALSE(recovering_error);
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value());
 }
 
 /// Test 14 (concurrent-waiter leg): while one caller is blocked in recovery's unlocked exact-log GET,
@@ -534,10 +534,10 @@ TEST(CASRecoveryStreaming, ConcurrentWaiterUnblockedOnce)
     };
     backend->armed = true;
 
-    std::thread t1([&] { store->listRefs(ns); });   /// exact GET blocks with recovery unlocked
+    std::thread t1([&, origin = MountAccess::capture(*store)] { store->listRefs(origin, ns); });   /// exact GET blocks with recovery unlocked
     entered_promise.get_future().wait();
 
-    std::thread t2([&] { store->listRefs(ns); });    /// second caller must park on recovery_cv
+    std::thread t2([&, origin = MountAccess::capture(*store)] { store->listRefs(origin, ns); });    /// second caller must park on recovery_cv
     const bool parked = pollUntil([&] { return store->refRecoveryWaitersForTest(ns) >= 1; });
 
     release_promise.set_value();
@@ -546,8 +546,8 @@ TEST(CASRecoveryStreaming, ConcurrentWaiterUnblockedOnce)
 
     EXPECT_TRUE(parked) << "the second caller must reach recovery_cv while the first is in the retry window";
     EXPECT_EQ(store->refRecoveryWaitersForTest(ns), 0u) << "no phantom waiter after recovery completes";
-    EXPECT_TRUE(store->resolveRef(ns, "x").has_value());
-    EXPECT_TRUE(store->resolveRef(ns, "y").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "x").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "y").has_value());
     EXPECT_EQ(backend->list_calls.load(), 0)
         << "the leader and parked waiter must both recover without stream enumeration";
 }
@@ -750,10 +750,10 @@ TEST(CASRecoveryStreaming, RecoveryResultInventoryComplete)
 
     /// state: four committed rows (two from the base, two from the tail). This read dispatches the
     /// read-side sweep, hence it comes last -- after the sweep flag has been observed above.
-    const auto refs = store->listRefs(ns);
+    const auto refs = store->listRefs(MountAccess::capture(*store), ns);
     EXPECT_EQ(refs.size(), 4u);
-    EXPECT_TRUE(store->resolveRef(ns, "c_one").has_value());
-    EXPECT_TRUE(store->resolveRef(ns, "c_two").has_value());
-    EXPECT_TRUE(store->resolveRef(ns, "c_three").has_value());
-    EXPECT_TRUE(store->resolveRef(ns, "c_four").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "c_one").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "c_two").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "c_three").has_value());
+    EXPECT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "c_four").has_value());
 }

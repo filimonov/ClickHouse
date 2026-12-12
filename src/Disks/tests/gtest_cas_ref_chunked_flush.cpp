@@ -81,6 +81,7 @@ extern const Event CASRefAppendWedged;
 /// The suite name is prefixed `RefWriter` so it is covered by the `RefWriter*` unit-test gate filter.
 
 using namespace DB::Cas;
+using DB::Cas::tests::MountAccess;
 using DB::Cas::tests::committedRow;
 using DB::Cas::tests::minimalLiveSnapshot;
 using DB::Cas::tests::writeRefSnapshotRaw;
@@ -313,7 +314,7 @@ TEST(CASRefWriterChunkedFlush, OversizedItemFailsAlone)
     auto store = openPool(backend);
     const RootNamespace ns{"srv1/chunked_oversized_item"};
     publishEmptyPart(store, ns, "neighbor");
-    ASSERT_TRUE(store->resolveRef(ns, "neighbor").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "neighbor").has_value());
 
     auto sync = std::make_shared<CaseSync>();
     armPreCarveBlock(store, ns, sync, 2);
@@ -338,7 +339,7 @@ TEST(CASRefWriterChunkedFlush, OversizedItemFailsAlone)
 
     expectFailedWithCode(oversized_err, DB::ErrorCodes::LIMIT_EXCEEDED, "oversized item (op count)");
     EXPECT_TRUE(neighbor_err == nullptr) << "the co-batched neighbor must commit despite the oversized item";
-    EXPECT_FALSE(store->resolveRef(ns, "neighbor").has_value()) << "neighbor's drop must have committed";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "neighbor").has_value()) << "neighbor's drop must have committed";
 }
 
 /// Test 10, second leg: one op whose OWN encoded size exceeds `ref_op_max_bytes` (a maximum-length
@@ -350,7 +351,7 @@ TEST(CASRefWriterChunkedFlush, OversizedOpFailsItsItemAlone)
     auto store = openPool(backend);
     const RootNamespace ns{"srv1/chunked_oversized_op"};
     publishEmptyPart(store, ns, "neighbor");
-    ASSERT_TRUE(store->resolveRef(ns, "neighbor").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "neighbor").has_value());
 
     const RefOp oversized_op = paddedSetPublishedAtOp(ref_op_max_bytes + 1);
     ASSERT_GT(encodedOpSize(oversized_op), ref_op_max_bytes);
@@ -375,7 +376,7 @@ TEST(CASRefWriterChunkedFlush, OversizedOpFailsItsItemAlone)
 
     expectFailedWithCode(oversized_err, DB::ErrorCodes::LIMIT_EXCEEDED, "oversized op");
     EXPECT_TRUE(neighbor_err == nullptr) << "the co-batched neighbor must commit despite the oversized op";
-    EXPECT_FALSE(store->resolveRef(ns, "neighbor").has_value()) << "neighbor's drop must have committed";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "neighbor").has_value()) << "neighbor's drop must have committed";
 }
 
 /// Per-item isolation of the `MutationScope` validation (`CasRefLedger.cpp`'s `flushRefBatch` step 3):
@@ -391,7 +392,7 @@ TEST(CASRefWriterChunkedFlush, MisScopedItemFailsAloneNeighborCommits)
     auto store = openPool(backend);
     const RootNamespace ns{"srv1/chunked_misscoped"};
     publishEmptyPart(store, ns, "neighbor");
-    ASSERT_TRUE(store->resolveRef(ns, "neighbor").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "neighbor").has_value());
 
     RefOp add;
     add.kind = RefOpKind::OwnerTransition;
@@ -417,7 +418,7 @@ TEST(CASRefWriterChunkedFlush, MisScopedItemFailsAloneNeighborCommits)
 
     expectFailedWithCode(misscoped_err, DB::ErrorCodes::LOGICAL_ERROR, "mis-scoped item");
     EXPECT_TRUE(neighbor_err == nullptr) << "the co-batched neighbor must commit despite the mis-scoped item";
-    EXPECT_FALSE(store->resolveRef(ns, "neighbor").has_value()) << "neighbor's drop must have committed";
+    EXPECT_FALSE(store->resolveRef(MountAccess::capture(*store), ns, "neighbor").has_value()) << "neighbor's drop must have committed";
 }
 #endif
 
@@ -505,7 +506,7 @@ TEST(CASRefWriterChunkedFlush, DropNamespaceOverOpCapSucceeds)
     CasOperation catalog_op = catalog_requests.admit();
     const NamespaceLifeId life = CasRefCatalog::lifeIfCataloged(catalog_op, layout, ns).value();
     backend->resetCounts();
-    ASSERT_EQ(store->listRefs(ns).size(), kTotalRefs);
+    ASSERT_EQ(store->listRefs(MountAccess::capture(*store), ns).size(), kTotalRefs);
     EXPECT_EQ(backend->getCount(layout.refLogKey(life, RefTxnId{epoch, 1})), 1u);
     EXPECT_EQ(backend->getCount(layout.refSnapshotKey(life, RefTxnId{epoch, 1})), 1u);
 
@@ -699,7 +700,7 @@ TEST(CASRefWriterChunkedFlush, ChunkedFlushCommitsPerChunk)
     const DB::Cas::Layout & layout = store->layout();
     const RootNamespace ns{"srv1/chunked_commits_per_chunk"};
     publishEmptyPart(store, ns, "seed");
-    ASSERT_TRUE(store->resolveRef(ns, "seed").has_value());
+    ASSERT_TRUE(store->resolveRef(MountAccess::capture(*store), ns, "seed").has_value());
 
     /// 2000 ops per item (1000 add/remove pairs) -> 6000 > ref_txn_max_ops (5000): chunk 1 =
     /// {item_a,item_b} (4000), chunk 2 = {item_c} (2000).

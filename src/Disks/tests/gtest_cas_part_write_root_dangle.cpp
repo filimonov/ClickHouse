@@ -125,7 +125,7 @@ TEST(CASPartWriteTxnRootDangle, SharedBlobSurvivesSourceDropDuringBuild)
         << "B171-dangle: GC deleted the shared blob P that PartWriteTxn B adopted — its cas_owner was the "
         << "retired PartWriteTxn A and the stub precommit published no build-root edge, so inDeg(P) hit 0 "
         << "and the single content-delete site removed it. refB now dangles.";
-    ASSERT_TRUE(s->resolveRef(ns, "refB").has_value())
+    ASSERT_TRUE(s->resolveRef(DB::Cas::tests::MountAccess::capture(*s), ns, "refB").has_value())
         << "B171: refB must resolve to its committed manifest";
 }
 
@@ -203,7 +203,7 @@ TEST(CASPartWriteTxnRootDangle, PrematureReclaimCommitFailsClosed)
     /// Trust never fabricates the missing blob (it never touches P); refB IS committed (naming absent P).
     ASSERT_FALSE((*reclaim_op).head(s->layout().blobKey(idOf(P)), Retry::once()).has_value())
         << "trust never fabricates the missing blob — P stays absent";
-    ASSERT_TRUE(s->resolveRef(ns, "refB").has_value())
+    ASSERT_TRUE(s->resolveRef(DB::Cas::tests::MountAccess::capture(*s), ns, "refB").has_value())
         << "§4: refB commits under trust (the D4 trade-off); the dangle is caught by fsck, below";
 
     /// THE BACKSTOP (INV-NO-DANGLE-via-fsck): fsck's reachable-but-absent scan reports refB's absent P as
