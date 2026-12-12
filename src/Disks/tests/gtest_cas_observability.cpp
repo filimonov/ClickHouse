@@ -22,6 +22,7 @@
 #include <functional>
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -407,6 +408,64 @@ TEST(CASObservability, SupersededAbandonCompletesWhenItsAuditEventCannotAllocate
     ASSERT_EQ(control_code, DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED) << "the limit does not reach this allocation size";
     EXPECT_FALSE(error) << "abandon threw after retiring the build";
     EXPECT_NE(s->minActive(), build->buildSeq()) << "abandon did not retire the build";
+}
+
+/// A repoint's audit events run after its ref moved. When they fail and the failure log cannot allocate either,
+/// `promote` must still report the durable repoint as done. The sink fails the first event and arms the limit, so the
+/// second event's builder fails too.
+TEST(CASObservability, RepointCompletesWhenItsAuditEventsCannotAllocate)
+{
+    if (!kAllocationsReachTheTracker)
+        GTEST_SKIP() << "a sanitizer build does not charge operator new to the memory tracker";
+    std::shared_ptr<InMemoryBackend> b;
+    auto s = openPool(b);
+    const RootNamespace ns{"srv/tbl@cas@"};
+    {
+        auto base = stagedBuild(s, ns);
+        const ManifestId base_id = base->stageManifest({});
+        base->precommitAdd(ns, "all_0_0_0", base_id);
+        base->promote(ns, "all_0_0_0", base->buildId(), base_id);
+    }
+    const ManifestRef old_ref = s->resolveRef(ns, "all_0_0_0").value().manifest_id.ref;
+    auto build = stagedBuild(s, ns);
+    ManifestEntry e;
+    e.path = "f";
+    e.placement = EntryPlacement::Inline;
+    e.inline_bytes = "BBB";
+    const ManifestId id = build->stageManifest({e});
+    build->precommitAdd(ns, "all_0_0_0", id);
+
+    s->setEventSink([](const CasEvent & x)
+    {
+        if (x.type != CasEventType::BuildPublish)
+            return;
+        std::runtime_error failure("injected audit sink failure");
+        DB::Cas::tests::armFailingAllocations();
+        throw failure;
+    });
+    SCOPE_EXIT({ s->setEventSink(nullptr); });
+    int control_code = 0;
+    const std::exception_ptr error = runWithFailingAllocations(control_code, [&]
+    {
+        build->promote(ns, "all_0_0_0", build->buildId(), id, PublishPolicy::replaceIfCurrent(old_ref));
+    }, /*armed_from_start=*/false);
+    s->setEventSink(nullptr);
+
+    ASSERT_EQ(control_code, DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED) << "the sink did not arm the limit";
+    EXPECT_FALSE(error) << "promote reported failure after its ref moved: " << [&]() -> std::string
+    {
+        try
+        {
+            if (error)
+                std::rethrow_exception(error);
+        }
+        catch (...)
+        {
+            return DB::getCurrentExceptionMessage(/*with_stacktrace=*/false);
+        }
+        return {};
+    }();
+    EXPECT_TRUE(s->resolveRef(ns, "all_0_0_0").value().manifest_id.ref == id.ref) << "the repoint did not land";
 }
 
 /// A republication that supersedes a stale retired entry is one physical condemnation: the supersede branch in

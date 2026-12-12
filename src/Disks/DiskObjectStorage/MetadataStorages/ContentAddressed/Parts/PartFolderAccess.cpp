@@ -870,9 +870,16 @@ void CachedPartFolderAccess::dropRefBestEffort(const PartRefKey & key) noexcept
         /// exception without a diagnostic could leave a live phantom ref after a backend outage.
         LockMemoryExceptionInThread lock_memory_tracker(VariableContext::Global);
         ProfileEvents::increment(ProfileEvents::CASRefRollbackBestEffortDropFailed);
-        tryLogCurrentException(getLogger("CachedPartFolderAccess"),
-            fmt::format("CA best-effort rollback dropRef failed (ns={} ref={}); the ref may remain live",
-                        key.ns.string(), key.ref));
+        /// The lock above stops the tracker's exception, not a real `std::bad_alloc`.
+        try
+        {
+            tryLogCurrentException(getLogger("CachedPartFolderAccess"),
+                fmt::format("CA best-effort rollback dropRef failed (ns={} ref={}); the ref may remain live",
+                            key.ns.string(), key.ref));
+        }
+        catch (...)   // NOLINT(bugprone-empty-catch)
+        {
+        }
     }
     /// In destructor/rollback context the ref's durable state is unknown, so invalidate the view even
     /// after a swallowed cleanup exception.
@@ -892,9 +899,16 @@ bool CachedPartFolderAccess::dropRefIfMatches(const PartRefKey & key, const Cas:
         /// runs because of a memory limit, and the diagnostic below allocates.
         LockMemoryExceptionInThread lock_memory_tracker(VariableContext::Global);
         ProfileEvents::increment(ProfileEvents::CASRefRollbackBestEffortDropFailed);
-        tryLogCurrentException(getLogger("CachedPartFolderAccess"),
-            fmt::format("CA conditional rollback dropRefIfMatches failed (ns={} ref={} expected={}); "
-                        "the ref may remain live", key.ns.string(), key.ref, Cas::manifestRefDebugString(expected)));
+        /// The lock above stops the tracker's exception, not a real `std::bad_alloc`.
+        try
+        {
+            tryLogCurrentException(getLogger("CachedPartFolderAccess"),
+                fmt::format("CA conditional rollback dropRefIfMatches failed (ns={} ref={} expected={}); "
+                            "the ref may remain live", key.ns.string(), key.ref, Cas::manifestRefDebugString(expected)));
+        }
+        catch (...)   // NOLINT(bugprone-empty-catch)
+        {
+        }
         return false;
     }
 }

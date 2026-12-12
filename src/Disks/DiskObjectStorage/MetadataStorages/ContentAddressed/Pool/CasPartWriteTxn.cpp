@@ -1160,7 +1160,14 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
     }
     catch (...)
     {
-        tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable promote");
+        /// The promote is durable: a failed log here must not make the caller believe it failed.
+        try
+        {
+            tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable promote");
+        }
+        catch (...)   // NOLINT(bugprone-empty-catch)
+        {
+        }
     }
 
     /// The low-level audit event for an intended repoint. The ProfileEvent counter + LOG_WARNING are
@@ -1187,7 +1194,13 @@ bool PartWriteTxn::promote(const RootNamespace & target_ns, const String & final
         }
         catch (...)
         {
-            tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable promote");
+            try
+            {
+                tryLogCurrentException(getLogger("CasPartWriteTxn"), "CAS event emission after durable promote");
+            }
+            catch (...)   // NOLINT(bugprone-empty-catch)
+            {
+            }
         }
     }
     return created;
