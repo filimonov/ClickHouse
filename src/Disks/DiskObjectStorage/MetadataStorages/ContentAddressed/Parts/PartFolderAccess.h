@@ -462,8 +462,15 @@ private:
         }
         catch (...)
         {
+            /// The lock stops the tracker's exception, not a real `std::bad_alloc`.
             LockMemoryExceptionInThread lock_memory_tracker(VariableContext::Global);
-            tryLogCurrentException(getLogger("CachedPartFolderAccess"), failure_message);
+            try
+            {
+                tryLogCurrentException(getLogger("CachedPartFolderAccess"), failure_message);
+            }
+            catch (...)   // NOLINT(bugprone-empty-catch)
+            {
+            }
         }
     }
     /// Emits the same `RefResolve` `CasEvent` `CasRefLedger::resolveRef` would have emitted for

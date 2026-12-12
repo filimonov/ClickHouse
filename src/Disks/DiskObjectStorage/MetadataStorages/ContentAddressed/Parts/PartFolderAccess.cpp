@@ -883,7 +883,14 @@ void CachedPartFolderAccess::dropRefBestEffort(const PartRefKey & key) noexcept
     }
     /// In destructor/rollback context the ref's durable state is unknown, so invalidate the view even
     /// after a swallowed cleanup exception.
-    eraseView(key);
+    try
+    {
+        eraseView(key);
+    }
+    catch (...)   // NOLINT(bugprone-empty-catch)
+    {
+        /// The invalidation allocates, and a failure must not escape this `noexcept` function.
+    }
 }
 
 bool CachedPartFolderAccess::dropRefIfMatches(const PartRefKey & key, const Cas::ManifestRef & expected) noexcept

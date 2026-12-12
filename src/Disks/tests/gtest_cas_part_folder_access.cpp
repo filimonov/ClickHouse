@@ -1563,6 +1563,43 @@ TEST(CASPartFolderAccessExitTest, AllocationFailureAtThePrepareHandoffIsReported
     EXPECT_EXIT(prepareWithAFailingHandoff(), ::testing::ExitedWithCode(0), "");
 }
 
+namespace
+{
+
+/// Exits 0 once `dropRefBestEffort` returned although the allocations of the view invalidation failed. Runs in a
+/// death-test child: the failure guarded against is `std::terminate` from the `noexcept` function.
+[[noreturn]] void dropRefWithAFailingInvalidation()
+{
+    DB::Cas::tests::noCoreDump();
+    auto backend = std::make_shared<CountingBackend>();
+    auto store = openPoolForTest(backend);
+    /// Longer than a string's inline buffer, so building the cache key allocates.
+    const Cas::PartRefKey key{
+        Cas::RootNamespace{"srv/" + String(DB::Cas::tests::kFailFromBytes, 'n')}, String(DB::Cas::tests::kFailFromBytes, 'r')};
+    Cas::CachedPartFolderAccess access(store);
+
+    int control_code = 0;
+    const std::exception_ptr error
+        = DB::Cas::tests::runWithFailingAllocations(control_code, [&] { access.dropRefBestEffort(key); });
+
+    if (control_code != ErrorCodes::MEMORY_LIMIT_EXCEEDED)
+        exitWithFailure("the limit does not reach this allocation size");
+    if (error)
+        exitWithFailure("dropRefBestEffort let an exception out");
+    std::_Exit(0);
+}
+
+}
+
+/// The view invalidation after a best-effort drop allocates; its failure must not escape the `noexcept` function.
+TEST(CASPartFolderAccessExitTest, AllocationFailureInTheDropInvalidationIsSwallowed)
+{
+    if (!DB::Cas::tests::kAllocationsReachTheTracker)
+        GTEST_SKIP() << "a sanitizer build does not charge operator new to the memory tracker";
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(dropRefWithAFailingInvalidation(), ::testing::ExitedWithCode(0), "");
+}
+
 TEST(CASPartFolderAccess, ExplainRecordsDecisions)
 {
     auto backend = std::make_shared<CountingBackend>();
