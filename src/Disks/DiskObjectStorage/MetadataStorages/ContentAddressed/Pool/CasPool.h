@@ -1128,6 +1128,7 @@ public:
     {
         ref_ledger.setEpochOpenBeforeEpochReadHookForTest(std::move(hook));
     }
+    void setAfterEpochOpenHookForTest(std::function<void()> hook) { ref_ledger.setAfterEpochOpenHookForTest(std::move(hook)); }
     void setReadBeforeStateLockHookForTest(std::function<void()> hook)
     {
         ref_ledger.setReadBeforeStateLockHookForTest(std::move(hook));

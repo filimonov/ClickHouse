@@ -3305,9 +3305,10 @@ bool CasRefLedger::ensureEpochOpenForAppend(const RootNamespace & ns, const std:
             config.server_root_id)));
         return false;
     }
+    /// Typed: items still in `pending` were never carved, so none of them was sent.
     if (rt->superseded_by_remount.load(std::memory_order_acquire))
     {
-        fail_pending(makeCasWriteRetryLaterExceptionPtr(fmt::format(
+        fail_pending(makeAdmissionRefusedPtr(fmt::format(
             "CAS ref-log append for server_root '{}': this cached table was superseded by a self-remount — "
             "retry against the fresh mount incarnation",
             config.server_root_id)));
@@ -3706,10 +3707,11 @@ void CasRefLedger::flushRefBatch(const RootNamespace & ns, const std::shared_ptr
     /// carved batch closed -- allocating an id / applying against this orphaned runtime under the
     /// re-armed fence would split-brain against the fresh runtime the next touch re-recovers. The
     /// superseded flag is ordered before the fence re-arm (release/acquire through `mayMutate`), so
-    /// reaching this AFTER passing `mayMutate` above proves the swap happened.
+    /// reaching this AFTER passing `mayMutate` above proves the swap happened. Typed: no pending item was carved,
+    /// so none was sent.
     if (rt->superseded_by_remount.load(std::memory_order_acquire))
     {
-        fail_all_pending(makeCasWriteRetryLaterExceptionPtr(fmt::format(
+        fail_all_pending(makeAdmissionRefusedPtr(fmt::format(
             "CAS ref-log append for server_root '{}': this cached table was superseded by a self-remount — "
             "retry against the fresh mount incarnation",
             config.server_root_id)));
@@ -3749,6 +3751,8 @@ void CasRefLedger::flushRefBatch(const RootNamespace & ns, const std::shared_ptr
 
     if (!ensureEpochOpenForAppend(ns, rt, owned_items))
         return;
+    if (after_epoch_open_hook_for_test)
+        after_epoch_open_hook_for_test();
 
     /// Carve a compatible batch. `lifecycle != Live` forces a solo carve:
     /// `namespace_birth` must run alone, and the flush already KNOWS the table's current lifecycle
@@ -3775,10 +3779,10 @@ void CasRefLedger::flushRefBatch(const RootNamespace & ns, const std::shared_ptr
     /// Checking here is what keeps that from being how an ORDINARY remount is reported. The condition is
     /// a routine, retryable fact about the world -- the fresh runtime the next touch recovers has both
     /// the epoch and the link -- so it must surface as the retry-safe supersession error, not as a
-    /// `CORRUPTED_DATA` about a stale premise this lane was never entitled to use.
+    /// `CORRUPTED_DATA` about a stale premise this lane was never entitled to use. Typed, as at the top of the flush.
     if (rt->superseded_by_remount.load(std::memory_order_acquire))
     {
-        fail_all_pending(makeCasWriteRetryLaterExceptionPtr(fmt::format(
+        fail_all_pending(makeAdmissionRefusedPtr(fmt::format(
             "CAS ref-log append for server_root '{}': this cached table was superseded by a self-remount "
             "before its batch was carved — retry against the fresh mount incarnation",
             config.server_root_id)));

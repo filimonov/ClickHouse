@@ -585,6 +585,9 @@ public:
         epoch_open_before_epoch_read_hook_for_test = std::move(hook);
     }
 
+    /// Runs in the flush after `ensureEpochOpenForAppend` succeeded and before the carve's supersession gate.
+    void setAfterEpochOpenHookForTest(std::function<void()> hook) { after_epoch_open_hook_for_test = std::move(hook); }
+
     /// Pauses `resolveRef` after it captured/recovered an exact runtime but before the result state lock.
     void setReadBeforeStateLockHookForTest(std::function<void()> hook)
     {
@@ -1217,6 +1220,7 @@ private:
     std::function<void()> append_after_runtime_capture_hook_for_test;
     std::function<void()> stale_precommit_sweep_chunk_hook_for_test;
     std::function<void()> epoch_open_before_epoch_read_hook_for_test;
+    std::function<void()> after_epoch_open_hook_for_test;
     std::function<void()> read_before_state_lock_hook_for_test;
     std::function<void()> readable_catalog_after_observation_hook_for_test;
     std::function<void()> namespace_presence_probe_after_first_read_hook_for_test;

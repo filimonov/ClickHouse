@@ -7149,6 +7149,135 @@ TEST(CASRefWriterRemount, RewriteWithItsScratchPrecommitLiveCommitsAndKeepsTheBl
     EXPECT_TRUE(committed->manifest_id.ref == outcome.manifest_ref);
     EXPECT_FALSE(committed->manifest_id.ref == rewrite.base.ref);
 }
+
+namespace
+{
+
+/// A precommit of a fresh build whose append is parked in the hook `install` sets while a self-remount completes.
+struct PrecommitAcrossARemount
+{
+    PartWriteTxnPtr build;
+    ManifestId id;
+    std::exception_ptr error;
+    bool returned = false;
+};
+
+PrecommitAcrossARemount precommitParkedAcrossARemount(
+    const std::shared_ptr<RefWriterTestBackend> & backend, const PoolPtr & store, const RootNamespace & ns,
+    const std::function<void(std::function<void()>)> & install)
+{
+    PrecommitAcrossARemount result;
+    result.build = startBuildFor(store, ns, "late");
+    result.id = result.build->stageManifest({});
+    DB::Cas::tests::ManualBarrier park;
+    auto parked_once = std::make_shared<std::atomic<bool>>(false);
+    install([&park, parked_once]
+    {
+        if (!parked_once->exchange(true))
+            park.arriveAndWait();
+    });
+    std::future<std::exception_ptr> precommit = std::async(std::launch::async, [&]() -> std::exception_ptr
+    {
+        try
+        {
+            result.build->precommitAdd(ns, "late", result.id);
+            return nullptr;
+        }
+        catch (...)
+        {
+            return std::current_exception();
+        }
+    });
+    SCOPE_EXIT({
+        park.release();
+        if (precommit.valid())
+            precommit.wait();
+        install(nullptr);
+    });
+    park.waitUntilArrived();
+    remountOf(backend, store)();
+    park.release();
+    result.returned = precommit.wait_for(std::chrono::seconds(10)) == std::future_status::ready;
+    if (result.returned)
+        result.error = precommit.get();
+    return result;
+}
+
+/// Each flush gate that finds its runtime superseded refuses the items it never sent with the typed refusal, so the
+/// build stays `NotAttempted` and `abandon` deletes its staged body.
+void expectTypedSupersessionRefusal(
+    const std::shared_ptr<RefWriterTestBackend> & backend, const PoolPtr & store, const RootNamespace & ns,
+    const PrecommitAcrossARemount & precommit, std::string_view expected_text)
+{
+    ASSERT_TRUE(precommit.returned) << "the parked precommit did not return";
+    ASSERT_TRUE(precommit.error != nullptr) << "the precommit was appended";
+    try
+    {
+        std::rethrow_exception(precommit.error);
+    }
+    catch (const RefAdmissionRefusedException & e)
+    {
+        EXPECT_EQ(e.code(), DB::ErrorCodes::NETWORK_ERROR);
+        EXPECT_NE(e.message().find(expected_text), String::npos) << e.message();
+    }
+    catch (...)
+    {
+        ADD_FAILURE() << "the refusal was not typed: " << DB::getCurrentExceptionMessage(false);
+    }
+    EXPECT_EQ(precommit.build->precommitState(), PartWriteTxn::PrecommitState::NotAttempted);
+    EXPECT_EQ(grantsOf(backend, store->layout(), ns, precommit.id.ref), 0u);
+    const String key = store->layout().manifestKey(precommit.id);
+    const auto body_exists = [&]
+    {
+        DB::Cas::tests::OperationForTest op(*backend);
+        return (*op).head(key, Retry::once()).has_value();
+    };
+    EXPECT_TRUE(body_exists());
+    EXPECT_NO_THROW(precommit.build->abandon());
+    EXPECT_FALSE(body_exists()) << "abandon keeps the staged body of a build that sent nothing";
+}
+
+constexpr std::string_view kSupersededTable = "this cached table was superseded by a self-remount — retry";
+constexpr std::string_view kSupersededBeforeCarve = "superseded by a self-remount before its batch was carved";
+
+}
+
+/// The append captured its runtime before the remount, so the first gate of the flush refuses it.
+TEST(CASRefWriterRemount, PrecommitOnARuntimeCapturedBeforeARemountIsRefusedTyped)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/superseded_gate_flush_top"};
+    publishEmptyPart(store, ns, "owned");
+    const PrecommitAcrossARemount precommit = precommitParkedAcrossARemount(backend, store, ns,
+        [&](std::function<void()> hook) { store->setAppendAfterRuntimeCaptureHookForTest(std::move(hook)); });
+    expectTypedSupersessionRefusal(backend, store, ns, precommit, kSupersededTable);
+}
+
+/// The leader passed the first gate of the flush, so the remount is caught where it opens the epoch.
+TEST(CASRefWriterRemount, PrecommitWhoseFlushOpensTheEpochAfterARemountIsRefusedTyped)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/superseded_gate_epoch_open"};
+    publishEmptyPart(store, ns, "owned");
+    const PrecommitAcrossARemount precommit = precommitParkedAcrossARemount(backend, store, ns,
+        [&](std::function<void()> hook) { store->setEpochOpenBeforeEpochReadHookForTest(std::move(hook)); });
+    expectTypedSupersessionRefusal(backend, store, ns, precommit, kSupersededTable);
+}
+
+/// The leader opened the epoch before the remount, so the gate before the carve refuses it.
+TEST(CASRefWriterRemount, PrecommitWhoseFlushCarvesAfterARemountIsRefusedTyped)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/superseded_gate_pre_carve"};
+    publishEmptyPart(store, ns, "owned");
+    const PrecommitAcrossARemount precommit = precommitParkedAcrossARemount(backend, store, ns,
+        [&](std::function<void()> hook) { store->setAfterEpochOpenHookForTest(std::move(hook)); });
+    expectTypedSupersessionRefusal(backend, store, ns, precommit, kSupersededBeforeCarve);
+}
+
 /// A superseded build's first precommit into a namespace without a catalog row is refused before the birth:
 /// it writes no catalog row and no checkpoint.
 TEST(CASRefWriterRemount, StalledFirstPrecommitStartsNoNamespaceBirth)
