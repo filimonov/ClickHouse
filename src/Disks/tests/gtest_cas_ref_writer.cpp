@@ -35,6 +35,7 @@
 #include <limits>
 #include <mutex>
 #include <optional>
+#include <semaphore>
 #include <set>
 #include <thread>
 #include <utility>
@@ -4649,7 +4650,8 @@ TEST(CASRefWriterAppendLane, OlderEpochPrecommitOpIsRefusedByTheLedger)
         std::mutex m;
         std::condition_variable cv;
         bool entered = false;
-        bool queued = false;
+        std::atomic<bool> queued = false;
+        std::binary_semaphore queued_signal{0};
         size_t pending_at_carve = 0;
     };
     auto sync = std::make_shared<Sync>();
@@ -4660,28 +4662,23 @@ TEST(CASRefWriterAppendLane, OlderEpochPrecommitOpIsRefusedByTheLedger)
         store->setRefFollowerWaitHookForTest(nullptr);
     });
 
-    /// Runs under the lane's queue mutex: it must not call into the pool.
+    /// Runs under the lane's queue mutex, so it locks nothing.
     store->setRefFollowerWaitHookForTest([sync](FollowerWaitPhase phase)
     {
-        if (phase != FollowerWaitPhase::Queued)
+        if (phase != FollowerWaitPhase::Queued || sync->queued.exchange(true))
             return;
-        {
-            std::lock_guard lk(sync->m);
-            sync->queued = true;
-        }
-        sync->cv.notify_all();
+        sync->queued_signal.release();
     });
-    /// Must not hold `sync->m` while calling into the pool: the follower hook takes it under the queue mutex.
     store->setRefPreCarveHookForTest([sync, store, ns, &queued_in_time]
     {
         {
-            std::unique_lock lk(sync->m);
+            std::lock_guard lk(sync->m);
             if (sync->entered)
                 return;
             sync->entered = true;
-            sync->cv.notify_all();
-            queued_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->queued; });
         }
+        sync->cv.notify_all();
+        queued_in_time = sync->queued_signal.try_acquire_for(std::chrono::seconds(10));
         const size_t pending = store->refQueuePendingForTest(ns);
         std::lock_guard lk(sync->m);
         sync->pending_at_carve = pending;
@@ -7771,9 +7768,10 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitFailsAloneInItsBatch)
         std::mutex m;
         std::condition_variable cv;
         bool entered = false;
-        bool queued = false;
+        std::atomic<bool> queued = false;
+        std::binary_semaphore queued_signal{0};
         size_t pending_at_carve = 0;
-        std::thread::id follower_thread;
+        std::atomic<std::thread::id> follower_thread;
         std::thread::id leader_thread;
         std::thread::id healthy_thread;
     };
@@ -7784,6 +7782,9 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitFailsAloneInItsBatch)
     ManifestId healthy_id;
     std::future<void> healthy_done;
     SCOPE_EXIT({
+        /// The healthy caller runs both hooks; replacing them under it would be a data race.
+        if (healthy_done.valid())
+            healthy_done.wait();
         store->setRefPreCarveHookForTest(nullptr);
         store->setRefFollowerWaitHookForTest(nullptr);
     });
@@ -7795,32 +7796,25 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitFailsAloneInItsBatch)
         remount();
         healthy = startBuildFor(store, ns, "healthy");
         healthy_id = healthy->stageManifest({});
-        /// Runs under the lane's queue mutex: it must not call into the pool.
+        /// Runs under the lane's queue mutex, so it locks nothing.
         store->setRefFollowerWaitHookForTest([sync](FollowerWaitPhase phase)
         {
-            if (phase != FollowerWaitPhase::Queued)
+            if (phase != FollowerWaitPhase::Queued || sync->queued.exchange(true))
                 return;
-            {
-                std::lock_guard lk(sync->m);
-                if (sync->queued)
-                    return;
-                sync->queued = true;
-                sync->follower_thread = std::this_thread::get_id();
-            }
-            sync->cv.notify_all();
+            sync->follower_thread = std::this_thread::get_id();
+            sync->queued_signal.release();
         });
-        /// Must not hold `sync->m` while calling into the pool: the follower hook takes it under the queue mutex.
         store->setRefPreCarveHookForTest([sync, store, ns, &queued_in_time]
         {
             {
-                std::unique_lock lk(sync->m);
+                std::lock_guard lk(sync->m);
                 if (sync->entered)
                     return;
                 sync->entered = true;
                 sync->leader_thread = std::this_thread::get_id();
-                sync->cv.notify_all();
-                queued_in_time = sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->queued; });
             }
+            sync->cv.notify_all();
+            queued_in_time = sync->queued_signal.try_acquire_for(std::chrono::seconds(10));
             const size_t pending = store->refQueuePendingForTest(ns);
             std::lock_guard lk(sync->m);
             sync->pending_at_carve = pending;
@@ -7847,7 +7841,7 @@ TEST(CASRefWriterRemount, RefusedStalledPrecommitFailsAloneInItsBatch)
         std::lock_guard lk(sync->m);
         EXPECT_EQ(sync->pending_at_carve, 2u) << "both items were in the carved batch";
         /// The stale caller waited as a follower, so the leader, the healthy caller, ran its closure.
-        EXPECT_EQ(sync->follower_thread, std::this_thread::get_id());
+        EXPECT_EQ(sync->follower_thread.load(), std::this_thread::get_id());
         EXPECT_EQ(sync->leader_thread, sync->healthy_thread);
     }
     EXPECT_EQ(healthy->precommitState(), PartWriteTxn::PrecommitState::Durable);

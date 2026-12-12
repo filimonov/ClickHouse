@@ -214,6 +214,8 @@ struct CaseSync
     std::mutex m;
     std::condition_variable cv;
     bool entered = false;
+    bool released = false;
+    size_t pending_at_release = 0;
 };
 
 void armPreCarveBlock(const PoolPtr & store, const RootNamespace & ns, const std::shared_ptr<CaseSync> & sync, size_t expected_pending)
@@ -228,6 +230,35 @@ void armPreCarveBlock(const PoolPtr & store, const RootNamespace & ns, const std
         /// Bounded (10s) so a staging bug bounds the wait instead of blocking the whole suite.
         sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return store->refQueuePendingForTest(ns) >= expected_pending; });
     });
+}
+
+/// Like `armPreCarveBlock`, but the leader waits for `releaseLeader` rather than for a pending count, so it cannot
+/// carve before the test has seen the queue it wants carved. It records the count it then carves from.
+void armPreCarveBlockUntilReleased(const PoolPtr & store, const RootNamespace & ns, const std::shared_ptr<CaseSync> & sync)
+{
+    store->setRefPreCarveHookForTest([sync, store, ns]
+    {
+        {
+            std::unique_lock lk(sync->m);
+            if (sync->entered)
+                return;
+            sync->entered = true;
+            sync->cv.notify_all();
+            sync->cv.wait_for(lk, std::chrono::seconds(10), [&] { return sync->released; });
+        }
+        const size_t pending = store->refQueuePendingForTest(ns);
+        std::lock_guard lk(sync->m);
+        sync->pending_at_release = pending;
+    });
+}
+
+void releaseLeader(const std::shared_ptr<CaseSync> & sync)
+{
+    {
+        std::lock_guard lk(sync->m);
+        sync->released = true;
+    }
+    sync->cv.notify_all();
 }
 
 void waitEntered(const std::shared_ptr<CaseSync> & sync)
@@ -965,7 +996,8 @@ TEST(CASRefWriterChunkedFlush, PrecommitBehindAFailedChunkIsAbandonedWithItsBody
     SCOPE_EXIT({ backend->disarm(); store->setRefPreCarveHookForTest(nullptr); });
 
     auto sync = std::make_shared<CaseSync>();
-    armPreCarveBlock(store, ns, sync, 2);
+    armPreCarveBlockUntilReleased(store, ns, sync);
+    SCOPE_EXIT({ releaseLeader(sync); });
     AppendCaller filler = launchAppendOps(
         store, ns, MutationScope::ref("item_a"), addRemovePrecommitPairs("item_a", ref_txn_max_ops / 2, 900000001), nullptr);
     waitEntered(sync);
@@ -979,9 +1011,13 @@ TEST(CASRefWriterChunkedFlush, PrecommitBehindAFailedChunkIsAbandonedWithItsBody
         catch (...) { err = std::current_exception(); }
         precommit_done->set_value(err);
     });
-    SCOPE_EXIT({ if (precommit.joinable()) precommit.join(); });
+    SCOPE_EXIT({
+        releaseLeader(sync);
+        if (precommit.joinable())
+            precommit.join();
+    });
     ASSERT_TRUE(waitPendingAtLeast(store, ns, 2));
-    sync->cv.notify_all();
+    releaseLeader(sync);
 
     ASSERT_EQ(filler.fut.wait_for(std::chrono::seconds(20)), std::future_status::ready);
     ASSERT_EQ(precommit_result.wait_for(std::chrono::seconds(20)), std::future_status::ready);
@@ -990,6 +1026,10 @@ TEST(CASRefWriterChunkedFlush, PrecommitBehindAFailedChunkIsAbandonedWithItsBody
     filler.t.join();
     precommit.join();
     backend->disarm();
+    {
+        std::lock_guard lk(sync->m);
+        EXPECT_EQ(sync->pending_at_release, 2u) << "the leader did not carve the filler and the precommit together";
+    }
 
     ASSERT_TRUE(refusal != nullptr);
     EXPECT_THROW(std::rethrow_exception(refusal), RefAdmissionRefusedException);
