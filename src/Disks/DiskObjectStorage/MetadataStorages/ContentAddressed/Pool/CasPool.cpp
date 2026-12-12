@@ -1379,11 +1379,12 @@ void Pool::forgetDisk(const std::function<void()> & stop_and_join_gc, const Stri
     mount_runtime.stopBackgroundWorkers();
 
     /// A remount attempt already IN FLIGHT when step 1 published the intent completes its current step
-    /// before the loop bails (the "one step + one backend timeout" bound), and a reclaim whose own step-0
-    /// trip came after step 2 re-arms the local fence. Now that the remount worker is JOINED and can
-    /// never run again, re-latch the fence so the terminal `mayMutate() == false` holds regardless of any
-    /// such raced reclaim. Idempotent; the durable mount lease the reclaim wrote is retired by the
-    /// `finishTeardown` below (it operates on whatever renewer is current — the reclaimed one).
+    /// before the loop bails (the "one step + one backend timeout" bound). No re-arm outlives step 2: an
+    /// attempt whose step-0 trip precedes step 2's fails the conditional re-arm, and one whose trip follows it
+    /// sees the intent and bails. Now that the remount worker is JOINED, re-latch the fence anyway as a
+    /// backstop for the terminal `mayMutate() == false`.
+    /// Idempotent; a durable mount lease a reclaim wrote is retired by the `finishTeardown` below (it
+    /// operates on whatever renewer is current).
     mount_runtime.tripMountLost();
 
     /// (5b) Drain the ref lanes (bounded by one attempt's budget + safety margin) to learn whether a clean
@@ -1537,9 +1538,10 @@ bool Pool::tryRemountOnce()
     /// every other verdict resolves here and returns false.
     step = "lease_loss_transition";
     const CasMountRuntime::FenceTrip own_trip = mount_runtime.tripMountLost();
-    /// A fully-terminal `Vanished` pool never probes/claims/writes again.
+    /// A fully-terminal `Vanished` pool never probes/claims/writes again. Nor does a pool under FORGET: its
+    /// trip may precede `own_trip`, which the conditional re-arm below cannot see, so a reclaim would reopen writes.
     step = "terminal_gate";
-    if (mount_runtime.isVanished())
+    if (mount_runtime.isVanished() || mount_runtime.vanishedIntentPublished())
         return false;
     {
         step = "pool_identity_probe";
