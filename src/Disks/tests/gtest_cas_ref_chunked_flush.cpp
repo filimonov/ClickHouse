@@ -234,6 +234,7 @@ void armPreCarveBlock(const PoolPtr & store, const RootNamespace & ns, const std
     });
 }
 
+#if USE_AWS_S3
 /// Like `armPreCarveBlock`, but the leader waits for `releaseLeader` rather than for a pending count, so it cannot
 /// carve before the test has seen the queue it wants carved. It records the count it then carves from.
 void armPreCarveBlockUntilReleased(const PoolPtr & store, const RootNamespace & ns, const std::shared_ptr<CaseSync> & sync)
@@ -266,6 +267,7 @@ void releaseLeader(const std::shared_ptr<CaseSync> & sync)
     }
     sync->cv.notify_all();
 }
+#endif
 
 /// Whether the leader entered the pre-carve hook within the timeout. A timeout is also reported as a test failure.
 bool waitEntered(const std::shared_ptr<CaseSync> & sync)
