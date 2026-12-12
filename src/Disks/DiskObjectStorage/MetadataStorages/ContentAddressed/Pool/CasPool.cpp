@@ -1585,16 +1585,10 @@ bool Pool::tryRemountOnce()
                     return false;
                 break;   /// fall through to the existing fresh-incarnation recovery.
             case LifecycleGateVerdict::Replaced:
-                /// NOT while a FORGET is in progress. `forgetDisk` publishes the
-                /// terminal-intent latch at step 1 (`publishVanishedIntent`), then joins the remount worker;
-                /// a `tryRemountOnce` already IN FLIGHT — one that passed the step-0 `isVanished()` gate
-                /// BEFORE the intent was published, which that gate therefore cannot catch — could otherwise
-                /// settle `Vanished(replaced)` mid-FORGET, stranding FORGET's own
-                /// `enterVanished(VanishedForgotten)` (first terminal STATE transition wins) and mislabeling
-                /// the operator-visible reason. The bail lives HERE, at the terminal settle, so the
-                /// Recover/`armMountFence` reclaim path is untouched — its mid-FORGET fence re-arm is the
-                /// SEPARATE hazard `forgetDisk`'s post-join re-trip (trip#2) guards. Post-excision this is the
-                /// ONLY surviving mid-FORGET natural-terminal race (the old erasure-proof promotion is gone).
+                /// NOT while a FORGET is in progress. An attempt that passed the terminal gate before FORGET
+                /// published its intent would otherwise settle `Vanished(replaced)`, which makes FORGET's own
+                /// `enterVanished(VanishedForgotten)` a no-op and mislabels the operator-visible reason.
+                /// `enterVanished` repeats this check under its lock, for an intent published after it.
                 if (mount_runtime.vanishedIntentPublished())
                     return false;
                 mount_runtime.enterVanished(PoolLifecycle::VanishedReplaced, gate.reason);

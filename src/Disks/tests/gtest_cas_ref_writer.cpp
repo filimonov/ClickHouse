@@ -7460,8 +7460,9 @@ TEST(CASRefWriterRemount, SupersessionWhileBuildingOpsIsTypedAndCreatesNoObject)
     EXPECT_EQ(*greatest_after, *greatest_before) << "a superseded leader must allocate no id and PUT no object";
 }
 
-/// A self-remount between two chunks of the stale-precommit sweep ends the sweep: it neither loops on the
-/// detached runtime's state nor appends to the successor's runtime, and the successor sweeps on its own.
+/// A self-remount inside the stale-precommit sweep, before its chunk's append, ends the sweep: it neither loops on
+/// the detached runtime's state nor appends to the successor's runtime, and the successor sweeps on its own. The
+/// sweep here has one chunk, so a remount between two chunks is not covered.
 TEST(CASRefWriterStalePrecommitSweep, RemountDuringTheSweepEndsIt)
 {
     auto backend = std::make_shared<RefWriterTestBackend>();
