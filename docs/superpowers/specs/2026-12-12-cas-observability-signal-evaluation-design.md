@@ -60,6 +60,11 @@ code can read them. This work answers that, before the PR.
 8. **Deliverable: the observability PR (or a few PRs).** The ported series plus the fixes, with:
    - improved metric descriptions and operator docs;
    - a "health in five minutes" page;
+   - user docs a hurried reader can skim (owner, 2026-12-13). The reader is not a native speaker, has little
+     context and reads diagonally. Simple English, short sentences, headings and first lines carry the meaning.
+     The docs must answer fast: how to install; how it works, explained to a five-year-old; what lies in the
+     bucket; what is special; which problems it solves and which it does not or only partly; how to configure it
+     (for example the choice of hash, and raising the compact-part size limit to about 150 MB);
    - example Prometheus alert rules, each tested against the recorded incident runs;
    - two sets of example Grafana dashboards (JSON) built from the signals that passed the evaluation, drawn by
      codex astra:
@@ -238,7 +243,7 @@ These are design calls, open to owner correction.
 - **Fourth verdict class: not exercisable.** A signal that only a non-user-reachable fault can move (deleted blob,
   corruption, failpoint) is not called dead. It gets "not exercisable here", with its unit or integration test named
   as evidence that it fires. The report lists these apart, because their alerts are the ones live runs cannot test.
-- **Lease at its default.** S10 uses the default lease TTL (30 s) and renewal period, so lease signals are judged as
+- **Lease at its default.** S10 uses the default lease TTL (40 s in the source; confirm on the target) and renewal period, so lease signals are judged as
   an operator sees them.
 - **A product bug found during a run.** The scenario stops; its signals are marked "unevaluable in this run"; the bug
   gets a root cause or a backlog task and is reported to the owner at once. The other scenarios continue.
