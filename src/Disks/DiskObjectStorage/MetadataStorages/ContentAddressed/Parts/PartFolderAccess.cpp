@@ -541,7 +541,10 @@ PreparedPartWrite CachedPartFolderAccess::prepareEntries(const PartRefKey & dst,
         /// its manifest ID, so `dst` receives a distinct manifest before ownership moves to it.
         const Cas::ManifestId id = build->stageManifest(entries);
         build->precommitAdd(dst.ns, dst.ref, id);
-        return PreparedPartWrite(*this, std::move(build), dst, id);
+        runHookForTest(TestHook::AfterPrecommitAdd);
+        /// A copy, not a move: copying `dst` or `id` can throw after the pointer argument is built, and the catch
+        /// below still needs the build.
+        return PreparedPartWrite(*this, build, dst, id);
     }
     catch (...)
     {

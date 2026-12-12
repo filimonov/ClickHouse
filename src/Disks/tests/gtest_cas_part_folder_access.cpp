@@ -5,6 +5,7 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasPoolMetaFormat.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasServerRootFormats.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Primitives/CasEvent.h>
+#include <Disks/tests/cas_failing_allocations.h>
 #include <Disks/tests/cas_killable_query.h>
 #include <Disks/tests/cas_test_helpers.h>
 #include <Common/MemoryTracker.h>
@@ -20,6 +21,7 @@
 #include <functional>
 #include <utility>
 #include <future>
+#include <iostream>
 #include <latch>
 #include <optional>
 #include <thread>
@@ -1494,6 +1496,71 @@ TEST(CASPartFolderAccess, PreparedPartWriteMoveTransfersTheTerminalDuty)
 
     EXPECT_TRUE(access.existsRef({ns, "part_1"}, Cas::Freshness::ForceFresh));
     EXPECT_TRUE(store->livePrecommitsForTest(ns).empty());
+}
+
+namespace
+{
+
+[[noreturn]] void exitWithFailure(const char * why)
+{
+    std::cerr << why << std::endl;
+    std::_Exit(1);
+}
+
+/// Exits 0 once `prepareEntries` reported an allocation failure at the handoff of its precommitted build to the
+/// handle, and the abandon in its cleanup failed too. Runs in a death-test child: the failures guarded against are a
+/// null build in that cleanup and `std::terminate` from its `noexcept` handler.
+[[noreturn]] void prepareWithAFailingHandoff()
+{
+    DB::Cas::tests::noCoreDump();
+    auto backend = std::make_shared<CountingBackend>();
+    auto store = openPoolForTest(backend);
+    /// Longer than a string's inline buffer, so copying the destination key allocates.
+    const Cas::RootNamespace ns{"srv/" + String(DB::Cas::tests::kFailFromBytes, 'n')};
+    const String ref(DB::Cas::tests::kFailFromBytes, 'r');
+    Cas::CachedPartFolderAccess access(store);
+    access.setHookForTest(Cas::CachedPartFolderAccess::TestHook::AfterPrecommitAdd, [] { DB::Cas::tests::armFailingAllocations(); });
+
+    int control_code = 0;
+    const std::exception_ptr error = DB::Cas::tests::runWithFailingAllocations(control_code, [&]
+    {
+        auto prepared = access.prepareEntries({ns, ref}, {inlineEntry("f", "v")}, Cas::ProvenanceOp::Insert);
+        prepared.abortLoggingFailure();
+    }, /*armed_from_start=*/false);
+    access.setHookForTest(Cas::CachedPartFolderAccess::TestHook::AfterPrecommitAdd, nullptr);
+
+    int code = 0;
+    try
+    {
+        if (error)
+            std::rethrow_exception(error);
+    }
+    catch (...)
+    {
+        code = getCurrentExceptionCode();
+        std::cerr << "prepareEntries threw: " << getCurrentExceptionMessage(/*with_stacktrace=*/false) << std::endl;
+    }
+    if (control_code != ErrorCodes::MEMORY_LIMIT_EXCEEDED)
+        exitWithFailure("the hook did not arm the limit, or the limit does not reach this allocation size");
+    if (code != ErrorCodes::MEMORY_LIMIT_EXCEEDED)
+        exitWithFailure("prepareEntries did not report the allocation failure");
+    if (store->livePrecommitsForTest(ns).empty())
+        exitWithFailure("the cleanup's abandon completed, so its failure handler did not run");
+    if (!store->writerCleanupDutiesPendingForTest())
+        exitWithFailure("the build owes the removal of its live precommit, but no cleanup duty is pending");
+    std::_Exit(0);
+}
+
+}
+
+/// An allocation failure while `prepareEntries` hands its precommitted build to the handle leaves the build with
+/// the cleanup that abandons it, and that abandon failing too is logged, not fatal.
+TEST(CASPartFolderAccessExitTest, AllocationFailureAtThePrepareHandoffIsReported)
+{
+    if (!DB::Cas::tests::kAllocationsReachTheTracker)
+        GTEST_SKIP() << "a sanitizer build does not charge operator new to the memory tracker";
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(prepareWithAFailingHandoff(), ::testing::ExitedWithCode(0), "");
 }
 
 TEST(CASPartFolderAccess, ExplainRecordsDecisions)

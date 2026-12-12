@@ -388,8 +388,9 @@ public:
     /// Test seams inside a rename: each runs once right before the named step, so a test can inject a
     /// racing writer there. `republishRef` publishes the destination, then drops the source; `moveRefExact`
     /// appends the Move. `FollowerJoined` runs in a cold view build that found another build of the same
-    /// key in flight, right before it waits for that build's outcome.
-    enum class TestHook : uint8_t { BeforeDestinationPublish, BeforeSourceDrop, BeforeMoveAppend, FollowerJoined, Count };
+    /// key in flight, right before it waits for that build's outcome. `AfterPrecommitAdd` runs in `prepareEntries`
+    /// once the precommit landed, right before the handle takes over the build.
+    enum class TestHook : uint8_t { BeforeDestinationPublish, BeforeSourceDrop, BeforeMoveAppend, FollowerJoined, AfterPrecommitAdd, Count };
     void setHookForTest(TestHook hook, std::function<void()> fn) { hooks_for_test[static_cast<size_t>(hook)] = std::move(fn); }
     /// Drops all refs in a namespace and removes every retained view belonging to that namespace.
     void dropNamespace(const Cas::RootNamespace & ns);
