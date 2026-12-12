@@ -1047,23 +1047,37 @@ std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireReadableRefT
 }
 
 std::shared_ptr<CasRefLedger::RefTableRuntime> CasRefLedger::acquireMutableRefTableRuntime(
-    const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch)
+    const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, UnbornNamespace unborn)
 {
     /// Captured before `namespaceLifeAdmittedAt`, whose answer may come from a runtime retired right after.
     const uint64_t admitted_generation = fence_generation_fn();
     ColdAdmission admission = beginColdAdmission(ns);
     if (mutable_admission_before_life_hook_for_test)
         mutable_admission_before_life_hook_for_test();
-    const NamespaceLifeId life = namespaceLifeAdmittedAt(ns, expected_writer_epoch, admitted_generation);
+    const std::optional<NamespaceLifeId> life = namespaceLifeAdmittedAt(ns, expected_writer_epoch, admitted_generation, unborn);
+    if (!life)
+        return nullptr;
     if (mutable_admission_after_life_hook_for_test)
         mutable_admission_after_life_hook_for_test();
     /// A runtime installed after a remount carries the same life, so only the generation tells it apart.
     if (const auto current = lookupRefTableRuntime(ns))
     {
-        if (current->life == life && current->admitted_fence_generation == admitted_generation)
+        if (current->life == *life && current->admitted_fence_generation == admitted_generation)
             return current;
     }
-    return acquireRefTableRuntime(life, /*observed_removing=*/false, admitted_generation, admission, RuntimeAdmission::Write);
+    return acquireRefTableRuntime(*life, /*observed_removing=*/false, admitted_generation, admission, RuntimeAdmission::Write);
+}
+
+void CasRefLedger::rethrowRefusedIfSuperseded(std::optional<uint64_t> expected_writer_epoch) const
+{
+    if (expected_writer_epoch && !Cas::ownerStopRequested())
+    {
+        const uint64_t live = live_epoch_fn();
+        if (*expected_writer_epoch != live)
+            throw RefAdmissionRefusedException(
+                makeCasWriteRetryLaterException(supersededMountIncarnationMessage(*expected_writer_epoch, live)));
+    }
+    throw;
 }
 
 void CasRefLedger::invalidateRemovedCatalogLife(const NamespaceLifeId & life)
@@ -2457,11 +2471,36 @@ RefTxnId CasRefLedger::appendRefOps(const RootNamespace & ns, MutationScope scop
             "CAS namespace '{}': the generic append surface cannot acquire removal ownership; "
             "use the exact `dropNamespace` lifecycle operation",
             ns.string());
-    const auto rt = acquireMutableRefTableRuntime(ns, expected_writer_epoch);
+    std::shared_ptr<RefTableRuntime> rt;
+    try
+    {
+        rt = acquireMutableRefTableRuntime(ns, expected_writer_epoch);
+    }
+    catch (const RefAdmissionRefusedException &)
+    {
+        throw;
+    }
+    catch (...)
+    {
+        rethrowRefusedIfSuperseded(expected_writer_epoch);
+    }
     if (append_after_runtime_capture_hook_for_test)
         append_after_runtime_capture_hook_for_test();
     return appendRefOpsOnRuntime(
         ns, rt, std::move(scope), std::move(build_ops), origin, kind, skip_stale_precommit_sweep,
+        /*terminal_removal_authorized=*/false, expected_writer_epoch);
+}
+
+std::optional<RefTxnId> CasRefLedger::appendRefOpsIfBorn(const RootNamespace & ns, MutationScope scope,
+    std::function<std::vector<RefOp>(const RefTableState &)> build_ops, RootMutationOrigin origin, RootMutationKind kind)
+{
+    const auto rt = acquireMutableRefTableRuntime(ns, /*expected_writer_epoch=*/std::nullopt, UnbornNamespace::Report);
+    if (!rt)
+        return std::nullopt;
+    if (append_after_runtime_capture_hook_for_test)
+        append_after_runtime_capture_hook_for_test();
+    return appendRefOpsOnRuntime(
+        ns, rt, std::move(scope), std::move(build_ops), origin, kind, /*skip_stale_precommit_sweep=*/false,
         /*terminal_removal_authorized=*/false);
 }
 
@@ -2534,7 +2573,7 @@ RefTxnId CasRefLedger::appendRefOpsOnRuntime(
     const RootNamespace & ns, const std::shared_ptr<RefTableRuntime> & rt, MutationScope scope,
     std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
     RootMutationOrigin origin, RootMutationKind kind, bool skip_stale_precommit_sweep,
-    bool terminal_removal_authorized)
+    bool terminal_removal_authorized, std::optional<uint64_t> expected_writer_epoch)
 {
     const auto refuse_if_removing = [&]
     {
@@ -2542,18 +2581,29 @@ RefTxnId CasRefLedger::appendRefOpsOnRuntime(
         if (rt->removal_admission_closed && !terminal_removal_authorized)
             throwPositiveAdmissionClosed(ns, rt->removing_observed, rt->removal_write_may_land);
     };
-    /// Check before recovery/maintenance so a known-Removing runtime cannot spend an object-store
-    /// mutation on behalf of an operation it is already required to refuse.
-    refuse_if_removing();
-    /// Hoisted here (rather than left to `flushRefBatch`'s own idempotent call) so both
-    /// triggers below run on the CALLING thread, strictly BEFORE this call enqueues its own item or
-    /// becomes a queue leader -- the sweep's own `appendRefOpsOnRuntime` calls therefore never run
-    /// nested inside a leader's flush stack (which would deadlock the leader against itself).
-    if (ensureRefTableRecovered(ns, *rt) == RefRecoveryOutcome::LifeRemoved)
-        throwCasWriteRetryLater(recoveredLifeRemovedMessage(ns, rt->life));
-    if (!skip_stale_precommit_sweep)
-        maybeSweepStalePrecommits(ns, rt);
-    maybeScheduleSnapshotPublish(ns, rt);
+    try
+    {
+        /// Check before recovery/maintenance so a known-Removing runtime cannot spend an object-store
+        /// mutation on behalf of an operation it is already required to refuse.
+        refuse_if_removing();
+        /// Hoisted here (rather than left to `flushRefBatch`'s own idempotent call) so both
+        /// triggers below run on the CALLING thread, strictly BEFORE this call enqueues its own item or
+        /// becomes a queue leader -- the sweep's own `appendRefOpsOnRuntime` calls therefore never run
+        /// nested inside a leader's flush stack (which would deadlock the leader against itself).
+        if (ensureRefTableRecovered(ns, *rt) == RefRecoveryOutcome::LifeRemoved)
+            throwCasWriteRetryLater(recoveredLifeRemovedMessage(ns, rt->life));
+        if (!skip_stale_precommit_sweep)
+            maybeSweepStalePrecommits(ns, rt);
+        maybeScheduleSnapshotPublish(ns, rt);
+    }
+    catch (const RefAdmissionRefusedException &)
+    {
+        throw;
+    }
+    catch (...)
+    {
+        rethrowRefusedIfSuperseded(expected_writer_epoch);
+    }
 
     auto item = std::make_shared<RefMutationItem>();
     item->scope = std::move(scope);
@@ -5734,11 +5784,12 @@ void CasRefLedger::updateRefPublishedAt(const RootNamespace & ns, const String &
 
 NamespaceLifeId CasRefLedger::namespaceLife(const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch)
 {
-    return namespaceLifeAdmittedAt(ns, expected_writer_epoch, fence_generation_fn());
+    return *namespaceLifeAdmittedAt(ns, expected_writer_epoch, fence_generation_fn(), UnbornNamespace::Birth);
 }
 
-NamespaceLifeId CasRefLedger::namespaceLifeAdmittedAt(
-    const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation)
+std::optional<NamespaceLifeId> CasRefLedger::namespaceLifeAdmittedAt(
+    const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation,
+    UnbornNamespace unborn)
 {
     auto rt = lookupRefTableRuntime(ns);
     if (rt)
@@ -5847,6 +5898,8 @@ NamespaceLifeId CasRefLedger::namespaceLifeAdmittedAt(
 
     const uint64_t live_epoch = live_epoch_fn();
     const bool live_row = entry_it != catalog.catalog.entries.end() && entry_it->state == NsState::Live;
+    if (!live_row && unborn == UnbornNamespace::Report)
+        return std::nullopt;
     /// A generation captured before the remount's re-arm cannot authorize the catalog write; one captured after
     /// it implies the new epoch is published, so this compare sees it.
     if (!live_row && expected_writer_epoch && *expected_writer_epoch != live_epoch)

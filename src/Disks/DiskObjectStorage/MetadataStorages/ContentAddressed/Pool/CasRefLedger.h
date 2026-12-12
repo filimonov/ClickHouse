@@ -332,11 +332,20 @@ public:
     /// the complete batch, writes one ref-log object behind the append fence, and applies the batch to the
     /// cache only after a durable result; an unresolved conditional `PUT` wedges the table and blocks
     /// later appends until the same object is resolved or definitely rejected.
+    ///
+    /// Nothing of the mutation is sent before it is queued. A failure before that point while `expected_writer_epoch`
+    /// is no longer live is therefore rethrown as `RefAdmissionRefusedException`, except a stop, which keeps its own.
     RefTxnId appendRefOps(const RootNamespace & ns, MutationScope scope,
                          std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
                          RootMutationOrigin origin, RootMutationKind kind,
                          bool skip_stale_precommit_sweep = false,
                          std::optional<uint64_t> expected_writer_epoch = std::nullopt);
+
+    /// `appendRefOps` for a namespace that already has a life. A namespace with no `Live` catalog row is not born:
+    /// nothing is written and the result is `nullopt`.
+    std::optional<RefTxnId> appendRefOpsIfBorn(const RootNamespace & ns, MutationScope scope,
+                                               std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
+                                               RootMutationOrigin origin, RootMutationKind kind);
 
     /// Attempts one snapshot publication from a copy of the live state. The copy is made under
     /// `state_mutex`, the conditional `PUT` is performed without that mutex, and counters are adopted
@@ -1105,11 +1114,12 @@ private:
     /// refuse the required terminal append or retarget destructive work to a successor; and the
     /// stale-precommit sweep, which measures its progress on the state of the runtime it scanned.
     /// Ordinary mutations enter through the name-based `appendRefOps` and can never select this path.
+    /// `expected_writer_epoch` is `appendRefOps`'s.
     RefTxnId appendRefOpsOnRuntime(
         const RootNamespace & ns, const std::shared_ptr<RefTableRuntime> & rt, MutationScope scope,
         std::function<std::vector<RefOp>(const RefTableState &)> build_ops,
         RootMutationOrigin origin, RootMutationKind kind, bool skip_stale_precommit_sweep,
-        bool terminal_removal_authorized);
+        bool terminal_removal_authorized, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
 
     /// Publishes only from the exact runtime captured by the caller. Background dispatch carries this
     /// pointer across the thread hand-off; it must never resolve the logical name again and accidentally
@@ -1312,15 +1322,24 @@ private:
     /// an exact `Live` life; absence/`Creating`/`Removing` returns no runtime.
     std::shared_ptr<RefTableRuntime> acquireReadableRefTableRuntime(const RootNamespace & ns);
 
+    /// What a mutable admission does with a name that has no `Live` catalog row.
+    enum class UnbornNamespace : uint8_t { Birth, Report };
+
     /// Lookup-first mutation acquisition. A cold name resolves or births the catalog life before
-    /// constructing its runtime.
+    /// constructing its runtime; under `UnbornNamespace::Report` it births nothing and returns null instead.
     std::shared_ptr<RefTableRuntime> acquireMutableRefTableRuntime(
-        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt);
+        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch = std::nullopt,
+        UnbornNamespace unborn = UnbornNamespace::Birth);
 
     /// `namespaceLife` for a caller admitted at `admitted_generation`: a cold resolution after the fence
     /// moved refuses instead of reading or birthing the catalog under the new generation.
-    NamespaceLifeId namespaceLifeAdmittedAt(
-        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation);
+    /// `nullopt` only under `UnbornNamespace::Report`, for a name with no `Live` row.
+    std::optional<NamespaceLifeId> namespaceLifeAdmittedAt(
+        const RootNamespace & ns, std::optional<uint64_t> expected_writer_epoch, uint64_t admitted_generation,
+        UnbornNamespace unborn);
+
+    /// For a catch handler before a mutation is queued: see `appendRefOps`.
+    [[noreturn]] void rethrowRefusedIfSuperseded(std::optional<uint64_t> expected_writer_epoch) const;
 
     /// Common removal implementation. `expected_incarnation` is present for the decommission-only
     /// exact-life overload and is checked before every lifecycle branch, including stalled creation.

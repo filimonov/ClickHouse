@@ -7977,6 +7977,103 @@ TEST(CASRefWriterRemount, CheckpointAdmittedBeforeARemountCannotPublishOnTheSucc
 namespace
 {
 
+/// The catalog has no row for `ns`, and no request in the journal wrote the catalog or a checkpoint.
+void expectNamespaceNeverBorn(const std::shared_ptr<RefWriterTestBackend> & backend, const PoolPtr & store, const RootNamespace & ns)
+{
+    for (const CatalogEntry & entry : readCatalogForTest(backend, store->layout()).catalog.entries)
+        EXPECT_NE(entry.ns.string(), ns.string()) << "a catalog row was born";
+    const String catalog_key = store->layout().refCatalogKey();
+    for (const String & event : backend->requestJournal())
+    {
+        EXPECT_EQ(event.find("_ckpt"), String::npos) << event;
+        EXPECT_NE(event, "CAS " + catalog_key) << "the catalog was written";
+    }
+}
+
+}
+
+/// A first precommit into an unborn namespace whose admission a remount overtakes sent nothing, so it is the typed
+/// refusal: the build owes no cleanup, and nothing drained later births the namespace.
+TEST(CASRefWriterRemount, FirstPrecommitOvertakenByARemountOwesNoCleanup)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const RootNamespace ns{"srv1/overtaken_first_precommit"};
+    PartWriteInfo info;
+    info.intended_namespace = ns;
+    info.intended_ref = ns.string() + "/p";
+    auto build = store->beginPartWrite(info);
+    const ManifestId id = build->stageManifest({});
+
+    bool remounted = false;
+    SCOPE_EXIT({ store->setMutableAdmissionBeforeLifeHookForTest(nullptr); });
+    store->setMutableAdmissionBeforeLifeHookForTest([&]
+    {
+        if (std::exchange(remounted, true))
+            return;
+        remountOf(backend, store)();
+        backend->clearRequestJournal();
+    });
+
+    const std::optional<String> refusal = admissionRefusalOf([&] { build->precommitAdd(ns, "p", id); });
+    ASSERT_TRUE(remounted);
+    EXPECT_TRUE(refusal.has_value()) << "the refusal was not typed";
+    EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::NotAttempted);
+
+    build.reset();
+    EXPECT_FALSE(store->writerCleanupDutiesPendingForTest()) << "the build queued a cleanup duty";
+    EXPECT_EQ(store->minActive(), store->peekNextBuildSeq()) << "the build's sequence was not retired";
+    /// A removal of the namespace is the next mutation of it, so it drains anything queued for it first.
+    EXPECT_NO_THROW(store->dropNamespace(ns));
+    expectNamespaceNeverBorn(backend, store, ns);
+}
+
+/// A cleanup duty for an unborn namespace settles without birthing it, even when the mutation that drains it is a
+/// superseded build's refused precommit.
+TEST(CASRefWriterRemount, CleanupDutyOfAnUnbornNamespaceBirthsNothing)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    CasRequestBudget budget;
+    budget.attempt_timeout_ms = 100;
+    budget.lease_safety_margin_ms = 100;
+    auto store = openPool(backend, budget);
+    const RootNamespace ns{"srv1/unborn_namespace_cleanup_duty"};
+    PartWriteInfo info;
+    info.intended_namespace = ns;
+    info.intended_ref = ns.string() + "/p";
+
+    auto rejected = store->beginPartWrite(info);
+    const ManifestId rejected_id = rejected->stageManifest({});
+    auto successor = store->beginPartWrite(info);
+    const ManifestId successor_id = successor->stageManifest({});
+    /// No lease budget for the catalog read: an untyped failure, so the precommit stays `Uncertain`. The remount
+    /// below renews the lease.
+    store->setMountDeadline(100);
+    expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { rejected->precommitAdd(ns, "rejected", rejected_id); });
+    ASSERT_EQ(rejected->precommitState(), PartWriteTxn::PrecommitState::Uncertain);
+    rejected.reset();
+    ASSERT_TRUE(store->writerCleanupDutiesPendingForTest());
+
+    const auto remounted = beforePrecommitAppend(successor, [backend, remount = remountOf(backend, store)]
+    {
+        remount();
+        backend->clearRequestJournal();
+    });
+
+    const std::optional<String> refusal = admissionRefusalOf([&] { successor->precommitAdd(ns, "successor", successor_id); });
+    ASSERT_TRUE(remounted->load());
+    ASSERT_TRUE(refusal.has_value()) << "the precommit was appended";
+    EXPECT_NE(refusal->find(kSupersededPrecommit), String::npos) << *refusal;
+    expectNamespaceNeverBorn(backend, store, ns);
+    EXPECT_FALSE(store->writerCleanupDutiesPendingForTest()) << "the duty of an unborn namespace was not settled";
+
+    successor.reset();
+    EXPECT_EQ(store->minActive(), store->peekNextBuildSeq()) << "a build sequence is still active";
+}
+
+namespace
+{
+
 /// Commits ref `owned`, turns the row `Removing` from outside and remounts, so the next caller builds a
 /// fresh runtime for a `Removing` row. Returns the life.
 NamespaceLifeId removingRowAfterRemount(

@@ -1924,7 +1924,8 @@ void Pool::drainWriterCleanupDuties(const RootNamespace & ns)
             /// Before each duty, so a stop never falls between a settled duty and its retirement.
             Cas::throwIfBackgroundStopped();
 
-            ref_ledger.appendRefOps(
+            /// A name with no `Live` catalog row holds no precommit, so the duty settles without birthing it.
+            ref_ledger.appendRefOpsIfBorn(
                 ns,
                 MutationScope::ref(duty->ref_name),
                 [ref_name = duty->ref_name, manifest = duty->manifest]
