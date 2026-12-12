@@ -52,15 +52,23 @@ code can read them. This work answers that, before the PR.
    the alert rules they wrote, scored against the recorded incident runs.
 5. **Before and after.** Re-check each of the 18 findings of the previous study (`tmp/intents/ux/report/REPORT.md`,
    build `26.8.34.20001`): fixed, partly fixed, or open.
-6. **Report and follow-ups.** The report is published as a private artifact. Each change it recommends goes to the
-   owner as a proposal: what to change, and in this branch or a backlog task.
+6. **Fix as we go.** Obvious defects are fixed in the branch as soon as the evidence shows them, without waiting
+   for the report: a missing or redundant metric, a missing or wrong description, a doc gap, a misleading name. A
+   change is obvious when it has one reasonable form and cannot put the Monday PR at risk.
+7. **Discussion list.** Non-obvious changes go to the owner with options and costs: new state in GC, new tables,
+   behavior changes, anything that could miss the deadline.
+8. **Deliverable: the observability PR (or a few PRs).** The ported series plus the fixes, with:
+   - improved metric descriptions and operator docs;
+   - a "health in five minutes" page;
+   - example Prometheus alert rules, each tested against the recorded incident runs;
+   - an example Grafana dashboard (JSON) built from the signals that passed the evaluation.
 
 ## Non-goals {#non-goals}
 
-- No product code changes in this work. Fixes come after, by owner decision.
+- No product code changes beyond the obvious fixes of goal 6. Larger changes wait for the owner.
 - No GC performance measurement, no S3 cost study beyond what a scenario shows by itself.
 - No otel.demo: it runs the old signals.
-- No Grafana dashboards as a deliverable. Example alert rules come only as an output of the blind study.
+- No dashboard or alert infrastructure in the product: the examples ship as docs and JSON / YAML files.
 
 ## Anti-goals {#anti-goals}
 
