@@ -32,7 +32,7 @@ Source locations at `e33792c213b1` are relative to `src/Disks/DiskObjectStorage/
 
 ## Consequences
 
-Keep the `26.6.4` format, blob `HEAD` before `PUT`, envelopes, log order, checkpoint and lease protocols, retries and read-backs. Manifest create still skips `HEAD` (`B:731–735`). No new store calls, settings, locks or transport changes. Preserve GC eligibility, cross-process takeover and same-mount namespace semantics. The fix takes effect per upgraded writer.
+Keep the `26.6.4` format, blob `HEAD` before `PUT`, envelopes, log order, checkpoint and lease protocols, retries and read-backs. Manifest create still skips `HEAD` (`B:731–735`). No new store calls, settings or transport changes. Hold no new mutex across I/O. The removal's queue claim blocks that namespace's mutations for the duration of the removal. Preserve GC eligibility, cross-process takeover and same-mount namespace semantics. The fix takes effect per upgraded writer.
 
 ### User-visible behaviour
 
@@ -45,6 +45,10 @@ CAS reports transient refusals as `NETWORK_ERROR` (210, retry later) at `Q:99–
 | Mutation | The scheduler or replication queue retries failed parts. See `system.mutations.latest_fail_reason` for 210. A synchronous waiter may get `UNFINISHED` (341) with the cause. | The mutation stays queued. Completed parts stay changed. |
 | Fetch | The replication queue retries on 210. `CaRelinkPromote::Unresolved` becomes `NO_REPLICA_HAS_PART` (234). | A precommit or promotion may be durable. Retry the whole fetch on stale or unresolved promotion. |
 | Foreground `ALTER` | On 210 the caller checks schema and mutation status before retrying. Waiting for queued work may return 341. | Earlier repoints, `tmp_mutation_*.txt` or `mutation_*.txt` can persist. A failed move may leave both names. |
+| `RENAME TABLE` moving data | On 210 inspect both namespaces. Do not retry a partial move or drop the table. | `moveDirectory` can split refs or leave the source `Removing` (`T:1584–1645`). `Ordinary` rejects `EXCHANGE TABLES` before any move. |
+| `TRUNCATE` | On 210 check parts and replication progress before retrying. | Empty replacement parts may be committed or partition drops queued. |
+| `FREEZE` and `SYSTEM UNFREEZE` | On 210 inspect the shadow namespaces. | Some refs may already be published or removed. A row can stay `Removing`. |
+| `BACKUP` | On 210 check backup status. The `Ordinary` hard-link path raises `SUPPORT_IS_DISABLED`. | `Atomic` pins parts in memory. Destination files may remain. |
 | `DROP TABLE` on `Atomic` | The caller handles 210 before enqueue. After enqueue `DatabaseCatalog` logs failures and retries physical removal. | Async returns after enqueue. `SYNC` waits and can be cancelled. The name can be gone while files, refs or a `Removing` row remain. |
 | `SELECT` | Fenced reads can return 210. The client retries. Sweep failure alone defers maintenance. | Rows may have streamed. Recovery or sweep writes can stand. |
 
@@ -69,6 +73,8 @@ A paused thread and a fenced process can deliver the same old request. Preserve 
 | `removeManyWriteOnce` | Only typed immutable keys with deletion proof. Recreated blob intents need the intent protocol (`CaBlobIntentProtocol_safe_p1_late_intent_delete.cfg`). |
 
 These models in `docs/superpowers/models/` give partial evidence. Ref-log `safe_lateland` assumes `ClockLies = FALSE`. The combined `safe_clocklies_gc_lateland` search was incomplete. Unbounded manifest counterexamples omit `EpochSeal` and bounded runs assume `AdmissionBound`. `CaGcAckFloorZombie` covers stale GC leaders with historical acknowledgements. `CaCasMountCore` treats renewal atomically.
+
+`CaEpochAllocCore` configs `r14_core_z` and `r14_tombambig` exclude tombstones landing after GC fences the sending admin and assume the victim waits that long (`OwnerLateLand`, `CaEpochAllocCore_RESULTS.md:699`). Withholding farewell delays reclaim. The tombstone checks the owner token, which reclaim can leave unchanged (`D:196–218`). If the member ran after the tombstone time, a rerun risks data loss. Use the manual `owner_life` repair in `docs/en/antalya/cas/operations/migration.md#rejoin-rerun-rule`.
 
 `CasHotKeys` is a shared hint cache (`P:202–236`). Even late replies may populate it. Reread the key before accepting a hint-based verdict. Validate writes against store tokens (`Backend/CasHotKeys.cpp:251–326`). Every authoritative continuation must repeat the install check from `Pool/CasRefLedger.cpp:4850–4889`.
 
@@ -95,21 +101,21 @@ Replace the two-field aggregate `struct MountIncarnation` (`Pool/CasPool.h:369`)
 | Storage gate | `std::optional<AdmittedAccess> resumeAccess(CasOpClass op, const Cas::MountIncarnation & origin) const` |
 | `ContentAddressedTransaction` | `std::optional<ContentAddressedMetadataStorage::AdmittedAccess> accessFor(CasOpClass op)` |
 | Transaction fields | `std::once_flag bind_once` and `std::optional<Cas::MountIncarnation> origin` |
-| `CasMountRuntime` | `uint64_t lastArmedWriterEpoch() const noexcept` |
 | `CasMountRuntime::AdmittedRenewerCall` (`Pool/CasMountRuntime.h:469`) | Keep `std::unique_ptr<DriverLease> lease` and `MountLeaseRenewer * renewer`. Add `uint64_t admitted_generation`. |
 
 ### Minting sites and checks
 
-Mint only at the storage gate, writable startup staging sweep, `Pool::cancelIdleOwnCreatingRows` and admin claim. Use a fixture friend for tests and benchmarks. Builds, helpers and continuations always inherit.
+Mint only at the storage gate, writable startup staging sweep, `Pool::cancelIdleOwnCreatingRows` and admin claim. Use a fixture friend for tests and benchmarks. Tests of duty retirement reach a higher epoch only through `tryRemountOnce`. Fixtures that set the epoch directly must not mint origins across that change. Builds, helpers and continuations always inherit.
 
 - `captureMountIncarnation` samples `fenceGeneration`. In `finishCapture` run `incarnation_capture_hook_for_test`, read `liveEpochPair` and call `checkFenceOrThrow` for the sampled generation (`P:693`, `R:379–392`). Never resample on failure.
 - At `M:1279–1330` take one pool and facade snapshot under `pointer_mutex`, then unlock. Sample before `checkOpAdmitted` accepts `Live` and finish capture afterwards. `resumeAccess` repeats the class checks and validates the saved origin. Preserve factory, null-pool, transient, terminal and read-only outcomes. Only `Probe` and `Remove` on settled `Vanished` return empty (`TruthAbsent`).
-- Only `Pool` constructs `MountRequests(std::shared_ptr<const MountDomain> domain_, CasRequests & plane_)`. `requireCurrent` checks domain, generation, latch and deadline. `resume` checks domain and calls `CasRequests::resume` with the saved generation. Hide raw mount `admit` and integer `resume`. Remove public `Pool::mountRequests`. Restrict `openRequests`, `poolBackendPtr` and raw storage to listed authorities and staging adapters. Expose read-only probes at `M:1347` and `StorageSystemContentAddressedMounts.cpp:192`.
+- In `resumeAccess`, `requireCurrent` and `resume`, a foreign domain (`belongsTo` fails) raises `LOGICAL_ERROR`. Within one domain, `requireCurrent` refuses a stale generation, lost latch or expired deadline with `NETWORK_ERROR` (210). `resume` passes the saved generation to `CasRequests::resume` for the request gates.
+- Only `Pool` constructs `MountRequests(std::shared_ptr<const MountDomain> domain_, CasRequests & plane_)`. Hide raw mount `admit` and integer `resume`. Remove public `Pool::mountRequests`. Restrict `openRequests`, `poolBackendPtr` and raw storage to listed authorities and staging adapters. Expose read-only probes at `M:1347` and `StorageSystemContentAddressedMounts.cpp:192`.
 - Observe-only opens (`P:449–471,655`) deny mutable runtimes and mount writes even with the initial permissive deadline. Pure reads keep existing attempt and refill checks. Bind read-triggered maintenance to the initiating access.
 
 ### Bind once
 
-`createTransaction` can precede startup. In `accessFor`, use `std::call_once` before any decision, buffer open or overlay change. If admission throws, binding stays open. Otherwise keep the origin even after the overlay empties and use `resumeAccess` thereafter. An empty binding stays absent. Recheck terminal state and refuse any live replacement. Preserve empty commits, no-ops and overlay concurrency rules (`T:1321,1329,1564,1577`).
+`createTransaction` can precede startup. In `accessFor`, use `std::call_once` before any decision, buffer open or overlay change. If admission throws, binding stays open. Otherwise keep the origin even after the overlay empties and use `resumeAccess` thereafter. An empty binding stays absent. Recheck terminal state. Preserve empty commits, no-ops and overlay concurrency rules (`T:1321,1329,1564,1577`).
 
 `call_once` blocks other openers during the capture hook. Never re-enter the transaction there or wait for a blocked opener. Hold no pool or overlay lock across hooks or I/O.
 
@@ -117,15 +123,18 @@ Bind at `tryCreateWriteBuffer` or direct `writeFile`. Pin the transaction and co
 
 For staging and streamed publication combine `requireCurrent` with the existing stop callback in `makeUploadGuard` (`T:1256`, `B:531`). Keep `BodyGuardScope` and `check_fence_before_finalize`. Check before direct staging writes and deletes. Native copies use `CasOperation::publish`. Keep `CasRequests` gates on each attempt and retry (`Q:508–534,1345–1367`). No changes to `WriteSettings`, `WriteBufferFromS3`, `copyS3File`, `S3ObjectStorage` or multipart handling.
 
-### Rearm and duty retirement
+### Rearm and renewal
 
 Keep `fence_state` (`R:122–208,269–299`). Bit 0 is the lost latch. Every trip and arm increments the generation in bits 1–63. Use acquire-release transitions and acquire loads. `readFence` reads deadline, boot clock, then word. Startup arms before sharing the pool.
 
 Under `remount_mutex`, trip at step zero. Check terminal intent, identity, catalog and ownership. Retain the claim, owner recheck, renewer installation, epoch publication, recovery cancellation and join, publisher quiescence, slot clear and lease redo (`P:1530–1799`). Rearm with one `compare_exchange_strong` from the exact step-zero word. A later trip wins. On failure leave the fence closed and skip `noteRemounted`. The worker still retries after 1, 2, 4, 8, 16, then 30 seconds (capped), even for unscheduled trips. Preserve terminal publication under `lockTerminalPublication`, both `FORGET` trips around the join and the earned farewell.
 
-`CasMountRuntime` holds `std::atomic<uint64_t> last_armed_writer_epoch{0}`. Zero means no successful self-remount. **Only after the conditional rearm succeeds**, immediately release-store the claimed writer epoch before `noteRemounted`. The store cannot throw. Serialized, increasing claims make it monotone. Trips never reset it. Read with acquire in `lastArmedWriterEpoch`. A racing reader can only delay retirement. Neither `liveEpochPair` (`P:1732`) nor the pre-rearm lease fields prove succession. This record never admits work.
+In `admitRenewerCall` and `renewalLoop` save the renewer and generation under `driver_mutex` (`R:471–493,882–889`). Keep the driver lease over unlocked I/O. Pass the call and plane to `DriverLease::finish`. Under `driver_mutex`, require driver ownership and `call.renewer == mount_renewer.get()`. Check directly, without `op.admitted` or callbacks that reacquire the mutex (`Q:508–519`, `R:603–618`).
 
-In `admitRenewerCall` and `renewalLoop` capture the renewer and generation together under `driver_mutex` (`R:471–493,882–889`). Have `renew` pass a resumed operation into `renewOn` (`S:2029`). Keep the driver lease over unlocked I/O. `DriverLease::finish` validates that call under the mutex before publishing its deadline and releasing the driver. Keep lease-plane calls separate (row 52).
+- **Writer plane (47).** `renew` passes an operation resumed at `admitted_generation` to `renewOn`. Under the same mutex at install, require `call.admitted_generation == fenceGenerationOf(fence.state)` and a clear latch in one `readFence` snapshot.
+- **Lease plane (52).** Keep the existing lease protocol without a writer fence check (`R:698–719`, `S:1953–1960`). `renewForRemount` installs with the fence closed. `renewUntilDefinitive` can recover after deadline expiry.
+
+Publish the attempt start plus TTL before releasing the driver only for a matching `Committed` result. Preserve driver transitions and terminal handling (`R:427–468,677–685`).
 
 ## Runtime handoff and transfers
 
@@ -134,7 +143,7 @@ In `admitRenewerCall` and `renewalLoop` capture the renewer and generation toget
 - Replace `RefTableRuntime::admitted_fence_generation` with `const MountIncarnation origin`. On resident, refreshed and cold paths match origin, life, slot and fence before returning, installing, recovering or scheduling. Recheck after unlocked observations. Preserve `ColdAdmission`, retirements and `ref_name_slots_epoch` across slot clear (`L:853–1068,2281–2286,5790–5987`).
 - Derive recovery, epoch open, snapshot, sweep and creator epochs from the origin (`L:1747,3354,4987,5639,5908`). A fresh epoch or generation sample can veto work or explain a refusal. It cannot authorize work.
 - `appendRefOpsOnRuntime` checks the bound runtime at enqueue, carve and send. Keep one queue per runtime. Wake all refused followers. Freeze the origin with the ID, backlink, key and bytes in `RefAppendAttempt`. Use an empty optional for no attempt. Wedge resolution, restart and takeover stay bound. The successor recovers durable history independently.
-- **Every continuation** rechecks the original admission and target identity immediately before installing, under the target's existing lock or exclusive ownership. For appends also match lane, attempt and base under `state_mutex` (`L:4850–4889`). Apply the same rule to recovery, wedges, snapshots, checkpoint state, renewal deadlines, dependency proofs, cancellation, deferred callbacks and cache fills or invalidations. Scope mutable part views, in-flight fills and invalidations to the original generation within the pool. Immutable decodes by `ManifestId` confer no authority. Discard stale results, never acknowledge a refused install, and preserve `NeedsRecovery` for durable uninstalled history.
+- **Every continuation** rechecks the original admission and target identity immediately before installing, under the target's existing lock or exclusive ownership. Renewal deadlines use the plane-specific checks above. For appends also match lane, attempt and base under `state_mutex` (`L:4850–4889`). Apply the install rule to recovery, wedges, snapshots, checkpoint state, dependency proofs, cancellation, deferred callbacks and cache fills or invalidations. Scope mutable part views, in-flight fills and invalidations to the original generation within the pool. Immutable decodes by `ManifestId` confer no authority. Discard stale results, never acknowledge a refused install, and preserve `NeedsRecovery` for durable uninstalled history.
 - The stale-precommit sweep selects, appends and checks progress on one runtime. Use `MutationScope::wholeShard`, `skip_stale_precommit_sweep = true` and `terminal_removal_authorized = false`. On failure rearm that runtime's flag with cooldown. Mutations propagate failure. Reads count `CASRefSweepDeferred`. A successor selects its own candidates.
 
 ### Builds, transfers and exact removals
@@ -142,7 +151,7 @@ In `admitRenewerCall` and `renewalLoop` capture the renewer and generation toget
 - Validate before allocation and after registration (`P:1967–1989`). Retire once on failure. Keep `PartWriteTxn` noncopyable. Replace `txn_generation` and `epoch` with the origin. Check it in `requireAlive` and keep cancellation and supersession diagnostics.
 - Bind every entry, removal mark, pin, append base and pending blob to the transaction, including destinations without builds. Before touching either side compare existing destination, incoming source and any proposed build with the transaction. Repeat in callbacks. `buildFor` inherits that origin. Remove `content_epoch`, `requireSameContentEpoch`, `staged_source_epoch` and the origin reassignment in `admitStagedTransfer`.
 - Transfer pending sources. Establish fresh proofs for the destination. Keep `adoptEvidence` private. Confirm pinned committed sources after protecting the destination, including retargeted links. Require `explicit BlobSource(MountIncarnation origin_)`, `Origin admission() const noexcept` and `static BlobSource fromString(Origin origin, String bytes)`. Preserve shared `publication_attempted`. Pass `Origin` first to `applyManifestInlineBudget` and `appendStagedBlobUploads`. Check each source before deduplication and direct upload.
-- Only `PartWriteTxn` constructs `BlobUploadResult`. Validate every result's `MountIncarnation origin` and `uint64_t build_seq` before merging. Use `slot->emplace` (`T:2202`) and `requireAdoptable` before swap. Equal bytes never justify importing another build's result.
+- Only `PartWriteTxn` constructs `BlobUploadResult`. Restrict `mergeBlobUploadResults` to the receiving build's own fan-out (`T:2149–2228`). Within one pool, `uint64_t build_seq` alone identifies the build and its origin (`R:323–329`). Check each result's sequence against the build before merging, even for equal bytes. Use `slot->emplace` in workers and `requireAdoptable` before swap.
 - `dropRefIfPresent` passes the observed manifest to `dropRefExact`. Use `appendRefOpsIfBorn`. Treat `Gone` as success and `Mismatch` as an ownership conflict. For scratch replacement check origin and expected manifest inside the removal closure before any destruction. `renameCommittedRef` and table moves pass the observed source to `republishRef` even without a supplied `expected`.
 - Bind relink before decode. Pin pool, facade and origin in `PreparedRelinkOverPartWrite`. If `commitIsUnresolved`, return `CaRelinkPromote::Unresolved` first. Require current admission before returning `MechanismFallbackAllowed` from prepare or promote (`M:2389,2498`). Preserve malformed-offer handling and sender confirmation.
 
@@ -158,20 +167,26 @@ A sent `Refused`, ambiguity, untyped budget failure or arbitrary exception after
 
 ### Abandon and the build floor
 
+For `abandon`, **superseded** means the domain or generation changed. Deadline expiry alone leaves the incarnation current, though the gate can refuse cleanup.
+
 - On cancellation or abandon within the current incarnation, join uploads and immediately try `HEAD` and conditional removal of the build's private staged bodies using its own origin (`B:1272,1409–1431`). Exclude every possibly submitted manifest even after `Settled`. Before replacing a distinct intent set `multiple_intents` without allocation. Restore it with the intent on typed refusal. Skip private deletes while set.
-- A superseded `NotAttempted` build ends locally. Retire its sequence once, queue no duty and issue no cleanup I/O. Report `build_abort` with `superseded` and bodies left for the orphan sweep. Keep distinct reasons for removal appended, absent binding, current private cleanup and already settled. Emit `precommit_removed` only for an actual committed removal.
+- A superseded `NotAttempted` build ends locally. Retire its sequence once, queue no duty and issue no cleanup I/O. Report `build_abort` with `superseded` and retained bodies. Keep distinct reasons for removal appended, absent binding, current private cleanup and already settled. Emit `precommit_removed` only for an actual committed removal.
 - `Durable` and `Uncertain` owe exact non-creating removal until settled. Durable namespace removal settles those bindings. Keep strict `Durable` abandon and tolerate absence for `Uncertain`. Stale `abandon` refuses while a duty remains. The destructor queues origin, namespace, ref, manifest and sequence by value, even after rearm. Enqueue failure pins the sequence and suppresses clean farewell.
-- Validate before `mutateRefsAfterWriterCleanup`. Claim one drainer under `writer_cleanup_mutex`. Unlock for I/O. Recheck after waits, per item and before popping. For a matching origin call the ledger's `appendRefOpsIfBorn` until empty. Pop and retire once on exact removal or proven absence. Preserve the front and sequence on failure. Always release and wake waiters. `OwnerScope::owed` cannot change origin.
-- A different origin's duty retires locally **only** in the same domain when `lastArmedWriterEpoch() > duty.origin.writerEpoch()`. Otherwise retain it and refuse. Issue no request for that duty. Successor recovery and stale-precommit sweep handle old grants.
-- Pending sequences hold the local minimum. `buildPrefixEligibleUnderFloor` compares sequence only within an epoch (`Gc/CasOrphanManifestSweep.cpp:551–561`). A higher lease epoch makes an old prefix eligible regardless of that minimum. For a catalogued name, require a complete view, no live binding or unfolded removal target, sealed coverage without a hold and a folded cursor in a strictly higher epoch. This proves `EpochSeal` consumption (`manifestDeletionPremise`, lines 453–529). Recheck the catalog after floor reads, including absent rows.
+- Validate before `mutateRefsAfterWriterCleanup`. Under `writer_cleanup_mutex` claim one drainer per namespace. Unlock for I/O. Revalidate after waits and before processing or popping each duty. For matching origins use `CasRefLedger::appendRefOpsIfBorn`. Pop and retire once on exact removal or proven absence. Drain until empty. On failure keep the front and its sequence. Always release and wake waiters. `OwnerScope::owed` cannot change origin.
+- For a different origin, retire locally without I/O only if the drainer passes `requireCurrent`, both origins share a domain and `duty.origin.writerEpoch() < drainer.origin.writerEpoch()`. A foreign-domain duty raises `LOGICAL_ERROR`. An equal or higher duty epoch with a different origin is unreachable and raises `LOGICAL_ERROR`. A higher epoch proves rearm because writer origins require an armed generation and every arm after startup uses a strictly higher epoch from the durable counter in `allocateWriterEpoch` (`P:1063,1663,1783`, `S:893–904`). Successor recovery and stale-precommit sweep handle old grants.
+
+Keep lazy retirement. Neither remount nor teardown retires queued duties. An idle namespace's old duty can pin `minActive` and delay current-epoch sweeps. Any pending duty blocks clean farewell in `~Pool` and `forgetDisk` (`P:1228,1391`). The next open may wait for lease expiry.
+
+The orphan sweep is unchanged (`Gc/CasOrphanManifestSweep.cpp:453–561,965`). `buildPrefixEligibleUnderFloor` compares sequences only within an epoch. A higher lease epoch passes this check. For a catalogued namespace, `manifestDeletionPremise` requires sealed coverage without a hold and a folded record from a **strictly later epoch in that namespace**. The recovery `EpochSeal` keeps the old epoch's ID (`L:1450`), so an idle namespace can retain the body indefinitely. The sweep still requires a complete view and no live binding or unfolded removal target. It rechecks the catalog after floor reads, including absent rows.
 
 ### Namespace removal
 
-Both `Pool::dropNamespace` wrappers (`P:2260–2272`) bypass `mutateRefsAfterWriterCleanup`. The removal path claims the pending queue prefix before its first catalog read. Record its length under `writer_cleanup_mutex`. Skip empty queues, leave later enqueues alone and release on every exit.
+Make both `Pool::dropNamespace` wrappers (`P:2260–2272`) bypass `mutateRefsAfterWriterCleanup`. The terminal append removes all precommits of the life across epochs before `RemoveNamespace` (`L:6341–6384`). Settle in `Pool` after the ledger returns, without a drain callback.
 
-1. Match the requested life if supplied. Cancel only the exact stalled `Creating` row using the initial origin. For an open lane drain the claimed prefix outside ledger locks before closing admission. Inject `std::function<void(const MountIncarnation &, const RootNamespace &)> drain_claimed` into `CasRefLedger`. It calls `void Pool::drainClaimedWriterCleanupDuties(Origin origin, const RootNamespace & ns)` without claiming again. Decrement the saved length per pop.
-2. For `Removing` or a removal that may still land, skip ordinary drain and resume terminal removal on the exact life. Keep the uncertain lane closed. Settle the remaining prefix only on verified absence, exact creator cancellation or terminal removal of the initial life. Earlier lives have ended and manifest IDs cannot be regranted. Apply the armed-epoch rule to old duties throughout.
-3. Keep unsettled duties on life change, failed cancellation, ambiguity or failed append. After durable removal cancel only matching-origin builds of this namespace (`L:6399`, `R:346`).
+1. Before the first catalog read, wait under `writer_cleanup_mutex` for this namespace's `draining` flag to clear. Revalidate the origin. For a nonempty queue set `draining` and copy the shared pointer at `pending.back()` as this call's claim. An empty queue gives **no claim**, so skip settlement and release. Unlock before entering the ledger.
+2. Match any requested life. Cancel only the exact stalled `Creating` row under the initial origin. For `Removing` or a removal that may still land, keep the lane closed and resume on the exact life. After durable removal cancel only matching-origin builds of this namespace (`L:6399`, `R:346`).
+3. Settle only on a durable terminal record for the initial life, verified absence of the name or life, or exact creator cancellation. `dropNamespaceImpl` returns normally only on these outcomes and throws otherwise. Any new normal return must be one of them. Claimed duties predate the read. Their grants can only belong to that life or an ended predecessor and cannot recur. Retain duties on life mismatch, failed cancellation, ambiguity or failed append.
+4. On success, under `writer_cleanup_mutex` pop each duty through the claimed one inclusive, without I/O. Step 1 validated the claim. A durable outcome from step 3 settles it regardless of later remounts. Accept only matching origins or older epochs in the same domain. Retire each popped `build_seq` once under `builds_mutex` outside the queue lock. Concurrent enqueues append under the queue lock and stay pending, even for the same life or a lower sequence. Only the claim holder clears `draining` under that lock and wakes waiters, on every exit.
 
 ## Required signatures
 
@@ -229,7 +244,7 @@ Use `void sweepOwnMountStaging(Pool & pool, Origin origin, IObjectStorage & obje
 | Decommission | `writeTombstone`, `drainVictim`, `sweepNamespace`. Within them use `resumeMount`. |
 
 - Keep the signatures of `PartWriteTxn::stageManifest`, `precommitAdd`, `putBlob`, `promote` and `abandon`, `PreparedPartWrite::promote` and `abort`, and `promoteBuild`. Check the target pool. Only `Pool` creates builds.
-- Restrict raw entries and evidence to the transaction, confirmed copy, relink and replacement paths. Keep `Pool::appendRefOpsIfBorn` internal to exact cleanup and removal. Preserve drain order. The drainer calls the ledger directly.
+- Restrict raw entries and evidence to the transaction, confirmed copy, relink and replacement paths. Add `Pool::appendRefOpsIfBorn` for internal exact cleanup and removal. It drains first via `mutateRefsAfterWriterCleanup`. The drainer calls `CasRefLedger::appendRefOpsIfBorn` directly.
 
 ## Write-path inventory
 
@@ -265,10 +280,10 @@ Rows 1–47 use mount admission. Rows 48–66 have separate authority. `tx`, `bu
 | 26 | `B:786–925` `precommitAdd` | `build` through drain, birth, queue and idempotent paths. |
 | 27 | `B:953,992,1050,1150,1163` `promote` | `build` for consumption, grant, repoint, removal and publication time. |
 | 28 | `B:1243,1334` `abandon`, `T:148,382,742`, `A:438,511` | `build` for exact non-creating removal. Hand off unresolved duties to row 29. |
-| 29 | `B:232` destructor, `P:1836,1886,1926` `enqueueWriterCleanupDuty`, `drainWriterCleanupDuties` | Duty retains `build`. A later armed epoch permits only local retirement of old duties. |
-| 30 | `P:2260–2272`, `L:6069–6097` `dropNamespaceImpl`, `C:689` `cancelStalledCreating` | Removal origin covers prefix claim, first catalog read and exact cancellation. |
+| 29 | `B:232` destructor, `P:1836,1886,1926` `enqueueWriterCleanupDuty`, `drainWriterCleanupDuties` | Duty retains `build`. A current drainer in the same domain retires older epochs locally. |
+| 30 | `P:2260–2272`, `L:6069–6097` `dropNamespaceImpl`, `C:689` `cancelStalledCreating` | Removal origin covers the call's own queue claim, first catalog read and exact cancellation. No pre-drain. |
 | 31 | `L:6231,6267,6302` `dropNamespaceImpl`, `C:492` `beginRemoving` | Same origin to close admission, enter `Removing` and reread. Preserve the uncertainty barrier. |
-| 32 | `L:6342–6401` `dropNamespaceImpl`, `R:346` `cancelInflightBuildsForNamespace` | Same `rt` for terminal binding removals and `RemoveNamespace`. Filter cancellation by origin. |
+| 32 | `L:6342–6401` `dropNamespaceImpl`, `R:346` `cancelInflightBuildsForNamespace` | Same `rt` for terminal binding removals and `RemoveNamespace`. Filter cancellation by origin. Settle claimed duties in `Pool` on success. |
 | 33 | `B:1272,1291,1409–1431` `cleanupStagedManifestDebrisBestEffort` | `build` only while current. Leave superseded staged bodies to row 61. |
 | 34 | `A:824,861` `dropRef`, `dropRefBestEffort`, `P:2243`, `L:5714–5720` `dropRef` | Explicit caller for by-name API and best-effort variant. |
 | 35 | `P:2251`, `L:5755–5763` `updateRefPublishedAt` | Caller origin across mutator re-execution. |
@@ -283,7 +298,7 @@ Rows 1–47 use mount admission. Rows 48–66 have separate authority. `tx`, `bu
 | 44 | `L:5530,5556,5620,5661` `sweepStalePrecommitsForRead`, `maybeSweepStalePrecommits`, `sweepStalePrecommitsNow` | Selecting `rt` for all chunks. Successor starts from recovery. |
 | 45 | `D:500,537–560,193–218` `decommissionPoolMember`, `writeTombstone` | Capture after admin open. Derive `admin_epoch` and tombstone from it. |
 | 46 | `D:346–407,453,461–467,61` `drainVictim`, `deleteListedPrefix`, `Gc/CasOrphanManifestSweep.cpp:570–575,690` `sweepNamespace` | Admin origin across exact life drops, per-build debris, staging and server-root prefixes. |
-| 47 | `R:471–493,882–889`, `S:1948,1991,2029,2050,2084` `MountLeaseRenewer::renew`, `renewOn` | Selected renewer and generation for direct, startup redo and bounded admin calls (`R:688–715`). |
+| 47 | `R:471–493,882–889`, `S:1948,1991,2029,2050,2084` `MountLeaseRenewer::renew`, `renewOn` | Direct, startup redo and bounded admin calls resume the saved generation. Match renewer and writer fence at install. |
 
 ### Other durable authorities
 
@@ -295,7 +310,7 @@ Rows 1–47 use mount admission. Rows 48–66 have separate authority. `tx`, `bu
 | 49 | `P:616,624`, `C:73` `initializeEmptyForNewPool`, `Pool/CasPoolMeta.cpp:150,203,99,70` `createOrValidate`, `admitOrValidate` | Bootstrap catalog, pool metadata and algorithm membership under open authority. |
 | 50 | `S:607,633,672,681,718,787` `rejoinRetiredOwner`, `claimOwnerOrThrow` | Ownership protocol cleans the probe, fences the slot and creates or replaces the owner anchor. |
 | 51 | `P:782,905,968,1663`, `S:822,1009,1145,1239` `allocateWriterEpoch`, `claimMount`, `fenceOwnClaim`, `claimMountAwaitingExpiry` | Startup, admin open or remount. Allocate epoch, claim, fence or retry under exact ownership. |
-| 52 | `S:1745,1826,1953,1958,1991,2200,2275` `claim`, `start`, `renewForRemount`, `renewUntilDefinitive`, `terminate`, `release` | Serialized lease plane for initial anchoring, ordinary background `renewUntilDefinitive`, parked redo and earned farewell. No data writes. A later successful claim replaces the exact slot and excludes prior conditional renewals. |
+| 52 | `S:1745,1826,1953,1958,1991,2200,2275` `claim`, `start`, `renewForRemount`, `renewUntilDefinitive`, `terminate`, `release` | Serialized lease plane for initial anchoring, background renewal, parked redo and earned farewell. Install deadlines under the driver lease without a writer fence check. No data writes. A new slot token excludes prior conditional renewals. |
 | 53 | `G:6108,6127,6243` `pulseHeartbeat`, `acquireOrRenewLease`, `giveBackRebuildLease` | GC heartbeat, GC lease and exact rebuild lease return on the GC plane. |
 | 54 | `G:843,944,5418,5906` `runRegularRound`, `rebuildBaseline`, `S:1344,1375` `computeHeartbeatFloor` | GC observation and fencing of a dead mount, including this server. Keep that interference visible to the mount fence. |
 | 55 | `G:6295` `drainCompletedRemoving`, `Gc/CatalogLifecycleReconciler.cpp:67,122,136` `reconcile`, `C:689,538,608` | GC cancels a proved stalled creator or deletes a proved completed `Removing` row at its cut. It never writes the foreground terminal append. |
@@ -327,10 +342,12 @@ Preserve the regressions and positive controls in `src/Disks/tests/`. Adjust exp
 | `gtest_ca_transaction.cpp:2089–2405` | Keep `CASTransactionRepoint`, its allocation-failure exit test, both floor assertions and `CASTransactionRemount`. Verify base ref and blob after sweep and GC. Accept refusal at second open or move. |
 | `gtest_cas_observability.cpp`, `gtest_cas_part_folder_access.cpp`, `gtest_cas_promote_republish.cpp` | Keep safe destruction, prepare handoff, invalidation and `already_committed`. Run detached, frontier and checkpoint fixtures with explicit admissions. |
 
-In `gtest_cas_ref_writer.cpp` adjust these cases.
+Adjust these cases.
 
-- `expectTypedSupersessionRefusal`, `RefusedStalledPrecommitLeavesNoDuty` and the superseded arm of `AbandonEventsNameWhatWasDone` must see a retained body, no cleanup request and no new duty. Check the reason. Check that the orphan sweep retains the body without seal coverage and can reclaim it once eligible. Keep immediate deletion for current cancellation and `PreAttemptRefusedPrecommitIsAbandonedWithItsBody`.
-- At line 7760 release the healthy leader independently if stale work refuses before enqueue. Also carve bad and healthy items together on a valid runtime. At line 8050 only a valid subsequent caller can drain. Check no namespace or `_ckpt` birth.
+- `expectTypedSupersessionRefusal`, `RefusedStalledPrecommitLeavesNoDuty` and the superseded arm of `AbandonEventsNameWhatWasDone` must see a retained body, no cleanup request and no new duty. Check the reason. In a catalogued namespace, fold the old seal alone and verify retention. Fold a later epoch's record there and verify reclamation with all other gates clear. Keep immediate deletion for current cancellation and `PreAttemptRefusedPrecommitIsAbandonedWithItsBody`.
+- In `CASRefWriterRemount.RefusedStalledPrecommitFailsAloneInItsBatch`, release the healthy leader independently if stale work refuses before enqueue. Also carve bad and healthy items together on a valid runtime.
+- In `CASRefWriterRemount.CleanupDutyOfAnUnbornNamespaceBirthsNothing`, only a valid subsequent caller can drain. Check no namespace or `_ckpt` birth.
+- In `CASWriterDuties.DropNamespaceOverloadsServicePendingDutyBeforeRemoval`, check both overloads settle after removal without a separate cleanup append.
 
 ### Forced orders
 
@@ -338,17 +355,21 @@ Use hooks, barriers and controlled clocks. Signal entry, force the competing act
 
 | Order | Expected result |
 |---|---|
-| Remount between generation and epoch, before accepting `Live` or during build registration. Try equal counters in different pools. | No mixed pair, foreign acceptance or leaked sequence. A pre-startup factory binds on first real use. |
+| Remount between generation and epoch, before accepting `Live` or during build registration. | Stale generation gives 210. No mixed pair or leaked sequence. A pre-startup factory binds on first real use. |
+| Pass an origin to another pool with equal counters. | Expect `LOGICAL_ERROR` in release. Use `CAS_EXPECT_DEATH` in debug and sanitizer builds. |
 | Park the first opener in capture. Signal from a second thread before `accessFor`. Release the first before waiting for the second. | One successful binding. Also force first admission to throw and verify a later opener can bind. |
 | Resolve `dropRefIfPresent`, remount and repoint. Repeat with same-mount repoint and absence. | Retry on supersession, conflict on changed owner, success on absence. No birth or successor removal. |
 | Open both plain families for rewrite, append and empty writes. Remount, replace bytes, finalize. Also interrupt conflict rechecks, delete and copy before source removal. | No stale reissue. Preserve replacement and source. An earlier copy can remain. |
 | Remount after rename observation, before exact move, after equal-destination check or cross-namespace publication, and between table move or recursive drop iterations. | Keep published destinations. No successor drop or next iteration. |
 | Move staged `A/old.txt` into buildless `B`, then move or link `C/new.bin` there. Remount before either transfer or before allocating `B`'s first build. Repeat for projections, `replaceFile`, removal marks and delayed inline, spill or local finalize. | Refuse the first stale step. Preserve destination contents, base and scratch refs. No successor build. |
 | Pause before manifest create, blob publication, result adoption, relink promote or destruction. Mix origins before deduplication and equal content from different builds. | Refuse stale work. No proof import or byte retry. Cover S3 stream, native copy and local paths. |
-| Queue a duty, publish the successor epoch, trip again and defeat conditional rearm. Exercise the retirement predicate directly, then retry after successful rearm. | Duty, `minActive` and armed epoch stay unchanged on failure. After success retire once without duty I/O. |
-| Park a drainer, remount, enqueue a successor duty, resume. Also enqueue from an old destructor. Retry both removal overloads on `Removing` with a duty and fail terminal append once. | Old caller cannot pop successor work. Failed removal keeps the unsettled prefix. Retry completes without birth. |
+| Expire the deadline without a trip. Abandon one private build now and another after a background `renewUntilDefinitive` renewal in the same generation. | The gate refuses the first cleanup and allows the second. Neither reports `superseded`. |
+| Queue a duty, publish the successor epoch and trip again to defeat rearm. Try capture, then retry after successful rearm. | No current origin can be minted for the defeated epoch, so the duty and `minActive` stay unchanged. A current successor retires it once without duty I/O. |
+| Park a drainer, remount, enqueue a successor duty and resume. Also enqueue from an old destructor. Retry both removal overloads on `Removing` with a duty and fail terminal append once. | The old caller cannot pop successor work. Failure keeps unsettled duties. Retry completes without birth or a cleanup append. |
+| Pause remover A with an empty queue and `removal_attempt_active` set. Enqueue a duty. B with the same origin claims it and waits for A. Enqueue a lower sequence, then resume A. | A leaves B's claim untouched. B sees the terminal record, retires its claimed sequence once and releases the claim. The later enqueue stays pending. |
 | Park at refreshed lookup, cold install or read-triggered recovery. Trip between snapshot and checkpoint and after the first of multiple sweep chunks. | No successor recovery by old work, later pointer or chunk. A fresh read recovers and sweeps independently. |
 | Delay application or lose the reply after a successful check. Race old log create with the seal. Repeat with held delete, changed or repeated token and old renewal. Pause after durable create before install. | A valid old request may win. Replay or follow the seal. No stale reissue, deadline, proof or successor install. Reread shared hints. |
+| Trip after a writer renewal commits but before `DriverLease::finish`. Run remount redo with the latch set and background renewal past the old deadline. | No stale writer deadline or recursive lock. Both lease-plane commits install their own attempt-based deadlines. Only rearm clears the latch. |
 | Pause scheduler cancellation after selection, staging cleanup after listing and admin drain between prefixes. Remount while GC runs. | Mount work stops at the next check. GC follows its own lease. |
 
 ### Model and implementation checks
@@ -367,7 +388,7 @@ Plan `CAS*` in debug, release and ASan + UBSan, with and without S3, allocation 
 | A1, CAS-391 | 24–27. Check staged ID and origin before re-add, refuse stale work, allow fresh retry. Keep the one-sided ledger check. |
 | A2, CAS-391 | Trusted replay accepts historical cross-epoch grants. The `cas-fsck` check stays open. |
 | A3, CAS-379 | 26, 37–38. Stop stale birth. Prior birth can leave an empty `Live` row. Same-mount life binding stays open under CAS-379 and CAS-42. |
-| A4, CAS-624 | 28–29, 33, 61. Current cancellation deletes private staged bodies immediately, best effort. A superseded never-precommitted build retires only bookkeeping and leaves bodies to the epoch-first orphan sweep. Protect possible grants. |
+| A4, CAS-624 | 28–29, 33, 61. Try private cleanup immediately within the same domain and generation. Deadline expiry can block it. Superseded `NotAttempted` builds leave bodies to the orphan sweep. Catalogued namespaces need a later epoch's record folded there. Protect possible grants. |
 | A5, CAS-548 | 44. Select, append and measure progress on one runtime. |
 | CAS-350 test | `AdmittedFlushAtARemountStartRetriesLater` releases the flush after epoch publication, before detach. Expect retry without increasing `CASRefAppendSealRejected`. Reacquire stays open. |
 | C1 | 7–8. The replacement cannot publish swept scratch content. |
