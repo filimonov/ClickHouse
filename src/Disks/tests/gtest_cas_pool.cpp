@@ -4152,6 +4152,45 @@ TEST(CASPoolRemount, VanishedReasonPreparationFailureLeavesTerminalTransitionRet
     runtime.finishTeardown(false);
 }
 
+/// A `Replaced` settle whose caller checked the FORGET intent before FORGET published it leaves the terminal
+/// transition to FORGET. The hook publishes the intent inside `enterVanished`, after the caller's check and before
+/// the publication lock.
+TEST(CASPoolRemount, ReplacedSettleYieldsToForgetIntentPublishedDuringIt)
+{
+    auto backend = std::make_shared<RuntimeRenewBackend>();
+    const Layout layout("runtime-replaced-yields-to-forget");
+    uint64_t wall_ms = 1000;
+    uint64_t boot_ms = 100;
+    const UInt128 uuid{1};
+    ASSERT_EQ(claimMount(*DB::Cas::tests::OperationForTest(backend), layout, "test", uuid, 1, wall_ms, 1000).kind, MountClaimResult::Claimed);
+    CasMountRuntime * runtime_for_hook = nullptr;
+    CasEventSink sink;
+    RuntimeUnderTest runtime_holder(
+        backend, layout,
+        MountConfig{
+            .mount_lease_ttl_ms = std::chrono::milliseconds(1000),
+            .boot_ms_fn = [&] { return boot_ms; },
+            .vanished_reason_prepare_hook_for_test = [&] { runtime_for_hook->publishVanishedIntent(); }},
+        "test", sink, runtimeRenewBudget(), [] { return false; });
+    CasMountRuntime & runtime = *runtime_holder;
+    runtime_for_hook = &runtime;
+    runtime.installRenewer(uuid, 1, /*last_unclean_epoch=*/0, [&] { return wall_ms; });
+    const uint64_t anchor = runtime.startRenewer();
+    runtime.armMountFence(uuid, 1, anchor + 1000);
+    runtime.tripMountLost();
+    ASSERT_FALSE(runtime.vanishedIntentPublished());
+
+    runtime.enterVanished(PoolLifecycle::VanishedReplaced, "store replaced");
+    ASSERT_TRUE(runtime.vanishedIntentPublished()) << "the hook did not run inside enterVanished";
+    EXPECT_EQ(runtime.lifecycle(), PoolLifecycle::TransientNotLive) << "Replaced settled under FORGET's intent";
+    EXPECT_TRUE(runtime.vanishedReason().empty());
+
+    runtime.enterVanished(PoolLifecycle::VanishedForgotten, "forgotten by the operator");
+    EXPECT_EQ(runtime.lifecycle(), PoolLifecycle::VanishedForgotten);
+    EXPECT_EQ(runtime.vanishedReason(), "forgotten by the operator");
+    runtime.finishTeardown(false);
+}
+
 TEST(CASPoolRemount, WorkerConstructionRollbackFailsOpenClosed)
 {
     for (uint64_t throw_on : {1u, 2u})

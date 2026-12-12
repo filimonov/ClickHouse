@@ -309,7 +309,8 @@ public:
     /// one `CASDataRootVanished` ProfileEvent. Idempotent: the first terminal STATE transition wins (a
     /// dedicated latch keyed separately from `vanished_intent`, because FORGET publishes that intent latch
     /// early at step 1). `which` MUST be one of the two `Vanished*` values (`VanishedReplaced` or
-    /// `VanishedForgotten`). `reason` is retained and
+    /// `VanishedForgotten`). `VanishedReplaced` does nothing once FORGET published its intent: FORGET settles
+    /// `VanishedForgotten` itself. `reason` is retained and
     /// surfaced verbatim in the `VanishedForgotten` error message (see `vanishedReason`). Threads exit
     /// their own loops; the joins happen in `~Pool` for a natural transition, or synchronously in
     /// `Pool::forgetDisk` for FORGET. Must be called under the caller's remount serialization

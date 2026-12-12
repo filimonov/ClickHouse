@@ -123,6 +123,49 @@ public:
     std::atomic<bool> fail{false};
 };
 
+/// Counts sentinel probes of `park_key`, a remount attempt's pool-identity probe, and parks the first one after
+/// arming: past the attempt's terminal gate, before its verdict. A probe whose barrier timed out throws and records it.
+class ParkingProbeBackend final : public DB::Cas::InMemoryBackend
+{
+public:
+    DB::Cas::SentinelProbeResult probeSentinelRaw(const String & key, DB::Cas::TransportAccess & access) override
+    {
+        if (key == park_key)
+            probes.fetch_add(1);
+        if (key == park_key && armed.exchange(false))
+        {
+            try
+            {
+                park.arriveAndWait();
+            }
+            catch (...)
+            {
+                park_timed_out = true;
+                throw;
+            }
+        }
+        return InMemoryBackend::probeSentinelRaw(key, access);
+    }
+
+    String park_key;
+    std::atomic<bool> armed{false};
+    std::atomic<bool> park_timed_out{false};
+    std::atomic<size_t> probes{0};
+    DB::Cas::tests::ManualBarrier park;
+};
+
+/// Overwrites `_pool_meta` with a foreign pool id, so the pool-identity probe verdicts `Replaced`.
+void replacePoolMeta(DB::Cas::Backend & backend, const String & meta_key)
+{
+    DB::Cas::tests::OperationForTest op(backend);
+    const auto got = (*op).read(meta_key, DB::Cas::Retry::once());
+    ASSERT_TRUE(got.has_value());
+    DB::Cas::PoolMeta foreign = DB::Cas::decodePoolMeta(got->bytes);
+    foreign.pool_id = foreign.pool_id + DB::UInt128(1);
+    ASSERT_TRUE(std::holds_alternative<DB::Cas::Committed>(
+        (*op).replace(meta_key, DB::Cas::encodePoolMeta(foreign), got->etag, DB::Cas::Retry::once())));
+}
+
 /// The message thrown by `fn`, or a failure if it did not throw a `DB::Exception`.
 std::string messageOf(const std::function<void()> & fn)
 {
@@ -516,54 +559,89 @@ TEST(CASForget, ForgetTripDuringTheRemountRearmRefusesIt)
     }, kForgetReason);
 
     ASSERT_TRUE(rearmed.has_value()) << "the remount did not finish inside FORGET's window";
+    {
+        std::lock_guard lock(mutex);
+        ASSERT_FALSE(rearm_wait_timed_out) << "the re-arm barrier timed out, so the remount never reached the re-arm after FORGET's trip";
+    }
     EXPECT_FALSE(*rearmed) << "FORGET's first trip landed after the remount's step 0, so its re-arm must be refused";
     EXPECT_FALSE(writable_before_second_trip);
     EXPECT_EQ(store->lifecycle(), PoolLifecycle::VanishedForgotten);
     EXPECT_FALSE(store->mayMutate());
 }
 
-/// (b3) PROMOTION-GUARD REGRESSION (spec §9 rev.8 item 7): with the erasure-proof excised, the natural
-/// `Vanished(replaced)` verdict is the ONLY remaining mid-FORGET natural-terminal race. A `tryRemountOnce`
-/// in flight during FORGET — one that passed step 0's `isVanished()` gate before FORGET published its intent
-/// — must NOT settle `Vanished(replaced)` and mislabel the operator-visible reason; FORGET's
-/// `Vanished(forgotten)` must win. We drive a REAL `tryRemountOnce` from FORGET's own GC-stop step (spec §5
-/// step 3/4, strictly AFTER the step-1 intent publish, BEFORE the step-6 settle), against a FOREIGN
-/// `_pool_meta` (the `Replaced` verdict), and assert the guard bailed.
+/// A remount attempt that passed its terminal gate before FORGET published its intent reaches the `Replaced` verdict
+/// inside FORGET's window. It must not settle `Vanished(replaced)`: FORGET's `Vanished(forgotten)` and its reason win.
+/// The attempt is parked on its pool-identity probe until FORGET's GC-stop step, so no sleep orders it.
 TEST(CASForget, ForgetIntentBlocksNaturalReplacedPromotion)
 {
-    auto backend = std::make_shared<DB::Cas::InMemoryBackend>();
+    auto backend = std::make_shared<ParkingProbeBackend>();
     auto store = DB::Cas::tests::openPoolForTest(backend);
+    replacePoolMeta(*backend, store->layout().poolMetaKey());
+    backend->park_key = store->layout().poolMetaKey();
+    backend->armed = true;
 
-    /// Make the identity gate verdict `Replaced`: overwrite `_pool_meta` with a FOREIGN pool_id (present,
-    /// mismatched identity) — exactly gtest_cas_lifecycle_condition.cpp scenario (b).
-    const String meta_key = store->layout().poolMetaKey();
-    DB::Cas::tests::OperationForTest op(*backend);
-    const auto got = (*op).read(meta_key, DB::Cas::Retry::once());
-    ASSERT_TRUE(got.has_value());
-    DB::Cas::PoolMeta foreign = DB::Cas::decodePoolMeta(got->bytes);
-    foreign.pool_id = foreign.pool_id + DB::UInt128(1);
-    ASSERT_TRUE(std::holds_alternative<DB::Cas::Committed>(
-        (*op).replace(meta_key, DB::Cas::encodePoolMeta(foreign), got->etag, DB::Cas::Retry::once())));
+    std::future<bool> remount = std::async(std::launch::async, [&] { return store->tryRemountOnce(); });
+    SCOPE_EXIT(
+    {
+        backend->park.release();
+        if (remount.valid())
+            remount.wait();
+    });
+    backend->park.waitUntilArrived();
+    ASSERT_FALSE(store->vanishedIntentPublished()) << "the attempt must pass its terminal gate before the intent";
 
-    /// The in-flight gate (run from the GC-stop callback) reaches the `Replaced` verdict but must BAIL on the
-    /// already-published intent rather than settle `Vanished(replaced)`.
+    std::optional<bool> settled_live;
     bool replaced_settled_midforget = false;
     store->forgetDisk(
         [&]
         {
-            store->tryRemountOnce();
-            replaced_settled_midforget = (store->lifecycle() == PoolLifecycle::VanishedReplaced);
+            backend->park.release();
+            if (remount.wait_for(std::chrono::seconds(10)) != std::future_status::ready)
+                return;
+            settled_live = remount.get();
+            replaced_settled_midforget = store->lifecycle() == PoolLifecycle::VanishedReplaced;
         },
         kForgetReason);
 
-    EXPECT_FALSE(replaced_settled_midforget)
-        << "a mid-FORGET Replaced verdict must NOT settle — the intent guard bails before enterVanished(Replaced)";
-    EXPECT_EQ(store->lifecycle(), PoolLifecycle::VanishedForgotten)
-        << "FORGET's Vanished(forgotten) must win (first terminal STATE transition)";
+    ASSERT_TRUE(settled_live.has_value()) << "the parked attempt did not finish inside FORGET's window";
+    ASSERT_FALSE(backend->park_timed_out) << "the probe barrier timed out, so the attempt never saw the intent";
+    EXPECT_FALSE(*settled_live);
+    EXPECT_FALSE(replaced_settled_midforget) << "a Replaced verdict seen under FORGET's intent settled Vanished(replaced)";
+    EXPECT_EQ(store->lifecycle(), PoolLifecycle::VanishedForgotten);
     const std::string msg = messageOf([&] { store->throwIfLifecycleTerminal(); });
     EXPECT_NE(msg.find("erasure was NOT verified"), std::string::npos) << msg;
-    EXPECT_EQ(msg.find("foreign pool"), std::string::npos)
-        << "the reason must NOT be the mislabeled Replaced text: " << msg;
+    EXPECT_EQ(msg.find("foreign pool"), std::string::npos) << "the reason is the Replaced text: " << msg;
+}
+
+/// An attempt that starts under FORGET's intent against a replaced store stops at its terminal gate, before the
+/// pool-identity probe. It runs from FORGET's GC-stop step, after the intent and before the terminal settle.
+TEST(CASForget, ReplacedStoreAttemptStartedUnderForgetIntentBails)
+{
+    auto backend = std::make_shared<ParkingProbeBackend>();
+    auto store = DB::Cas::tests::openPoolForTest(backend);
+    replacePoolMeta(*backend, store->layout().poolMetaKey());
+    backend->park_key = store->layout().poolMetaKey();
+
+    std::optional<bool> settled_live;
+    size_t probes_by_the_attempt = 0;
+    bool replaced_settled_midforget = false;
+    store->forgetDisk(
+        [&]
+        {
+            const size_t probes_before = backend->probes.load();
+            settled_live = store->tryRemountOnce();
+            probes_by_the_attempt = backend->probes.load() - probes_before;
+            replaced_settled_midforget = store->lifecycle() == PoolLifecycle::VanishedReplaced;
+        },
+        kForgetReason);
+
+    ASSERT_TRUE(settled_live.has_value()) << "FORGET did not run its GC-stop step";
+    EXPECT_FALSE(*settled_live);
+    EXPECT_EQ(probes_by_the_attempt, 0u) << "the attempt probed the pool identity instead of stopping at its terminal gate";
+    EXPECT_FALSE(replaced_settled_midforget);
+    EXPECT_EQ(store->lifecycle(), PoolLifecycle::VanishedForgotten);
+    const std::string msg = messageOf([&] { store->throwIfLifecycleTerminal(); });
+    EXPECT_NE(msg.find("erasure was NOT verified"), std::string::npos) << msg;
 }
 
 /// (e) End-to-end through the verb entry `ContentAddressedMetadataStorage::forgetDisk` and the six-class

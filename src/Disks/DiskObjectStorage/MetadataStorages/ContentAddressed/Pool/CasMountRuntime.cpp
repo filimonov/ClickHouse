@@ -1190,7 +1190,11 @@ void CasMountRuntime::enterVanished(PoolLifecycle which, const String & reason)
     /// one complete terminal transition or observe that an earlier transition already completed.
     {
         auto lock = lockTerminalPublication();
-        if (!terminal_state_published.load(std::memory_order_acquire))
+        /// Intent without a terminal state is FORGET's, which settles `VanishedForgotten` itself. A caller's own
+        /// intent check can precede FORGET's publication, so it is repeated here, under the publication lock.
+        const bool forget_in_progress = which == PoolLifecycle::VanishedReplaced
+            && vanished_intent.load(std::memory_order_acquire);
+        if (!terminal_state_published.load(std::memory_order_acquire) && !forget_in_progress)
         {
             transitioned = true;
 
