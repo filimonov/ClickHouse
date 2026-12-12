@@ -956,7 +956,7 @@ public:
 
 private:
     friend struct tests::MountAccess;
-    /// S3 staging captures directly until the storage gate supplies its admission.
+    /// S3 staging needs one origin for the upload key and the fence check at finalize.
     friend class DB::ContentAddressedTransaction;
 
     MountIncarnation captureMountIncarnation() const;

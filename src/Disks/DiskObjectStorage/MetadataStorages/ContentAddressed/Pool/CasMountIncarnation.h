@@ -14,6 +14,8 @@ struct MountDomain final
     const bool writable;
 };
 
+/// Only `Pool` mints an origin after validating the sampled generation. Equality includes the per-open domain tag.
+/// Copy assignment is deleted so a holder cannot be rebound to another mount.
 class MountIncarnation final
 {
 public:
