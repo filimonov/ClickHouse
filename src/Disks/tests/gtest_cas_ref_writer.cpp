@@ -7862,6 +7862,7 @@ TEST(CASRefWriterRemount, PrecommitWithoutARemountAppendsOnce)
     publishEmptyPart(store, ns, "owned");
     auto build = startBuildFor(store, ns, "late");
     const ManifestId id = build->stageManifest({});
+    const auto clock = VirtualRetryClock::installOn(store);
 
     backend->fault_key_substr = "/_log/";
     backend->fault_count = 1;
@@ -7883,6 +7884,7 @@ TEST(CASRefWriterRemount, PrecommitWithoutARemountAppendsOnce)
         }
     EXPECT_EQ(log_creates, 2u) << "one faulted and one retried create";
     EXPECT_EQ(log_keys.size(), 1u) << "both creates name the same key";
+    EXPECT_GE(clock->pauseCount(), 1u) << "the retry did not pace through the virtual clock";
 }
 
 /// A drop that resolved the namespace life before a self-remount must not take the runtime a later writer
