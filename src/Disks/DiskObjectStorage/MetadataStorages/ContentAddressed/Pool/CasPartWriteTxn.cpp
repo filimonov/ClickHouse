@@ -816,6 +816,78 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
     /// `namespace_birth` in the SAME transaction (the birth transaction
     /// normally also adds the first precommit").
     ///
+    /// The outcome flag is shared rather than referenced, so the closure stays self-contained.
+    const auto already_committed = std::make_shared<bool>(false);
+    std::function<std::vector<RefOp>(const RefTableState &)> build_ops =
+        /// Capture everything the closure reads BY VALUE (the `store` handle, target namespace, ref name,
+        /// and manifest id) rather than `[&]`: defense-in-depth so a closure that ever outlives this
+        /// stack frame (e.g. if the append lane stranded its item) never dereferences a dead stack. The
+        /// ref-lane leadership guard is the real fix; this makes the closure self-contained regardless.
+        [pool = store, target_ns, final_ref_name, id, id_staged_by_this_txn, txn_build_id = build_id, build_epoch = epoch,
+         already_committed](const RefTableState & state) -> std::vector<RefOp>
+        {
+            *already_committed = false;
+            /// Refuses every build whose epoch is no longer live. A runtime captured before the remount is
+            /// also stopped by `superseded_by_remount` in the flush, unless its flush passed that gate first.
+            if (const uint64_t live = pool->liveWriterEpoch(); build_epoch != live)
+            {
+                throw RefAdmissionRefusedException(
+                    makeCasWriteRetryLaterException(supersededMountIncarnationMessage(build_epoch, live)));
+            }
+            /// Idempotent re-add: the target ref is ALREADY committed to this EXACT manifest_ref (a
+            /// legitimate re-drive calling precommitAdd+promote again for content that is already
+            /// live -- see `promote`'s matching no-op guard). Nothing to append: re-adding a precommit
+            /// for an already-owned manifest would violate "no conflicting owner may name the same
+            /// manifest", which the state machine enforces for every OTHER case.
+            ///
+            /// A3 mint-tightening's enforcement lives HERE, gated on this SAME live-state read, rather
+            /// than unconditionally before the closure: a legitimate re-drive can be handed an id that
+            /// this exact `PartWriteTxn` object never staged (e.g. a fresh build re-precommitting
+            /// content a PRIOR, since-destroyed build already promoted -- `CasPromoteRepublish.
+            /// PromoteSameManifestIsIdempotent`). That case is not a fresh ownership grant: the manifest
+            /// is already `final_ref_name`'s live, currently-protected binding, so re-affirming it
+            /// creates no new ABA surface. Checking membership-or-committed-match atomically under the
+            /// SAME state read (rather than a separate pre-check against a possibly-stale resolve) is
+            /// what keeps this race-free: a snapshot taken before the closure could see "already
+            /// committed to id.ref" and let a later closure invocation append a fresh owner_transition
+            /// after a concurrent repoint moved the ref away from id.ref in between -- exactly the
+            /// re-ownership of a dropped identity this check exists to prevent.
+            if (const auto it = state.getCommitted().find(final_ref_name);
+                it != state.getCommitted().end() && it->second.manifest_ref == id.ref)
+            {
+                *already_committed = true;
+                return {};
+            }
+            if (!id_staged_by_this_txn)
+                throw Exception(ErrorCodes::LOGICAL_ERROR,
+                    "precommitAdd: manifest '{}' was not staged by this transaction (build {}) and is not the current "
+                    "committed manifest of ref '{}' in namespace '{}' -- refusing to re-own a foreign or previously-dropped identity",
+                    manifestRefDebugString(id.ref), u128ToHex(txn_build_id), final_ref_name, target_ns.string());
+
+            std::vector<RefOp> ops;
+            if (state.getLifecycle() != RefLifecycle::Live)
+            {
+                /// Reaching an empty runtime here means catalog resolution admitted a new life. A
+                /// predecessor still `Removing` was refused before recovery, so rebirth needs no
+                /// physical marker or empty-prefix proof.
+                RefOp birth;
+                birth.kind = RefOpKind::NamespaceBirth;
+                ops.push_back(birth);
+            }
+            RefOp add;
+            add.kind = RefOpKind::OwnerTransition;
+            add.new_binding = RefOwnerBinding{RefOwnerKind::Precommit, final_ref_name, id.ref};
+            ops.push_back(add);
+            return ops;
+        };
+    MutationScope scope = MutationScope::ref(final_ref_name);
+    RootNamespace recorded_target_ns = target_ns;
+    String recorded_final_ref = final_ref_name;
+    RootNamespace previous_target_ns = precommit_target_ns;
+    String previous_final_ref = precommit_final_ref;
+    const ManifestRef previous_manifest = precommit_manifest;
+    const PrecommitState previous_state = precommit_state;
+
     /// THE INTENT IS RECORDED BEFORE THE APPEND, and that ordering is the whole point: an `Unresolved`
     /// append MAY HAVE LANDED (`CasRefLedger.cpp`, the `Unresolved` arm says so explicitly), so a
     /// `precommitAdd` that throws can still have made `id.ref` a live precommit owner. Setting the
@@ -823,87 +895,20 @@ void PartWriteTxn::precommitAdd(const RootNamespace & target_ns, const String & 
     /// `abandon` queued no removal and `cleanupStagedManifestDebrisBestEffort` -- deciding from the same
     /// unset state -- writer-DELETED the body, so a wedge that later resolved as committed installed a
     /// live precommit with no cleanup owner and no body. Same discipline, and same reason, as the ref
-    /// lane's preconstructed wedge. The three fields are plain assignments of already-materialized
-    /// values, so this cannot throw between the record and the append.
+    /// lane's preconstructed wedge. Everything the call needs, the recorded values included, is built
+    /// above, so a failed allocation cannot leave an intent for an append that was never attempted.
     /// A refusal restores what an earlier invocation of this transaction recorded, including its duty.
-    RootNamespace previous_target_ns = precommit_target_ns;
-    String previous_final_ref = precommit_final_ref;
-    const ManifestRef previous_manifest = precommit_manifest;
-    const PrecommitState previous_state = precommit_state;
-    precommit_target_ns = target_ns;
-    precommit_final_ref = final_ref_name;
+    precommit_target_ns = std::move(recorded_target_ns);
+    precommit_final_ref = std::move(recorded_final_ref);
     precommit_manifest = id.ref;
     precommit_state = PrecommitState::Uncertain;
 
     if (precommit_before_append_hook_for_test)
         precommit_before_append_hook_for_test();
 
-    /// Shared rather than referenced, so the closure stays self-contained.
-    const auto already_committed = std::make_shared<bool>(false);
     try
     {
-        store->appendRefOps(target_ns, MutationScope::ref(final_ref_name),
-            /// Capture everything the closure reads BY VALUE (the `store` handle, target namespace, ref name,
-            /// and manifest id) rather than `[&]`: defense-in-depth so a closure that ever outlives this
-            /// stack frame (e.g. if the append lane stranded its item) never dereferences a dead stack. The
-            /// ref-lane leadership guard is the real fix; this makes the closure self-contained regardless.
-            [pool = store, target_ns, final_ref_name, id, id_staged_by_this_txn, txn_build_id = build_id, build_epoch = epoch,
-             already_committed](const RefTableState & state) -> std::vector<RefOp>
-            {
-                *already_committed = false;
-                /// Refuses every build whose epoch is no longer live. A runtime captured before the remount is
-                /// also stopped by `superseded_by_remount` in the flush, unless its flush passed that gate first.
-                if (const uint64_t live = pool->liveWriterEpoch(); build_epoch != live)
-                {
-                    throw RefAdmissionRefusedException(
-                        makeCasWriteRetryLaterException(supersededMountIncarnationMessage(build_epoch, live)));
-                }
-                /// Idempotent re-add: the target ref is ALREADY committed to this EXACT manifest_ref (a
-                /// legitimate re-drive calling precommitAdd+promote again for content that is already
-                /// live -- see `promote`'s matching no-op guard). Nothing to append: re-adding a precommit
-                /// for an already-owned manifest would violate "no conflicting owner may name the same
-                /// manifest", which the state machine enforces for every OTHER case.
-                ///
-                /// A3 mint-tightening's enforcement lives HERE, gated on this SAME live-state read, rather
-                /// than unconditionally before the closure: a legitimate re-drive can be handed an id that
-                /// this exact `PartWriteTxn` object never staged (e.g. a fresh build re-precommitting
-                /// content a PRIOR, since-destroyed build already promoted -- `CasPromoteRepublish.
-                /// PromoteSameManifestIsIdempotent`). That case is not a fresh ownership grant: the manifest
-                /// is already `final_ref_name`'s live, currently-protected binding, so re-affirming it
-                /// creates no new ABA surface. Checking membership-or-committed-match atomically under the
-                /// SAME state read (rather than a separate pre-check against a possibly-stale resolve) is
-                /// what keeps this race-free: a snapshot taken before the closure could see "already
-                /// committed to id.ref" and let a later closure invocation append a fresh owner_transition
-                /// after a concurrent repoint moved the ref away from id.ref in between -- exactly the
-                /// re-ownership of a dropped identity this check exists to prevent.
-                if (const auto it = state.getCommitted().find(final_ref_name);
-                    it != state.getCommitted().end() && it->second.manifest_ref == id.ref)
-                {
-                    *already_committed = true;
-                    return {};
-                }
-                if (!id_staged_by_this_txn)
-                    throw Exception(ErrorCodes::LOGICAL_ERROR,
-                        "precommitAdd: manifest '{}' was not staged by this transaction (build {}) and is not the current "
-                        "committed manifest of ref '{}' in namespace '{}' -- refusing to re-own a foreign or previously-dropped identity",
-                        manifestRefDebugString(id.ref), u128ToHex(txn_build_id), final_ref_name, target_ns.string());
-
-                std::vector<RefOp> ops;
-                if (state.getLifecycle() != RefLifecycle::Live)
-                {
-                    /// Reaching an empty runtime here means catalog resolution admitted a new life. A
-                    /// predecessor still `Removing` was refused before recovery, so rebirth needs no
-                    /// physical marker or empty-prefix proof.
-                    RefOp birth;
-                    birth.kind = RefOpKind::NamespaceBirth;
-                    ops.push_back(birth);
-                }
-                RefOp add;
-                add.kind = RefOpKind::OwnerTransition;
-                add.new_binding = RefOwnerBinding{RefOwnerKind::Precommit, final_ref_name, id.ref};
-                ops.push_back(add);
-                return ops;
-            },
+        store->appendRefOps(target_ns, std::move(scope), std::move(build_ops),
             RootMutationOrigin::Writer, RootMutationKind::Precommit, /*skip_stale_precommit_sweep=*/false, epoch);
     }
     catch (const RefAdmissionRefusedException &)

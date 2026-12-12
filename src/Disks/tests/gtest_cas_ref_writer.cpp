@@ -15,6 +15,7 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Parts/PartFolderAccess.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h>
 #include <Storages/MergeTree/checkDataPart.h>
+#include <Disks/tests/cas_failing_allocations.h>
 #include <Disks/tests/cas_killable_query.h>
 #include <Disks/tests/cas_test_helpers.h>
 #include <Common/Exception.h>
@@ -8141,6 +8142,30 @@ TEST(CASRefWriterRemount, NamespaceRemovalAdmittedBeforeAFenceMoveIsRefused)
     expectThrowsCode(DB::ErrorCodes::NETWORK_ERROR, [&] { store->dropNamespace(ns); });
     ASSERT_TRUE(moved);
     EXPECT_TRUE(store->resolveRef(ns, "a").has_value()) << "the namespace was removed under the new generation";
+}
+
+/// A precommit whose append cannot even be built, here for want of memory, never attempted the append and records
+/// no intent.
+TEST(CASRefWriterRemount, PrecommitThatCannotBuildItsAppendRecordsNoIntent)
+{
+    if (!DB::Cas::tests::kAllocationsReachTheTracker)
+        GTEST_SKIP() << "a sanitizer build does not charge operator new to the memory tracker";
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    /// Short names fit the strings' inline buffers, so the first allocation that fails is the append's own.
+    const RootNamespace ns{"srv1/m1"};
+    publishEmptyPart(store, ns, "a");
+    auto build = startBuildFor(store, ns, "x");
+    const ManifestId id = build->stageManifest({});
+
+    int control_code = 0;
+    const std::exception_ptr error = DB::Cas::tests::runWithFailingAllocations(control_code, [&] { build->precommitAdd(ns, "x", id); });
+    ASSERT_EQ(control_code, DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED) << "the limit does not reach this allocation size";
+    ASSERT_TRUE(error != nullptr) << "the precommit succeeded with failing allocations";
+    EXPECT_EQ(exceptionCodeOf([&] { std::rethrow_exception(error); }), DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED);
+    EXPECT_EQ(build->precommitState(), PartWriteTxn::PrecommitState::NotAttempted)
+        << "a precommit whose append was never attempted recorded an intent";
+    EXPECT_EQ(grantsOf(backend, store->layout(), ns, id.ref), 0u);
 }
 
 namespace
