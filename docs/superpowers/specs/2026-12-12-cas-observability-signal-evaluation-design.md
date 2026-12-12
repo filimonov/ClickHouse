@@ -61,7 +61,14 @@ code can read them. This work answers that, before the PR.
    - improved metric descriptions and operator docs;
    - a "health in five minutes" page;
    - example Prometheus alert rules, each tested against the recorded incident runs;
-   - an example Grafana dashboard (JSON) built from the signals that passed the evaluation.
+   - two sets of example Grafana dashboards (JSON) built from the signals that passed the evaluation, drawn by
+     codex astra:
+     - SQL set: the Altinity ClickHouse datasource (`vertamedia-clickhouse-datasource` / Altinity plugin) querying
+       `system.*` tables directly;
+     - Prometheus set: the metric names and labels that the Altinity clickhouse-operator metrics exporter publishes
+       (`chi_clickhouse_event_*`, `chi_clickhouse_metric_*` and the async metrics), so a user of the operator can
+       import it as is.
+     Both are loaded into Grafana in Docker on the evaluation stand and checked to render real data from the runs.
 
 ## Non-goals {#non-goals}
 
