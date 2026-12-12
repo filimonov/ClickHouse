@@ -305,15 +305,19 @@ public:
     /// build sequence), which is why the handle's own destructor aborts as a last resort. A failure
     /// inside `prepareEntries` itself abandons the build before propagating, so no handle is returned
     /// and no precommit is leaked.
+    /// `protecting_build_epoch` is the writer epoch of the build whose precommit is the only root of new blobs
+    /// in `entries`. A remount's stale-precommit sweep removes that precommit, so a new build of another epoch
+    /// throws retry-later (`NETWORK_ERROR`) before it precommits anything.
     PreparedPartWrite prepareEntries(const PartRefKey & dst, const std::vector<Cas::ManifestEntry> & entries,
-                        Cas::ProvenanceOp op);
+                        Cas::ProvenanceOp op, std::optional<uint64_t> protecting_build_epoch = std::nullopt);
     /// Performs the shared committed-publish sequence: adopt evidence over
     /// `entries`, stage a fresh manifest, precommit it, and promote it. The new manifest is fully
     /// prepared before the committed ref is moved. Returns `promoteBuild`'s exact `CommitOutcome`.
     /// Implemented as `prepareEntries` immediately followed by `promote`, so the atomic callers and the
     /// confirm-interposed relink path share one protocol sequence.
     CommitOutcome publishEntries(const PartRefKey & dst, const std::vector<Cas::ManifestEntry> & entries,
-                        Cas::ProvenanceOp op, PublishPolicy policy = {});
+                        Cas::ProvenanceOp op, PublishPolicy policy = {},
+                        std::optional<uint64_t> protecting_build_epoch = std::nullopt);
     /// Resolves `key` fresh and reads its manifest, keeping the table runtime that answered; nullopt when absent.
     /// A cold table is recovered here, before any destination owes a precommit.
     std::optional<CopySource> resolveCopySource(const PartRefKey & key) const;
@@ -359,9 +363,10 @@ public:
     /// no-op. Otherwise it publishes through `publishEntries` with `PublishPolicy::replaceIfCurrent`,
     /// emits the repoint audit signals and invalidates the cached view. Returns the exact `CommitOutcome`;
     /// `created` is false on both paths, and on the no-op path `manifest_ref` names the manifest already
-    /// committed, unchanged.
+    /// committed, unchanged. `protecting_build_epoch` is passed to `prepareEntries`.
     CommitOutcome repointRef(const PartRefKey & key, std::vector<Cas::ManifestEntry> entries, Cas::ProvenanceOp op,
-                             const Cas::ManifestRef & expected);
+                             const Cas::ManifestRef & expected,
+                             std::optional<uint64_t> protecting_build_epoch = std::nullopt);
     /// Drops a committed ref and invalidates its retained view after the drop succeeds.
     void dropRef(const PartRefKey & key);
     /// Idempotent removal: absent ref is success; a drop racing between resolve and the shard

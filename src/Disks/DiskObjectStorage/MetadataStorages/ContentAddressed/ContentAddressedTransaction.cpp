@@ -665,12 +665,17 @@ void ContentAddressedTransaction::publishStaging(const Cas::RootNamespace & ns, 
         if (metadata_storage.shouldFailPromoteForTest({ns, ref}))
             throw Exception(ErrorCodes::ABORTED,
                 "ContentAddressedTransaction: test-injected promote failure for {}/{}", ns.string(), ref);
+        metadata_storage.runBeforeRepointHookForTest({ns, ref});
 
         /// Capture the exact `CommitOutcome` IMMEDIATELY -- into the caller-provided slot, before
         /// the scratch-build `abandon()` below (which can itself throw), and before the test-only
         /// after-promote hook (which can run arbitrary test code) -- so a later throw in either
         /// cannot lose it (publish before any throwable post-commit work).
-        const Cas::CommitOutcome oc = metadata_storage.partAccess()->repointRef({ns, ref}, std::move(merged_manifest_entries), Cas::ProvenanceOp::Other, *st.base_manifest_ref);
+        /// The repoint must precommit in the scratch build's epoch: a remount sweeps the scratch precommit.
+        const std::optional<uint64_t> protecting_build_epoch
+            = st.build ? std::optional<uint64_t>(st.build->writerEpoch()) : std::nullopt;
+        const Cas::CommitOutcome oc = metadata_storage.partAccess()->repointRef({ns, ref}, std::move(merged_manifest_entries),
+            Cas::ProvenanceOp::Other, *st.base_manifest_ref, protecting_build_epoch);
         out_slot = oc;   /// always created=false here: this block only runs once `existing_ref_view` already resolved
         /// Test-only: models a concurrent writer racing in right after this transaction's own
         /// confirm (e.g. repointing `ref` again). A no-op in production.

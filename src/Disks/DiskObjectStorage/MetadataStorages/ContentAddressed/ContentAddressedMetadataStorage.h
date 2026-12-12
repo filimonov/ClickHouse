@@ -614,15 +614,14 @@ public:
     }
     /// Invokes and removes `key`'s one-shot hook, if any registered. A no-op when none is installed
     /// (the production hot path never installs one).
-    void runAfterPromoteHookForTest(const Cas::PartRefKey & key)
+    void runAfterPromoteHookForTest(const Cas::PartRefKey & key) { runOneShotHookForTest(after_promote_hooks_for_test, key); }
+    /// One-shot callback run on the rewrite path of a committed part after the scratch build's uploads and
+    /// right before its `repointRef`, so a test can stall the writer there.
+    void setBeforeRepointHookForTest(const Cas::PartRefKey & key, std::function<void()> hook)
     {
-        auto it = after_promote_hooks_for_test.find(key.cacheKey());
-        if (it == after_promote_hooks_for_test.end())
-            return;
-        auto hook = std::move(it->second);
-        after_promote_hooks_for_test.erase(it);
-        hook();
+        before_repoint_hooks_for_test[key.cacheKey()] = std::move(hook);
     }
+    void runBeforeRepointHookForTest(const Cas::PartRefKey & key) { runOneShotHookForTest(before_repoint_hooks_for_test, key); }
 
 private:
     /// A single coherent snapshot of the pool and its cached part-folder facade, taken under ONE
@@ -836,6 +835,17 @@ private:
     /// production (no test ever arms them); consulted only by `ContentAddressedTransaction::publishStaging`.
     std::unordered_set<std::string> promote_failure_refs_for_test;
     std::unordered_map<std::string, std::function<void()>> after_promote_hooks_for_test;
+    std::unordered_map<std::string, std::function<void()>> before_repoint_hooks_for_test;
+
+    static void runOneShotHookForTest(std::unordered_map<std::string, std::function<void()>> & hooks, const Cas::PartRefKey & key)
+    {
+        auto it = hooks.find(key.cacheKey());
+        if (it == hooks.end())
+            return;
+        auto hook = std::move(it->second);
+        hooks.erase(it);
+        hook();
+    }
 
     /// Backing state for the EMPTY-PROOF RULE `*ForTest` seams (Task 9), declared above. The counter is
     /// bumped on every empty-proof probe; the override, when set, replaces the real backend probe. Both

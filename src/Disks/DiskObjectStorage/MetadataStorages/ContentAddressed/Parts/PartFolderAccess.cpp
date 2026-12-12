@@ -3,6 +3,7 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Primitives/CasClock.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Parts/PartFolderAccess.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPartWriteTxn.h>
+#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Primitives/CasEvent.h>
 #include <Common/DateLUT.h>
 #include <Common/LockMemoryExceptionInThread.h>
@@ -508,12 +509,16 @@ void PreparedPartWrite::abort()
 }
 
 PreparedPartWrite CachedPartFolderAccess::prepareEntries(const PartRefKey & dst,
-    const std::vector<Cas::ManifestEntry> & entries, Cas::ProvenanceOp op)
+    const std::vector<Cas::ManifestEntry> & entries, Cas::ProvenanceOp op, std::optional<uint64_t> protecting_build_epoch)
 {
     auto build = store->beginPartWrite(Cas::PartWriteInfo{.intended_ref = dst.ns.string() + "/" + dst.ref,
                                                   .intended_namespace = dst.ns, .op = op});
     try
     {
+        /// Compare the epoch the new build captured, not a fresh live read, which a remount could pass right
+        /// after. With equal epochs, `precommitAdd` lands only while that epoch is live, so before the sweep.
+        if (protecting_build_epoch && build->writerEpoch() != *protecting_build_epoch)
+            throwCasWriteRetryLater(Cas::supersededMountIncarnationMessage(*protecting_build_epoch, build->writerEpoch()));
         /// Record write evidence for each non-inline entry. No pool HEAD/GET is performed before
         /// precommit; the promote path re-proves each dependency fail-closed. Inline entries need no evidence.
         for (const auto & entry : entries)
@@ -533,12 +538,13 @@ PreparedPartWrite CachedPartFolderAccess::prepareEntries(const PartRefKey & dst,
 }
 
 Cas::CommitOutcome CachedPartFolderAccess::publishEntries(const PartRefKey & dst,
-    const std::vector<Cas::ManifestEntry> & entries, Cas::ProvenanceOp op, Cas::PublishPolicy policy)
+    const std::vector<Cas::ManifestEntry> & entries, Cas::ProvenanceOp op, Cas::PublishPolicy policy,
+    std::optional<uint64_t> protecting_build_epoch)
 {
     /// The atomic form: prepare and promote back to back, with no window in between. `promote` carries
     /// the catch-abandon-rethrow discipline, so a failure here behaves exactly as it did when this was
     /// one function.
-    PreparedPartWrite prepared = prepareEntries(dst, entries, op);
+    PreparedPartWrite prepared = prepareEntries(dst, entries, op, protecting_build_epoch);
     return prepared.promote(std::move(policy));
 }
 
@@ -753,7 +759,7 @@ bool CachedPartFolderAccess::moveRefExact(const PartRefKey & src, const PartRefK
 }
 
 Cas::CommitOutcome CachedPartFolderAccess::repointRef(const PartRefKey & key, std::vector<Cas::ManifestEntry> entries, Cas::ProvenanceOp op,
-    const Cas::ManifestRef & expected)
+    const Cas::ManifestRef & expected, std::optional<uint64_t> protecting_build_epoch)
 {
     /// Compare the candidate `entries` against the currently committed manifest's
     /// decoded entries. This must NOT stage a candidate manifest first: `stageManifest` mints a
@@ -788,7 +794,7 @@ Cas::CommitOutcome CachedPartFolderAccess::repointRef(const PartRefKey & key, st
     /// `publishEntries` takes `entries` by const reference, so the caller-owned vector remains valid.
     /// Capture the exact outcome IMMEDIATELY -- before the ProfileEvent/logging below -- so it is
     /// published ahead of any further (even if non-throwing in practice) post-commit work.
-    const Cas::CommitOutcome oc = publishEntries(key, entries, op, Cas::PublishPolicy::replaceIfCurrent(expected));
+    const Cas::CommitOutcome oc = publishEntries(key, entries, op, Cas::PublishPolicy::replaceIfCurrent(expected), protecting_build_epoch);
     ProfileEvents::increment(ProfileEvents::CASRefRepoint);
     /// Repoint is the normal mechanism for effective standalone writes/removes on committed parts,
     /// so this routine event is logged at debug level while the counter remains an operator-facing signal.

@@ -7057,6 +7057,98 @@ TEST(CASRefWriterRemount, SupersededBuildReAddingALiveTargetIsRefused)
     EXPECT_NE(refusal->find("superseded mount incarnation"), String::npos) << *refusal;
 }
 
+namespace
+{
+
+/// What `ContentAddressedTransaction::publishStaging` holds when it calls `repointRef` for a rewrite of the
+/// committed part `p`: the base manifest, and a scratch build whose precommit is the only root of a new blob.
+struct ScratchRewrite
+{
+    ManifestId base;
+    ManifestEntry entry;
+    PartWriteTxnPtr scratch;
+};
+
+ScratchRewrite stageScratchRewrite(const PoolPtr & store, const RootNamespace & ns, const String & payload)
+{
+    ScratchRewrite rewrite;
+    rewrite.base = publishEmptyPart(store, ns, "p");
+    rewrite.entry.path = "data.bin";
+    rewrite.entry.placement = EntryPlacement::Blob;
+    rewrite.entry.ref = DB::Cas::tests::idOf(payload);
+    rewrite.entry.blob_size = payload.size();
+    rewrite.scratch = startBuildFor(store, ns, "p");
+    const ManifestId scratch_manifest = rewrite.scratch->stageManifest({rewrite.entry});
+    rewrite.scratch->precommitAdd(ns, "p", scratch_manifest);
+    rewrite.scratch->putBlob(rewrite.entry.ref, BlobSource::fromString(payload));
+    return rewrite;
+}
+
+void touchCommittedPart(const PoolPtr & store, const RootNamespace & ns)
+{
+    store->updateRefPublishedAt(ns, "p", [](RefPublishedAtUpdate & update) { update.published_at_ms = 17; });
+}
+
+}
+
+/// A rewrite stalls across a self-remount after its uploads. The new mount's sweep removes the scratch precommit
+/// and GC deletes the blob it protected, so the repoint must be refused rather than commit a manifest naming it.
+TEST(CASRefWriterRemount, RewriteWhoseScratchPrecommitWasSweptIsRefused)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const Layout & layout = store->layout();
+    const RootNamespace ns{"srv1/rewrite_scratch_swept"};
+    const String payload = "rewrite-whose-scratch-precommit-was-swept";
+    ScratchRewrite rewrite = stageScratchRewrite(store, ns, payload);
+    const UInt128 blob = DB::Cas::tests::u128Of(payload);
+    ASSERT_FALSE(DB::Cas::tests::blobAbsent(*backend, layout, blob));
+
+    remountOf(backend, store)();
+    const uint64_t reclaimed = ProfileEvents::global_counters[ProfileEvents::CASRefStalePrecommitsReclaimed];
+    touchCommittedPart(store, ns);
+    ASSERT_EQ(ProfileEvents::global_counters[ProfileEvents::CASRefStalePrecommitsReclaimed] - reclaimed, 1u);
+    store->renewWatermarkOnce();
+    Gc gc(store, UInt128{1});
+    ASSERT_TRUE(DB::Cas::tests::runRoundsUntilAbsent(store, gc, *backend, layout, blob, /*max_rounds=*/ 60))
+        << "something besides the swept scratch precommit still protects the blob";
+
+    CachedPartFolderAccess access(store);
+    expectThrowsCodeWithMessage(DB::ErrorCodes::NETWORK_ERROR, String(kSupersededPrecommit), [&]
+    {
+        access.repointRef({ns, "p"}, {rewrite.entry}, ProvenanceOp::Other, rewrite.base.ref, rewrite.scratch->writerEpoch());
+    });
+    const auto committed = store->resolveRef(ns, "p");
+    ASSERT_TRUE(committed);
+    EXPECT_TRUE(committed->manifest_id.ref == rewrite.base.ref);
+}
+
+/// The control: with no remount the scratch precommit stays live until the repoint lands, and the committed
+/// blob survives GC.
+TEST(CASRefWriterRemount, RewriteWithItsScratchPrecommitLiveCommitsAndKeepsTheBlob)
+{
+    auto backend = std::make_shared<RefWriterTestBackend>();
+    auto store = openPool(backend);
+    const Layout & layout = store->layout();
+    const RootNamespace ns{"srv1/rewrite_scratch_live"};
+    const String payload = "rewrite-whose-scratch-precommit-is-live";
+    ScratchRewrite rewrite = stageScratchRewrite(store, ns, payload);
+    const UInt128 blob = DB::Cas::tests::u128Of(payload);
+
+    CachedPartFolderAccess access(store);
+    const CommitOutcome outcome
+        = access.repointRef({ns, "p"}, {rewrite.entry}, ProvenanceOp::Other, rewrite.base.ref, rewrite.scratch->writerEpoch());
+    rewrite.scratch->abandon();
+    rewrite.scratch.reset();
+
+    store->renewWatermarkOnce();
+    Gc gc(store, UInt128{1});
+    EXPECT_FALSE(DB::Cas::tests::runRoundsUntilAbsent(store, gc, *backend, layout, blob));
+    const auto committed = store->resolveRef(ns, "p");
+    ASSERT_TRUE(committed);
+    EXPECT_TRUE(committed->manifest_id.ref == outcome.manifest_ref);
+    EXPECT_FALSE(committed->manifest_id.ref == rewrite.base.ref);
+}
 /// A superseded build's first precommit into a namespace without a catalog row is refused before the birth:
 /// it writes no catalog row and no checkpoint.
 TEST(CASRefWriterRemount, StalledFirstPrecommitStartsNoNamespaceBirth)

@@ -12,8 +12,10 @@
 #include <IO/ReadHelpers.h>
 #include <IO/ReadSettings.h>
 #include <algorithm>
+#include <chrono>
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <mutex>
 
 namespace ProfileEvents
@@ -35,6 +37,7 @@ extern const int CAS_OWNERSHIP_CONFLICT;
 extern const int NO_REPLICA_HAS_PART;
 extern const int LOGICAL_ERROR;
 extern const int CORRUPTED_DATA;
+extern const int NETWORK_ERROR;
 }
 
 /// [TXN-ONE-PIPELINE] CA publish-at-commit lock-scope tests.
@@ -2077,3 +2080,70 @@ TEST(CASTransactionStagedCopiesDeathTest, ABlobEntryWithNoUploadAndNoSourceAbort
     }, "has neither a pending upload nor a copy source");
 }
 #endif
+
+/// A rewrite of a committed part stalls before its repoint while the mount self-remounts. The new mount's sweep
+/// removes the scratch precommit and GC deletes the new blob, so the commit must be refused, not name that blob.
+TEST(CASTransactionRepoint, RewriteStalledAcrossARemountIsRefused)
+{
+    auto storage = openTxStorage();
+    const std::string table = "a14/a14a14a1-1414-4141-8141-141414141414/";
+    const DB::Cas::RootNamespace ns = storage->liveNamespace("a14a14a1-1414-4141-8141-141414141414");
+    const DB::Cas::PoolPtr store = storage->store();
+    commitPartTx(*storage, table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
+    const auto base = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(base.has_value());
+
+    DB::Cas::tests::ManualBarrier park;
+    storage->setBeforeRepointHookForTest({ns, "all_1_1_0"}, [&] { park.arriveAndWait(); });
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, table + "all_1_1_0/data.bin", "rewritten-data-bytes-that-only-the-scratch-precommit-protects");
+    std::future<int> commit = std::async(std::launch::async, [&]
+    {
+        try
+        {
+            tx->commit(DB::NoCommitOptions{});
+            return 0;
+        }
+        catch (const DB::Exception & e)
+        {
+            return e.code();
+        }
+    });
+    SCOPE_EXIT({ park.release(); });
+    park.waitUntilArrived();
+
+    const auto precommits = store->livePrecommitsForTest(ns);
+    ASSERT_EQ(precommits.size(), 1u);
+    const DB::Cas::PartManifest scratch = store->readManifest(DB::Cas::ManifestId{ns, precommits.begin()->second});
+    const DB::Cas::ManifestEntry * rewritten = findByName(scratch.entries, "data.bin");
+    ASSERT_NE(rewritten, nullptr);
+    ASSERT_EQ(rewritten->placement, DB::Cas::EntryPlacement::Blob);
+    const std::string body_key = store->layout().blobKey(rewritten->ref);
+    const auto body_present = [&]
+    {
+        auto op = store->mountRequests().admit();
+        return op.head(body_key, DB::Cas::Retry::standard()).has_value();
+    };
+    ASSERT_TRUE(body_present());
+
+    DB::Cas::tests::fenceOutMountForTest(*store->poolBackendPtr(), store->layout().mountKey("test"));
+    ASSERT_TRUE(store->tryRemountOnce());
+    store->updateRefPublishedAt(ns, "all_1_1_0", [](DB::Cas::RefPublishedAtUpdate & update) { update.published_at_ms = 17; });
+    ASSERT_TRUE(store->livePrecommitsForTest(ns).empty()) << "the new mount did not sweep the scratch precommit";
+    DB::Cas::Gc gc(store, DB::Cas::hexToU128("000000000000000000000000000000c2"));
+    for (size_t round = 0; round < 60 && body_present(); ++round)
+    {
+        gc.runRegularRound();
+        store->renewWatermarkOnce();
+    }
+    ASSERT_FALSE(body_present()) << "something besides the swept scratch precommit still protects the blob";
+
+    park.release();
+    ASSERT_EQ(commit.wait_for(std::chrono::seconds(10)), std::future_status::ready);
+    EXPECT_EQ(commit.get(), DB::ErrorCodes::NETWORK_ERROR);
+    const auto committed = store->resolveRef(ns, "all_1_1_0");
+    ASSERT_TRUE(committed.has_value());
+    EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
+    const DB::Cas::FsckReport report = storage->runFsckNow(/*detail=*/true);
+    EXPECT_EQ(report.dangling, 0u) << DB::Cas::formatFsckSummary(report);
+}

@@ -316,6 +316,8 @@ public:
     UInt128 buildId() const { return build_id; }
     /// The strictly increasing per-process sequence used by the active-build watermark.
     uint64_t buildSeq() const { return build_seq; }
+    /// The writer epoch the build began under; a self-remount since then supersedes the build.
+    uint64_t writerEpoch() const { return epoch; }
 
     /// Lifecycle of THIS build's create-precommit `owner_transition`.
     ///
