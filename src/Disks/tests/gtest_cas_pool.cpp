@@ -5983,6 +5983,8 @@ struct RearmRaceState
     int arm_calls = 0;
     bool parked = false;
     bool released = false;
+    /// Set by the hook when the test did not release it in time; the hook then throws instead of re-arming.
+    bool wait_timed_out = false;
     std::atomic<Pool *> pool{nullptr};
     /// Taken in the sink on attempt N's result, before the loop can start attempt N+1.
     std::optional<bool> admitted_after_first_attempt;
@@ -6039,7 +6041,11 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
         {
             state->parked = true;
             state->cv.notify_all();
-            state->cv.wait_for(lock, std::chrono::seconds(10), [&] { return state->released; });
+            if (!state->cv.wait_for(lock, std::chrono::seconds(10), [&] { return state->released; }))
+            {
+                state->wait_timed_out = true;
+                throw std::runtime_error("the re-arm barrier timed out waiting for the test");
+            }
         }
     });
     SCOPE_EXIT(
@@ -6081,6 +6087,7 @@ void runRearmRace(const std::function<void(Pool &)> & trip_in_window, RearmRaceR
     }
     {
         std::unique_lock lock(state->mutex);
+        ASSERT_FALSE(state->wait_timed_out) << "the re-arm barrier timed out, so the trip did not land in its window";
         ASSERT_TRUE(state->admitted_after_first_attempt.has_value());
         result.admitted_between_attempts = *state->admitted_after_first_attempt;
         ASSERT_TRUE(state->cv.wait_for(lock, std::chrono::seconds(20), [&]
