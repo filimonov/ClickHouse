@@ -164,10 +164,17 @@ ContentAddressedTransaction::~ContentAddressedTransaction()
         {
             /// A destructor must not throw. But a failed abandon can leave a LIVE-epoch precommit
             /// binding that neither GC nor the (prior-epoch-scoped) stale-precommit sweep reclaims
-            /// until this mount remounts -- that must be diagnosable, not silently swallowed.
-            tryLogCurrentException(getLogger("ContentAddressedTransaction"),
-                                   "abandoning a build during transaction destruction "
-                                   "(a live precommit binding may persist until remount)");
+            /// until this mount remounts -- that must be diagnosable, not silently swallowed. The message
+            /// argument allocates before the logger can lock the memory tracker, so the log has its own guard.
+            try
+            {
+                tryLogCurrentException(getLogger("ContentAddressedTransaction"),
+                                       "abandoning a build during transaction destruction "
+                                       "(a live precommit binding may persist until remount)");
+            }
+            catch (...)   // NOLINT(bugprone-empty-catch)
+            {
+            }
         }
     }
 }
@@ -218,8 +225,15 @@ void ContentAddressedTransaction::cleanupPendingTempFiles() noexcept
         {
             if (pb.backend == Cas::StagingBackend::Local)
             {
-                std::error_code ec;
-                std::filesystem::remove(pb.staging_key, ec);
+                /// Converting the key to a path allocates. A failure leaves the file, as a failed remove does.
+                try
+                {
+                    std::error_code ec;
+                    std::filesystem::remove(pb.staging_key, ec);
+                }
+                catch (...) // NOLINT(bugprone-empty-catch)
+                {
+                }
             }
             else
             {

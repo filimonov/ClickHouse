@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <Disks/tests/cas_failing_allocations.h>
 #include <Disks/tests/cas_test_helpers.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPartWriteTxn.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasBlobInDegree.h>
@@ -54,6 +55,8 @@ using namespace DB::Cas;
 using DB::Cas::tests::idOf;
 using DB::Cas::tests::u128Of;
 using DB::Cas::tests::currentRetiredSet;
+using DB::Cas::tests::kAllocationsReachTheTracker;
+using DB::Cas::tests::runWithFailingAllocations;
 
 namespace
 {
@@ -346,58 +349,6 @@ TEST(CASObservability, AbandonWithoutPrecommitEmitsNoPrecommitRemoved)
 
 namespace
 {
-
-/// A sanitizer build does not charge `operator new` to the memory tracker.
-#if defined(SANITIZER)
-constexpr bool kAllocationsReachTheTracker = false;
-#else
-constexpr bool kAllocationsReachTheTracker = true;
-#endif
-
-/// Allocations of at least this size fail on the limited thread. A short reason literal fits the string's inline
-/// buffer, while the texts of `abandon` do not.
-constexpr UInt64 kFailFromBytes = 48;
-
-/// Outlives the positive control's allocation, so the compiler cannot elide it.
-String failing_allocation_sink;
-
-/// Runs `fn` on a thread whose allocations of at least `kFailFromBytes` throw `MEMORY_LIMIT_EXCEEDED`. Returns what
-/// `fn` threw; `control_code` gets what a plain allocation of that size threw on the same thread.
-std::exception_ptr runWithFailingAllocations(int & control_code, const std::function<void()> & fn)
-{
-    const UInt64 saved_threshold = CurrentMemoryTracker::getMinAllocationSizeBytesToThrow();
-    CurrentMemoryTracker::setMinAllocationSizeBytesToThrow(kFailFromBytes);
-    SCOPE_EXIT({ CurrentMemoryTracker::setMinAllocationSizeBytesToThrow(saved_threshold); });
-    std::exception_ptr error;
-    std::thread limited([&]
-    {
-        MemoryTracker limit_tracker(&total_memory_tracker, VariableContext::Process, /*log_peak_memory_usage_in_destructor_=*/false);
-        limit_tracker.setHardLimit(1);
-        DB::ThreadStatus thread_status;
-        thread_status.memory_tracker.setParent(&limit_tracker);
-        thread_status.untracked_memory_limit = 0;
-        try
-        {
-            failing_allocation_sink.resize(kFailFromBytes);
-        }
-        catch (const DB::Exception & e)
-        {
-            control_code = e.code();
-        }
-        failing_allocation_sink.clear();
-        failing_allocation_sink.shrink_to_fit();
-        try
-        {
-            fn();
-        }
-        catch (...)
-        {
-            error = std::current_exception();
-        }
-    });
-    limited.join();
-    return error;
-}
 
 PartWriteTxnPtr stagedBuild(const PoolPtr & s, const RootNamespace & ns)
 {

@@ -1270,10 +1270,11 @@ void PartWriteTxn::abandon()
     /// precommit that may be live owes the same removal a precommit that is live owes. The one
     /// difference is the closure's tolerance below.
     const PrecommitState state_at_entry = precommit_state;
-    /// Set by the removal closure when it returned the removal op; the closure captures it by value.
-    const auto removal_appended = std::make_shared<std::atomic<bool>>(false);
+    bool removal_appended = false;
     if (precommit_state == PrecommitState::Uncertain || precommit_state == PrecommitState::Durable)
     {
+        /// Set by the removal closure when it returned the removal op; the closure captures it by value.
+        const auto appended = std::make_shared<std::atomic<bool>>(false);
         /// A removal whose `old_binding` names an ABSENT precommit is rejected by the state machine
         /// (`RefTableState::applyOwnerTransition`, `RemovePrecommit`: "exact precommit binding to remove
         /// is absent") -- so the removal is NOT unconditionally idempotent, and an `Uncertain` append
@@ -1287,7 +1288,7 @@ void PartWriteTxn::abandon()
             /// By-value capture of the values the closure reads (ref name, manifest and the tolerance
             /// flag) rather than `[&]`: defense-in-depth so the closure is self-contained if it ever
             /// outlives this stack.
-            [ref_name = precommit_final_ref, manifest = precommit_manifest, tolerate_absent, removal_appended]
+            [ref_name = precommit_final_ref, manifest = precommit_manifest, tolerate_absent, appended]
             (const RefTableState & state) -> std::vector<RefOp>
             {
                 if (tolerate_absent && !state.getPrecommits().contains({ref_name, manifest}))
@@ -1295,13 +1296,14 @@ void PartWriteTxn::abandon()
                 RefOp op;
                 op.kind = RefOpKind::OwnerTransition;
                 op.old_binding = RefOwnerBinding{RefOwnerKind::Precommit, ref_name, manifest};
-                removal_appended->store(true);
+                appended->store(true);
                 return {op};
             },
             RootMutationOrigin::Writer, RootMutationKind::Abandon);
         precommit_state = PrecommitState::Settled;
+        removal_appended = appended->load();
 
-        if (removal_appended->load())
+        if (removal_appended)
         {
             try
             {
@@ -1350,7 +1352,7 @@ void PartWriteTxn::abandon()
         reason = "abandon: no precommit attempted, staged bodies removed best-effort";
     else if (state_at_entry == PrecommitState::Settled)
         reason = "abandon: no outstanding precommit removal";
-    else if (removal_appended->load())
+    else if (removal_appended)
         reason = "abandon: removal appended, body left for GC";
     else
         reason = "abandon: no binding found, body left for the orphan sweep";

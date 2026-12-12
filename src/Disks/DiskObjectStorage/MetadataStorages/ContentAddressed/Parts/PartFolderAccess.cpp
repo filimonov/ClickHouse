@@ -405,7 +405,14 @@ bool abandonBuildBestEffort(Cas::PartWriteTxn & build, const char * context) noe
     }
     catch (...)
     {
-        tryLogCurrentException(getLogger("CachedPartFolderAccess"), context);
+        /// The message argument allocates before the logger can lock the memory tracker.
+        try
+        {
+            tryLogCurrentException(getLogger("CachedPartFolderAccess"), context);
+        }
+        catch (...)   // NOLINT(bugprone-empty-catch)
+        {
+        }
         return false;
     }
 }
@@ -437,9 +444,16 @@ PreparedPartWrite::~PreparedPartWrite()
     /// still live and its removal is appended here rather than left to leak. Best-effort and noexcept:
     /// a destructor that propagated the append failure would terminate the process, and the durable
     /// backstop for a removal that cannot land at all is the same one every other abandon path uses.
-    LOG_ERROR(getLogger("CachedPartFolderAccess"),
-              "PreparedPartWrite for '{}/{}' was destroyed while still owing its terminal operation; "
-              "aborting it now", key.ns.string(), key.ref);
+    /// `getLogger` runs outside the macro's own guard and can allocate.
+    try
+    {
+        LOG_ERROR(getLogger("CachedPartFolderAccess"),
+                  "PreparedPartWrite for '{}/{}' was destroyed while still owing its terminal operation; "
+                  "aborting it now", key.ns.string(), key.ref);
+    }
+    catch (...)   // NOLINT(bugprone-empty-catch)
+    {
+    }
     abandonBuildBestEffort(*build, "aborting a prepared part write destroyed without a terminal operation");
 }
 

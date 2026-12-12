@@ -7,6 +7,7 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Primitives/CasEvent.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Tools/CasFsck.h>
+#include <Disks/tests/cas_failing_allocations.h>
 #include <Disks/tests/cas_test_helpers.h>
 #include <Common/ProfileEvents.h>
 #include <IO/ReadHelpers.h>
@@ -16,6 +17,7 @@
 #include <filesystem>
 #include <functional>
 #include <future>
+#include <iostream>
 #include <mutex>
 
 namespace ProfileEvents
@@ -38,6 +40,7 @@ extern const int NO_REPLICA_HAS_PART;
 extern const int LOGICAL_ERROR;
 extern const int CORRUPTED_DATA;
 extern const int NETWORK_ERROR;
+extern const int MEMORY_LIMIT_EXCEEDED;
 }
 
 /// [TXN-ONE-PIPELINE] CA publish-at-commit lock-scope tests.
@@ -2146,4 +2149,76 @@ TEST(CASTransactionRepoint, RewriteStalledAcrossARemountIsRefused)
     EXPECT_TRUE(committed->manifest_id.ref == base->manifest_id.ref);
     const DB::Cas::FsckReport report = storage->runFsckNow(/*detail=*/true);
     EXPECT_EQ(report.dangling, 0u) << DB::Cas::formatFsckSummary(report);
+
+}
+
+namespace
+{
+
+[[noreturn]] void exitWithFailure(const char * why)
+{
+    std::cerr << why << std::endl;
+    std::_Exit(1);
+}
+
+/// Exits 0 once a transaction whose rewrite a remount refused is destroyed on a thread whose allocations fail. Runs
+/// in a death-test child: the failure guarded against is `std::terminate` from the destructor's cleanup handler.
+[[noreturn]] void destroyARefusedRewriteWithFailingAllocations()
+{
+    DB::Cas::tests::noCoreDump();
+    /// The listener that brings the upload pool up before each test does not run in a death-test child.
+    DB::Cas::tests::ensureBlobUploadPoolForTest();
+    auto storage = openTxStorage();
+    const std::string table = "a15/a15a15a1-1515-4151-8151-151515151515/";
+    const DB::Cas::RootNamespace ns = storage->liveNamespace("a15a15a1-1515-4151-8151-151515151515");
+    const DB::Cas::PoolPtr store = storage->store();
+    commitPartTx(*storage, table, "all_1_1_0", {{"checksums.txt", "base-checksums"}, {"data.bin", "base-data-bytes"}});
+
+    DB::Cas::tests::ManualBarrier park;
+    storage->setBeforeRepointHookForTest({ns, "all_1_1_0"}, [&] { park.arriveAndWait(); });
+    auto tx = storage->createTransaction();
+    writeFileTx(*tx, table + "all_1_1_0/data.bin", "rewritten-data-bytes-that-only-the-scratch-precommit-protects");
+    std::future<int> commit = std::async(std::launch::async, [&]
+    {
+        try
+        {
+            tx->commit(DB::NoCommitOptions{});
+            return 0;
+        }
+        catch (const DB::Exception & e)
+        {
+            return e.code();
+        }
+    });
+    park.waitUntilArrived();
+    DB::Cas::tests::fenceOutMountForTest(*store->poolBackendPtr(), store->layout().mountKey("test"));
+    if (!store->tryRemountOnce())
+        exitWithFailure("the remount failed");
+    park.release();
+    if (commit.get() != DB::ErrorCodes::NETWORK_ERROR)
+        exitWithFailure("the rewrite was not refused");
+    if (store->writerCleanupDutiesPendingForTest())
+        exitWithFailure("a cleanup duty was owed before the transaction was destroyed");
+
+    int control_code = 0;
+    const std::exception_ptr error = DB::Cas::tests::runWithFailingAllocations(control_code, [&] { tx.reset(); });
+    if (control_code != DB::ErrorCodes::MEMORY_LIMIT_EXCEEDED)
+        exitWithFailure("the limit does not reach this allocation size");
+    if (error)
+        exitWithFailure("destroying the transaction threw");
+    if (!store->writerCleanupDutiesPendingForTest())
+        exitWithFailure("the scratch build was abandoned, so the destructor's failure handler did not run");
+    std::_Exit(0);
+}
+
+}
+
+/// The destructor of a refused rewrite logs its failed abandon. An allocation failure in that log must not escape
+/// the `noexcept` destructor.
+TEST(CASTransactionRepointExitTest, RefusedRewriteDestroyedWhileAllocationsFailExits)
+{
+    if (!DB::Cas::tests::kAllocationsReachTheTracker)
+        GTEST_SKIP() << "a sanitizer build does not charge operator new to the memory tracker";
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(destroyARefusedRewriteWithFailingAllocations(), ::testing::ExitedWithCode(0), "");
 }
