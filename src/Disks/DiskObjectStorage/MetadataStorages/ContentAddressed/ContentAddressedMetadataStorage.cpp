@@ -1227,7 +1227,7 @@ Cas::FsckReport ContentAddressedMetadataStorage::runFsckNow(bool detail) const
     return Cas::runFsck(*store(), detail);
 }
 
-ContentAddressedMetadataStorage::PoolAccessSnapshot ContentAddressedMetadataStorage::poolAccess() const
+ContentAddressedMetadataStorage::PoolAccessSnapshot ContentAddressedMetadataStorage::snapshotPoolAccess() const
 {
     PoolAccessSnapshot snap;
     {
@@ -1235,16 +1235,19 @@ ContentAddressedMetadataStorage::PoolAccessSnapshot ContentAddressedMetadataStor
         snap.pool = cas_store;
         snap.part_access = part_access;
     }
+    if (pointer_snapshot_hook_for_test)
+        pointer_snapshot_hook_for_test();
     /// A null pool covers before-first-startup and after-shutdown uniformly -- the storage-level
     /// Constructing/ShutDown lifecycle. Fail loud (spec §1's null-pool fail-loud); there is no benign
     /// answer for a storage that has not published a pool.
     if (!snap.pool)
         throwStorageNotStarted();
-    /// rev.7 §1: a published pool that has entered a terminal lifecycle condition (`IdentityLost` or any
-    /// `Vanished`) must ALSO refuse store()-class access, so nothing silently proceeds against an erased
-    /// or replaced data root. This is the store()-class terminal check; the full six-class operation gate
-    /// (which also gates the transient state and answers truth-absent on removes/enumeration) is
-    /// `checkOpAdmitted`.
+    return snap;
+}
+
+ContentAddressedMetadataStorage::PoolAccessSnapshot ContentAddressedMetadataStorage::poolAccess() const
+{
+    auto snap = snapshotPoolAccess();
     snap.pool->throwIfLifecycleTerminal();
     return snap;
 }
@@ -1285,29 +1288,52 @@ void ContentAddressedMetadataStorage::checkNotReadOnly(std::string_view what) co
 
 CasOpAdmission ContentAddressedMetadataStorage::checkOpAdmitted(CasOpClass op) const
 {
-    /// `Factory` is never routed here (its call sites are I/O-free and work in every state); a Factory
-    /// arg is a call-site bug. This unreachable path is genuinely unreachable, so the LOGICAL_ERROR never
-    /// constructs (never aborts a debug/ASan build).
+    return classifyOperation(op, *snapshotPoolAccess().pool);
+}
+
+std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedMetadataStorage::beginAccess(CasOpClass op) const
+{
+    auto access = snapshotPoolAccess();
+    /// A remount can make the pool look live again. Only the generation sampled before
+    /// classification can prove that the admission did not cross that transition.
+    const uint64_t generation = access.pool->fenceGeneration();
+    if (classifyOperation(op, *access.pool) == CasOpAdmission::TruthAbsent)
+        return std::nullopt;
+
+    const auto origin = access.pool->finishCapture(generation);
+    return AdmittedAccess{std::move(access), origin};
+}
+
+std::optional<ContentAddressedMetadataStorage::AdmittedAccess> ContentAddressedMetadataStorage::resumeAccess(
+    CasOpClass op, const Cas::MountIncarnation & origin) const
+{
+    auto access = snapshotPoolAccess();
+    /// A foreign pool cannot supply even a terminal answer. Within the original domain,
+    /// classify first so a lost fence cannot mask `IdentityLost` or `TruthAbsent`.
+    if (!origin.belongsTo(*access.pool->mount_domain))
+        throw Exception(ErrorCodes::LOGICAL_ERROR, "CAS storage admission belongs to a different pool open");
+    if (classifyOperation(op, *access.pool) == CasOpAdmission::TruthAbsent)
+        return std::nullopt;
+
+    access.pool->requireCurrent(origin);
+    return AdmittedAccess{std::move(access), origin};
+}
+
+CasOpAdmission ContentAddressedMetadataStorage::classifyOperation(CasOpClass op, const Cas::Pool & pool) const
+{
     if (op == CasOpClass::Factory)
         throw Exception(ErrorCodes::LOGICAL_ERROR, "checkOpAdmitted must not be called for the Factory class");
 
-    Cas::PoolPtr pool;
-    {
-        std::lock_guard lock(pointer_mutex);
-        pool = cas_store;
-    }
-
-    /// A null pool = the storage-level lifecycle is Constructing (before `startup`) or ShutDown (after
-    /// `shutdown`): fail loud for EVERY class, `Probe` included. There is no benign "absent" answer for a
-    /// storage that has never published a pool (or torn one down) -- only a genuinely `Vanished` POOL
-    /// (below) answers truth-absent. This is the spec §1 null-pool fail-loud contract.
-    if (!pool)
-        throwStorageNotStarted();
-
-    /// The rev.7 six-class gate keyed on the pool lifecycle condition (spec §1).
-    const Cas::PoolLifecycle lc = pool->lifecycle();
+    if (before_lifecycle_hook_for_test)
+        before_lifecycle_hook_for_test();
+    const Cas::PoolLifecycle lc = pool.lifecycle();
     if (lc == Cas::PoolLifecycle::Live)
+    {
+        /// A transaction may predate startup, when the storage learns its read-only mode.
+        if (op == CasOpClass::Write || op == CasOpClass::Remove)
+            checkNotReadOnly("writes");
         return CasOpAdmission::Proceed;
+    }
 
     if (lc == Cas::PoolLifecycle::TransientNotLive)
         /// A lease blip: uncertain but AUTO-RECOVERING. No class but Factory proceeds, and the refusal is
@@ -1332,7 +1358,7 @@ CasOpAdmission ContentAddressedMetadataStorage::checkOpAdmitted(CasOpClass op) c
         || lc == Cas::PoolLifecycle::VanishedForgotten;
     if (settled_vanished && (op == CasOpClass::Probe || op == CasOpClass::Remove))
         return CasOpAdmission::TruthAbsent;
-    pool->throwIfLifecycleTerminal();
+    pool.throwIfLifecycleTerminal();
     throw Exception(ErrorCodes::LOGICAL_ERROR,
         "checkOpAdmitted: unreachable -- non-Live pool did not throw for content-addressed disk '{}'", disk_name);
 }

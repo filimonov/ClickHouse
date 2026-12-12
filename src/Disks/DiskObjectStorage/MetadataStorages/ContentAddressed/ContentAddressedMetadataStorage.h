@@ -31,6 +31,11 @@ using DiskPtr = std::shared_ptr<IDisk>;
 namespace DB::Cas
 {
 
+namespace tests
+{
+struct StorageGateAccess;
+}
+
 /// Selects where a content-addressed blob is staged before it is published.
 ///
 /// `Local` is the default and preserves the existing local scratch-file path. `S3` is opt-in and
@@ -264,13 +269,11 @@ public:
     /// THE central six-class operation gate (rev.7 spec §1), consulted at EVERY public metadata/
     /// transaction entry (see the `CasOpClass` doc above and the method->class inventory at the top of
     /// the .cpp). Given `op`'s class it inspects the pool lifecycle ONCE and decides:
-    ///   - `Live`                            -> `Proceed` for every class.
+    ///   - `Live` admits every class except writes and removes on observe-only storage.
     ///   - null pool (the storage-level Constructing/ShutDown lifecycle -- before `startup`/after
     ///     `shutdown`) -> throws "not started" for EVERY class, `Probe` included: a storage that has
     ///     never published a pool (or torn one down) has no benign "absent" answer to give.
-    ///   - `TransientNotLive` / `IdentityLost` -> throws 668 for every class but `Factory` (uncertain
-    ///     backing; the sub-state distinction is surfaced in `system.cas_mounts`, not the
-    ///     op error).
+    ///   - `TransientNotLive` throws `NETWORK_ERROR` (210) and `IdentityLost` throws `INVALID_STATE` (668).
     ///   - `Vanished*` -> `Probe`/`Remove` answer `TruthAbsent` (absent-empty / no-op success);
     ///     `ContentRead`/`Write`/`Admin` throw the typed per-reason [D5] message (via
     ///     `Pool::throwIfLifecycleTerminal`, the single home of those strings).
@@ -624,23 +627,34 @@ public:
     void runBeforeRepointHookForTest(const Cas::PartRefKey & key) { runOneShotHookForTest(before_repoint_hooks_for_test, key); }
 
 private:
-    /// A single coherent snapshot of the pool and its cached part-folder facade, taken under ONE
-    /// `pointer_mutex` acquisition (see `poolAccess()`) so no caller can observe `pool` from one mount
-    /// generation and `part_access` from another -- the two used to be fetched by two separate calls
-    /// to `store()`/`partAccess()` at some call sites, each taking its own `pointer_mutex` snapshot.
+    friend class ContentAddressedTransaction;
+    friend struct Cas::tests::StorageGateAccess;
+
+    /// Both hooks run outside `pointer_mutex` so tests can interpose a remount before classification.
+    std::function<void()> pointer_snapshot_hook_for_test;
+    std::function<void()> before_lifecycle_hook_for_test;
+
     struct PoolAccessSnapshot
     {
         Cas::PoolPtr pool;
         std::shared_ptr<Cas::CachedPartFolderAccess> part_access;
     };
 
-    /// The one place that takes a `{pool, facade}` snapshot under a SINGLE `pointer_mutex`
-    /// acquisition. Throws `INVALID_STATE` (via `throwStorageNotStarted`) when no pool is published
-    /// (before the first `startup` or after `shutdown` -- the storage-level Constructing/ShutDown
-    /// lifecycle), then refuses a terminal pool via `throwIfLifecycleTerminal`. `store()`/`partAccess()`
-    /// are thin wrappers over this and take both fields from one snapshot, so no caller can straddle a
-    /// startup/shutdown that changes `cas_store`/`part_access`.
+    struct AdmittedAccess
+    {
+        PoolAccessSnapshot access;
+        Cas::MountIncarnation origin;
+    };
+
+    /// Copy the pool and facade together under `pointer_mutex`. A missing pool always raises `INVALID_STATE`.
+    PoolAccessSnapshot snapshotPoolAccess() const;
+    /// Raw access through `store` and `partAccess` also refuses terminal pools.
     PoolAccessSnapshot poolAccess() const;
+    CasOpAdmission classifyOperation(CasOpClass op, const Cas::Pool & pool) const;
+
+    /// Only probes and removes on a settled vanished pool return empty. Failed captures throw.
+    std::optional<AdmittedAccess> beginAccess(CasOpClass op) const;
+    std::optional<AdmittedAccess> resumeAccess(CasOpClass op, const Cas::MountIncarnation & origin) const;
 
     const ObjectStoragePtr object_storage;
     const std::string storage_path_prefix;

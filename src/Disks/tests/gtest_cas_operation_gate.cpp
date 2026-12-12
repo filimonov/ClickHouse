@@ -52,6 +52,7 @@ namespace DB::ErrorCodes
 {
 extern const int ABORTED;
 extern const int INVALID_STATE;
+extern const int LOGICAL_ERROR;
 extern const int NETWORK_ERROR;
 extern const int FILE_DOESNT_EXIST;
 }
@@ -144,6 +145,159 @@ void fenceOutMount(DB::Cas::Backend & backend, const String & mount_key)
         (*op).replace(mount_key, DB::Cas::encodeMountLease(m), got->etag, DB::Cas::Retry::standard())));
 }
 
+}
+
+namespace DB::Cas::tests
+{
+
+struct StorageGateAccess
+{
+    using Storage = ContentAddressedMetadataStorage;
+
+    static void watch(Storage & storage, size_t & pointer_snapshots, std::function<void()> before_lifecycle = {})
+    {
+        storage.pointer_snapshot_hook_for_test = [&] { ++pointer_snapshots; };
+        storage.before_lifecycle_hook_for_test = std::move(before_lifecycle);
+    }
+
+    static void swapMounts(Storage & first, Storage & second)
+    {
+        std::lock_guard first_lock(first.pointer_mutex);
+        std::lock_guard second_lock(second.pointer_mutex);
+        first.cas_store.swap(second.cas_store);
+        first.part_access.swap(second.part_access);
+    }
+
+    static auto begin(const Storage & storage, CasOpClass op)
+    {
+        return storage.beginAccess(op);
+    }
+
+    static auto resume(const Storage & storage, CasOpClass op, const MountIncarnation & origin)
+    {
+        return storage.resumeAccess(op, origin);
+    }
+};
+
+}
+
+using Cas::tests::StorageGateAccess;
+
+TEST(CASOperationGate, RearmBeforeLiveAcceptanceRefusesTheSample)
+{
+    size_t pointer_snapshots = 0;
+    size_t captures = 0;
+    auto storage = openGateStorage();
+    auto pool = storage->store();
+    const auto facade = storage->partAccess();
+    const auto saved = Cas::tests::MountAccess::capture(*pool);
+    pool->setIncarnationCaptureHookForTest([&] { ++captures; });
+    bool remounted = false;
+    StorageGateAccess::watch(*storage, pointer_snapshots, [&]
+    {
+        if (remounted)
+            return;
+        pool->tripMountLost();
+        ASSERT_EQ(pool->lifecycle(), PoolLifecycle::TransientNotLive);
+        fenceOutMount(*Cas::tests::MountAccess::backend(*pool), pool->layout().mountKey(kSrid));
+        ASSERT_TRUE(pool->tryRemountOnce());
+        ASSERT_EQ(pool->lifecycle(), PoolLifecycle::Live);
+        remounted = true;
+    });
+
+    const int code = Cas::tests::exceptionCodeOf([&] { StorageGateAccess::begin(*storage, CasOpClass::Write); });
+    ASSERT_TRUE(remounted);
+    EXPECT_EQ(pool->liveWriterEpoch(), saved.writerEpoch() + 1);
+    EXPECT_NE(pool->fenceGeneration(), saved.generation());
+    EXPECT_EQ(code, 210);
+    EXPECT_EQ(pointer_snapshots, 1u);
+    EXPECT_EQ(captures, 1u);
+
+    pointer_snapshots = 0;
+    Cas::tests::expectThrowsCode(210, [&] { StorageGateAccess::resume(*storage, CasOpClass::Probe, saved); });
+    EXPECT_EQ(pointer_snapshots, 1u);
+    EXPECT_EQ(captures, 1u);
+
+    pointer_snapshots = 0;
+    const auto fresh = StorageGateAccess::begin(*storage, CasOpClass::Write);
+    ASSERT_TRUE(fresh);
+    EXPECT_EQ(fresh->access.pool, pool);
+    EXPECT_EQ(fresh->access.part_access, facade);
+    EXPECT_EQ(fresh->origin.writerEpoch(), saved.writerEpoch() + 1);
+    EXPECT_EQ(pointer_snapshots, 1u);
+    EXPECT_EQ(captures, 2u);
+}
+
+#ifdef DEBUG_OR_SANITIZER_BUILD
+TEST(CASOperationGateDeathTest, ResumeKeepsClassAndPoolIdentity)
+#else
+TEST(CASOperationGate, ResumeKeepsClassAndPoolIdentity)
+#endif
+{
+    size_t pointer_snapshots = 0;
+    auto storage = openGateStorage();
+    auto other = openGateStorage();
+    const auto first = StorageGateAccess::begin(*storage, CasOpClass::Probe);
+    const auto second = StorageGateAccess::begin(*other, CasOpClass::Probe);
+    ASSERT_TRUE(first && second);
+    const auto & origin = first->origin;
+    ASSERT_EQ(origin.generation(), second->origin.generation());
+    ASSERT_EQ(origin.epochs(), second->origin.epochs());
+    ASSERT_NE(origin, second->origin);
+    StorageGateAccess::watch(*storage, pointer_snapshots);
+    const auto resume = [&](CasOpClass op) { return StorageGateAccess::resume(*storage, op, origin); };
+    const auto live = resume(CasOpClass::Write);
+    ASSERT_TRUE(live);
+    EXPECT_EQ(live->access.pool, first->access.pool);
+    EXPECT_EQ(live->access.part_access, first->access.part_access);
+    EXPECT_EQ(live->origin, origin);
+    EXPECT_EQ(pointer_snapshots, 1u);
+
+    StorageGateAccess::swapMounts(*storage, *other);
+    const auto expect_foreign = [&](CasOpClass op)
+    {
+#ifdef DEBUG_OR_SANITIZER_BUILD
+        CAS_EXPECT_DEATH({ (void)resume(op); }, "");
+#else
+        const int code = Cas::tests::exceptionCodeOf([&] { resume(op); });
+        EXPECT_EQ(code, ErrorCodes::LOGICAL_ERROR);
+#endif
+    };
+    expect_foreign(CasOpClass::Write);
+    /// A different open cannot answer even an absence query on behalf of the original pool.
+    second->access.pool->setLifecycleForTest(PoolLifecycle::VanishedReplaced);
+    expect_foreign(CasOpClass::Probe);
+    StorageGateAccess::swapMounts(*storage, *other);
+
+    const auto & pool = first->access.pool;
+    pool->tripMountLost();
+    for (auto op : {CasOpClass::Probe, CasOpClass::Remove, CasOpClass::ContentRead, CasOpClass::Write})
+    {
+        Cas::tests::expectThrowsCode(210, [&] { resume(op); });
+        Cas::tests::expectThrowsCode(210, [&] { StorageGateAccess::begin(*storage, op); });
+    }
+    pool->setLifecycleForTest(PoolLifecycle::IdentityLost);
+    Cas::tests::expectThrowsCode(668, [&] { resume(CasOpClass::Probe); });
+    Cas::tests::expectThrowsCode(668, [&] { StorageGateAccess::begin(*storage, CasOpClass::Remove); });
+    for (auto state : {PoolLifecycle::VanishedReplaced, PoolLifecycle::VanishedForgotten})
+    {
+        pool->setLifecycleForTest(state);
+        for (auto op : {CasOpClass::Probe, CasOpClass::Remove})
+        {
+            const auto answer = resume(op);
+            EXPECT_FALSE(answer);
+            EXPECT_FALSE(StorageGateAccess::begin(*storage, op));
+        }
+        for (auto op : {CasOpClass::ContentRead, CasOpClass::Write, CasOpClass::Admin})
+        {
+            Cas::tests::expectThrowsCode(668, [&] { resume(op); });
+            Cas::tests::expectThrowsCode(668, [&] { StorageGateAccess::begin(*storage, op); });
+        }
+    }
+    storage->shutdown();
+    Cas::tests::expectThrowsCode(668, [&] { resume(CasOpClass::Remove); });
+    Cas::tests::expectThrowsCode(668, [&] { StorageGateAccess::begin(*storage, CasOpClass::Probe); });
+    EXPECT_NO_THROW(storage->createTransaction());
 }
 
 /// (a) Probes on a Vanished disk answer the truth: absent/empty, WITHOUT reaching the pool.

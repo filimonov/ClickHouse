@@ -35,7 +35,7 @@
 
 namespace DB
 {
-class ContentAddressedTransaction;
+class ContentAddressedMetadataStorage;
 }
 
 namespace DB::Cas
@@ -959,8 +959,8 @@ public:
 
 private:
     friend struct tests::MountAccess;
-    /// S3 staging needs one origin for the upload key and the fence check at finalize.
-    friend class DB::ContentAddressedTransaction;
+    /// Storage must sample before accepting `Live` and finish the same capture afterwards.
+    friend class DB::ContentAddressedMetadataStorage;
 
     MountIncarnation captureMountIncarnation() const;
     MountIncarnation finishCapture(uint64_t generation) const;

@@ -2349,7 +2349,14 @@ TEST(CASWiringReadOnly, ObserveOnlyOpenReadsButRejectsWrites)
     ro_settings.validate();
     auto ro = std::make_shared<DB::ContentAddressedMetadataStorage>(
         ro_os, "pool", "srv1", "", nullptr, ro_settings);
+    /// A transaction can be constructed before startup discovers the observe-only open.
+    auto early = ro->createTransaction();
     ro->startup();   /// must NOT throw: read-only mounts cannot enter staged publication
+    DB::Cas::tests::expectThrowsCode(DB::ErrorCodes::READONLY, [&]
+    {
+        auto & tx = dynamic_cast<DB::ContentAddressedTransaction &>(*early);
+        tx.writeFile("probe", 65536, DB::WriteMode::Rewrite, {});
+    });
 
     EXPECT_TRUE(ro->isReadOnly());
     /// Reads work:

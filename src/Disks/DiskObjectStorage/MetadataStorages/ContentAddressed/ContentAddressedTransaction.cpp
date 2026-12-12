@@ -1172,10 +1172,9 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::tryCreateW
 std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
     const std::string & path, size_t buf_size, WriteMode mode, const WriteSettings & settings)
 {
-    /// Write gate (rev.7 §1): the single chokepoint every write buffer (both direct and via
-    /// `tryCreateWriteBuffer`) is created through -- refuse on a Vanished (typed [D5]) or transient/
-    /// IdentityLost (668) disk before staging any content or opening a verbatim buffer.
-    metadata_storage.checkOpAdmitted(CasOpClass::Write);
+    /// `Write` either admits the open or throws. Keep its origin for the deferred S3 fence check.
+    const auto admitted = metadata_storage.beginAccess(CasOpClass::Write).value();
+    const auto & pool = admitted.access.pool;
     /// Non-part files are VERBATIM namespace files, durable on finalize (no commit involvement -
     /// the disk layer's autocommit contract for them rides exactly this). Append is serviced by
     /// read-modify-rewrite: the existing bytes are carried forward (the MVCC mutation-entry CSN
@@ -1193,11 +1192,11 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
             /// finalize that runs later writes to the incarnation this open was admitted under -- never
             /// into whatever life the namespace name happens to denote when the callback fires.
             const Cas::NamespaceLifeId life
-                = metadata_storage.store()->namespaceLife(metadata_storage.liveNamespace(tf->table_uuid));
+                = pool->namespaceLife(metadata_storage.liveNamespace(tf->table_uuid));
             const std::string name = tf->tail;
             std::string prefix_bytes;
             if (mode == WriteMode::Append)
-                if (auto existing = metadata_storage.store()->getNamespaceFile(life, name))
+                if (auto existing = pool->getNamespaceFile(life, name))
                     prefix_bytes = std::move(*existing);
             return std::make_unique<Cas::CaInlineWriteBuffer>(
                 [this, life, name, carried = std::move(prefix_bytes)](std::string bytes)
@@ -1209,7 +1208,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
         const std::string key = metadata_storage.serverRootId() + "/" + path;
         std::string prefix_bytes;
         if (mode == WriteMode::Append)
-            if (auto existing = metadata_storage.store()->getMountpointObject(key))
+            if (auto existing = pool->getMountpointObject(key))
                 prefix_bytes = std::move(*existing);
         return std::make_unique<Cas::CaInlineWriteBuffer>(
             [this, key, carried = std::move(prefix_bytes)](std::string bytes)
@@ -1233,7 +1232,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
     /// every other staged file; a standalone write on an already-committed part repoints.
 
     const bool must_stay_blob = Cas::partFileMustStayBlob(r->file);
-    const auto hash_algo = metadata_storage.store()->writeAlgo();
+    const auto hash_algo = pool->writeAlgo();
 
     if (must_stay_blob && metadata_storage.stagingBackend() == Cas::StagingBackend::S3)
     {
@@ -1244,13 +1243,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
         /// buffer writes this header first, UNHASHED and excluded from the reported size, so the
         /// content key stays the pool's hash of `payload` and `blob_size` stays the payload size.
         std::string envelope_header = buildS3StagingBlobHeader(*r);
-        /// The staged upload becomes durable in `sink->finalize()`, outside this request contract by
-        /// design, so its admission is re-checked there through the callback below, against the
-        /// generation captured HERE. The epoch in the key and the generation the finalize rechecks are
-        /// one capture, so a remount between them cannot stage new-generation bytes under an old epoch.
-        const Cas::PoolPtr pool = metadata_storage.store();
-        const Cas::MountIncarnation incarnation = pool->captureMountIncarnation();
-        const std::string staging_key = metadata_storage.stagingKey(incarnation.writerEpoch(), getRandomASCIIString(32) + ".tmp");
+        const std::string staging_key = metadata_storage.stagingKey(admitted.origin.writerEpoch(), getRandomASCIIString(32) + ".tmp");
         /// Only the throttler travels: the caller's other settings describe its own buffer, not this upload.
         WriteSettings sink_settings;
         sink_settings.remote_throttler = Cas::makeUploadGuard(settings.remote_throttler, Cas::uploadStopCheck());
@@ -1271,7 +1264,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
                 const Cas::BlobRef ref{hash_algo, Cas::codecFor(hash_algo).fromHex(hash_hex)};
                 stageBlobPartFile(route, ref, size, key, Cas::StagingBackend::S3, throttler);
             },
-            [pool, incarnation] { pool->checkFenceOrThrow(incarnation.generation()); });
+            [pool, origin = admitted.origin] { pool->requireCurrent(origin); });
     }
 
     /// Oversized inline candidates use local staging even on disks with S3 staging enabled.
