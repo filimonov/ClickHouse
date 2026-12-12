@@ -24,6 +24,7 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasRefLogFormat.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasRefSnapshotFormat.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Formats/CasTextFormat.h>
+#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPartWriteTxn.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPool.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefCatalog.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefCkpt.h>
@@ -78,6 +79,18 @@
 
 namespace DB::Cas::tests
 {
+
+struct MountAccess
+{
+    static MountIncarnation capture(const Pool & pool) { return pool.captureMountIncarnation(); }
+    static void adopt(PartWriteTxn & build, const ManifestEntry & entry) { build.adoptEvidence(entry); }
+
+    /// Raw planes are for setup, fault injection and observation only.
+    static CasRequests & open(Pool & pool) { return pool.gc_requests; }
+    static BackendPtr backend(const Pool & pool) { return pool.pool_backend; }
+    static CasRequests & mount(Pool & pool) { return pool.mount_requests; }
+    static CasRequests & lease(Pool & pool) { return pool.lease_requests; }
+};
 
 /// Call first inside a death statement. A dying child is dumped through the kernel's core handler even with a
 /// zero core limit when `core_pattern` is a pipe; a non-dumpable child skips that.

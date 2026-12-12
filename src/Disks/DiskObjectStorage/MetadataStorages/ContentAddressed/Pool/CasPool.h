@@ -14,6 +14,7 @@
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasPlainObjects.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasManifestReader.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasRefLedger.h>
+#include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountIncarnation.h>
 #include <Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Pool/CasMountRuntime.h>
 #include <atomic>
 #include <chrono>
@@ -31,9 +32,18 @@
 #include <unordered_map>
 #include <utility>
 
+namespace DB
+{
+class ContentAddressedTransaction;
+}
+
 namespace DB::Cas
 {
 
+namespace tests
+{
+struct MountAccess;
+}
 
 enum class DetachedDispatchFault
 {
@@ -372,13 +382,6 @@ struct PoolConfig
     }
 };
 
-/// The live incarnation at one instant: the writer epoch and the fence generation it was admitted under.
-struct MountIncarnation
-{
-    uint64_t writer_epoch = 0;
-    uint64_t fence_generation = 0;
-};
-
 struct PartWriteInfo
 {
     std::optional<String> intended_ref;       /// "ns/ref" forensics for the envelope (diagnostic)
@@ -548,8 +551,6 @@ public:
     /// Throws the typed transient refusal (`throwCasTransientUnavailable`) unless the fence is currently
     /// held AND still at `admitted_generation`.
     void checkFenceOrThrow(uint64_t admitted_generation) const { mount_runtime.checkFenceOrThrow(admitted_generation); }
-    /// Throws the transient refusal when the fence moved between the two reads, so the pair is never mixed.
-    MountIncarnation captureMountIncarnation() const;
     void setIncarnationCaptureHookForTest(std::function<void()> hook) { incarnation_capture_hook_for_test = std::move(hook); }
 
     /// ---- pool lifecycle condition (owned by `mount_runtime`) ----
@@ -954,6 +955,12 @@ public:
     uint64_t currentGcRound() const;
 
 private:
+    friend struct tests::MountAccess;
+    /// S3 staging captures directly until the storage gate supplies its admission.
+    friend class DB::ContentAddressedTransaction;
+
+    MountIncarnation captureMountIncarnation() const;
+    MountIncarnation finishCapture(uint64_t generation) const;
 
     /// Construct the in-memory façade from validated backend, configuration, and pool metadata.
     /// `open` performs the checks and then moves these values here so no partially validated pool is
@@ -1350,6 +1357,7 @@ private:
 
     BackendPtr pool_backend;
     PoolConfig config;
+    const std::shared_ptr<const MountDomain> mount_domain;
     PoolMeta meta;
 
     /// The pool's write lane for keys several of its writers share, declared before the three planes

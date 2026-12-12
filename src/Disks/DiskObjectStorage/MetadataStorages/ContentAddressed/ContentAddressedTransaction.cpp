@@ -1250,7 +1250,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
         /// one capture, so a remount between them cannot stage new-generation bytes under an old epoch.
         const Cas::PoolPtr pool = metadata_storage.store();
         const Cas::MountIncarnation incarnation = pool->captureMountIncarnation();
-        const std::string staging_key = metadata_storage.stagingKey(incarnation.writer_epoch, getRandomASCIIString(32) + ".tmp");
+        const std::string staging_key = metadata_storage.stagingKey(incarnation.writerEpoch(), getRandomASCIIString(32) + ".tmp");
         /// Only the throttler travels: the caller's other settings describe its own buffer, not this upload.
         WriteSettings sink_settings;
         sink_settings.remote_throttler = Cas::makeUploadGuard(settings.remote_throttler, Cas::uploadStopCheck());
@@ -1271,7 +1271,7 @@ std::unique_ptr<WriteBufferFromFileBase> ContentAddressedTransaction::writeFile(
                 const Cas::BlobRef ref{hash_algo, Cas::codecFor(hash_algo).fromHex(hash_hex)};
                 stageBlobPartFile(route, ref, size, key, Cas::StagingBackend::S3, throttler);
             },
-            [pool, generation = incarnation.fence_generation] { pool->checkFenceOrThrow(generation); });
+            [pool, incarnation] { pool->checkFenceOrThrow(incarnation.generation()); });
     }
 
     /// Oversized inline candidates use local staging even on disks with S3 staging enabled.

@@ -198,6 +198,7 @@ LifecycleGate probePoolLifecycleGate(
 Pool::Pool(BackendPtr backend_, PoolConfig config_, PoolMeta meta_)
     : pool_backend(std::move(backend_))
     , config(std::move(config_))
+    , mount_domain(std::make_shared<const MountDomain>(MountDomain{.writable = !config.read_only}))
     , meta(std::move(meta_))
     , hot_keys(config.hot_key_cache_bytes)
     /// The mount plane's fence reaches `mount_runtime`, declared far below: the closures capture
@@ -694,14 +695,17 @@ void Pool::throwNoPoolToMigrate(const PoolConfig & config)
 
 MountIncarnation Pool::captureMountIncarnation() const
 {
-    /// Admission first, then the epoch, then the admission again: a remount publishes the new epoch
-    /// before it bumps the generation, so a generation that held across the epoch read dates the epoch.
-    const uint64_t generation = mount_requests.admit().generation();
+    return finishCapture(mount_runtime.fenceGeneration());
+}
+
+MountIncarnation Pool::finishCapture(uint64_t generation) const
+{
     if (incarnation_capture_hook_for_test)
         incarnation_capture_hook_for_test();
-    const uint64_t writer_epoch = liveWriterEpoch();
-    checkFenceOrThrow(generation);
-    return MountIncarnation{.writer_epoch = writer_epoch, .fence_generation = generation};
+    /// A remount publishes the pair while the fence is closed. Only the original generation can validate it.
+    const LiveEpochPair epochs = mount_runtime.liveEpochPair();
+    mount_runtime.checkFenceOrThrow(generation);
+    return MountIncarnation(mount_domain, generation, epochs);
 }
 
 void Pool::raiseReaderFloorToRefChain()

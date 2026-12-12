@@ -34,6 +34,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <thread>
+#include <type_traits>
 #include <vector>
 
 namespace DB::ErrorCodes
@@ -1650,6 +1651,58 @@ void fenceOutMount(DB::Cas::Backend & backend, const String & mount_key)
         (*op).replace(mount_key, encodeMountLease(m), got->etag, Retry::standard())));
 }
 
+}
+
+TEST(CASPoolRemount, CaptureSpanningRearmCannotMixEpochs)
+{
+    static_assert(!std::is_copy_assignable_v<MountIncarnation>);
+
+    /// Keep the first capture past close. A fresh backend starts the same named pool at identical counters.
+    const auto first = tests::MountAccess::capture(*tests::openPoolForTest(std::make_shared<InMemoryBackend>()));
+    auto backend = std::make_shared<InMemoryBackend>();
+    auto store = tests::openPoolForTest(backend);
+    const auto second = tests::MountAccess::capture(*store);
+    ASSERT_EQ(first.generation(), second.generation());
+    ASSERT_EQ(first.epochs(), second.epochs());
+    EXPECT_NE(first, second);
+    EXPECT_EQ(second, tests::MountAccess::capture(*store));
+
+    tests::ManualBarrier sampled;
+    std::atomic<bool> park{true};
+    store->setIncarnationCaptureHookForTest([&]
+    {
+        if (park.exchange(false))
+            sampled.arriveAndWait();
+    });
+    int code = 0;
+    std::optional<MountIncarnation> captured;
+    auto worker = std::async(std::launch::async, [&]
+    {
+        try
+        {
+            captured.emplace(tests::MountAccess::capture(*store));
+        }
+        catch (const DB::Exception & e)
+        {
+            code = e.code();
+        }
+    });
+    {
+        SCOPE_EXIT({ sampled.release(); });
+        ASSERT_NO_THROW(sampled.waitUntilArrived());
+        fenceOutMount(*backend, store->layout().mountKey("test"));
+        ASSERT_TRUE(store->tryRemountOnce());
+        ASSERT_GT(store->fenceGeneration(), second.generation());
+        ASSERT_EQ(store->liveWriterEpoch(), second.writerEpoch() + 1);
+    }
+    worker.get();
+    store->setIncarnationCaptureHookForTest({});
+    EXPECT_EQ(code, 210);
+    EXPECT_FALSE(captured);
+
+    const auto current = tests::MountAccess::capture(*store);
+    EXPECT_EQ(current.generation(), store->fenceGeneration());
+    EXPECT_EQ(current.epochs(), (LiveEpochPair{second.writerEpoch() + 1, second.writerEpoch()}));
 }
 
 TEST(CASPoolRemount, FenceOutThenSelfRemountRestoresWrites)
