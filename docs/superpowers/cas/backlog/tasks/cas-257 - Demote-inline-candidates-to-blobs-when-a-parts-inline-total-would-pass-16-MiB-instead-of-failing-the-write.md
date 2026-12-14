@@ -1,10 +1,10 @@
 ---
 id: CAS-257
-title: "Store excess inline files as blobs instead of failing a part write"
+title: Store excess inline files as blobs instead of failing a part write
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:34'
+updated_date: '2026-12-14 16:56'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -76,6 +76,8 @@ ordinal: 322000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (bab19a3de54, by 'manifest-inline-budget-no-spill')
+
+2026-12-14: PR 2980 (https://github.com/Altinity/ClickHouse/pull/2980, "Limit memory retained by CAS inline file writers per transaction") merged into `antalya-26.8` as merge commit `ce48c5289fb5`. It adds a 16 MiB budget per transaction for inline writer payloads: a small file that does not fit goes to `cas_scratch_path` (event `CASInlineWriteMemoryBudgetSpills`). Whether the manifest inline total can still pass 16 MiB and raise `LIMIT_EXCEEDED` is not re-checked on the merged tree: recheck before working on this task. Open review items of that PR (comment of 2026-12-10: `UNREACHABLE` in `putEntryForHardLinkOrMove` after `commit`, two `moveDirectory` cases without tests, `has_finalized_file_write` not carried across parts, docs) wait for the author's follow-up PR.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
