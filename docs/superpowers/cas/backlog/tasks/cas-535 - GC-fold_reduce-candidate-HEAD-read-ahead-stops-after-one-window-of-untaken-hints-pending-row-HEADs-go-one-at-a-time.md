@@ -4,7 +4,7 @@ title: Keep GC object checks moving in parallel
 status: To Do
 assignee: []
 created_date: '2026-11-24 15:39'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-12-14 16:55'
 labels:
   - 'user-impact:high'
 dependencies: []
@@ -73,6 +73,8 @@ First recorded: 2026-09-04 (afbff0a95d3, by 'gc-condemn-head-read-ahead-pinned-w
 - GC round every 10 s (ca-soak S11 ci): read-ahead misses 48 -> 48, HEAD requests within the run-to-run spread.
 - One round per 300 s: the rule RAISES the HEAD requests a round issues by 15-34% of takes (totals 21063 / 19532 without it, 25443 / 24319 with it, about +4.4k per run); about 3.6-4.1k inline HEADs move to read-ahead; `fold_reduce` -5% without latency, inside the spread with 20 ms per request. Source: `docs/superpowers/reports/2026-09-30-cas-gc-request-cuts/04-leak-verdict-rca-and-head-window.md`, `docs/superpowers/reports/2026-09-30-cas-gc-request-cuts/03-long-rounds-and-latency.md`.
 - Reopen only with a workload where inline HEADs dominate a round, and with a rule that does not hint candidates it then discards.
+
+2026-12-14: PR 3076 (https://github.com/Altinity/ClickHouse/pull/3076) merged into `antalya-26.8` as merge commit `328204eef0b9`. It carries the commits of PR 3000 and PR 2534, which GitHub marked merged at the same time. PR 3000 runs the `HEAD` of a blob that lost its last reference on the GC I/O pool and gives each kind of `HEAD` its own read-ahead window; `cas_gc_io_concurrency` defaults to 48. The three acceptance criteria (gapped-superset gtest, `CASGCReadAheadMiss` on a mass removal, GCS pinning) are not re-checked against the merged tree.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

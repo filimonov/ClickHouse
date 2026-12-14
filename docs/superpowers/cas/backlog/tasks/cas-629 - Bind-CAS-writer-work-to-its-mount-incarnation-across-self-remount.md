@@ -4,6 +4,7 @@ title: Bind CAS writer work to its mount incarnation across self-remount
 status: To Do
 assignee: []
 created_date: '2026-12-12 20:17'
+updated_date: '2026-12-14 16:55'
 labels:
   - 'area:mounts'
   - 'area:write-path'
@@ -38,3 +39,9 @@ The PR waits for PR 3000 and PR 3076 to merge and is opened as a new PR (PR 3011
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-14: PR 3076 (https://github.com/Altinity/ClickHouse/pull/3076) merged into `antalya-26.8` as merge commit `328204eef0b9`. It carries the commits of PR 3000 and PR 2534, which GitHub marked merged at the same time. The wait named above ("waits for PR 3000 and PR 3076 to merge") is over. The story stays paused by the owner.
+<!-- SECTION:NOTES:END -->

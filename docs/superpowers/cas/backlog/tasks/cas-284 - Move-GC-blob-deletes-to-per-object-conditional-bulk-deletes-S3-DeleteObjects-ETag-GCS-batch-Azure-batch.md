@@ -4,7 +4,7 @@ title: Batch conditional GC blob deletes to reduce storage requests
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-30 09:53'
+updated_date: '2026-12-14 16:55'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -86,6 +86,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `DELETE` is 2026-06-02 (019f825a59a); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-11-30 measurement: GC deleted 7 to 20 objects per second in rounds of 2 to 37 thousand objects under the S47 soak (pending_deletes phase up to 1218 s). Evidence: tmp/soak-2970/all-scenarios/REPORT.md (run of 2026-11-30 on the head of pull request 2974).
+
+2026-12-14: PR 3076 (https://github.com/Altinity/ClickHouse/pull/3076) merged into `antalya-26.8` as merge commit `328204eef0b9`. It carries the commits of PR 3000 and PR 2534, which GitHub marked merged at the same time. Shipped for the S3 dialect: `pending_deletes` sends conditional `DeleteObjects` with one `ETag` per key, a mount probe enables it, GC tunes the keys per request (`cas_gc_blob_delete_initial_chunk_keys`, `cas_gc_blob_delete_max_keys_in_flight`). Not shipped: GCS (CAS-284.2) and Azure (CAS-284.3) batches, batched `.meta` deletes. Acceptance criteria not re-checked against the merged tree.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
