@@ -5,7 +5,7 @@
 `system.cas_log` and `system.cas_gc_log` use one process-wide queue each, as `system.text_log` does. The sink adds rows to that queue; the log object, once created, drains it.
 
 - Fail-closed: the early path never throws into a disk mount or an admin command. On any error it captures nothing; `createSystemLog` reports the error where it does today.
-- It is bounded: 256 rows per log until that log's flush thread runs. Rows over the cap are dropped. `CASGcLogRowsDroppedLogNotReady` counts each; `CASLogRowsDroppedLogNotReady` is non-zero when any was dropped (see Admission and counters).
+- It is bounded: 256 rows per log until that log's flush thread runs. Rows over the cap are dropped. `CASGcLogRowsDroppedLogNotReady` counts each; `CASLogRowsDroppedLogNotReady` is non-zero when the cap was reached and a later row was refused or could have been (see Admission and counters).
 - Producers keep a cheap gate: no event is built when no row would be accepted. `CASEventDroppedContextExpired` is removed.
 
 `SystemLog.{h,cpp}`, `SystemLogBase.*`, `src/Loggers/*` and `Context.*` are not edited.
@@ -31,7 +31,8 @@ class CasSystemLogQueue
 {
 public:
     enum class State : uint8_t { Early, Consuming, Closed };
-    CasSystemLogQueue(String prefix_, ProfileEvents::Event dropped_event_, size_t max_rows_before_consuming_ = 256);
+    static constexpr size_t max_rows_before_consuming = 256;
+    CasSystemLogQueue(const char * prefix_, ProfileEvents::Event dropped_event_) noexcept;
     /// First call only: reads section `prefix` under a catch-all and creates the queue. Later calls do nothing.
     void initEarlyOnce(const Context & context) noexcept;
     /// For the log constructor: the existing queue, or a new one with `settings`. Warns naming each key whose
@@ -104,7 +105,8 @@ The gate is evaluated in this order; the first matching row wins.
 - A fill that throws after reservation keeps its slot. The cap counts reservations, not rows enqueued.
 - Taking the last slot writes one `LOG_WARNING` naming the log: later early rows are dropped.
 - `CASGcLogRowsDroppedLogNotReady` counts every GC record refused at the cap, including partial rounds. It is exact.
-- `CASLogRowsDroppedLogNotReady` counts deliveries refused at the cap, plus one for the gate's first refusal at the cap (a sticky flag): once the gate reads "no capacity", producers stop building events. So it is non-zero when any early row was lost and zero when none was; it is not an exact count. Neither counts queue-full drops (the queue logs `Queue had been full`), flush failures (`SystemLogErrorOnFlush`), or refusals in `Closed`.
+- `CASLogRowsDroppedLogNotReady` counts deliveries refused at the cap, plus one for the gate's first refusal at the cap (a sticky flag): once the gate reads "no capacity", producers stop building events. The gate is also a probe: a caller that would emit nothing still counts. So a non-zero value means the cap was reached and a later row was refused or could have been; rows may be missing. Zero means no row was refused at the cap. It is not an exact count, and nothing promises that the increment is visible before the log starts.
+  Neither counts queue-full drops (the queue logs `Queue had been full`), flush failures (`SystemLogErrorOnFlush`), or refusals in `Closed`.
 
 ### Stated limit: polling can spend the cap {#limit-polling}
 
@@ -169,7 +171,7 @@ Unit tests in `src/Disks/tests/gtest_cas_log_early_queue.cpp` (gate filter `CAS*
 - Wiring tests run as `EXPECT_EXIT` children with `death_test_style = "threadsafe"`, like `CASShutdownExitTest`: each child is a fresh process and ends with `std::_Exit`. Only the child sets config. No `DiskObjectStorage` is created in the parent.
   - `CASLogEarlyQueueExitTest.MountRowQueuedBeforeLogs`, red first: config with `<cas_log>`, no logs. Expect `hasEventSink()` and exactly one `MountClaim` `Ok` `SlotAbsent` row in the queue; adoption adds a second `MountClaim`, so match the reason. On HEAD `hasEventSink()` is false.
   - `...UnwindAfterStartupBeforePublication`: construct a CAS log, `startup()`, destroy it without `shutdown()`. Expect state `Closed` and gate false.
-  - `...SerialOverflowThroughTheRealGate`: 300 serial mount events. Expect 256 queued, the gate false afterwards and one saturation warning, and a non-zero `CASLogRowsDroppedLogNotReady`.
+  - `...SerialOverflowThroughTheRealGate`: 300 serial mount events. Expect 256 queued, the gate false afterwards and one saturation warning, and a non-zero `CASLogRowsDroppedLogNotReady` (the cap was reached, so a refusal is expected).
   - `...InvalidSectionStillMounts`: `max_size_rows` 0. The disk mounts, no sink, one error logged.
   - `...GcRoundQueuedBeforeLogs`: `<cas_gc_log>`, `runOneGcRoundForTest`. Start, phase and finish records are in the queue, and the hook still ran.
 - Existing tests in `gtest_cas_shutdown_context.cpp`:
@@ -188,7 +190,7 @@ Red first: on HEAD steps 1 and 2 find no `Mount*` rows; paste that output. Budge
 ## Docs {#docs}
 
 - `docs/en/operations/system-tables/cas_log.md`, `cas_gc_log.md`: rows emitted before the logs start are kept, up to 256 per log.
-- `docs/en/antalya/metrics_and_events.md`: add the two counters; remove `CASEventDroppedContextExpired`. `docs/en/antalya/cas/operations/monitoring.md`: check the counters after a restart. They can be non-zero only before publication.
+- `docs/en/antalya/metrics_and_events.md`: add the two counters; remove `CASEventDroppedContextExpired`. `docs/en/antalya/cas/operations/monitoring.md`: check the counters after a restart; non-zero means startup rows may be missing.
 - Readers of these tables: 38 test files. They filter by a per-test disk, `query_id`, `event_type` or time, or use deltas. None counts startup rows of a configured disk (FACTS.md, section i.9).
 
 ## Upstream portability {#upstream-portability}
