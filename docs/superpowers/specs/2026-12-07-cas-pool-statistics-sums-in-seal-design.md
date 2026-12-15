@@ -126,3 +126,20 @@ All of them match the `CAS*` filter. "Oracle" means a count from scratch over th
 - They describe the fold's view, the same one the edges describe. A counted unfinished build whose body was lost stays counted until a rebuild, as its edges do.
 - Payload bytes exclude the blob envelope; stored blob bytes would add `blob_header_len` per distinct blob.
 - In a pool with mixed versions, one round by an older leader makes the figures `NULL` until `SYSTEM CAS GC REBUILD`.
+
+## Amendment 2026-12-15: gaps found by the audit {#amendment-2026-12-15}
+
+Target tree: branch `work/antalya-26.8/intro-pr6-gc-rebuild-round-statistics` (rebuild as a leader round plus the statistics object with the two reducer counts). Line numbers above are stale; every site is named by symbol.
+Each item is a proposal until the owner confirms it.
+
+| № | Gap | Decision |
+|---|---|---|
+| 1 | `blobs_referenced` and `blob_references` live only in the statistics object and in leader memory. They vanish at a restart or a leader change and return per shard as shards are reduced. | The seal carries eight figures: the six sums plus these two counts as pool totals. Same rule: new = parent + delta over reduced shards, a carried shard adds 0. Stored blob bytes can then be derived after a takeover. |
+| 2 | Nothing says why a figure is unknown. | `WritePoolStatistics` phase row gets `is_blob_sums_known` and `is_manifest_sums_known`. The fold logs one warning at each change from known to unknown and names the cause: `parent_seal_without_sums`, `size_doubt`, `matched_retirement`, `seal_over_cap`, `step_failed`, `arithmetic`. |
+| 3 | How often a matched retirement happens is not measured, and one makes the four manifest figures unknown until a rebuild. | The reducer result `retirements_matched` goes into the `ReduceBlobReferences` phase row. The figures ship as specified; the soak run reads the key before the docs promise anything about how long manifest figures stay known. |
+| 4 | A rebuild holds both the parent's sums and its own absolute ones and compares nothing. | The rebuild logs the difference per figure when the parent's figure is known, at information level, with the note that the two differ on a busy pool because the replay cut differs. No phase key. |
+| 5 | Dead-build skip followed by a late body: the add is skipped (body absent, build dead), the body lands later, the removal folds with the body present and subtracts a manifest that was never added. | Documented limit, no code: the four manifest figures can read low by one per such build until a rebuild. Underflow still gives unknown. The transition table gets this row. |
+| 6 | "Refresh by rebuild" does not say what a rebuild costs. | Docs state the command, that it runs as a queued GC round, what it does to the deletion pipeline and that every pool needs one after the upgrade of all servers that can lead GC. |
+| 7 | No test compares incremental sums with a rebuild or with an independent count on real parts. | Two tests are added to the list: gtest `CASGCRebuild.RebuildEqualsIncrementalAfterChurn` (many rounds with adds, releases, namespace removals and sharded reduces, then a rebuild on a quiet pool: all eight figures equal); stateless test: after inserts, a merge, a mutation and `DROP TABLE` on a quiet pool, `blob_references_payload_bytes` of `system.cas_gc` equals the same field of `SYSTEM CAS FSCK`. |
+
+Format: older readers skip unknown keys of the seal meta line, so no setting for the old write format is needed.
