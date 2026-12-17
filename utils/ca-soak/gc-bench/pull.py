@@ -46,8 +46,8 @@ def q(port, sql):
 
 
 Q = {}
-WORK = "blobs_condemned > 0 OR blob_deletes_answered > 0 OR manifests_deleted > 0"
-Q["rounds"] = f"""SELECT {OUTCOME} outcome, count() n, sum(duration_microseconds)/1e6 s, sum(blobs_condemned) condemned, sum(blob_deletes_answered) bodies,
+WORK = "blobs_newly_condemned > 0 OR blob_deletes_answered > 0 OR manifests_deleted > 0"
+Q["rounds"] = f"""SELECT {OUTCOME} outcome, count() n, sum(duration_microseconds)/1e6 s, sum(blobs_newly_condemned) condemned, sum(blob_deletes_answered) bodies,
     sum(manifests_deleted) manifests, sum(blobs_scheduled_for_deletion) confirmed, sum(blob_delete_failures) body_failed,
     countIf({WORK}) n_work,
     sumIf(duration_microseconds, {WORK})/1e6 s_work,

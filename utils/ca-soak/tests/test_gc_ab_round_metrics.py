@@ -42,3 +42,10 @@ def test_reading_a_key_outside_the_published_set_raises():
     rm = extract.round_metrics([_phase("ReadRefChanges", dict.fromkeys(READ_REF_CHANGES_KEYS, 2))])
     with pytest.raises(KeyError):
         rm["ref_log_reads_issued"]
+
+
+def test_a_reduce_row_without_the_removed_head_read_keys_reads_as_zero_and_is_reported_not_measured():
+    rm = extract.round_metrics([_phase("ReduceBlobReferences", {"blob_deletes_decided": 1})])
+    assert not [k for k in rm if k.startswith(("candidate_head", "pending_head"))]
+    assert extract.read_ahead_totals(rm) == (0, 0, 0)
+    assert "not measured" in extract.NOT_MEASURED

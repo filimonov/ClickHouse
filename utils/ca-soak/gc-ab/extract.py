@@ -23,7 +23,8 @@ ROUND_EVENTS = [
 # Per-round counts the server does not export as ProfileEvents: sums of `phase_metrics` keys over the round's
 # `PhaseFinish` rows. A round that did not reach a phase has none of its keys. Reads issued are the reads started
 # ahead plus the reads made inline.
-READ_FAMILIES = ["ref_log", "checkpoint", "manifest", "candidate_head", "pending_head"]
+NOT_MEASURED = "not measured: candidate_head_reads_*, pending_head_reads_ahead, pending_head_reads_ahead_used, pending_head_reads_inline removed"
+READ_FAMILIES = ["ref_log", "checkpoint", "manifest"]
 ROUND_PHASE_METRICS = [f"{f}{s}" for f in READ_FAMILIES for s in ("_reads_ahead", "_reads_inline")] + [
     "ref_objects_planned", "ref_objects_deleted",
 ]
@@ -37,7 +38,6 @@ JANITOR_METRICS = ["removed_namespace_objects_listed", "removed_namespace_object
 # The phase that publishes each `phase_metrics` key read here (phase-metrics table of `system.cas_gc_log`).
 PHASE_OF_KEY = {
     **{f"{f}{s}": "ReadRefChanges" for f in ("ref_log", "checkpoint", "manifest") for s in READ_AHEAD_SUFFIXES},
-    **{f"{f}{s}": "ReduceBlobReferences" for f in ("candidate_head", "pending_head") for s in READ_AHEAD_SUFFIXES},
     "ref_logs_applied": "ReadRefChanges",
     "ref_objects_planned": "DeleteFoldedRefObjects",
     "ref_objects_deleted": "DeleteFoldedRefObjects",
@@ -154,7 +154,8 @@ def main():
     else:
         print(f"mutation window (part_log MutatePart*): {hi - lo:.1f} s")
     rounds = load_rounds(run)
-    print(f"gc rounds: {len(rounds)}\n")
+    print(f"gc rounds: {len(rounds)}")
+    print(f"{NOT_MEASURED}\n")
 
     hdr = ["node", "rnd", "trigger", "class", "dur_ms", "objs_del", "mf_del", "ref_log_reads",
            "mf_reads", "ra_ahead", "ra_used", "ra_inline", "delobj", "jan_del"]

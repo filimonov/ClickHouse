@@ -23,7 +23,7 @@ def gc_log_summary(node, since_s=600):
     q = f"""
     SELECT event_type, phase, count() AS n,
         sum(blobs_deleted) deleted,
-        sum(blobs_already_absent) absent, sum(blobs_condemned) condemned,
+        sum(blobs_already_absent) absent, sum(blobs_newly_condemned) condemned,
         sum(blobs_scheduled_for_deletion) intent_confirmed, sum(blob_deletes_answered) bodies_deleted,
         sum(phase_metrics['removed_namespace_objects_listed']) removed_namespace_objects_listed,
         sum(phase_metrics['removed_namespace_objects_deleted']) removed_namespace_objects_deleted

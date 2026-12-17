@@ -37,7 +37,7 @@ def _summary(tmp_path, curve=()):
 
 def test_condemned_rows_come_from_the_pool_statistic_over_time(tmp_path):
     text, node = _summary(tmp_path)
-    assert any("metric = 'CASBlobsCondemned_ca'" in sql for sql in node.sent)
+    assert any("metric = 'CASPoolBlobsCondemned_ca'" in sql for sql in node.sent)
     line = next(line for line in text.splitlines() if "rounds_with_fold=" in line)
     assert "pending_rows avg=3 max=3" in line
     assert line.endswith("condemned_rows max=17")
@@ -56,3 +56,19 @@ def test_unmeasured_intents_count_is_skipped_by_max_and_yields_no_difference(tmp
     lines = [line for line in text.splitlines() if "intents_minus_pending_rows=" in line]
     assert "intents_minus_pending_rows=3 " in lines[0]
     assert "intents_minus_pending_rows=None " in lines[1]
+
+
+class _SilentNode:
+    def __init__(self):
+        self.sent = []
+
+    def query(self, sql, timeout=None, settings=None):
+        self.sent.append(sql)
+        return ""
+
+
+def test_the_rounds_sum_reads_the_per_attempt_condemned_column():
+    node = _SilentNode()
+    evidence.overlap_summary({1: node}, {})
+    sums = [sql for sql in node.sent if "sum(blob_deletes_answered)" in sql]
+    assert sums and all("sum(blobs_newly_condemned) AS condemned" in sql for sql in sums)

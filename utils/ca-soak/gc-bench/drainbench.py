@@ -145,7 +145,7 @@ def manual_totals(t0ms):
     tot = [0, 0, 0, 0.0]
     for p in (P1, P2):
         tryq(p, "SYSTEM FLUSH LOGS cas_gc_log")
-        row = tryq(p, f"""SELECT countIf(status = 'Ok'), sum(blobs_condemned), sum(blob_deletes_answered), sum(duration_microseconds) / 1e6
+        row = tryq(p, f"""SELECT countIf(status = 'Ok'), sum(blobs_newly_condemned), sum(blob_deletes_answered), sum(duration_microseconds) / 1e6
                           FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND trigger = 'Manual'
                             AND event_time_microseconds >= fromUnixTimestamp64Milli({t0ms})""").split("\t")
         if len(row) == 4:
@@ -196,9 +196,9 @@ for _ in range(900):
     time.sleep(2)
 log(f"truncated, parts left {left}")
 
-gcsum = """SELECT countIf(status = 'Ok'), sum(blobs_condemned), sum(blob_deletes_answered), sum(duration_microseconds) / 1e6,
+gcsum = """SELECT countIf(status = 'Ok'), sum(blobs_newly_condemned), sum(blob_deletes_answered), sum(duration_microseconds) / 1e6,
                   toUnixTimestamp64Milli(maxIf(event_time_microseconds, blob_deletes_answered > 0)) / 1000,
-                  toUnixTimestamp64Milli(maxIf(event_time_microseconds, blobs_condemned > 0)) / 1000
+                  toUnixTimestamp64Milli(maxIf(event_time_microseconds, blobs_newly_condemned > 0)) / 1000
            FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND event_time_microseconds >= fromUnixTimestamp64Milli({t0})"""
 t0 = time.time()
 t0ms = int(t0 * 1000)

@@ -16,7 +16,7 @@ OUTCOME = ("multiIf(status = 'Ok', 'Success', status = 'NotLeader', 'NotALeader'
            "('S3_ERROR', 'NETWORK_ERROR', 'ABORTED', 'TIMEOUT_EXCEEDED', 'SOCKET_TIMEOUT', 'MEMORY_LIMIT_EXCEEDED'), 'Aborted', "
            "'Error')")
 R = ("r AS (SELECT gc_round_attempt_id, anyIf(" + OUTCOME + ", event_type='RoundFinish') o, "
-     "maxIf(blobs_condemned + blob_deletes_answered + manifests_deleted + blobs_scheduled_for_deletion, event_type='RoundFinish') w, "
+     "maxIf(blobs_newly_condemned + blob_deletes_answered + manifests_deleted + blobs_scheduled_for_deletion, event_type='RoundFinish') w, "
      "maxIf(duration_microseconds, event_type='RoundFinish') d FROM system.cas_gc_log GROUP BY gc_round_attempt_id)")
 tot = collections.defaultdict(lambda: {"n": 0, "s": 0.0, "pe": collections.Counter()})
 ph = collections.defaultdict(lambda: {"s": 0.0, "pe": collections.Counter()})

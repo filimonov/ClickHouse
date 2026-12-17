@@ -63,7 +63,7 @@ def fault_summary(run_dir, nodes, journal_path, disk="ca"):
         ph = _rows(node, "SELECT gc_round_attempt_id, phase, phase_metrics FROM system.cas_gc_log WHERE event_type = 'PhaseFinish' "
                          "AND phase = 'ReduceBlobReferences' AND status = 'Ok'", out)
         condemned = _rows(node, "SELECT intDiv(toUInt32(event_time), 300) AS bucket, max(value) AS condemned "
-                                "FROM system.asynchronous_metric_log WHERE metric = 'CASBlobsCondemned_%s' GROUP BY bucket" % disk, out)
+                                "FROM system.asynchronous_metric_log WHERE metric = 'CASPoolBlobsCondemned_%s' GROUP BY bucket" % disk, out)
         rounds[srv] = (fin, ph or [], {int(r["bucket"]): int(r["condemned"]) for r in condemned or []})
 
     out.append("")
@@ -100,7 +100,7 @@ def fault_summary(run_dir, nodes, journal_path, disk="ca"):
 
     out.append("")
     out.append("== pending + standing rows over time (RoundFinish `blobs_pending_delete` of rounds with a `ReduceBlobReferences` row, "
-               "`CASBlobsCondemned_%s` of system.asynchronous_metric_log, per 5 minutes)" % disk)
+               "`CASPoolBlobsCondemned_%s` of system.asynchronous_metric_log, per 5 minutes)" % disk)
     for srv in nodes:
         fin, ph, condemned = rounds[srv]
         if fin is None:
@@ -218,7 +218,7 @@ def overlap_summary(nodes, counts):
                              "count() AS n FROM system.cas_gc_log WHERE event_type = 'RoundFinish' GROUP BY ALL ORDER BY 1, 2", out) or []:
             out.append("  %s %s %s" % (x["trigger"], x["status"], x["n"]))
         for x in _rows(node, "SELECT sum(blob_deletes_answered) AS blob_deletes_answered, sum(blobs_scheduled_for_deletion) AS scheduled_for_deletion, "
-                             "sum(blobs_condemned) AS condemned, sum(blobs_spared) AS spared, sum(blobs_replaced) AS replaced "
+                             "sum(blobs_newly_condemned) AS condemned, sum(blobs_spared) AS spared, sum(blobs_replaced) AS replaced "
                              "FROM system.cas_gc_log "
                              "WHERE event_type = 'RoundFinish' AND status = 'Ok'", out) or []:
             out.append("  cas_gc_log RoundFinish sums (Ok rounds only): %s" % x)

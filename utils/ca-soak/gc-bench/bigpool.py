@@ -89,7 +89,7 @@ OUTCOME_SQL = ("multiIf(status = 'Ok', 'Success', status = 'NotLeader', 'NotALea
 ROUND_SQL = f"""
 WITH (SELECT max(event_time_microseconds) FROM system.cas_gc_log WHERE event_type = 'RoundStart' AND trigger = 'Manual') AS t0
 SELECT
-  (SELECT ({OUTCOME_SQL}, duration_microseconds, blobs_condemned, blob_deletes_answered, manifests_deleted, gc_round_number, error,
+  (SELECT ({OUTCOME_SQL}, duration_microseconds, blobs_newly_condemned, blob_deletes_answered, manifests_deleted, gc_round_number, error,
            ProfileEvents['S3GetObject'], ProfileEvents['S3HeadObject'], ProfileEvents['S3ListObjects'], ProfileEvents['S3PutObject'])
    FROM system.cas_gc_log WHERE event_type = 'RoundFinish' AND trigger = 'Manual' AND event_time_microseconds >= t0
    ORDER BY event_time_microseconds DESC LIMIT 1) AS fin,

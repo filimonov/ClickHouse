@@ -43,7 +43,7 @@ def _row(status, error_name="", error="", **counts):
     row = {"event_time": "2026-12-08 10:00:00", "gc_id": "gc-1", "trigger": "Scheduled", "gc_round_number": 7,
            "status": status, "error_code": 0 if error_name == "" else 1, "error_name": error_name, "error": error}
     for c in ("blobs_deleted", "blobs_already_absent", "blobs_replaced", "blobs_spared", "manifests_deleted",
-              "blobs_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered", "blob_delete_failures",
+              "blobs_newly_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered", "blob_delete_failures",
               "mounts_fenced", "anomalies", "duration_microseconds"):
         row[c] = counts.get(c, 0)
     return row
@@ -84,3 +84,22 @@ def test_summary_classifies_each_status():
 def test_a_status_the_reader_does_not_know_fails_loudly():
     with pytest.raises(ValueError, match="Skipped"):
         observe.gc_log_all(_Cluster(_Node("ch1", [_row("Skipped")])))
+
+
+# Columns of `system.cas_gc_log` (docs/en/operations/system-tables/cas_gc_log.md); `ProfileEvents` is not read here.
+_GC_LOG_COLUMNS = frozenset((
+    "event_date", "event_time", "event_time_microseconds", "hostname", "event_type", "disk_name", "server_root_id",
+    "gc_id", "gc_round_attempt_id", "gc_round_number", "gc_generation", "trigger", "query_id", "thread_id",
+    "thread_name", "phase", "phase_number", "status", "error_code", "error", "duration_microseconds",
+    "blobs_newly_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered", "blob_delete_failures",
+    "blobs_deleted", "blobs_already_absent", "blobs_replaced", "blobs_spared", "manifests_deleted",
+    "mounts_fenced", "is_deletion_suppressed", "namespaces_held", "namespaces_in_frontier", "namespaces_proven",
+    "blobs_pending_delete", "anomalies", "phase_metrics"))
+
+
+def test_gc_log_rows_select_only_columns_of_the_table():
+    node = _Node("ch1", [_row("Ok")])
+    observe.gc_log_rows(node)
+    select = node.sql[0].split("SELECT ", 1)[1].split(" FROM ", 1)[0]
+    plain = [c for c in _split_top_level(select) if " AS " not in c]
+    assert plain and set(plain) <= _GC_LOG_COLUMNS, sorted(set(plain) - _GC_LOG_COLUMNS)

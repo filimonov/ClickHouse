@@ -32,7 +32,7 @@ def metrics(run):
                     m[(cc, "pm_" + k)] += v
                 for key, v in zip(("ra_ahead", "ra_used", "ra_inline"), X.read_ahead_totals(rm)):
                     m[(cc, "pm_" + key)] += v
-                for k in ("blobs_deleted", "manifests_deleted", "blobs_condemned", "blobs_scheduled_for_deletion"):
+                for k in ("blobs_deleted", "manifests_deleted", "blobs_newly_condemned", "blobs_scheduled_for_deletion"):
                     m[(cc, k)] += int(d["finish"][k] or 0)
                 if d["node"] not in ml:
                     ml[d["node"]] = X.load_metric_log(run, d["node"])

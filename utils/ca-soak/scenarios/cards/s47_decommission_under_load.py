@@ -182,7 +182,7 @@ def _fsck() -> dict:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=_FSCK_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         raise fsck_mod.FsckTimeout(f"cas-fsck exceeded {_FSCK_TIMEOUT_S}s")
-    line = next((ln for ln in p.stdout.splitlines() if ln.startswith("reachable=")), "")
+    line = next((ln for ln in p.stdout.splitlines() if ln.startswith("status=")), "")
     if not line:
         raise fsck_mod.FsckUnavailable(f"cas-fsck produced no summary: exit={p.returncode} stderr={p.stderr[-300:]!r}")
     return fsck_mod.parse_fsck_summary(line)

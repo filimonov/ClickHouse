@@ -17,8 +17,8 @@ for l in sys.argv[1:]:
             if r["event_type"]!="RoundFinish" or int(r["duration_microseconds"] or 0)<20000: continue
             p=X.pe(r["ProfileEvents"])
             rm=X.round_metrics(phases_of[r["gc_round_attempt_id"] or r["gc_id"]])
-            print(f"| {n} | {r['event_time'][11:]} | {r['gc_round_number']} | {r['trigger']} | {r['blobs_condemned']} | {r['blobs_scheduled_for_deletion']} | {r['blob_deletes_answered']} | {int(r['duration_microseconds'])//1000} | "+" | ".join([str(p.get(e,0)) for e in E]+[str(rm[k]) for k in M])+" |")
+            print(f"| {n} | {r['event_time'][11:]} | {r['gc_round_number']} | {r['trigger']} | {r['blobs_newly_condemned']} | {r['blobs_scheduled_for_deletion']} | {r['blob_deletes_answered']} | {int(r['duration_microseconds'])//1000} | "+" | ".join([str(p.get(e,0)) for e in E]+[str(rm[k]) for k in M])+" |")
             for e in E: tot[e]+=p.get(e,0)
             for k in M: tot[k]+=rm[k]
-            tot["cond"]+=int(r["blobs_condemned"]); tot["grad"]+=int(r["blobs_scheduled_for_deletion"]); tot["red"]+=int(r["blob_deletes_answered"])
+            tot["cond"]+=int(r["blobs_newly_condemned"]); tot["grad"]+=int(r["blobs_scheduled_for_deletion"]); tot["red"]+=int(r["blob_deletes_answered"])
     print("TOTAL",tot)

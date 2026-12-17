@@ -533,7 +533,7 @@ def gc_log_rows(node, since_event_time: str | None = None, *,
     cols = ("event_time", "gc_id", "trigger", "gc_round_number", "status", "error_code",
             "if(error_code = 0, '', errorCodeToName(error_code)) AS error_name",
             "blobs_deleted", "blobs_already_absent", "blobs_replaced", "blobs_spared",
-            "manifests_deleted", "blobs_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered",
+            "manifests_deleted", "blobs_newly_condemned", "blobs_scheduled_for_deletion", "blob_deletes_answered",
             "blob_delete_failures",
             "mounts_fenced", "anomalies", "duration_microseconds", "error")
     tries = max(1, int(poll_tries))

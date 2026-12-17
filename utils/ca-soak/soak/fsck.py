@@ -135,6 +135,15 @@ _HARNESS_NAMES = {
 }
 
 
+#: Product class label of a `cas-fsck --detail` row -> harness class name, for the three labels that differ.
+#: The checks and the scenario cards compare `row["class"]` with the harness names.
+_DETAIL_CLASS_HARNESS_NAMES = {
+    "missing": "dangling",
+    "manifest-unreferenced": "unreachable",
+    "key-unparsable": "lifeless-key",
+}
+
+
 def measured(result: dict, key: str) -> int:
     """`result[key]` of a count the scan measured; raises `FsckNotMeasured` when the key is absent."""
     value = result.get(key)
@@ -403,20 +412,14 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
         #
         # This whitelist is a KNOWN HAZARD, not a nicety: a class the product emits but this list omits
         # is dropped SILENTLY, so the harness under-reports exactly the objects a new fsck class was
-        # added to surface. That is how `awaiting-gc` objects sat mislabelled as B140 M-F debris for
-        # months. Whenever `FsckClass` gains a member, extend this tuple in the same change — and note
-        # the parser below now warns rather than discarding an unknown class outright.
-        # `corrupted-run` was added to `FsckClass` without this tuple being extended, so every such row
-        # was being dropped here — the exact hazard the paragraph above describes. Added 2026-07-26.
-        # A dropped row is not merely unreported: `run.py`'s dryrun-subset check reads a dryrun key it
-        # cannot find in `detail` as "already deleted, tolerated".
+        # added to surface. Whenever `FsckClass` gains a member, extend this tuple in the same change;
+        # the parser below warns rather than discarding an unknown class outright.
         # Mirrors the `switch` over `Cas::FsckClass` in `programs/disks/CommandFsck.cpp`. The generation 4
         # intent classes (`intent-*`, `pending-*`, `standing-present`, `legacy-marker`) are listed only
-        # with `--detail` (the intent ones only with `--verify-intents`); `chain-broken`, `unchecked`,
-        # `lifeless-key` and `janitor-pending` were missing here before 2026-11.
-        known_classes = (
-            "reachable", "dangling", "unreachable", "pending-gc", "awaiting-gc", "unaccounted",
-            "stale-edge", "corrupted-run", "chain-broken", "unchecked", "lifeless-key", "janitor-pending",
+        # with `--detail` (the intent ones only with `--verify-intents`).
+        known_classes = tuple(_DETAIL_CLASS_HARNESS_NAMES) + (
+            "reachable", "pending-gc", "awaiting-gc", "unaccounted",
+            "stale-edge", "corrupted-run", "chain-broken", "unchecked", "janitor-pending",
             "intent-current", "intent-replaced", "intent-body-gone", "intent-malformed", "intent-unread",
             "pending-without-intent", "pending-intent-absent", "pending-token-rejected",
             "standing-present", "legacy-marker",
@@ -430,7 +433,7 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
                 unknown_classes.add(parts[0])
             if len(parts) >= 3 and parts[0] in known_classes:
                 detail_rows.append(
-                    {"class": parts[0], "key": parts[1], "size": int(parts[2])}
+                    {"class": _DETAIL_CLASS_HARNESS_NAMES.get(parts[0], parts[0]), "key": parts[1], "size": int(parts[2])}
                 )
         res["detail"] = detail_rows
         # Never silently drop a class the product knows about and this parser does not.
