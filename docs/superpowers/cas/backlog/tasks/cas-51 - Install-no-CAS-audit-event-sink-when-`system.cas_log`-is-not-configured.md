@@ -4,7 +4,7 @@ title: Skip the audit sink when CAS logging is disabled
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-30 21:39'
+updated_date: '2026-12-17 14:00'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -83,6 +83,8 @@ Provenance: BACKLOG/operability-and-introspection.md#cas-event-sink-installed-wh
 First recorded: 2026-08-21 (2583e3427aa, by 'cas-event-sink-installed-when-log-disabled')
 
 2026-12-01, stabilization batch 1: dropped at the spec review. Deciding the sink from the config at disk open can mute a working audit log: a config reload replaces the live config while the system logs are constructed once, so a disk opened after a reload that removed <cas_log> would skip the sink although the log still accepts events (Server.cpp:2815, Context.cpp:7133-7143, SystemLog.cpp:355-361). It also throws in processes without an application config (gtests through DiskFactory). Needs one startup decision shared with system-log initialization: a design, not a small fix. Evidence: tmp/stab/batch-01/SPEC-REVIEW-r1-sol.md.
+
+2026-12-17: PR 3121 (https://github.com/Altinity/ClickHouse/pull/3121, "Keep CAS log rows emitted before the system logs exist") merged into `antalya-26.8` as merge commit `3f56661956c2`. `system.cas_log` and `system.cas_gc_log` now have a process-wide queue each (`CasSystemLogQueue`); a CAS disk mount creates it early only when the server config has the log's section, and the delivery gate of the disk reads `ContentAddressedLog::hasLogQueue` (`ContentAddressedMetadataStorage.cpp:594`). That is the gate on config presence this task asks for, and it keeps the rows of an early-opening disk. Not checked against this task: that no `CasEvent` is constructed on the write path with the section absent (criterion 1), and the comments named in criterion 3.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
