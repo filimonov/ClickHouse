@@ -8,8 +8,12 @@ POLICIES = ['cas', 's3', 's3plain', 'cas_cached', 's3_cached', 's3plain_cached']
 
 ETC_SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'etc')
 
-ACCESS = '''<access_key_id>clickhouse</access_key_id>
-        <secret_access_key>clickhouse</secret_access_key>
+# YARDSTICK_S3_REGION set: a real S3 bucket, keys taken from the server's environment (AWS_ACCESS_KEY_ID, ...).
+_REGION = os.environ.get('YARDSTICK_S3_REGION')
+ACCESS = (f'''<region>{_REGION}</region>
+        <use_environment_credentials>1</use_environment_credentials>''' if _REGION else
+          '''<access_key_id>clickhouse</access_key_id>
+        <secret_access_key>clickhouse</secret_access_key>''') + '''
         <http_keep_alive_timeout>30</http_keep_alive_timeout>
         <http_keep_alive_max_requests>10000</http_keep_alive_max_requests>'''
 

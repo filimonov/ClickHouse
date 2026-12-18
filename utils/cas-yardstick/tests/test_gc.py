@@ -21,6 +21,8 @@ class FakeClient:
         self.queries = []
 
     def query(self, sql, settings=None, timeout=3600):
+        if 'system.columns' in sql:
+            return '1'  # the server has the `status` column: not a legacy log
         self.queries.append(sql)
         if 'cas_gc_log' in sql and 'Manual' in sql:
             return json.dumps(dict(status='Ok', blobs_condemned=0, blob_deletes_answered=0,
@@ -36,7 +38,7 @@ def row(round_attempt_id, t0, t1, finished):
 class EmulatingClient(FakeClient):
     """Applies the HAVING clause of `gc._SQL` to its rows, so tests exercise the filter the server would run."""
     def query(self, sql, settings=None, timeout=3600):
-        if not sql.startswith('SELECT') or 'Manual' in sql:
+        if not sql.startswith('SELECT') or 'Manual' in sql or 'system.columns' in sql:
             return super().query(sql)
         self.queries.append(sql)
         m = re.search(r'HAVING \(\(finished = 0 AND t0 >= (\d+)\) OR t1 >= (\d+)\) AND t0 <= (\d+) ', sql)
@@ -164,6 +166,8 @@ class ScriptedClient:
         self.queries = []
 
     def query(self, sql, settings=None, timeout=3600):
+        if 'system.columns' in sql:
+            return '1'  # the server has the `status` column: not a legacy log
         self.queries.append(sql)
         return json.dumps(self.finishes.pop(0)) if 'trigger = \'Manual\'' in sql else ''
 
