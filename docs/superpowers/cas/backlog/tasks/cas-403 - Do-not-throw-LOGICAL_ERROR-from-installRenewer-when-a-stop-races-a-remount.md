@@ -1,10 +1,10 @@
 ---
 id: CAS-403
 title: Avoid an exception when shutdown races a remount
-status: Done
+status: To Do
 assignee: []
 created_date: '2026-10-16 00:29'
-updated_date: '2026-12-01 01:11'
+updated_date: '2026-12-18 22:06'
 labels:
   - 'user-impact:low'
   - 'area:mounts'
@@ -24,7 +24,7 @@ labels:
   - 'estimate:1d'
   - '26.6:out-by-freeze'
 dependencies: []
-priority: medium
+priority: low
 type: bug
 ordinal: 501000
 ---
@@ -68,6 +68,8 @@ ordinal: 501000
 2026-10-18: fix on fix/antalya-26.6/cas-403-install-renewer-during-stop @84c1b5f43982 (ABORTED instead of LOGICAL_ERROR); release 2669, ASan 2673. Needs #2517 and PR B. Local, not pushed. Review and body tmp/small-fixes/cas-403/.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit f5f59aedba8f; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+
+Reopened 2026-12-18. The fix was committed only on the local branch `work/antalya-26.8/cas-stabilization-small-2` (never pushed, no pull request) and is not in `antalya-26.8` at `8d82ccf86e4c`. Owner decision 2026-12-18: a narrow corner case; it stays in the backlog and is not carried over with the cleanups, tests and docs of that branch. Source commit `0d312b044618`; it needs rework: the renewal driver moved to `Pool/CasMountRuntime.cpp:397-443`. Without it a stop that races a remount gives a `LOGICAL_ERROR` exception.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

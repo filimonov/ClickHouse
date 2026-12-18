@@ -1,10 +1,10 @@
 ---
 id: CAS-596
 title: Reject a CAS blob read window whose offset plus size overflows
-status: Done
+status: To Do
 assignee: []
 created_date: '2026-11-30 21:50'
-updated_date: '2026-12-01 01:11'
+updated_date: '2026-12-18 22:06'
 labels:
   - 'area:read-path'
   - 'risk:low'
@@ -14,7 +14,7 @@ labels:
   - 'origin:review'
   - 'user-impact:low'
 dependencies: []
-priority: medium
+priority: low
 ordinal: 701000
 ---
 
@@ -49,4 +49,6 @@ ordinal: 701000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit c937a01195ce; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+
+Reopened 2026-12-18. The fix was committed only on the local branch `work/antalya-26.8/cas-stabilization-small-2` (never pushed, no pull request) and is not in `antalya-26.8` at `8d82ccf86e4c`. Owner decision 2026-12-18: a narrow corner case; it stays in the backlog and is not carried over with the cleanups, tests and docs of that branch. Source commit `6a673c25a304`; it still applies: no overflow check at `Pool/CasManifestReader.cpp:160`.
 <!-- SECTION:NOTES:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-193
 title: Keep cleanup allocations inside exception handlers
-status: Done
+status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-01 02:25'
+updated_date: '2026-12-18 22:06'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -76,6 +76,8 @@ ordinal: 250000
 2026-12-01: the guard audit of five sibling cleanup sites moved to CAS-599; this task now covers `~GcPhaseTimer`.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 3a203fe9d2ab; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
+
+Reopened 2026-12-18. The fix was committed only on the local branch `work/antalya-26.8/cas-stabilization-small-2` (never pushed, no pull request) and is not in `antalya-26.8` at `8d82ccf86e4c`. Owner decision 2026-12-18: a narrow corner case; it stays in the backlog and is not carried over with the cleanups, tests and docs of that branch. Source commit `ef4da03e2e4f`; it needs rework: the base already builds the record inside `try` (`Gc/CasGcPhaseTimer.h:94-104`), 4 of 10 old lines remain.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
