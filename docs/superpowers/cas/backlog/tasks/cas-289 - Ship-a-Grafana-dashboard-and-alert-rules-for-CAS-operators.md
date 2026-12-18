@@ -4,7 +4,7 @@ title: Provide CAS dashboards and alerts
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-18 15:50'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -78,6 +78,8 @@ ordinal: 361000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `S3ReadRequestsErrors` is 2026-06-15 (6e28ecaaed5); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-18: PR 3133 (https://github.com/Altinity/ClickHouse/pull/3133, "Document typed CAS introspection; add dashboards and alerts") merged into `antalya-26.8` as merge commit `8d82ccf86e4c`. It ships `utils/cas-monitoring` (six Grafana dashboards in an SQL set and a Prometheus set, alert rules for the built-in endpoint and for the operator's exporter with `promtool` tests, fault scenarios) and the CAS operations docs for the typed introspection. Follow-up work not merged: branch `work/antalya-26.8/cas-monitoring-pool-statistics` (panels and rules for the pool statistics of PR 3144, fixes from two blind operator rounds). Not checked against this task: its acceptance criteria and subtasks one by one.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
