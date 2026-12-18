@@ -4,7 +4,7 @@ title: Show which fsck checks ran
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-12-18 14:30'
 labels:
   - 'user-impact:low'
   - 'area:fsck'
@@ -81,6 +81,8 @@ Provenance: BACKLOG/operability-and-introspection.md#fsck-clean-verdict-has-no-c
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (f08734d17df, by 'fsck-partial-degrade-false-consistency')
+
+2026-12-18: PR 3123 (https://github.com/Altinity/ClickHouse/pull/3123, "Give SYSTEM CAS FSCK a typed verdict, a stop and metrics") merged into `antalya-26.8` as merge commit `5f80481dbc1b`. `SYSTEM CAS FSCK` returns one typed row (`status`, `first_failure_reason`, `is_partial`, `checks_failed` and the per-class counts), can be stopped, and publishes `CASFsck*` metrics. Not checked against this task: whether the row names each check that ran (its acceptance criteria one by one).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

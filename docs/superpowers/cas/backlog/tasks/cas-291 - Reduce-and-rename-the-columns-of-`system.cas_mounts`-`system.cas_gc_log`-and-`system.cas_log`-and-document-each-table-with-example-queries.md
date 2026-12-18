@@ -4,7 +4,7 @@ title: Make CAS system tables easier to understand
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-18 14:30'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -81,6 +81,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `ContentAddressedGarbageCollectionLog` is 2026-06-17 (27eef9df8fc); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-10-14: the planned rename of the `state` / `gc_fenced` columns must account for the new `retired` state (PR C, CAS-388.3).
+
+2026-12-18: PR 3122 (https://github.com/Altinity/ClickHouse/pull/3122, "Type the CAS logs, system tables, request counters and command results") merged into `antalya-26.8` as merge commit `31513db27ac1`. It renames and retypes `system.cas_log`, `system.cas_gc_log`, the CAS system tables (`system.cas_disks`, `system.cas_gc`, `system.cas_pool_members` replace `system.cas_mounts`), the `CAS*` profile events (211 down to 90) with request counts moved to `cas_requests_total`, and the result rows of `SYSTEM CAS GC RUN` / `GC REBUILD` / `DROP POOL MEMBER`. The old-to-new mapping is `docs/en/antalya/cas/operations/migration.md`. Not checked against this task: its acceptance criteria one by one.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
