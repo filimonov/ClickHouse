@@ -1,10 +1,10 @@
 ---
 id: CAS-138
 title: Correct obsolete garbage collection test comments
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -68,6 +68,8 @@ ordinal: 180000
 First recorded: 2026-08-04 (f08734d17df, by 'retired-refs-map-staleness')
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 602aa7392947; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `1e9077e64598` (source commit `6849ca3216b3` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

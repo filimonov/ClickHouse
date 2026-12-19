@@ -4,7 +4,7 @@ title: Show per-shard candidate counts in the GC dry run
 status: Done
 assignee: []
 created_date: '2026-11-30 21:59'
-updated_date: '2026-12-01 06:27'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'area:gc'
   - 'risk:low'
@@ -47,4 +47,6 @@ ordinal: 702000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 1d4c01fd4291; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+
+The base help already has the per-shard `blobs_previewed` line (`CommandCaGcDryRun.cpp:31`). Source commit `e5b4d7cea768` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->

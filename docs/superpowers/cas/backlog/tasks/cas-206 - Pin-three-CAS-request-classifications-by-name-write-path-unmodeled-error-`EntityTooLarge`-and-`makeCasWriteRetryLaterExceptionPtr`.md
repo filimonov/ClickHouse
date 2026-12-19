@@ -1,10 +1,10 @@
 ---
 id: CAS-206
 title: Test three CAS request error classifications
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-12-01 02:25'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -79,6 +79,8 @@ First recorded: 2026-09-04 (229f9e617e8, by 'request-control-classification-gaps
 2026-12-01: reworded description item 3 (event count is already pinned in `gtest_cas_part_write.cpp`); criteria unchanged.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 6306b4263995; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `6701bc90511e` (source commit `be8f14b910e3` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

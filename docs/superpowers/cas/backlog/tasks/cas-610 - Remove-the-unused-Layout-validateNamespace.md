@@ -1,10 +1,10 @@
 ---
 id: CAS-610
 title: 'Remove the unused Layout::validateNamespace'
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'area:formats'
   - 'risk:low'
@@ -40,4 +40,6 @@ ordinal: 715000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 84f13ea16783; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `13d94772eb8a` (source commit `899fd83736ce` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->

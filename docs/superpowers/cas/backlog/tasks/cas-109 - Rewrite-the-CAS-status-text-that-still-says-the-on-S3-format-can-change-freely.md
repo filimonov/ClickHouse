@@ -1,10 +1,10 @@
 ---
 id: CAS-109
 title: Correct the CAS format compatibility policy in public docs
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -73,6 +73,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `26.6.4.20001.altinityantalya` is 2026-09-16 (cbf3fe14e36); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 03132e5af61e; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `c96fa73a3a9e` (source commit `f9bab32115bf` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

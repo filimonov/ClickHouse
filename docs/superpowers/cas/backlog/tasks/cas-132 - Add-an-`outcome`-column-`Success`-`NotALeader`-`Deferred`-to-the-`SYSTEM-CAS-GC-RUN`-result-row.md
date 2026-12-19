@@ -5,7 +5,7 @@ status: Done
 assignee:
   - '@k-morozov'
 created_date: '2026-08-21'
-updated_date: '2026-11-30 23:56'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -90,6 +90,8 @@ Issue #2211 is assigned to k-morozov (2026-09-26).
 2026-10-16: raised. Soak CAS-213 (S47) hit it: SYSTEM CAS GC RUN sent to a non-leader silently did nothing and the harness waited in vain; operators are told to run it in the rejoin / decommission rerun guidance (PR #2574 docs now say: run it on the leader, is_leader = 1).
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit e991ac44cb39 ("Return outcome in the SYSTEM CAS GC RUN result row"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
+
+Delivered by the typed result row of PR 3122: `status` is `Ok`, `NotLeader` or `TooFewChanges`. Source commit `80144b0787bd` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

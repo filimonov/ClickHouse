@@ -1,10 +1,10 @@
 ---
 id: CAS-164
 title: Explain how to avoid unrelated remote disk probes at startup
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-07-23'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -70,6 +70,8 @@ First recorded: 2026-07-23 (87aeefac9bd, by 'disk-lifecycle-rev8-closure')
 2026-12-01: the verified retry-without-restart procedure moved to CAS-603; this task now covers the `local` recommendation and the restart advice.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit c892b184093d; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `26a6f5fca364` (source commit `e9776ab68f74` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -4,7 +4,7 @@ title: Explain how to diagnose suppressed GC rounds
 status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -78,6 +78,8 @@ Identifier trace: the earliest docs mention of `system.events` is 2026-06-15 (6e
 2026-12-01: added the 26.6 freeze line to the Details; criteria unchanged.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit a531ef0e7f0c; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The `CASGCClampSuppressedPasses` event was removed by `12839ffad898` (PR 3122). Source commit `c04c1510b1b2` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

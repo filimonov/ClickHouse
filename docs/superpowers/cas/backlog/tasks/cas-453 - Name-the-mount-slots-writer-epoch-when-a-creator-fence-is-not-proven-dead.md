@@ -4,7 +4,7 @@ title: Show both writer epochs when a creator fence cannot be proven dead
 status: Done
 assignee: []
 created_date: '2026-11-11 16:16'
-updated_date: '2026-11-30 23:56'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:low'
   - 'area:ref-ledger'
@@ -60,6 +60,8 @@ ordinal: 557000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 3999074b07b0 ("Name the slot epoch when a creator fence is not proven dead"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
+
+The base already has all 98 added lines of the source commit. Source commit `00d05f319244` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

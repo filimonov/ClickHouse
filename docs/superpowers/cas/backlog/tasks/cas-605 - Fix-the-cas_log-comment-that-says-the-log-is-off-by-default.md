@@ -4,7 +4,7 @@ title: Fix the cas_log comment that says the log is off by default
 status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'area:docs'
   - 'risk:low'
@@ -40,4 +40,6 @@ The comment above `ContentAddressedLogElement` says the log is off by default an
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 1ccd9d4bd5c6; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The "off by default" comment is gone from `src/Interpreters/ContentAddressedLog.h`. Source commit `cfbddfffff74` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->

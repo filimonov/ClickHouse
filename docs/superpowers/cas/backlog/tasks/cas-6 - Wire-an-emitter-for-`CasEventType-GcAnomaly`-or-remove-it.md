@@ -4,7 +4,7 @@ title: Resolve the unused GC anomaly event name
 status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-01 01:11'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -74,6 +74,8 @@ per anomaly is optional. Decide which, then make the vocabulary honest.
 First recorded: 2026-08-04 (967849c785b, by 'gc-anomaly-never-emitted')
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 640061b28a97; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+
+The `GcAnomaly` event name was removed by `c5c154e06fd0` (PR 3122). Source commit `60ab2d8f602d` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

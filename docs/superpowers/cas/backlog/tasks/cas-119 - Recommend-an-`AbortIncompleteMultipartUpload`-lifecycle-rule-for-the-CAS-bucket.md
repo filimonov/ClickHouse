@@ -1,10 +1,10 @@
 ---
 id: CAS-119
 title: Finish guidance for incomplete multipart uploads and fsck bytes
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:low'
   - 'area:docs'
@@ -71,6 +71,8 @@ ClickHouse S3 disk, but CAS docs promise pool byte accounting, and the old claim
 First recorded: 2026-08-21 (b183da7ea36, by 'mpu-and-probe-debris-unaccounted')
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 94a7b81a89e0; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `ff9abdc88db4` (source commit `bab49b7c3ee3` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-614
 title: Fix the hot-key leave comment and drop two unused test externs
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -42,4 +42,6 @@ A comment in `CasHotKeys.cpp` says the leave step "allocates nothing and cannot 
 Split from CAS-70.5.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 2afa9da92ef7; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `0ed9c351b2f7` (source commit `c8c5ed7ff538` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->

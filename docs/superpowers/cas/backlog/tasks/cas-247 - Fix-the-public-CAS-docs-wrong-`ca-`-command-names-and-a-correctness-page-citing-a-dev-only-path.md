@@ -1,10 +1,10 @@
 ---
 id: CAS-247
 title: Remove development paths from the CAS correctness page
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:low'
   - 'area:docs'
@@ -69,6 +69,8 @@ ordinal: 312000
 First recorded: 2026-08-21 (3c7cd13190e, by 'public-docs-accuracy-m12')
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit db63c1e6c9ad; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `97a6e3717f0d` (source commit `b3d90986fafb` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

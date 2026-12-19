@@ -4,7 +4,7 @@ title: Describe the GC dry run output and statuses in its help text
 status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-01 01:11'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -79,6 +79,8 @@ ordinal: 185000
 2026-12-01: per-shard candidate counts moved to CAS-597. This task is now the help text; the status checks already hold at 8369d42aab3f.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 606d6805a3d9; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+
+The `cas-gc-dryrun` help text was rewritten by the introspection series (`programs/disks/CommandCaGcDryRun.cpp:27-44`). Source commit `1d859fc56c76` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

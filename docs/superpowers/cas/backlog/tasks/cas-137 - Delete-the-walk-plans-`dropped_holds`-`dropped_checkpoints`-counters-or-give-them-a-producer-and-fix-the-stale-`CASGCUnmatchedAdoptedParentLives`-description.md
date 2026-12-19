@@ -4,7 +4,7 @@ title: Correct the unmatched GC parent metric description
 status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -83,6 +83,8 @@ ordinal: 179000
 2026-12-01: the criteria cover the 26.8 branch only; 26.6 wording stays as shipped (release freeze).
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 8755fc25888c; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The `CASGCUnmatchedAdoptedParentLives` event was removed by PR 3122. Source commit `b6edbe93515c` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-348
 title: Fix the live GCS generation-token assertion
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-10-08 06:17'
-updated_date: '2026-12-01 02:25'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:none'
   - 'area:gcs'
@@ -66,6 +66,8 @@ ordinal: 442000
 2026-12-01: the live GCS run moved to CAS-602; this task now covers the offline grammar test.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 514c27094421; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `926b2241a33c` (source commit `08f67effa953` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-615
 title: 'Use RefTableState::isTerminal at the seven sites that spell it out'
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'area:ref-ledger'
   - 'risk:low'
@@ -42,4 +42,6 @@ ordinal: 720000
 Split from CAS-474.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 9cef96984002; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `0c88d5094739` (source commit `26bbba14a587` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->

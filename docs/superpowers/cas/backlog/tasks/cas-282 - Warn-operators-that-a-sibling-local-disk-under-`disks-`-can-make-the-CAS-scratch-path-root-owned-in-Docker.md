@@ -1,10 +1,10 @@
 ---
 id: CAS-282
 title: Warn about Docker scratch directory ownership
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-01 03:09'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -64,6 +64,8 @@ ordinal: 349000
 First recorded: 2026-08-04 (b4420fe512a, by 'ca-scratch-path-docker-entrypoint')
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 9bbe10f323bc; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `9a2a2825218f` (source commit `7ab28cb6d354` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

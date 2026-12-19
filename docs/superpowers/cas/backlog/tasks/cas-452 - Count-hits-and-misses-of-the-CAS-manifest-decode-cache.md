@@ -4,7 +4,7 @@ title: Count hits and misses of the CAS manifest decode cache
 status: Done
 assignee: []
 created_date: '2026-11-11 12:59'
-updated_date: '2026-11-30 23:56'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -66,6 +66,8 @@ ordinal: 556000
 2026-12-01: criterion 2 (one day of otel.demo data and the decision on the 128 MiB default) moved to CAS-595. This task is now the counters only.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 3d370e4e7477 ("Count manifest decode cache hits, misses and evictions"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
+
+The base has the manifest decode cache counters at `ProfileEvents.cpp:891-893`. Source commit `5894b84672a2` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

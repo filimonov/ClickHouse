@@ -4,7 +4,7 @@ title: Show fold hold reasons and never-folded cursors
 status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-30 23:56'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:low'
   - 'area:tooling'
@@ -69,6 +69,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `classification` is 2026-06-10 (5624e67d61e); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit f111a868a866 ("Render fold-seal hold and never-folded cursors in cas-inspect"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
+
+The base already has all 52 added lines of the source commit. Source commit `e89c571a1b6b` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

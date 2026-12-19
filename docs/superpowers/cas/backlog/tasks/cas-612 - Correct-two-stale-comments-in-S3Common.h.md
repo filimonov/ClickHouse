@@ -1,10 +1,10 @@
 ---
 id: CAS-612
 title: Correct two stale comments in S3Common.h
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'area:upstream'
   - 'risk:low'
@@ -44,4 +44,6 @@ The comment above `S3::isPreconditionFailedError` says the policy is shared by "
 Split from CAS-236.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 03b9f9f0f381; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `bc71e3cf5386` (source commit `bfedbdecee4f` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->

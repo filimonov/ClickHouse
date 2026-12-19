@@ -4,7 +4,7 @@ title: Fix the flaky hot-key test that arms too few read failures
 status: Done
 assignee: []
 created_date: '2026-12-01 05:26'
-updated_date: '2026-12-01 06:28'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -45,4 +45,6 @@ The product code is correct. Fix the test: arm far more failures than the window
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit b6fed91dd5c3; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+
+Superseded: base commit `be9b4ce5fafe` (2026-12-16) arms 1000 read failures, more than the source commit's 256; the test passed 300 of 300 runs. Source commit `becd37dbdf99` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-562
 title: Test three CAS stop guarantees
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-11-27 00:35'
-updated_date: '2026-12-01 06:27'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -54,4 +54,6 @@ ordinal: 667000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 7cf6ad0296e1; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `fa51a9c5d60e` (source commit `6acfffcfd5d1` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->

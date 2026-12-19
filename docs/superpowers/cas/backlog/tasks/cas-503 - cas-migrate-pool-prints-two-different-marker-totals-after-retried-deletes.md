@@ -4,7 +4,7 @@ title: Make migration marker counts agree
 status: Done
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-12-01 01:11'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'user-impact:low'
   - cas
@@ -60,6 +60,8 @@ ordinal: 608000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 5fa575a76deb; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+
+Already in the tree: the code, the report field and the M9 doc row are present; no pull request needed. Source commit `bc57696e3522` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

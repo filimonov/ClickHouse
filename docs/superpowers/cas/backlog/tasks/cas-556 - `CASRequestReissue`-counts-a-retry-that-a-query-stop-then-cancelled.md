@@ -4,7 +4,7 @@ title: Avoid counting a cancelled retry as a sent request
 status: Done
 assignee: []
 created_date: '2026-11-27 00:34'
-updated_date: '2026-12-01 06:27'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -46,4 +46,6 @@ ordinal: 661000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit e0737ab4cba7; not pushed yet. Spec and reviews: tmp/stab/batch-06/.
+
+The base already describes `CASRequestReissue` as a count of admitted retries (`ProfileEvents.cpp:896`). Source commit `23d1803e46be` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->

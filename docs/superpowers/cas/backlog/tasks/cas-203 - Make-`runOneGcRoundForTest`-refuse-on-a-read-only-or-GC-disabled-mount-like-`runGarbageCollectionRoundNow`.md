@@ -1,10 +1,10 @@
 ---
 id: CAS-203
 title: Apply production GC gates to the test seam
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-01 01:11'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -70,6 +70,8 @@ ordinal: 260000
 - First recorded: 2026-08-21 (2583e3427aa, by 'gc-round-test-seam-drops-two-gates')
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 591c40d63d48; not pushed yet. Spec and reviews: tmp/stab/batch-02/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `f0c34bfdc8a1` and `3df78d649e91` (source commit `80b92717f469` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

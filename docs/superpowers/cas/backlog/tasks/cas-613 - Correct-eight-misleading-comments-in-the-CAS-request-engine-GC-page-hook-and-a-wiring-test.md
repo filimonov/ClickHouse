@@ -3,10 +3,10 @@ id: CAS-613
 title: >-
   Correct eight misleading comments in the CAS request engine, GC page hook and
   a wiring test
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'area:write-path'
   - 'risk:low'
@@ -54,4 +54,6 @@ Several comments describe code that does not exist. `isDefinitelyRefusedWrite` m
 Split from CAS-238.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 258a540ae728; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `cb0ee4df51e7` (source commit `692dd4fd5ebf` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->

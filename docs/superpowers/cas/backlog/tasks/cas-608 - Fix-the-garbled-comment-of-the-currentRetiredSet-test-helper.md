@@ -1,10 +1,10 @@
 ---
 id: CAS-608
 title: Fix the garbled comment of the currentRetiredSet test helper
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -40,4 +40,6 @@ The comment of `currentRetiredSet` in `src/Disks/tests/cas_test_helpers.h` has a
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit d69176abcd5c; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `8a739ca5813a` (source commit `19b2e393e770` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->

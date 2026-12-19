@@ -4,7 +4,7 @@ title: Name the two settings in the mount-lease paragraph of the configuration p
 status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'area:docs'
   - 'risk:low'
@@ -41,4 +41,6 @@ In `docs/en/antalya/cas/configuration.md`, the paragraph after the settings tabl
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 1a6edfe91c15; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The paragraph was rewritten; the settings table names both settings (`configuration.md:103`). Source commit `4222d9eadfc2` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->

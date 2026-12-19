@@ -4,7 +4,7 @@ title: Fix the description of the CASRequestConflictPause event
 status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-01 05:04'
+updated_date: '2026-12-19 00:15'
 labels:
   - 'area:observability'
   - 'risk:low'
@@ -40,4 +40,6 @@ The description of `CASRequestConflictPause` says the pause is a "flat jitter in
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit ac8530c9e631; not pushed yet. Spec and reviews: tmp/stab/batch-05/.
+
+The `CASRequestConflictPause` event was removed by PR 3122. Source commit `38e4f6a55ca8` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->

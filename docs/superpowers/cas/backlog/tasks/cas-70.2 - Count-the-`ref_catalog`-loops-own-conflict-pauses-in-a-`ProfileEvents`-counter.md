@@ -4,7 +4,7 @@ title: Count reference catalog conflict pauses
 status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-30 23:56'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:none'
   - 'area:observability'
@@ -79,6 +79,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `CasRefCatalog` is 2026-07-30 (94bd8deaadd); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit df5843018039 ("Count the reference catalog loop's conflict and fault pauses"); not pushed yet. Spec and reviews: tmp/stab/batch-01/.
+
+The base has the `CASRefCatalogConflictPause` event (PR 3122); the fault-pause counter was dropped in the 211-to-90 event cut, not delivered. Source commit `80cdc1df461a` on the local branch `work/antalya-26.8/cas-stabilization-small-2` was not taken into https://github.com/Altinity/ClickHouse/pull/3167.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-225
 title: Make the remount test helper report its own request
-status: Done
+status: In Progress
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-01 02:25'
+updated_date: '2026-12-19 00:14'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -82,6 +82,8 @@ PR 15 (fix/antalya-26.6/cas-remove-remount-machine, c64cf779b15, not yet merged)
 2026-12-01: the TSan repetition run moved to CAS-598; this task now covers the seam change that returns the request it latched.
 
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 1be6de14d5ae; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
+
+The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `3e1379f43e4a` (source commit `995e53bc6f9c` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
