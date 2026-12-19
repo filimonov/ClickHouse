@@ -24,6 +24,16 @@ Inputs: two independent audits of 2026-12-19, in `docs/superpowers/cas/reports/2
 6. Nothing true and non-duplicate is lost.
 7. The developer part is clearly separated and marked.
 
+## Product position the docs must state {#product-position}
+
+Owner's statements of 2026-12-19. The docs say them plainly on the overview and build the set-up path around them:
+
+- The main use of CAS today is a second, cold tier of a storage policy. The recommended path, the walk-through and the examples use a hot local or plain S3 tier in front of a CAS tier.
+- Other uses are experimental for now: CAS as the only or primary storage, and dynamic scaling of servers on a shared pool. The docs describe them, mark them experimental, and do not lead with them.
+- A cluster with many shards uses a separate pool per shard: the pool prefix ends in the shard (`{shard}` in the `endpoint`), so each shard has its own GC. One GC serves one pool, and it cannot keep up with the writes of tens of servers from different shards. The page "Plan a deployment" states the advice and the reason, and "Two servers, one bucket" uses a prefix with `{shard}`.
+
+The exact spelling in the configuration (which key carries the pool prefix, how the macro expands) is checked against the code like any other fact.
+
 ## Non-goals {#non-goals}
 
 - No change to server code, settings, messages or system tables. A doc statement that disagrees with the code is fixed in the docs. If the code looks wrong, it is listed in the report of the work, not changed.
@@ -64,12 +74,12 @@ Sizes are guides in words, not limits.
 
 | Section | Page | Holds | Size |
 |---|---|---|---|
-| Start | Overview | What CAS is, why, when not to use it, status, page map | 1200 |
+| Start | Overview | What CAS is, why, the main use (a cold tier) and the experimental ones, when not to use it, status, page map | 1200 |
 | Start | Quick start | One server on a local disk, first table, checks with expected output | 1200 |
 | Start | How CAS works | The main ideas in plain words and pictures: blob, manifest, pool, pool member, mount lease, GC round; what happens on insert, merge, drop, restart. Ends with the glossary: every term once, with a link to its depth page | 3000 |
 | Set up | Bucket requirements | Checklist first, supported stores, rights with a ready IAM policy, what must not run on the bucket | 1800 |
-| Set up | Two servers, one bucket | Walk-through: configs of both servers (what is equal, what differs), `ReplicatedMergeTree` DDL, verification | 1200 |
-| Set up | Plan a deployment | Pools and prefixes, cold tier or all-CAS, server ids, caches, the few settings to decide | 1500 |
+| Set up | Two servers, one bucket | Walk-through with a hot tier and a CAS cold tier: whole configs of both servers (what is equal, what differs), a pool prefix per shard, `ReplicatedMergeTree` DDL, a TTL move, verification | 1500 |
+| Set up | Plan a deployment | The cold tier as the recommended layout; one pool per shard and why; server ids; caches; the few settings to decide; the experimental layouts | 1500 |
 | Operate | Daily health | One table: check, SQL, metric, alert rule, healthy value. Then the bad states | 2000 |
 | Operate | Monitoring and alerts | The dashboards kit, every alert rule with meaning and action | 3000 |
 | Operate | Backup and restore | `BACKUP`, `RESTORE`, replicated tables, verification, `FREEZE` | 1200 |
@@ -131,12 +141,32 @@ One name per concept, fixed in the glossary first and then applied everywhere. T
 
 After every commit: no link or anchor inside the CAS docs is broken, and the alert rule tests pass.
 
+### Two checks after every commit {#per-commit-checks}
+
+Each commit of stages 1 to 4 passes two independent checks before the next commit starts. A reviewer who did not write the commit does each one, from the diff, the ledger and the code, not from the author's summary. Findings are fixed in a new commit, and that commit is checked again.
+
+**Correctness of the change.**
+- Nothing important is lost: every ledger row of the touched source text has a disposition, and each "delete as duplicate" row names a home that really holds the fact.
+- No fact is distorted: each moved or reworded statement still says what the source said and what the code does. The reviewer samples the code references of the ledger and re-derives at least one in five.
+- Each "delete as history" row is a state no release had. A difference from 26.6 that a user can meet is not history.
+- References from alert rules, dashboards and the kit README still resolve.
+
+**Quality of the result.**
+- Language: plain engineering English that a non-native reader follows. Short sentences, common words, one idea per sentence, no undefined term, no internal jargon, identifiers or task numbers.
+- Navigation: the page says in its first lines what it is for and who it is for; headings alone give the outline; a reader reaches the page from the overview in at most two steps; every term links to the glossary at first use.
+- "Follow me": every task page can be done by copying. Queries are complete and runnable as shown, with the expected output. Configurations are whole blocks that a reader can take, not fragments, with the values to change marked. Each procedure ends with a check that tells success from failure.
+- Reference pages are tables with one-line cells; anything longer is a link.
+- No fact is told at length in two places.
+
+The reviewer's verdict and findings for each commit go to `docs/superpowers/cas/reports/2026-12-19-docs-audit/checks/`, one file per commit.
+
 ### Done when {#done-when}
 
 - A fresh reader in the beginner's role repeats the thirteen tasks of the novice audit on the new docs: every task is "found", none needs guessing, and the verdict on "two servers on S3 in a day" is yes.
 - A fresh documentation review finds no passage about a state that no release had, and no fact told at length in two places.
 - Every ledger row has a disposition; every kept or moved fact has a confirming code reference.
 - The five procedures ran on a stand as written.
+- Every commit has its two check files with a passing verdict.
 - The terms table has one name per concept, and a search for the retired names finds none outside the glossary's "also called" notes.
 - Link check, `promtool` tests and the docs style checks pass.
 
