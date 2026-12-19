@@ -35,9 +35,10 @@ Mechanism, confirmed in the code by both reviews (function names, because line n
 
 ## Non-goals {#non-goals}
 
-- Repair or detection of parts already published with `.tmp_proj` entries, and of copies of them. A clone, `FREEZE`, `ATTACH`, a move between disks and a fetch by relink from an older replica carry the entries on. The changelog and the docs tell the operator: rewrite such parts with `OPTIMIZE ... FINAL` on a fixed server, and do not run `CHECK TABLE` on a `ReplicatedMergeTree` table before that.
-- Attaching a detached part whose name has a prefix (`broken_`, `covered-by-broken_`) on a CAS disk. It is a separate gap, tracked apart from this change.
+- Repair or detection of parts already published with `.tmp_proj` entries, and of copies of them. A clone, `FREEZE`, `ATTACH`, a move between disks and a fetch by relink from an older replica carry the entries on. The changelog and the docs tell the operator: rewrite such parts with `OPTIMIZE ... FINAL` on a fixed server, and do not run `CHECK TABLE` on a `ReplicatedMergeTree` table before that. Measured on a part with 36 leftover entries: a plain load keeps them; `OPTIMIZE ... FINAL`, an `UPDATE` of any column and `MATERIALIZE PROJECTION` each write a part with none.
+- A new way to attach a detached part whose name has a prefix (`broken_`, `covered-by-broken_`). `ALTER TABLE ... ATTACH PART '<name>' FROM '<prefixed directory>'` already works on a CAS disk with the server running; the troubleshooting page documents it together with the order `ATTACH`, `OPTIMIZE ... FINAL`, `CHECK TABLE`.
 - Removal semantics for a nested directory whose files are committed in the part's base manifest. That stays a no-op.
+- Publication rules for a staging that a discard left empty, or whose only finalized write was discarded. Both need a transaction that stages nothing but temporary projection files, which MergeTree does not build: a rebuild stages the merged output before the discard.
 - A general assertion on published manifests. A manifest may legitimately carry old `.tmp_proj` entries (see above), and two existing unit tests publish such a fixture.
 
 ## Approaches {#approaches}
@@ -60,10 +61,10 @@ After the discard the directory no longer exists for the transaction, so the lat
 
 ### What the transaction does {#transaction-side}
 
-`ContentAddressedTransaction::removeRecursive`, for a path that is a subdirectory of a part (`route.ref` not empty and `route.file` not empty):
+`ContentAddressedTransaction::removeRecursive`, for a path that is a temporary projection directory of a part: `route.ref` not empty and `route.file` a single path component that ends in `.tmp_proj`. Any other nested directory, including `<name>.proj/x.tmp_proj`, keeps its staged entries:
 
 - If this transaction has a staging for the part, erase every staged entry whose path is under that subdirectory, with its binding in the staged payload map and in the borrowed source map. `content_removed` marks are neither added nor cleared.
-- This step works on memory only and runs before the admission check of `removeRecursive`, which can throw while the mount lease is uncertain. A discard of staged entries needs no store access.
+- This step works on memory only and runs before the admission check of `removeRecursive`, which can throw while the mount lease is uncertain. The logical discard needs no store access; releasing the last owner of a staged payload removes its private staging file or object, best effort. The operation contract in `ContentAddressedMetadataStorage.h` records this exception to the removal gate.
 - Entries of the part's committed base manifest are not touched. For them, and for a part with no staging in this transaction, the call is the no-op it is today.
 - On a transaction that is committed or failed the call does nothing.
 - It does not use `discardStagingOf`: that clears the whole part's marks, base and build.
@@ -112,7 +113,8 @@ All new leftovers come through `MergeProjectionPartsTask`. If a run shows a leak
 - Unit, `src/Disks/tests/gtest_ca_transaction.cpp`:
   - stage files under `<part>/p_1.tmp_proj/`, `<part>/p_2.tmp_proj/` and `<part>/p.proj/` and top-level files; `removeRecursive` of the two temporary directories on the same transaction; commit. The manifest lists `p.proj/*` and the top-level files only; the transaction no longer owns the payloads of the discarded entries.
   - a borrowed (hard-linked) entry under the discarded directory;
-  - a nested directory that exists only in the committed base: no-op, the files are in the next manifest;
+  - a temporary projection directory that exists only in the committed base: no-op, the files are in the next manifest;
+  - a directory that is not a temporary projection directory (`p.proj`, `p.proj/other.tmp_proj`): staged entries stay;
   - a directory with both staged and base entries: the staged ones go, the base ones stay;
   - the discard while the admission check would refuse: the staged entries still go;
   - the discard on a committed and on a failed transaction: no change, no throw;
