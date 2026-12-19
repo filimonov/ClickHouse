@@ -13,7 +13,7 @@
 ## Global constraints
 
 - Base: `antalya-26.8` (`8d82ccf86e4c` or newer). Branch `fix/antalya-26.8/cas-tmp-projection-leftovers` in a new worktree made by `create_subtree_branch.sh`. One pull request to `antalya-26.8`.
-- Shared MergeTree code: the only edit is in `src/Storages/MergeTree/MergeProjectionPartsTask.cpp`, under `isContentAddressed`. No other file outside `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`, `src/Disks/tests/` and `tests/queries/0_stateless/` changes.
+- Shared MergeTree code: the only edit is in `src/Storages/MergeTree/MergeProjectionPartsTask.cpp`, under `isContentAddressed`. No other file outside `src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/`, `src/Disks/tests/`, `tests/queries/0_stateless/` and `docs/en/antalya/cas/operations/troubleshooting.md` changes.
 - No assertion and no filter at publication. No change to `DataPartStorageOnDiskBase::remove`, `IMergeTreeDataPart::removeIfNeeded` or `discardStagingOf`.
 - `content_removed` marks are neither added nor cleared by the discard. `has_finalized_file_write` is not reset.
 - Allman braces. Comments say why, one or two lines, no history and no task references. "exception", not "crash". Function names without `()`.
@@ -103,6 +103,15 @@
 - [ ] **Step 3: The whole test must run in under 60 seconds on a release build.** If the two-level case alone takes longer, move it to a separate file tagged `long`.
 
 - [ ] **Step 4: Commit** the test files: `Test projection rebuild routes on a CAS disk for temporary leftovers`.
+
+### Task 3b: Document how to attach a prefixed detached part
+
+**Files:**
+- Modify: `docs/en/antalya/cas/operations/troubleshooting.md` (new section at the end, anchor `{#attach-prefixed-detached-part}`)
+
+- [ ] **Step 1: Add the section.** Content: the four-step recipe tested in `docs/superpowers/cas/reports/2026-12-19-tmp-proj-leak/DETACHED-RECIPE-REPORT.md` (find the part and the table path; stop the server; `clickhouse-disks ... move <table path>/detached/<prefixed> <table path>/detached/<plain>`; start and `ATTACH PART`), the notes on the new block number, on duplicate rows between a `covered-by-broken_` part and its `broken_` cover, and on rebuilding a projection, and why a single-replica `CHECK TABLE` needs it. Invocation form as in `operations/debugging.md` (`clickhouse-disks -C config.xml --disk cas --query '...'`). The page states current behaviour only; it does not mention older servers.
+- [ ] **Step 2: Check** that every command of the section matches the tested run, the header has its anchor, and the page's other anchors are unchanged (`git diff` shows additions only).
+- [ ] **Step 3: Commit** the file: `Document attaching a prefixed detached part on a CAS disk`.
 
 ### Task 4: Gates and the pull request text
 
