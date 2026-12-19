@@ -4,6 +4,7 @@ title: Free staged entries of a CAS transaction after commit
 status: To Do
 assignee: []
 created_date: '2026-12-19 18:28'
+updated_date: '2026-12-19 19:04'
 labels:
   - 'user-impact:medium'
   - cas
@@ -48,3 +49,9 @@ ordinal: 755000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-19 follow-up measurement (reports/2026-12-19-cas-529-566/RETAINED-TXN-MEMORY-MERGE-REPORT.md, binary 38bfabf59d6a): the memory is released when a merge or mutation removes the source parts (A-B falls from 85.7 MB for 500 insert parts to 7.0-12.9 MB, 85-92% released). Steady state with background merges, 5000 parts of 57 columns: about 1.4 MB retained, against about 855 MB if it followed parts ever created. So the amount follows live part objects, not parts created since start. Per-part retention of merged and mutated parts is within noise (upper bound about 0.9 MB per part). Unexplained and unrelated to projections: 115-220 MB of jemalloc.allocated after merges, same with and without a projection, kept over DETACH/ATTACH, gone after a restart. Priority stays medium: the cost is bounded by the number of live parts created since start; it matters for wide tables (100+ columns) that hold thousands of unmerged parts.
+<!-- SECTION:NOTES:END -->

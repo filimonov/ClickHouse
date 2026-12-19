@@ -4,7 +4,7 @@ title: Check and clean up temporary projection entries
 status: To Do
 assignee: []
 created_date: '2026-09-30 15:03'
-updated_date: '2026-12-19 14:08'
+updated_date: '2026-12-19 18:38'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -66,6 +66,8 @@ ordinal: 416000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-19: the leak is CONFIRMED by a run on a release server built from `38bfabf59d6a` (base `antalya-26.8` line), default settings. `ALTER TABLE ... MATERIALIZE PROJECTION` on a part of more than 1048449 rows (default `min_insert_block_size_rows`) builds two or more temporary projection parts; the published manifest of the mutated part keeps every `<proj>_<n>.tmp_proj/*` entry next to the final `<proj>.proj`. Seen for `Wide` and `Compact` parts and for aggregating and sorting projections. User-visible effects: `CHECK TABLE` fails on such a part with code 107 `FILE_DOESNT_EXIST` (`p_sort_2.tmp_proj not in manifest of ...`); about one extra copy of the projection stays referenced per part until the part is merged or dropped. `SYSTEM CAS FSCK` reports Ok and query results are correct. `OPTIMIZE ... FINAL` publishes a clean manifest and GC then reclaims the blobs. Not run: Replicated tables, `Packed` parts, `UPDATE`/`DELETE` mutations that rebuild a projection, a real S3 store, a server restart. Reproducer and outputs: `docs/superpowers/cas/reports/2026-12-19-tmp-proj-leak/`. The user-impact label `none` no longer holds: `CHECK TABLE` fails with default settings.
+
+2026-12-19: fix in draft PR https://github.com/Altinity/ClickHouse/pull/3170 (branch fix/antalya-26.8/cas-tmp-projection-leftovers, head a8e14e69ce1a). Close when it merges.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
