@@ -4,7 +4,7 @@ title: 'CAS unit tests: a failed watchdog must end the test run, not hang it'
 status: In Progress
 assignee: []
 created_date: '2026-11-30 20:18'
-updated_date: '2026-12-19 00:14'
+updated_date: '2026-12-19 08:57'
 labels:
   - 'area:testing'
   - 'complexity:small'
@@ -59,4 +59,6 @@ ordinal: 699000
 Remaining after this commit (criterion 3): 89 future_status::ready checks in 19 files still use the old wait-then-get pattern: gtest_cas_ref_writer 23, gtest_cas_part_folder_access 13, gtest_cas_ns_file_incarnation 9, gtest_cas_backend 9, gtest_cas_owner_stop 5, gtest_cas_gc_stop_start 4, gtest_cas_gc_frontier_gate 4, gtest_cas_forget 3, gtest_cas_gc_teardown_stop 3, gtest_cas_ref_carve 3, gtest_cas_pool 3, gtest_cas_gc_bounded_walk 2, gtest_cas_gc_stop_request 2, and one each in gtest_cas_hot_keys, gtest_cas_confirm_exact_ref, gtest_cas_operation_gate, gtest_cas_event_dispatcher, gtest_cas_writer_duties, gtest_cas_ref_lane_exception_safety. Convert a file when it next hangs or is edited; the helper is src/Disks/tests/cas_test_watchdog.h.
 
 The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `add60a3eac80` and `d0ae13f2fad9` (source commit `fca9f18b2bf0` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
+
+2026-12-19: the history of pull request 3167 was rebuilt into 41 commits (head `0154d3bbd588`); the commit hash above no longer exists on the branch. The change itself is unchanged: find it in the pull request by its subject.
 <!-- SECTION:NOTES:END -->

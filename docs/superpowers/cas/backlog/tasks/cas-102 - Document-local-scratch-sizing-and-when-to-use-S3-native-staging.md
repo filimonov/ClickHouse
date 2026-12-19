@@ -4,7 +4,7 @@ title: Explain how much local scratch space CAS needs
 status: In Progress
 assignee: []
 created_date: '2026-07-06'
-updated_date: '2026-12-19 00:14'
+updated_date: '2026-12-19 08:56'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -76,6 +76,8 @@ First recorded: 2026-07-06 (4abf5b743ed, by 'scratch=full-part')
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit af3f6e3393a2; not pushed yet. Spec and reviews: tmp/stab/batch-04/.
 
 The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `30942cafcf22` (source commit `ed88fc77c072` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
+
+2026-12-19: the history of pull request 3167 was rebuilt into 41 commits (head `0154d3bbd588`); the commit hash above no longer exists on the branch. The change itself is unchanged: find it in the pull request by its subject.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -4,7 +4,7 @@ title: Guard empty optionals in CAS tests
 status: In Progress
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-19 00:14'
+updated_date: '2026-12-19 08:56'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -84,6 +84,8 @@ First recorded: 2026-08-04 (55a6903535b, by 'cas-tests-unchecked-optional-deref'
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit b9cfcbee60f9; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 
 The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `47acc359b523` (source commit `585efba9a9d5` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
+
+2026-12-19: the history of pull request 3167 was rebuilt into 41 commits (head `0154d3bbd588`); the commit hash above no longer exists on the branch. The change itself is unchanged: find it in the pull request by its subject.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
