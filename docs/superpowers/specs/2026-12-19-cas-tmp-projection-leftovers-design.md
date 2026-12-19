@@ -10,6 +10,8 @@ Seen by a user, in the reproducer:
 
 - `ALTER TABLE t MATERIALIZE PROJECTION p` on a part of 1.11 million rows, table on a CAS disk, default settings. A rebuild leaks when it produces more than one temporary projection part; in the reproducer that starts above 1048449 rows (the default `min_insert_block_size_rows`).
 - `CHECK TABLE t` then fails on the mutated part with code 107 `FILE_DOESNT_EXIST` (`p_2.tmp_proj not in manifest of ...`).
+- On a `ReplicatedMergeTree` table `CHECK TABLE` treats the part as broken: it detaches the part and the parts it covers and queues a fetch. With one replica there is no source, the part is replaced by an empty one (`Part ... is lost forever`) and `count()` drops to 0; the rows stay only in `detached`. With two replicas the part comes back by relink in about 7 seconds with the same entries, and every `CHECK TABLE` repeats this. Run: `REPLICATED-REPORT.md` in the evidence directory.
+- Nothing detaches such a part without an explicit `CHECK TABLE` (idle time, full reads, projection reads and a restart were tried).
 - About one extra copy of the projection stays referenced by the part until the part is rewritten or dropped.
 - Query results are correct. `SYSTEM CAS FSCK` reports `Ok`.
 - Seen for `Wide` and `Compact` parts, and for aggregating and sorting projections.
@@ -33,7 +35,8 @@ Mechanism, confirmed in the code by both reviews (function names, because line n
 
 ## Non-goals {#non-goals}
 
-- Repair or detection of parts already published with `.tmp_proj` entries, and of copies of them. A clone, `FREEZE`, `ATTACH`, a move between disks and a fetch by relink from an older replica carry the entries on. A rewrite of the part on a fixed server publishes a clean manifest. What the docs and the changelog say about such parts depends on the run named in [what must be found out first](#to-find-out).
+- Repair or detection of parts already published with `.tmp_proj` entries, and of copies of them. A clone, `FREEZE`, `ATTACH`, a move between disks and a fetch by relink from an older replica carry the entries on. The changelog and the docs tell the operator: rewrite such parts with `OPTIMIZE ... FINAL` on a fixed server, and do not run `CHECK TABLE` on a `ReplicatedMergeTree` table before that.
+- Attaching a detached part whose name has a prefix (`broken_`, `covered-by-broken_`) on a CAS disk. It is a separate gap, tracked apart from this change.
 - Removal semantics for a nested directory whose files are committed in the part's base manifest. That stays a no-op.
 - A general assertion on published manifests. A manifest may legitimately carry old `.tmp_proj` entries (see above), and two existing unit tests publish such a fixture.
 
@@ -86,10 +89,7 @@ Checked on 2026-12-19 against `ClickHouse/ClickHouse` `master`.
 
 ## What must be found out first {#to-find-out}
 
-Two things decide the wording of the non-goals, the docs and the changelog, and they need a run:
-
-1. **`ReplicatedMergeTree` and `CHECK TABLE`.** A reviewer predicts from the code that `CHECK TABLE` on a leaked part makes the part check thread ask for a fetch and detach the part. If that is true, an affected part does not merely fail a check: it can be taken out of the table. Run it with one and with two replicas; record whether data becomes unavailable and how it is brought back.
-2. **A part check without `CHECK TABLE`.** Whether anything checks such a part by itself (a failed read, a restart) and detaches it.
+The effect of `CHECK TABLE` on a `ReplicatedMergeTree` table and the absence of any other trigger are measured (see [the defect](#defect)).
 
 Cases that create new leftovers. Each gets the manifest check and `CHECK TABLE` before the fix (expected: leaks) and after it (expected: clean):
 
@@ -130,7 +130,6 @@ All new leftovers come through `MergeProjectionPartsTask`. If a run shows a leak
 
 ## Done when {#done-when}
 
-- The two runs of "what must be found out first" are reported, and the non-goals, docs and changelog wording follow their result.
 - Every creating case has a test that is red on the base and green with the fix.
 - The unit tests `CAS*:Cas*:ContentAddressed*` pass in release and ASan builds; the fast build compiles; the C++ style check is clean on the changed files.
 - The stateless CAS tests that use projections pass on a server built from the final tree.
