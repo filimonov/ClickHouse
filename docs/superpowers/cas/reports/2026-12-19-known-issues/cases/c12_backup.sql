@@ -1,0 +1,13 @@
+SET allow_deprecated_database_ordinary = 1;
+DROP DATABASE IF EXISTS k12o SYNC;
+CREATE DATABASE k12o ENGINE = Ordinary;
+CREATE TABLE k12o.t_cas (id UInt64) ENGINE = MergeTree ORDER BY id SETTINGS disk='cas';
+INSERT INTO k12o.t_cas SELECT number FROM numbers(100);
+CREATE TABLE k12o.t_def (id UInt64) ENGINE = MergeTree ORDER BY id;
+INSERT INTO k12o.t_def SELECT number FROM numbers(100);
+BACKUP TABLE k12o.t_def TO Disk('backups', 'b_ord_def');
+BACKUP TABLE k12o.t_cas TO Disk('backups', 'b_ord_cas');
+CREATE DATABASE IF NOT EXISTS k12a;
+CREATE TABLE k12a.t_cas (id UInt64) ENGINE = MergeTree ORDER BY id SETTINGS disk='cas';
+INSERT INTO k12a.t_cas SELECT number FROM numbers(100);
+BACKUP TABLE k12a.t_cas TO Disk('backups', 'b_atomic_cas');

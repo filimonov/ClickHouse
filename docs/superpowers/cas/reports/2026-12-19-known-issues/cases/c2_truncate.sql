@@ -1,0 +1,20 @@
+TRUNCATE TABLE k1.j_cas;
+INSERT INTO k1.j_cas VALUES (3,'c');
+TRUNCATE TABLE k1.s_cas;
+INSERT INTO k1.s_cas VALUES (3);
+TRUNCATE TABLE k1.l_cas;
+INSERT INTO k1.l_cas SELECT number FROM numbers(10);
+SELECT count() FROM k1.l_cas;
+TRUNCATE TABLE k1.tl_cas;
+INSERT INTO k1.tl_cas SELECT number FROM numbers(10);
+SELECT count() FROM k1.tl_cas;
+TRUNCATE TABLE k1.sl_cas;
+INSERT INTO k1.sl_cas SELECT number FROM numbers(10);
+SELECT count() FROM k1.sl_cas;
+-- control
+TRUNCATE TABLE k1.j_def;
+INSERT INTO k1.j_def VALUES (3,'c');
+SELECT joinGet('k1.j_def','v',toUInt64(3));
+TRUNCATE TABLE k1.s_def;
+INSERT INTO k1.s_def VALUES (3);
+SELECT count() FROM numbers(5) WHERE number IN k1.s_def;

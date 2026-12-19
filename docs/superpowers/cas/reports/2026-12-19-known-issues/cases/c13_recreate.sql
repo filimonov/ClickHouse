@@ -1,0 +1,11 @@
+DROP DATABASE IF EXISTS b13r SYNC;
+CREATE DATABASE b13r;
+CREATE TABLE b13r.t (id UInt64) ENGINE = MergeTree ORDER BY id SETTINGS disk='cas';
+INSERT INTO b13r.t SELECT number FROM numbers(100);
+DROP TABLE b13r.t SYNC;
+CREATE TABLE b13r.t (id UInt64) ENGINE = MergeTree ORDER BY id SETTINGS disk='cas';
+INSERT INTO b13r.t SELECT number FROM numbers(50);
+SELECT count() FROM b13r.t;
+DROP TABLE b13r.t;
+CREATE TABLE b13r.t (id UInt64) ENGINE = MergeTree ORDER BY id SETTINGS disk='cas';
+SELECT count() FROM b13r.t;

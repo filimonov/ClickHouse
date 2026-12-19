@@ -1,0 +1,12 @@
+DROP DATABASE IF EXISTS k8 SYNC;
+CREATE DATABASE k8;
+CREATE TABLE k8.t_cas (id UInt64, s String) ENGINE = MergeTree ORDER BY id SETTINGS disk='cas';
+CREATE TABLE k8.t_def (id UInt64, s String) ENGINE = MergeTree ORDER BY id;
+INSERT INTO k8.t_cas SELECT number, randomPrintableASCII(20) FROM numbers(2000000);
+INSERT INTO k8.t_def SELECT number, randomPrintableASCII(20) FROM numbers(2000000);
+SYSTEM DROP MARK CACHE;
+SYSTEM DROP UNCOMPRESSED CACHE;
+SELECT 'cas', count(), sum(length(s)) FROM k8.t_cas SETTINGS max_memory_usage = 1000000;
+SELECT 'def', count(), sum(length(s)) FROM k8.t_def SETTINGS max_memory_usage = 1000000;
+SELECT 'cas', groupArray(s) FROM k8.t_cas SETTINGS max_memory_usage = 50000000;
+SELECT 'def', groupArray(s) FROM k8.t_def SETTINGS max_memory_usage = 50000000;
