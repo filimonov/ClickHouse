@@ -1,10 +1,10 @@
 ---
 id: CAS-327
-title: "Check and clean up temporary projection entries"
+title: Check and clean up temporary projection entries
 status: To Do
 assignee: []
 created_date: '2026-09-30 15:03'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-12-19 14:08'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -25,7 +25,7 @@ dependencies: []
 references:
   - >-
     docs/superpowers/reports/2026-09-30-cas-part-removal-flow/02-design-inputs.md
-priority: low
+priority: high
 type: research
 ordinal: 416000
 ---
@@ -50,7 +50,7 @@ ordinal: 416000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A part with a projection built by a multi-level projection merge is inspected: its manifest lists no `.tmp_proj` entries, or the leak is shown with the manifest
+- [x] #1 A part with a projection built by a multi-level projection merge is inspected: its manifest lists no `.tmp_proj` entries, or the leak is shown with the manifest
 - [ ] #2 If entries leak: a follow-up task with the fix shape
 <!-- AC:END -->
 
@@ -61,6 +61,12 @@ ordinal: 416000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-19: the leak is CONFIRMED by a run on a release server built from `38bfabf59d6a` (base `antalya-26.8` line), default settings. `ALTER TABLE ... MATERIALIZE PROJECTION` on a part of more than 1048449 rows (default `min_insert_block_size_rows`) builds two or more temporary projection parts; the published manifest of the mutated part keeps every `<proj>_<n>.tmp_proj/*` entry next to the final `<proj>.proj`. Seen for `Wide` and `Compact` parts and for aggregating and sorting projections. User-visible effects: `CHECK TABLE` fails on such a part with code 107 `FILE_DOESNT_EXIST` (`p_sort_2.tmp_proj not in manifest of ...`); about one extra copy of the projection stays referenced per part until the part is merged or dropped. `SYSTEM CAS FSCK` reports Ok and query results are correct. `OPTIMIZE ... FINAL` publishes a clean manifest and GC then reclaims the blobs. Not run: Replicated tables, `Packed` parts, `UPDATE`/`DELETE` mutations that rebuild a projection, a real S3 store, a server restart. Reproducer and outputs: `docs/superpowers/cas/reports/2026-12-19-tmp-proj-leak/`. The user-impact label `none` no longer holds: `CHECK TABLE` fails with default settings.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 
