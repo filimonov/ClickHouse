@@ -1,108 +1,128 @@
 # Temporary projection parts left in a CAS part manifest: design
 
-Remove a consumed temporary projection part from the staging of the parent part's CAS transaction, so that the published manifest holds only the final `<name>.proj`. Today `ALTER TABLE ... MATERIALIZE PROJECTION` on a large part publishes a manifest that still lists every `<name>_<n>.tmp_proj/*` file, and `CHECK TABLE` fails on that part.
+Discard a consumed temporary projection part from the staging of the parent part's CAS transaction as soon as it is merged, so that the published manifest holds only the final `<name>.proj`. Today `ALTER TABLE ... MATERIALIZE PROJECTION` on a large part publishes a manifest that still lists every `<name>_<n>.tmp_proj/*` file, and `CHECK TABLE` fails on that part.
 
-Backlog: CAS-327. Evidence of the defect: `docs/superpowers/cas/reports/2026-12-19-tmp-proj-leak/` (run on a release server built from `38bfabf59d6a`, default settings).
+Backlog: CAS-327. Evidence of the defect: `docs/superpowers/cas/reports/2026-12-19-tmp-proj-leak/` (run on a release server built from `38bfabf59d6a`, default settings). Two independent reviews of the first version of this design changed the trigger of the discard, removed the assertion at publication and widened the list of cases; their reports are in the same directory.
 
 ## The defect {#defect}
 
-Seen by a user:
+Seen by a user, in the reproducer:
 
-- `ALTER TABLE t MATERIALIZE PROJECTION p` on a part of more than 1048449 rows (the default `min_insert_block_size_rows`), table on a CAS disk.
+- `ALTER TABLE t MATERIALIZE PROJECTION p` on a part of 1.11 million rows, table on a CAS disk, default settings. A rebuild leaks when it produces more than one temporary projection part; in the reproducer that starts above 1048449 rows (the default `min_insert_block_size_rows`).
 - `CHECK TABLE t` then fails on the mutated part with code 107 `FILE_DOESNT_EXIST` (`p_2.tmp_proj not in manifest of ...`).
-- About one extra copy of the projection stays referenced by the part until the part is merged or dropped.
-- Query results are correct. `SYSTEM CAS FSCK` reports `Ok`. `OPTIMIZE ... FINAL` publishes a clean manifest.
-- Seen for `Wide` and `Compact` parts, and for aggregating and sorting projections. A part whose projection is built from one block is not affected.
+- About one extra copy of the projection stays referenced by the part until the part is rewritten or dropped.
+- Query results are correct. `SYSTEM CAS FSCK` reports `Ok`.
+- Seen for `Wide` and `Compact` parts, and for aggregating and sorting projections.
 
-Mechanism, read from the code (function names, because line numbers move):
+Mechanism, confirmed in the code by both reviews (function names, because line numbers move):
 
-1. A projection rebuild that does not fit one block writes several temporary projection parts `<name>_<block>.tmp_proj` under the new part (`MutateTask`, and `MergeTask` when it rebuilds a projection).
-2. On a CAS disk a temporary projection part shares the disk transaction of its parent part (`IMergeTreeDataPart::getProjectionPartBuilder`: `use_parent_transaction` is true for a content-addressed storage). Its files become entries of the parent's staging.
-3. `MergeProjectionPartsTask` merges the temporary parts level by level into further `.tmp_proj` parts and renames the last one to `<name>.proj`.
+1. A projection rebuild that does not fit one block writes several temporary projection parts `<name>_<block>.tmp_proj` under the new part.
+2. On a CAS disk a temporary projection part shares the disk transaction of its parent part (`IMergeTreeDataPart::getProjectionPartBuilder`). Its files become entries of the parent's staging.
+3. `MergeProjectionPartsTask` merges the temporary parts level by level into further `.tmp_proj` parts and renames the last one to `<name>.proj`. The rename re-keys the entries correctly and leaves nothing behind.
 4. A consumed temporary part is destroyed. `IMergeTreeDataPart::removeIfNeeded` calls `DataPartStorageOnDiskBase::remove`, whose CAS branch calls `disk->removeSharedRecursive` on the disk, not on the part's transaction. The disk opens a separate transaction.
-5. In `ContentAddressedTransaction::removeRecursive` a projection subdirectory of a part is a no-op ("virtual: the blobs go when the part's ref does"). Even without that, a separate transaction cannot see the parent's staging.
+5. In `ContentAddressedTransaction::removeRecursive` a projection subdirectory of a part is a no-op. A separate transaction could not see the parent's staging in any case.
 6. The entries of the consumed temporary parts stay in the parent's staging, and `publishStaging` puts them into the manifest.
 
 ## Goals {#goals}
 
-1. After any operation that builds a projection from several temporary parts, the published manifest of the part lists no path with a `.tmp_proj` component.
+1. After any operation that builds a projection from several temporary parts, the published manifest lists no entry that this operation staged under a `.tmp_proj` directory.
 2. `CHECK TABLE` passes on such a part.
-3. The bytes of a consumed temporary part are released when it is consumed, not at commit: its local scratch files and staged store objects go, and they are not uploaded as blobs.
-4. No change for a part on a disk that is not content-addressed.
+3. When a temporary part is consumed, the transaction gives up its ownership of that part's staged files, and they are never published as blobs. The files themselves go when their last owner releases them.
+4. A failure of the discard fails the build. It is never swallowed.
+5. No change for a part on a disk that is not content-addressed.
 
 ## Non-goals {#non-goals}
 
-- Repair of parts already published with `.tmp_proj` entries. They work, and a merge rewrites them. The changelog entry and the docs say how to find and rewrite them.
-- A change to `MergeProjectionPartsTask` or other shared MergeTree code beyond the one CAS branch named below.
+- Repair or detection of parts already published with `.tmp_proj` entries, and of copies of them. A clone, `FREEZE`, `ATTACH`, a move between disks and a fetch by relink from an older replica carry the entries on. A rewrite of the part on a fixed server publishes a clean manifest. What the docs and the changelog say about such parts depends on the run named in [what must be found out first](#to-find-out).
 - Removal semantics for a nested directory whose files are committed in the part's base manifest. That stays a no-op.
+- A general assertion on published manifests. A manifest may legitimately carry old `.tmp_proj` entries (see above), and two existing unit tests publish such a fixture.
 
 ## Approaches {#approaches}
 
 | Approach | What | Verdict |
 |---|---|---|
-| A. Remove through the part's transaction | The CAS branch of `DataPartStorageOnDiskBase::remove` sends the removal of a nested projection directory to the transaction the storage holds; `ContentAddressedTransaction::removeRecursive` discards this transaction's staged entries under that directory | Chosen. The entries go when the part is consumed, with their payloads. The change sits in code that is already CAS-only |
-| B. Filter at publication | `publishStaging` skips entries under a `*.tmp_proj/` directory | Rejected as the fix: the scratch files of every level stay until commit, and the rule is a name filter that hides whatever staged them. Kept as a debug assertion only (below) |
-| C. Explicit clean-up in `MergeProjectionPartsTask` | The task removes consumed parts through the parent storage | Rejected: a change in shared MergeTree code for a CAS-only problem |
+| A. Discard through the destructor path | The CAS branch of `DataPartStorageOnDiskBase::remove` sends the removal of a nested projection directory to the storage's transaction | Rejected after review. `removeIfNeeded` and both part destructors catch and log every exception, so a failed discard would publish the leak silently. The branch also has other callers (the stale-directory reclaim of `getProjectionPartBuilder`) |
+| B. Filter at publication | `publishStaging` skips entries under a `*.tmp_proj/` directory | Rejected. The scratch files of every merge level stay until commit, and the rule is a name filter that hides whatever staged them |
+| C. Explicit discard where the parts are consumed | `MergeProjectionPartsTask` discards the merged inputs through their own storage right after the merge of a level; the CAS transaction learns to discard staged entries under a nested directory | Chosen. The discard is an ordinary call whose failure aborts the build, it frees the scratch between levels, and the destructor path stays as it is |
+
+Approach C touches one shared MergeTree file. The change there is a few lines under `isContentAddressed`, next to an existing CAS comment in the same function.
 
 ## Design {#design}
 
-### Storage side {#storage-side}
+### Where the discard is called {#call-site}
 
-`DataPartStorageOnDiskBase::remove`, CAS branch: when the storage is a projection storage that shares its parent's transaction, the removal goes through that transaction (the same route `executeWriteOperation` gives to other write operations of the storage). For every other storage, including a top-level part, the branch is unchanged: it calls `disk->removeSharedRecursive` exactly as today.
+`MergeProjectionPartsTask::executeStep`, in the branch that merges several selected parts into one: after the merged part of the level is produced and before the selected parts are released, on a content-addressed storage only, call `removeRecursive` of each selected part's data part storage. `DataPartStorageOnDiskBase::removeRecursive` already routes to the storage's transaction when it has one. An exception propagates and fails the mutation or merge, like any other step of it.
 
-### Transaction side {#transaction-side}
+After the discard the directory no longer exists for the transaction, so the later `removeIfNeeded` of the same part returns at its existence check. The destructor path is not changed.
+
+### What the transaction does {#transaction-side}
 
 `ContentAddressedTransaction::removeRecursive`, for a path that is a subdirectory of a part (`route.ref` not empty and `route.file` not empty):
 
-- If this transaction has a staging for the part, erase every staged entry whose path is under that subdirectory, together with its binding in the staged payload map and in the borrowed source map. Erasing the last owner of a staged payload releases its local scratch file or staged store object, as it does on abandon.
-- Entries of the part's committed base manifest are not touched and no removal mark is added. For them the call stays a no-op.
-- If the transaction has no staging for the part, the call stays a no-op.
-- On a transaction that is committed or failed the call does nothing and does not throw. It is reached from a destructor (`removeIfNeeded`).
-- The call never touches the part's ref and never opens a build.
+- If this transaction has a staging for the part, erase every staged entry whose path is under that subdirectory, with its binding in the staged payload map and in the borrowed source map. `content_removed` marks are neither added nor cleared.
+- This step works on memory only and runs before the admission check of `removeRecursive`, which can throw while the mount lease is uncertain. A discard of staged entries needs no store access.
+- Entries of the part's committed base manifest are not touched. For them, and for a part with no staging in this transaction, the call is the no-op it is today.
+- On a transaction that is committed or failed the call does nothing.
+- It does not use `discardStagingOf`: that clears the whole part's marks, base and build.
 
-The helper that erases one entry with its bindings already exists for moves (`eraseEntry`); the directory form uses it.
+Two consequences are accepted and stated in a comment at the function:
 
-### Assertion at publication {#assertion}
-
-`publishStaging`, in debug and sanitizer builds only: `chassert` that no entry path of the manifest to publish has a directory component that ends in `.tmp_proj`. A release build does not check and does not filter. The assertion makes any other producer of such leftovers fail in tests instead of in a user's `CHECK TABLE`.
+- `has_finalized_file_write` of the part's staging is not reset. It records that this transaction finalized a write for the part, which stays true.
+- If the discard empties the staging of a new part, the part is then in the state of a build with no files. A projection rebuild never reaches this, because the parent part has its own files.
 
 ### Order and threads {#order-and-threads}
 
-- A consumed temporary part is destroyed on the thread that runs the mutation or merge task, before the part's `commit`. The transaction is used by one thread at a time (the rule the class states for file registration).
-- On cancellation or an exception the parts are destroyed while the transaction is being abandoned. Removal of staged entries from a transaction that is then destroyed is harmless; the staged payloads are released once either way.
+- The merge of a level has finished reading its inputs before the discard runs: `executeHere` returns the merged part only after the child merge completed and finalized. No later step reads a consumed part.
+- The task runs its steps one after another; a background task can move between threads between steps but its steps do not overlap. The discard is not concurrent with a file registration.
 
 ## What must be found out first {#to-find-out}
 
-The reproduction covered `MATERIALIZE PROJECTION` on a plain `MergeTree` table. Before the fix is written, the same check (manifest listing and `CHECK TABLE`) runs for these, and each result goes into the report of the work:
+Two things decide the wording of the non-goals, the docs and the changelog, and they need a run:
 
-| Case | Expectation to confirm or refute |
+1. **`ReplicatedMergeTree` and `CHECK TABLE`.** A reviewer predicts from the code that `CHECK TABLE` on a leaked part makes the part check thread ask for a fetch and detach the part. If that is true, an affected part does not merely fail a check: it can be taken out of the table. Run it with one and with two replicas; record whether data becomes unavailable and how it is brought back.
+2. **A part check without `CHECK TABLE`.** Whether anything checks such a part by itself (a failed read, a restart) and detaches it.
+
+Cases that create new leftovers. Each gets the manifest check and `CHECK TABLE` before the fix (expected: leaks) and after it (expected: clean):
+
+| Case | Route |
 |---|---|
-| `ReplicatedMergeTree`, the replica that runs the mutation | leaks like the plain table |
-| `ReplicatedMergeTree`, a replica that fetches the mutated part | receives the leaked entries, because a fetch copies the manifest |
-| `ALTER ... UPDATE` or `DELETE` that rebuilds a projection | leaks when the rebuilt projection needs several blocks |
-| A merge that rebuilds a projection (`deduplicate_merge_projection_mode = 'rebuild'`) with several blocks | leaks through `MergeTask` |
-| `Packed` parent part | unknown |
-| `INSERT` of a large block into a table with a projection | does not leak: an insert writes no temporary projection parts |
+| `MATERIALIZE PROJECTION` | `MutateTask`, confirmed |
+| `ALTER ... UPDATE` or `DELETE` that recalculates a projection | the same path |
+| Lightweight delete with projection rebuild | the same path |
+| A merge that rebuilds a projection: `deduplicate_merge_projection_mode = 'rebuild'` when a rebuild is really selected, a missing projection materialized by the merge, TTL or replacing merges, patch parts applied by a merge | `MergeTask`, the same `MergeProjectionPartsTask` |
+| Vertical merge that rebuilds a projection | the same |
+| `ReplicatedMergeTree`, the replica that executes the mutation | the same |
+| `Packed` parent part (`cas_allow_packed_parts = 1`) | expected the same |
 
-If a case leaks by a route other than `removeIfNeeded` of a consumed temporary part, the design is extended for that route before coding.
+Cases that create none (checked once, to keep the list honest): a large `INSERT` (final projection parts are written directly); an ordinary merge of existing projections; a fetch that copies bytes.
+
+All new leftovers come through `MergeProjectionPartsTask`. If a run shows a leak by another route, the design is extended before coding.
 
 ## Tests {#tests}
 
-- Unit, `src/Disks/tests/gtest_ca_transaction.cpp`: stage files under `<part>/p_1.tmp_proj/`, `<part>/p_2.tmp_proj/` and `<part>/p.proj/`; remove the two temporary directories through the same transaction; commit. The manifest lists only `p.proj/*` and the top-level files. The scratch files of the removed entries are gone before commit. Variants: a borrowed (hard-linked) entry under the removed directory; removal of a nested directory that exists only in the committed base (no-op, the files stay in the next manifest); removal on a committed and on a failed transaction (no throw, no change).
-- Unit: the same removal through a different transaction leaves the first transaction's staging unchanged (today's behaviour, pinned so that the storage-side change is what the fix depends on).
-- Stateless, new test (`add-test`), tags `no-fasttest` only if needed: a table on a CAS disk, a part large enough for at least three temporary projection parts with the cheapest settings that give that, `MATERIALIZE PROJECTION`, then: the trace log shows that several temporary projection parts were merged (so the test cannot pass without exercising the path); the manifest of the part lists no `.tmp_proj`; `CHECK TABLE` returns 1; a query through the projection equals the same query with `optimize_use_projections = 0`. One table `Wide`, one `Compact`; one aggregating and one sorting projection.
-- Stateless or integration, one per leaking case of the table above.
-- The stateless test fails on the base without the fix (red first), shown in the report.
+- Unit, `src/Disks/tests/gtest_ca_transaction.cpp`:
+  - stage files under `<part>/p_1.tmp_proj/`, `<part>/p_2.tmp_proj/` and `<part>/p.proj/` and top-level files; `removeRecursive` of the two temporary directories on the same transaction; commit. The manifest lists `p.proj/*` and the top-level files only; the transaction no longer owns the payloads of the discarded entries.
+  - a borrowed (hard-linked) entry under the discarded directory;
+  - a nested directory that exists only in the committed base: no-op, the files are in the next manifest;
+  - a directory with both staged and base entries: the staged ones go, the base ones stay;
+  - the discard while the admission check would refuse: the staged entries still go;
+  - the discard on a committed and on a failed transaction: no change, no throw;
+  - `removeRecursive` of the same path on a different transaction leaves the first one's staging unchanged.
+- Stateless, new test (`add-test`): a table on a CAS disk; a part large enough for several temporary projection parts. The mutation runs with the background context, so `SETTINGS` of the `ALTER` do not lower the block size: use the row count of the reproducer, or a table-level or server-level setting if one controls it. Assertions: the server log shows that several temporary projection parts were merged (the test cannot pass without the path); the manifest of the part lists no `.tmp_proj`; `CHECK TABLE` returns 1; a query through the projection equals the same query with `optimize_use_projections = 0`. One `Wide` and one `Compact` table; one aggregating and one sorting projection.
+- A second merge level (more than ten temporary parts by default) is covered where a setting makes it cheap; otherwise by a unit test of the call site with a small `max_parts_to_merge_at_once`. The plan decides after reading the settings.
+- One test per creating case of the table above, red on the base and green with the fix.
+- The existing unit tests that publish a `.tmp_proj` fixture stay as they are.
 
 ## Risks {#risks}
 
-- A removal that reaches the transaction for a directory that is not a consumed temporary part (for example a projection dropped in the same mutation). The transaction side discards only staged entries of this transaction, so a committed projection of the base is never affected; a staged final `<name>.proj` would be discarded only if MergeTree itself asks to remove it.
-- The parent storage's transaction may already be finished when a late destructor runs. Covered by the "does nothing on a finished transaction" rule and its test.
-- Pull request 3142 changes the same file (`ContentAddressedTransaction.cpp`). This work starts from a base that has it, or is rebased onto it by a merge.
+- The change in `MergeProjectionPartsTask.cpp` is in shared MergeTree code. It is guarded by `isContentAddressed`; a disk that is not content-addressed runs the same instructions as today.
+- A staged final `<name>.proj` is discarded only if MergeTree asks to remove it through the part's own storage. Nothing does that today.
+- Pull request 3142 changes `ContentAddressedTransaction.cpp`. This work starts from a base that has it, or merges it.
 
 ## Done when {#done-when}
 
-- Every leaking case of the table has a test that is red on the base and green with the fix.
-- The unit tests `CAS*:Cas*:ContentAddressed*` pass in release and ASan builds; the fast build compiles.
+- The two runs of "what must be found out first" are reported, and the non-goals, docs and changelog wording follow their result.
+- Every creating case has a test that is red on the base and green with the fix.
+- The unit tests `CAS*:Cas*:ContentAddressed*` pass in release and ASan builds; the fast build compiles; the C++ style check is clean on the changed files.
 - The stateless CAS tests that use projections pass on a server built from the final tree.
-- The changelog entry says what was wrong, since when, and how to rewrite an affected part (`OPTIMIZE ... FINAL` or any merge).
+- The changelog entry says what was wrong, which operations created affected parts, and how to rewrite one.
