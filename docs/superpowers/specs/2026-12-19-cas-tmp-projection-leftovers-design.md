@@ -75,6 +75,15 @@ Two consequences are accepted and stated in a comment at the function:
 - The merge of a level has finished reading its inputs before the discard runs: `executeHere` returns the merged part only after the child merge completed and finalized. No later step reads a consumed part.
 - The task runs its steps one after another; a background task can move between threads between steps but its steps do not overlap. The discard is not concurrent with a file registration.
 
+## Upstream {#upstream}
+
+Checked on 2026-12-19 against `ClickHouse/ClickHouse` `master`.
+
+- `MergeProjectionPartsTask.cpp` differs from this fork by one comment line. Its last upstream changes are unrelated (`system.merges` introspection, a dead parameter).
+- Upstream has no such defect: there a temporary projection part does not share the parent's transaction (`getProjection(name + ext, !is_temp_projection)`), so it is written to and removed from the disk directly. This fork adds `|| isContentAddressed()`, because a CAS part has no directory to write into outside the transaction. The same place carries an upstream `FIXME` asking for a temporary storage for these parts.
+- Open upstream draft https://github.com/ClickHouse/ClickHouse/pull/113278 (one commit, 2026-08-04, 28 files) reworks projection storage. It adds `IDataPartStorage::removeProjection` and makes `IMergeTreeDataPart::remove` of a temporary projection part call it on the parent's storage through `executeWriteOperation`, that is, through the parent's transaction when there is one. That is the storage half of approach A, still on the destructor path. It also changes the two lines of `MergeProjectionPartsTask.cpp` next to the discard call, so a later merge of upstream will conflict there in a small way.
+- If that draft lands, the explicit discard of this design can call `removeProjection` instead of `removeRecursive`; the transaction-side change is needed either way.
+
 ## What must be found out first {#to-find-out}
 
 Two things decide the wording of the non-goals, the docs and the changelog, and they need a run:
