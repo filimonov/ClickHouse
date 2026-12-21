@@ -4,7 +4,7 @@ title: Check writes through committed projection transactions
 status: To Do
 assignee: []
 created_date: '2026-11-23 22:17'
-updated_date: '2026-12-19 18:29'
+updated_date: '2026-12-21 16:08'
 labels:
   - 'user-impact:medium'
   - cas
@@ -47,4 +47,6 @@ ordinal: 634000
 2026-12-19 trace (code reading, tree 7023cfaa6679; report docs/superpowers/cas/reports/2026-12-19-cas-529-566/CAS-529-TRACE.md): no reachable loss found. Every loop over projection parts and every getProjection / getProjectionPartBuilder call site was enumerated: after the parent's commit they only read, call changeRootPath on rename, or set the broken reason in memory. Not settled: writes that reach a parent part after its commit FAILED. Not covered: CAS fetch with to_remote_disk, ReplicatedMergeTreeSink and MutateFromLogEntryTask commit order (grep only). The transaction still has no guard on the committed state: a part-file writeFile, inline createHardLink / moveFile, unlinkFile and a second commit are silently staged or dropped; PR 3142 guards only the released-blob moveFile / createHardLink case. Proposed guard: LOGICAL_ERROR in stagingFor, the part-file branch of writeFile, createHardLink, both staging branches of moveDirectory, and commit (about 20 lines, death tests, updates the expected message of MoveFileAfterCommitRejectsReleasedBlob). Upstream (docs/.../UPSTREAM-REPORT.md): nothing merged or open resets or guards the shared transaction; upstream has the same shape. Side finding, size not measured: the projection's retained pointer keeps the parent's whole staged entry vector, inline bytes included (up to 16 MiB per manifest), for the life of the part object.
 
 2026-12-19: the memory side observation of the trace is measured and tracked as CAS-652 (same cause: projection storage keeps the parent's transaction). Report: reports/2026-12-19-cas-529-566/RETAINED-TXN-MEMORY-REPORT.md.
+
+PR 3142 merged 2026-12-21 (`04d1413e6eea`). Left after its review: after a successful commit, `writeFile` / `unlinkFile` on the published part are dropped silently and a second `commit` is accepted (no SQL path found); the `CASTransactionFinished` gtest suite is instantiated as `Transfers/...`, so the `CAS*` filter skips its 16 cases.
 <!-- SECTION:NOTES:END -->

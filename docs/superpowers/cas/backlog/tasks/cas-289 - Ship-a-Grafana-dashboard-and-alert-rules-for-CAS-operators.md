@@ -1,10 +1,10 @@
 ---
 id: CAS-289
 title: Provide CAS dashboards and alerts
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-18 15:50'
+updated_date: '2026-12-21 17:21'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -60,8 +60,8 @@ ordinal: 361000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A dashboard JSON and alert rules are in the repo and load in Grafana against the ClickHouse data source
-- [ ] #2 `operations/monitoring.md` links both and explains each panel and alert
+- [x] #1 A dashboard JSON and alert rules are in the repo and load in Grafana against the ClickHouse data source
+- [x] #2 `operations/monitoring.md` links both and explains each panel and alert
 <!-- AC:END -->
 
 ## Definition of Done
@@ -80,6 +80,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `S3ReadRequestsErrors` is 2026-06-15 (6e28ecaaed5); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 2026-12-18: PR 3133 (https://github.com/Altinity/ClickHouse/pull/3133, "Document typed CAS introspection; add dashboards and alerts") merged into `antalya-26.8` as merge commit `8d82ccf86e4c`. It ships `utils/cas-monitoring` (six Grafana dashboards in an SQL set and a Prometheus set, alert rules for the built-in endpoint and for the operator's exporter with `promtool` tests, fault scenarios) and the CAS operations docs for the typed introspection. Follow-up work not merged: branch `work/antalya-26.8/cas-monitoring-pool-statistics` (panels and rules for the pool statistics of PR 3144, fixes from two blind operator rounds). Not checked against this task: its acceptance criteria and subtasks one by one.
+
+2026-12-21: closed. PR 3133 (8d82ccf86e4c) shipped utils/cas-monitoring with both dashboard sets and the alert rules; PR 3166 (e0cfa50765ca) added the pool statistics panels, rules and the docs sections in operations/monitoring.md. Open review comments on the dashboards (argMax over Nullable, generation per disk, a disk without statistics dropping out of a panel, extrapolate, pools aggregated together) go to the review follow-up, not to this task.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

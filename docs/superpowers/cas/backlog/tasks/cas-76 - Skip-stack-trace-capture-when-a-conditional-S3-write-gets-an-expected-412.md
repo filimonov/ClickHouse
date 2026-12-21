@@ -4,7 +4,7 @@ title: 'Stop counting expected S3 answers (412, 404) as S3_ERROR'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-16 12:49'
+updated_date: '2026-12-21 17:21'
 labels:
   - 'user-impact:medium'
   - 'area:backend'
@@ -86,6 +86,10 @@ Returning the 412 as an outcome without constructing an exception fixes both the
 Provenance: utils/ca-soak/scenarios/BACKLOG.md#OPTIMIZATION OPPORTUNITY (conditional-PUT collisions inflate S3_ERROR).
 
 2026-12-16: PR 3120 (https://github.com/Altinity/ClickHouse/pull/3120, "S3 client: declared expected answers are not errors") merged into `antalya-26.8` as merge commit `da4e91815f45`. The owner of an S3 request declares the answers it handles (`S3::ExpectedAnswers`: 404 `NoSuchKey`, 412 `PreconditionFailed`); a declared answer does not increment `S3_ERROR` or the request error events. Not covered by the merge: acceptance criteria 1 and 5 have no recorded measurement on a stand after the merge. Left for a follow-up: a declared 404 outside `Expect404ResponseScope` still writes `Response status: 404` at error level and counts in `DiskS3NoSuchKeyErrors`; a 409 on a conditional `PUT` is not a declared answer; no test captures the log. Three review commits (tests and comments, head `912a496a55a9`) were not in the merge and arrive with PR 3122. Related: https://github.com/Altinity/ClickHouse/pull/3143.
+
+PR 3143 merged 2026-12-21 (`df7ecf40e8e9`): a declared 404 no longer writes `Response status: 404` at error level and no longer counts in `DiskS3NoSuchKeyErrors`; a 409 `ConditionalRequestConflict` on a conditional write is a declared answer (`S3::ExpectedAnswers::conflict`); tests capture the log line. Still open: acceptance criteria 1 and 5 have no measurement on a stand.
+
+PR 3165 merged 2026-12-21 (2c43ad241c9e): a declared HEAD answered 404 is not counted and writes no error line. Still open: acceptance criteria 1 and 5 have no measurement on a stand.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

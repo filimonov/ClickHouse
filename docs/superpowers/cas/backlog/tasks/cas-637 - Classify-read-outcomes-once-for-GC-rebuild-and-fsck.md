@@ -1,9 +1,10 @@
 ---
 id: CAS-637
 title: Classify read outcomes once for GC rebuild and fsck
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-12-16 17:17'
+updated_date: '2026-12-21 17:21'
 labels:
   - 'area:gc'
 dependencies: []
@@ -26,3 +27,11 @@ Source: review of pull requests 3121-3144 (2026-12-16), list `tmp/intro/recheck/
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+PR 3144 merged 2026-12-21 (`0907c6aae2a5`) with this limitation open. The external review of PR 3144 (https://github.com/Altinity/ClickHouse/pull/3144#pullrequestreview-6437096170, items 1a and 1b) names two cases: a store read that throws `CORRUPTED_DATA` (for example `CasRequests::mint` on an invalid ETag) inside `walkRefChain` is caught by `ownerChangesAbove` as a malformed record and ends the chain, so the rebuild commits a cursor past removal records; `resolveRefCursorSuccessor` turns `UNKNOWN_FORMAT_VERSION` into Hold, which `ownerChangesAbove` maps to the same chain end. Result: unaccounted space, no data loss. The owner prepares the follow-up PR.
+
+2026-12-21: PR 3144 merged (0907c6aae2a5) without this. Taken into the review follow-up (spec in preparation, branch from the head of PR 3167): review items 1a and 1b (a store read error and UNKNOWN_FORMAT_VERSION at cursor resolution must fail the rebuild).
+<!-- SECTION:NOTES:END -->

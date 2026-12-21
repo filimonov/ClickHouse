@@ -1,10 +1,10 @@
 ---
 id: CAS-291
 title: Make CAS system tables easier to understand
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-18 14:30'
+updated_date: '2026-12-21 17:21'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -60,9 +60,9 @@ ordinal: 365000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A written proposal lists every column of the three tables as keep, rename or drop, with the reason, and the owner approves it
-- [ ] #2 The approved schema is implemented; the changed log tables rotate on upgrade in the usual system-log way
-- [ ] #3 Each table has a docs page section with at least two example queries that answer an operator question
+- [x] #1 A written proposal lists every column of the three tables as keep, rename or drop, with the reason, and the owner approves it
+- [x] #2 The approved schema is implemented; the changed log tables rotate on upgrade in the usual system-log way
+- [x] #3 Each table has a docs page section with at least two example queries that answer an operator question
 <!-- AC:END -->
 
 ## Definition of Done
@@ -83,6 +83,8 @@ Identifier trace: the earliest docs mention of `ContentAddressedGarbageCollectio
 2026-10-14: the planned rename of the `state` / `gc_fenced` columns must account for the new `retired` state (PR C, CAS-388.3).
 
 2026-12-18: PR 3122 (https://github.com/Altinity/ClickHouse/pull/3122, "Type the CAS logs, system tables, request counters and command results") merged into `antalya-26.8` as merge commit `31513db27ac1`. It renames and retypes `system.cas_log`, `system.cas_gc_log`, the CAS system tables (`system.cas_disks`, `system.cas_gc`, `system.cas_pool_members` replace `system.cas_mounts`), the `CAS*` profile events (211 down to 90) with request counts moved to `cas_requests_total`, and the result rows of `SYSTEM CAS GC RUN` / `GC REBUILD` / `DROP POOL MEMBER`. The old-to-new mapping is `docs/en/antalya/cas/operations/migration.md`. Not checked against this task: its acceptance criteria one by one.
+
+2026-12-21: closed. PR 3122 (31513db27ac1) implemented the typed schema; the mapping is in operations/migration.md; docs/en/operations/system-tables/ has pages with example queries for cas_log, cas_gc_log, cas_disks, cas_gc and cas_pool_members (checked at 87a4515908ab). Left from the PR 3122 review, for the review follow-up: stale columns in the queries of operations/debugging.md.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
