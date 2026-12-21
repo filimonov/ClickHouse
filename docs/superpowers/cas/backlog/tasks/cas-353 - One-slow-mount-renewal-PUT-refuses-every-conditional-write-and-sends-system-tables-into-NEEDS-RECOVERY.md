@@ -4,7 +4,7 @@ title: Clarify lease write refusals after slow renewals
 status: To Do
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-11-30 21:06'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:lease'
@@ -27,7 +27,7 @@ labels:
   - '26.6:out-by-freeze'
   - 'stab-20261201:skipped'
 dependencies: []
-priority: high
+priority: medium
 type: bug
 ordinal: 447000
 ---
@@ -89,6 +89,8 @@ ordinal: 447000
 2026-11-17: The default mount lease is 40 s since PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) commit feb86da1f4a (30 s -> 120 s -> 40 s). Earlier notes that name 120 s no longer describe the default. At 40 s a restart after a kill waits about 47 s and the write window in a store outage is 14 s.
 
 2026-12-01, stabilization batch 1: not taken as a small fix. Criterion 2 is already done; criterion 1 is a verification, not an edit; a wording change touches five test assertions and runbooks and needs the owner's text. Evidence: tmp/stab/batch-01/DOSSIER.md.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC2: `Backend/CasRequestBudget.cpp:102-110` logs `write_reserve_ms` and `renewal_slack_ms` at mount; documented in `docs/en/antalya/cas/architecture/mounts-and-leases.md:213`. Defaults 40 s / 10 s (`ContentAddressedSettings.cpp:81-82`) give 14 s slack. Left: Message still says "gave up at the lease deadline" (`CasRequests.cpp:759`, `CasRefCatalog.cpp:259`); no test that a sub-period renewal stall refuses nothing (AC1); a renewal slower than the slack is unbounded. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

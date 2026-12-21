@@ -4,7 +4,7 @@ title: Batch conditional GC blob deletes to reduce storage requests
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-14 16:55'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -38,7 +38,7 @@ documentation:
   - docs/superpowers/cas/conditional_bulk_delete_support.md
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
   - docs/superpowers/specs/2026-09-25-cas-gc-rounds-in-minutes-design.md
-priority: high
+priority: low
 type: feature
 ordinal: 351000
 ---
@@ -88,6 +88,8 @@ Identifier trace: the earliest docs mention of `DELETE` is 2026-06-02 (019f825a5
 2026-11-30 measurement: GC deleted 7 to 20 objects per second in rounds of 2 to 37 thousand objects under the S47 soak (pending_deletes phase up to 1218 s). Evidence: tmp/soak-2970/all-scenarios/REPORT.md (run of 2026-11-30 on the head of pull request 2974).
 
 2026-12-14: PR 3076 (https://github.com/Altinity/ClickHouse/pull/3076) merged into `antalya-26.8` as merge commit `328204eef0b9`. It carries the commits of PR 3000 and PR 2534, which GitHub marked merged at the same time. Shipped for the S3 dialect: `pending_deletes` sends conditional `DeleteObjects` with one `ETag` per key, a mount probe enables it, GC tunes the keys per request (`cas_gc_blob_delete_initial_chunk_keys`, `cas_gc_blob_delete_max_keys_in_flight`). Not shipped: GCS (CAS-284.2) and Azure (CAS-284.3) batches, batched `.meta` deletes. Acceptance criteria not re-checked against the merged tree.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1, AC2: `Backend/CasRequests.cpp` `removeManyByConditional` returns one outcome per key; `src/Disks/tests/gtest_cas_bulk_delete_engine.cpp` `ReturnsMixedOutcomesInInputOrder`, `DeleteMarkerFailsTheChunk`; `tests/integration/test_cas_gc_conditional_batch_delete`. AC3: `Backend/CasProbe.cpp:348` `probeConditionalBatchDelete`, `CasObjectStorageBackend.cpp:972-976` returns key limit 1 when the probe did not pass. Shipped by PR 3076 (`328204eef0b9`, carries PR 3000 and 2534). Left: AC4: requests per reclaimed blob across the intent lifecycle, and the owner's current target. PR 3076 measures bodies per second, not requests per blob. GCS (CAS-284.2) and Azure (CAS-284.3) stay in their own tasks. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

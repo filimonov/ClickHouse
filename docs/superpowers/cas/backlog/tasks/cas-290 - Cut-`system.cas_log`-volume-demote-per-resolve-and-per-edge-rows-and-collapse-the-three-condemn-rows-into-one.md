@@ -4,7 +4,7 @@ title: Reduce the volume of CAS audit logs
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -38,7 +38,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f22
   - docs/en/antalya/cas/operations/monitoring.md
-priority: high
+priority: low
 type: enhancement
 ordinal: 364000
 ---
@@ -85,6 +85,8 @@ ordinal: 364000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `ref_resolve` is 2026-06-18 (b3564a10c11); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1 met by the typed redesign, commits `c5c154e06fd0`, `b9232954feca` (PR 3122): `docs/en/operations/system-tables/cas_log.md:100-140` has no `RefResolve`, `RootAdd`, `RootRemove`; one `BlobCondemn` row replaces the three condemn rows (`BlobDeleteSchedule` is a later, separate event). Left: AC2: rows per part before and after on a soak. AC3: `docs/en/antalya/cas` does not say which events are logged by default, nor that `cas_log` on the CAS default disk feeds the pool it audits (grep: no hit). Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,13 +1,14 @@
 ---
 id: CAS-583
-title: "Prevent time-zone lookups from blocking S3 writes"
+title: Prevent time-zone lookups from blocking S3 writes
 status: To Do
 assignee: []
 created_date: '2026-11-28 23:58'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
 dependencies: []
-priority: high
+priority: medium
 ordinal: 688000
 ---
 
@@ -44,3 +45,9 @@ ordinal: 688000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `LogSeriesLimiter` ctor holds `mutex` (`Common/LoggingHelpers.cpp:101`) while `DateLUT::instance()` runs (`:129-130`); `DateLUT::getImplementation` locks `mutex` (`Common/DateLUT.cpp:204`). Left: Fix (upstream code: consult first) or tag 01252 out of the sanitizer CAS lanes. Priority high -> medium: the main defect is fixed or has a workaround.
+<!-- SECTION:NOTES:END -->

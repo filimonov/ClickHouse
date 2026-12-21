@@ -1,11 +1,11 @@
 ---
 id: CAS-72
-title: "Measure catalog growth under namespace churn"
+title: Measure catalog growth under namespace churn
 status: To Do
 assignee:
   - '@filimonov'
 created_date: '2026-07-31'
-updated_date: '2026-11-29 21:58'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -33,7 +33,7 @@ references:
   - docs/superpowers/cas/umbrella-roadmap.md
 documentation:
   - docs/superpowers/cas/umbrella-roadmap.md
-priority: high
+priority: low
 type: research
 ordinal: 97000
 ---
@@ -81,6 +81,8 @@ First recorded: 2026-07-31 (eac244a685e, by 'ref-catalog-write-hotspot')
 Issue #2343 (assigned filimonov), re-read 2026-09-25: on 26.6.4 with `background_common_pool_size=32` the attach part-3 failure was an ~80 s RustFS stall (5 s timeout × 13 attempts = the 90 s policy). The catalog grew 89 KB → 1.37 MB in 2.5 h (`Removing` rows pruned only by GC), each namespace birth is 3 GETs + 2 conditional PUTs, and one node lost 6,796 conditional catalog PUTs to 412 during the run.
 
 2026-11-29 measurement input: a regression job loses 10 to 19 thousand conditional writes on data/cas/ref_catalog (about 300 to 440 per minute for an hour in one job), and one CREATE TABLE ON CLUSTER lost 100 in a row before the retry-order fix (tmp/ci-2974/RCA-catalog-100-submissions.md, tmp/ci-2970/metrics/REPORT.md). The new retry order removes the starvation, not the volume.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No report with catalog bytes and rewrites per minute vs churn in `docs/superpowers`. Only indirect evidence: soak finding CT-1 (CREATE latency 137 -> 326 ms from 400 to 10k tables). Left: The measurement report (AC1, AC2). Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

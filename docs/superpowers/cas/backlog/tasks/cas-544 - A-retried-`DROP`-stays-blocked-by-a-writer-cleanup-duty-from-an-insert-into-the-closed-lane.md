@@ -4,7 +4,7 @@ title: Allow a retried DROP to clear writer cleanup duties
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:32'
-updated_date: '2026-11-27 00:32'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:ref-ledger'
@@ -19,7 +19,7 @@ references:
   - tmp/intents/gaps/AB-FINAL-REVIEW-r6-astra.md
   - tmp/intents/gaps/AB-FINAL-REVIEW-r6-sol.md
   - tmp/intents/gaps/SPEC-STOP.md
-priority: high
+priority: medium
 type: bug
 ordinal: 649000
 ---
@@ -54,3 +54,9 @@ ordinal: 649000
 - [ ] #3 A precommit that may have been sent keeps its duty, and a successor life's duty is untouched
 - [ ] #4 The restart step for this case is removed from the `a removal write may still land` row of `docs/en/antalya/cas/operations/troubleshooting.md`
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `Pool::drainWriterCleanupDuties` (`Pool/CasPool.cpp:1985`) still drains first through an ordinary `appendRefOps`; `precommitAdd` sets `Uncertain` before the append (`Pool/CasPartWriteTxn.cpp:913`). `troubleshooting.md:47` still tells the operator to restart. Left: Fix, three gtests, docs row. Priority high -> medium: the main defect is fixed or has a workaround.
+<!-- SECTION:NOTES:END -->

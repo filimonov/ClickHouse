@@ -1,10 +1,10 @@
 ---
 id: CAS-308
-title: "Investigate truncated blob objects and decide how writers recover"
+title: Investigate truncated blob objects and decide how writers recover
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:38'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -33,7 +33,7 @@ references:
   - utils/ca-soak/scenarios/cards/s19_s22_clone_fetch.py
   - utils/ca-soak/docker-compose-s3faultproxy.yml
   - utils/ca-soak/scenarios/RUN_HISTORY.md
-priority: high
+priority: medium
 type: bug
 ordinal: 387000
 ---
@@ -74,6 +74,12 @@ ordinal: 387000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `Pool/CasPartWriteTxn.cpp:438-445` (`ensureBlobPresent`) still throws `CORRUPTED_DATA` when `present->size < blob_header_len`; no repro or `RUN_HISTORY.md` entry in the task notes; deep study 2026-11-22 attributes the run to an unarmed harness (proxy HEAD length defect). Left: AC1 record of the proxy evidence, AC3 recorded decision (refuse and report is today's behavior) with a test; AC2 only if CAS wrote it. Priority high -> medium: the main defect is fixed or has a workaround.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

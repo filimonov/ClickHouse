@@ -4,7 +4,7 @@ title: Show and control a queued GC rebuild
 status: In Progress
 assignee: []
 created_date: '2026-12-16 17:17'
-updated_date: '2026-12-21 17:21'
+updated_date: '2026-12-21 21:08'
 labels:
   - 'area:gc'
 dependencies: []
@@ -34,4 +34,8 @@ Source: review of pull requests 3121-3144 (2026-12-16), list `tmp/intro/recheck/
 PR 3144 merged 2026-12-21 (`0907c6aae2a5`) with this limitation open. Review item 3 of https://github.com/Altinity/ClickHouse/pull/3144#pullrequestreview-6437096170: `gcStop` takes `lifecycle_mutex` before `requestStop`, and `gcStart` holds `lifecycle_mutex` while it waits for `gc_scheduler_mutex`, so `STOP` cannot signal a round queued behind a rebuild. Review item 2 (condemned rows without a deletion intent are dropped by a planned `REBUILD`; no warning) goes into the follow-up PR of the owner.
 
 2026-12-21: PR 3144 merged (0907c6aae2a5) without this. Taken into the review follow-up (spec in preparation, branch from the head of PR 3167): review item 3 (STOP behind START) and item 5 (coalesced requests, silent drop on STOP, is_leader as a local hint).
+
+2026-12-21: a worked design for the rest of this task exists in sections A3 (STOP signals before lifecycle_mutex; known limit: a second START plus a newly admitted rebuild) and A4 (columns rebuild_queued and rebuild_queued_is_forced in system.cas_gc, a log line on every dropped request) of docs/superpowers/specs/2026-12-21-cas-review-findings-followup-design.md, with corrected test designs. Owner decision 2026-12-21: not taken into a follow-up PR now; pick it up from there when this task is scheduled.
+
+OWNER 2026-12-21: correction to the note above. A3 and A4 are taken into the follow-up PR (small, converged in review round 3, no data-safety risk). What stays here after it: the known limit of A3 (a round admitted after the early signal), a restart loses the queued request. Record: docs/superpowers/cas/reports/2026-12-21-review-followup/README.md.
 <!-- SECTION:NOTES:END -->

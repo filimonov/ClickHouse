@@ -1,10 +1,10 @@
 ---
 id: CAS-436
-title: "Finish the remaining CAS port and verify release CI"
+title: Finish the remaining CAS port and verify release CI
 status: In Progress
 assignee: []
 created_date: '2026-11-06 02:13'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:backend'
@@ -22,7 +22,7 @@ labels:
   - 'risk:low'
   - 'estimate:half-day'
 dependencies: []
-priority: high
+priority: low
 type: task
 ordinal: 539000
 ---
@@ -85,6 +85,8 @@ CI of PR 2805 @a2147e55697 (2026-11-06): builds and unit gate green. Reds: (1) p
 2026-11-07 audit: open PR https://github.com/Altinity/ClickHouse/pull/2805 (base antalya-26.8).
 
 2026-11-12: PR https://github.com/Altinity/ClickHouse/pull/2805 merged into antalya-26.8 as db0431e95cd (head 2f89c5db182, approved by mkmkme). The eleven PRs and PR 2577 are on antalya-26.8. Still open: PR 2570 is not merged into antalya-26.6 yet, so its port waits; the ASan cas-s3 2/2 shard is red on the merged head (CAS-432).
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC2: PR 2805 (`db0431e95cd`) is an ancestor of 87a4; PR 2577 pick `8f5bc113d3cb` is an ancestor; PR 2570 is CLOSED unmerged on `antalya-26.6` (gh), so no port is owed. AC1 code part met. Left: AC1 clause "ASan cas-s3 lane green" cannot be shown here (CAS-432, CI). Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

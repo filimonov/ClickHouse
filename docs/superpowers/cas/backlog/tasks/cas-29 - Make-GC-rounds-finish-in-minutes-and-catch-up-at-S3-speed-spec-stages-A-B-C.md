@@ -1,10 +1,10 @@
 ---
 id: CAS-29
-title: "Keep garbage collection ahead of incoming data"
+title: Keep garbage collection ahead of incoming data
 status: To Do
 assignee: []
 created_date: '2026-09-25'
-updated_date: '2026-11-23 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -83,6 +83,8 @@ Provenance: BACKLOG/gc.md#gc-rounds-in-minutes; verified 2026-09-26 against aefe
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-09-30 OWNER DECISION on the request-cuts branch: nothing shipped from it. A0 (29.3) blocked by CAS-30; A2 (29.5) rejected by measurement; memo (29.12) parked, re-measure after CAS-83 (D); janitor batches (29.9) return only with the page-cap change (C). Draft backed up at github.com/filimonov/ClickHouse cas/gc-request-cuts @1edf28f2a9a. The measured GC cost that moved in practice came from CAS-83 (PR #2452): the part-removal flow published two extra manifests per removed part.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Done: A3 fan-out (PR 3000, 3076), B3 licence (`20e4b2fd7f39`), C2 budgets default 0 (`ContentAddressedSettings.cpp:72-80`), listing fix (`bd712122b60`, `e1be3807259`), finish log line (`9614529f050`). Not done: B1 (`Gc/CasGc.cpp:6678` `listRefPrefix` + `enumerateRefPrefix` still the global enumeration), B2 (`CasGc.cpp:5773` `cleanupRefObjects` plans from fold listing), C1/C3 (no `cas_gc_round_deadline_sec`; `kRefIntakeBudgetMs` is a 30 min intake slice, `CasGc.h:749`). No 500k-backlog drain run recorded. Left: Close or defer each unfinished child; AC2 and AC3 need a stand run. Task text already says the plan is historical and points at CAS-501.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

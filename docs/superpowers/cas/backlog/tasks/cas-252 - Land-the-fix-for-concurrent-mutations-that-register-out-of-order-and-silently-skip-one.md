@@ -1,10 +1,10 @@
 ---
 id: CAS-252
-title: "Land the concurrent mutation ordering fix on target branches"
+title: Land the concurrent mutation ordering fix on target branches
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:upstream'
@@ -93,6 +93,8 @@ ordinal: 317000
 2026-11-12: PR https://github.com/Altinity/ClickHouse/pull/2831 @d8cbdfae3ec, run 43248330323 (triage: tmp/prbundle/wave1/ci/triage.md). job 131386699125 (release CASS3CacheLightweightDelete (4)): /lightweight delete/concurrent alter and delete/MergeTree/concurrent clear update and delete, concurrent_alter_and_delete.py:341, count(*) = 550, expected 500 after the 60 s retry. First MergeTree variant of this scenario; same shard fails on base 43246617309 (job 131294967158) in concurrent delete/ReplacingMergeTree/concurrent delete without overlap. No server log in the console log.
 
 2026-11-17: CI run 44084349150 on 44fc40023c1: `RegressionTestsAarch64 / CASS3CacheLightweightDelete (4)` failed on one leaf, `/lightweight delete/concurrent delete/VersionedCollapsingMergeTree/concurrent delete without overlap`; Release and non-cache twins green. Looks like this class; the mutation order was not read from the logs.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: 26.8 head has the fix: `StorageMergeTree.cpp:2184-2212` (`UNREGISTERED_MUTATION` postpone), `MergeTreeMutationStatus.h:24`, test `05331_mutation_not_skipped_before_registration.sh`; backport `8a54f4be9cee` (2026-10-10) of upstream #124167 (merged 2026-10-10). Left: 26.6 (`altinity/antalya-26.6`, 2026-11-30) lacks it: owner call under the freeze. Red-without-fix not re-proven here.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

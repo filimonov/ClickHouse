@@ -4,7 +4,7 @@ title: Bound reference-log buildup during stateless runs
 status: To Do
 assignee: []
 created_date: '2026-11-10 23:26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -26,7 +26,7 @@ labels:
   - 'risk:low'
   - 'estimate:1d'
 dependencies: []
-priority: high
+priority: low
 ordinal: 550000
 ---
 
@@ -80,6 +80,8 @@ LINEAGE 2026-11-11: the gate is not new. 53e2a135980 (2026-08-02, 'Revalidate CA
 2026-11-13: RCA on PR https://github.com/Altinity/ClickHouse/pull/2831 @a3967637843, run 43379266824 (report tmp/prbundle/wave1/ci2/sanitizer-rca.md): the cause recorded here is gone at this head: on the release arm_binary cas-s3 lane ref cleanup deleted 87117 of 102294 planned objects. Round growth continues for another reason (listing work per round, aborted rounds); see the CAS-47 note of the same date.
 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Cause removed in PR 2831 by `20e4b2fd7f3`. Open: AC1, `_log` count per life bounded over a full lane run.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Per-life licence shipped: `Gc::cleanupRefObjects` (`Gc/CasGc.cpp:5773`) revalidates only this namespace's row/life plus the lease; gtests `CASRefGcCleanupAuthority.UnrelatedNamespaceCreatedBetweenCutAndCleanupStillDeletesCoveredKeys` etc. (`gtest_cas_ref_gc.cpp:1089-1451`). AC2 written in notes (catalog-etag gate). Left: AC1: no 3 h `cas-s3` lane run with `CASRefCleanupObjectsDeleted` > 0 and a final `_log` listing in repo or notes. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

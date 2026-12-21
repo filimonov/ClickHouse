@@ -1,10 +1,12 @@
 ---
 id: CAS-36
-title: "Orphan manifest sweep: prove the catalog recheck, retire fenced leases, finish the tests"
+title: >-
+  Orphan manifest sweep: prove the catalog recheck, retire fenced leases, finish
+  the tests
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -31,7 +33,7 @@ references:
   - 'https://github.com/Altinity/ClickHouse/pull/2528'
   - >-
     docs/superpowers/specs/2026-10-12-cas-orphan-sweep-floor-for-rowless-manifests-design.md
-priority: high
+priority: medium
 type: bug
 ordinal: 46000
 ---
@@ -142,6 +144,8 @@ CAS-358 reshapes the same function and depends on this task: its owner view (fol
 2026-10-19, PR #2528 head 08a90873 (657c521c + merge of antalya-26.6): the dropped path-hygiene check is restored at the write boundary: `validateManifestEntryPath` in `Formats/CasPartManifestFormat.cpp` is now shared by `encodePartManifest` and `decodePartManifest`, so `stageManifest` rejects `../evil`, `/abs`, empty, `a//b`, `a/./b` before the PUT (gtests `EncodeRejectsMalformedEntryPaths`, `StageManifestRejectsTraversalPathBeforeBodyWrite`; the decode test now forges bytes). The author's own review (gist 7b34b402f18b051ced88f457c95d5df4, at 593311dc) also asked for: the 64 KiB entry-record cap at encode time (added in 470fb0e4, removed again in 17dc11cc; decoder-only cap remains, so an over-cap record is still committable without a re-read), a `retained_catalog_changed` counter for the recheck retention (not done; it lands in the generic `skipped`), and the PR body/changelog naming the orphan-sweep safety fix (not done; body still 'Performance Improvement', still says 'proof'). CI 08a90873: unit, stateless cas s3 and integration green; AST fuzzer old_compatibility = docker pull timeout; stress (asan_ubsan, cas s3) 'Cannot start clickhouse-server' = `Hybrid` engine from the antalya-26.6 merge stores `remote(..., currentDatabase(), ...)` unevaluated and re-resolves it to `default` on ATTACH after restart (03643_hybrid.sql ran under test_5), not CAS.
 
 2026-11-17: PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) commits 7ab340235e7, 5d2af6db3a1, d383d7d79c4, 1810fb2fef3 carry the part-manifest encoder checks of PR 2794; the 64 KiB cap is checked at encode time. Not the `gc/state` line cap of CAS-268.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC2: `CursorPageRetainsRowlessBodyOfActiveBuild` (`gtest_cas_orphan_manifest_sweep.cpp:495`). AC5: both paths call `buildPrefixEligibleUnderFloor` (`Gc/CasOrphanManifestSweep.cpp:538`). AC3: `RowlessPageRespectsEpochAndRetiredFloor` (`gtest_cas_orphan_sweep_requests.cpp:147`) covers lower epoch and the farewell sentinel at nomination level. AC4: flipped test `CursorPageRetainsRowlessBodyWithoutMountLease` exists (`:450`). Left: AC1: no reversed-order mutant test and no proof of the second catalog read; AC6: `gc_fenced` not in the predicate (`grep gc_fenced Gc/` empty); AC7: series design sentence (docs not in 87a4 tree, not checked). Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

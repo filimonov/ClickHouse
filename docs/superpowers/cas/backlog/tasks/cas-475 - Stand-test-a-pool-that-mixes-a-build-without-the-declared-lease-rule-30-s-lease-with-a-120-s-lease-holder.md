@@ -1,10 +1,10 @@
 ---
 id: CAS-475
-title: "Test mixed-version pools with different lease lengths"
+title: Test mixed-version pools with different lease lengths
 status: To Do
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:lease'
@@ -23,7 +23,7 @@ labels:
   - 'risk:medium'
   - 'estimate:2-3d'
 dependencies: []
-priority: high
+priority: low
 type: task
 ordinal: 580000
 ---
@@ -59,6 +59,8 @@ ordinal: 580000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-17: The default mount lease is 40 s since PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) commit feb86da1f4a (30 s -> 120 s -> 40 s). Earlier notes that name 120 s no longer describe the default. At 40 s a restart after a kill waits about 47 s and the write window in a store outage is 14 s. The mixed-lease case to test is 30 s with 40 s.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No stand case: no `SIGSTOP`/mixed-lease test in `tests/integration/test_cas_*`; `docs/en/antalya/cas/configuration.md:128-140` documents the exposure and the pin from code reading only. Left: A mixed-binary stand run; note the 26.6 -> 26.8 path forbids mixed versions (`configuration.md:587`), so only pre-rule 26.8 builds are exposed. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

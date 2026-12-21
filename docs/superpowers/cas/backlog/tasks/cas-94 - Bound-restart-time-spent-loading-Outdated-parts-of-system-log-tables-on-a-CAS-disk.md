@@ -1,10 +1,10 @@
 ---
 id: CAS-94
-title: "Reduce restart time spent loading CAS log table parts"
+title: Reduce restart time spent loading CAS log table parts
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:mounts'
@@ -30,7 +30,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f1
   - docs/en/antalya/cas/configuration.md
-priority: high
+priority: medium
 type: research
 ordinal: 129000
 ---
@@ -70,6 +70,8 @@ ordinal: 129000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-29 (e614330d78f, by 'CA-LOG-TABLES-RESTART-COST')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No storage-policy recommendation for `system.*` logs under `docs/en/antalya/cas` (grep); no per-table restart split recorded beyond the T14 figure in the task. Left: AC1 split, AC2 doc, AC3 only if code. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-381
-title: "Prevent writes after a terminal mount decision"
+title: Prevent writes after a terminal mount decision
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:52'
-updated_date: '2026-11-22 10:34'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:mounts'
@@ -71,6 +71,8 @@ ordinal: 475000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-10-13 recheck on 2a034cdb374 (docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/wave2-recheck-release-line.md): DIFFERENT SHAPE on the release line — a fence re-arm during FORGET: a `tryRemountOnce` already past its `isVanished()` gate calls `armMountFence` (sets `lost=false` without checking `vanished_intent`), `noteRemounted` publishes Live, and writes are admitted until FORGET's second trip. No loss shown, but FORGET's 'no durable writes after start' promise breaks. Fix: `armMountFence` refuses to clear `lost` once the intent is published (under `lockTerminalPublication`), or fold `vanished_intent` into `mayMutate`/`admit`. Gtest: extend `CASForget.ForgetReLatchesFenceAfterAReclaimReachesArmMountFence`.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: model split exists on the master branch: commit `1bb6f5db41b0` (`CaDiskLifecycle` `ConditionalRearm`, `_sab_uncondrearm` red) and spec `docs/superpowers/specs/2026-12-11-cas-remount-rearm-keeps-later-trip-design.md`. Code: `Pool/CasMountRuntime.cpp:267-283` `armMountFence` still stores `lost = false` unconditionally; caller `Pool/CasPool.cpp:1886` does not take `lockTerminalPublication`. Left: AC2 (guarded re-arm in code) and the gtest.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

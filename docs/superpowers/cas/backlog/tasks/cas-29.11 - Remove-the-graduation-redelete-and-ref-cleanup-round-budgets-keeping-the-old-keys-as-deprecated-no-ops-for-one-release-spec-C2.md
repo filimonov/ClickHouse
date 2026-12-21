@@ -1,10 +1,10 @@
 ---
 id: CAS-29.11
-title: Verify GC outcome counters beyond the old 5,000-entry cap
+title: 'Verify GC outcome counters beyond the old 5,000-entry cap'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -35,7 +35,7 @@ documentation:
     docs/superpowers/specs/2026-09-25-cas-gc-rounds-in-minutes-design.md#c2-budgets-removed
   - docs/en/antalya/cas/configuration.md
 parent_task_id: CAS-29
-priority: high
+priority: low
 type: enhancement
 ordinal: 117000
 ---
@@ -108,6 +108,8 @@ Source: utils/ca-soak/scenarios/BACKLOG.md:3510 (uncommitted). Related owners: C
 2026-11-13: PR https://github.com/Altinity/ClickHouse/pull/2831 (branch head a3967637843, draft, not merged). Commit 632f1b04a7d "Default five GC round budgets to unbounded" covers: #3 `configuration.md` lists the five budgets (graduation, redelete, ref-cleanup, hand-off, outcome entry) at default `0` with a migration note; #2 only the meaning of `0` on the ref-cleanup budget is pinned. Commit 9ece501b97e "Keep the outcome log of a GC round shard under the format cap" bounds the outcome object at 128 MiB (estimate) now that the entry budget is `0`; `pending_deletes` reports `outcome_rows_dropped`. Still open: #1 is superseded, the keys stay and work, so there is no warning; #2 has no test of its own for the `entries_redeleted` sum past 5000. First round after an upgrade on a backlogged pool runs long and delays the dead-member fence-out. No study run exists for the outcome-entry and hand-off budgets at `0`. Evidence on the head tree: `CAS*` gtests 3052 passed (release) and 3056 (ASan), 59 of 59 `*_cas_*` stateless tests.
 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Delivered in PR 2831 by `632f1b04a7d` and `9ece501b97e` in reduced form: keys stay and default to unbounded. Open: a test of `entries_redeleted` past 5000; AC1 is superseded.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: `ContentAddressedSettings.cpp:72` retired key, `:242-253` warning and fallback to `cas_gc_round_intent_create_budget`; documented in `configuration.md:498`, `operations/migration.md:388`. AC3: `configuration.md:317-346, 534-536`. AC2 not found: no gtest compares outcome counters with decisions past 5000 entries. Left: One test for AC2 (counters equal decisions beyond the old cap). Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

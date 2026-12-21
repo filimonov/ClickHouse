@@ -1,11 +1,11 @@
 ---
 id: CAS-177
-title: "Handle cleanup failures after a durable CAS repoint"
+title: Handle cleanup failures after a durable CAS repoint
 status: In Progress
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -38,7 +38,7 @@ references:
 documentation:
   - >-
     docs/superpowers/specs/2026-09-16-transaction-metadata-store-best-effort-design.md
-priority: critical
+priority: medium
 type: bug
 ordinal: 234000
 ---
@@ -88,6 +88,8 @@ Provenance: BACKLOG/ref-protocol.md#cas-txn-commit-inside-noexcept-aftercommit. 
 2026-09-30 upstream forward-port opened: https://github.com/ClickHouse/ClickHouse/pull/123134 (branch filimonov/fix/transaction-metadata-write-retry = 246746d8732 over upstream/master cce42c6bde0; one commit, no fork wording). Upstream differences: rollback swallows errors since #117822 (RollbackResult::Failed), so the termination is only in afterCommit there; test renamed 05315; red-first proven by rebuilding without the retry (server terminates via afterCommit). Upstream history: #99494 (catch-all, rejected: lost CSN write blocks log cleanup), #84084 / #92141 (the Append trigger), #115501 open.
 
 2026-11-07 audit: https://github.com/Altinity/ClickHouse/pull/2396 merged as a782c4c589a (antalya-26.6, 2026-10-05). Stays In Progress for the upstream port https://github.com/ClickHouse/ClickHouse/pull/123134 (open).
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: `MergeTreeTransaction.cpp:57,372-375` `retryMetadataStore`; test `05053_transaction_metadata_store_retry.sh` (tag `no-object-storage`, so no CAS run). AC2: post-repoint `abandon` is caught and logged, `ContentAddressedTransaction.cpp:838-850` (PR 3053, `2023c1ddba78`). Left: AC3: no test forces a transient CAS refusal during `COMMIT`; none for the contained abandon. Priority critical -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

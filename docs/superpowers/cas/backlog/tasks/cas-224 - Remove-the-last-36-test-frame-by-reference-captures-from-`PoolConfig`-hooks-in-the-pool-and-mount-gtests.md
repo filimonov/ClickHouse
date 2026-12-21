@@ -4,7 +4,7 @@ title: Audit CAS test callback lifetimes
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -29,7 +29,7 @@ dependencies: []
 references:
   - src/Disks/tests/gtest_cas_pool.cpp
   - src/Disks/tests/gtest_cas_mount.cpp
-priority: high
+priority: medium
 type: bug
 ordinal: 282000
 ---
@@ -78,6 +78,8 @@ ordinal: 282000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-26 (6cbfb916bcf, by 'poolconfig-hooks-capture-by-reference')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: Grep counts unchanged: `_fn = [&` 20 in `gtest_cas_pool.cpp`, 15 in `gtest_cas_mount.cpp`. No audit result and no 5x ASan run recorded. Study found those 35 hits benign. Left: The audit of escaping callbacks (three decommission callbacks, `LeaseReleasesPoolBeforeDecrementing`), fixes, 5 ASan runs. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

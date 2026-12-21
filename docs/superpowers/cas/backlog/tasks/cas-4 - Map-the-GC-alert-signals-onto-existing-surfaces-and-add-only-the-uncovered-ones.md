@@ -4,7 +4,7 @@ title: Document usable garbage collection alerts and fill signal gaps
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -38,7 +38,7 @@ documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
   - docs/superpowers/cas/umbrella-roadmap.md
   - docs/en/antalya/cas/operations/monitoring.md
-priority: high
+priority: low
 type: task
 ordinal: 10000
 ---
@@ -84,6 +84,8 @@ Round-duration watchdog and fold-window events are tracked separately in `gc.md`
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (f08734d17df, by 'gc-observability-field-list')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: `docs/en/antalya/cas/operations/monitoring.md:705-770` alert tables; `utils/cas-monitoring/alerts/cas-alerts-prometheus.yml` has all six roadmap alerts: lease and renewal (`CasMountLeaseTrouble`, `CasMountsFencedByGC`), round age (`CasGcSuccessStale`, `CasGcRoundSlow`), backlog (`CasNamespaceBacklogGrowing`, `CasGarbageShareHigh`, `CasOldestGarbageAgeHigh`), unresolved writes (`CasRequestGaveUp`), 5xx (`CasStoreErrorRatioHigh`); promtool tests in `alerts/tests`; PRs 3133, 3166, 3144. Left: AC1: no table that maps each of the four candidate signals (heartbeat lag, B170 event classes, retired-list age, invariant alert) to a surface or marks it uncovered; AC2 for those. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

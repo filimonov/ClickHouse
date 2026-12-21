@@ -4,7 +4,7 @@ title: Reduce catalog reads for detached-part and table probes
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -31,7 +31,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
 parent_task_id: CAS-95
-priority: high
+priority: medium
 type: enhancement
 ordinal: 133000
 ---
@@ -71,6 +71,8 @@ ordinal: 133000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-26 (27654231df2, by 'scale-findings [startup O')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `hasAnyRefWithPrefix` and friends go through `acquireReadableRefTableRuntime` (`Pool/CasRefLedger.cpp:393,449,480`); cold Live admission still takes two catalog reads. Left: Per-caller read count; query-scoped observation; cleanup target. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

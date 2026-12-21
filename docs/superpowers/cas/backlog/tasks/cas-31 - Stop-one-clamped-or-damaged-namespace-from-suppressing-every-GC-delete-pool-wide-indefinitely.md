@@ -1,10 +1,10 @@
 ---
 id: CAS-31
-title: "Keep one damaged namespace from stopping all pool cleanup"
+title: Keep one damaged namespace from stopping all pool cleanup
 status: To Do
 assignee: []
 created_date: '2026-07-03'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -90,6 +90,8 @@ from the snapshot was rejected: `sourceEdgeId` is a one-way CityHash128 of (Mani
 so a missing body's edges cannot be enumerated. The known unwedge is `SYSTEM CAS GC REBUILD FORCE` (rebuilds from root refs;
 refuses only on a live ref naming a missing body).
 Provenance: utils/ca-soak/scenarios/BACKLOG.md#GC-WEDGE-REMOVAL-FOLD-2026-07-10. Forensics (all 63 refs, shards, cursors): `utils/ca-soak/scenarios/gc_wedge_forensics_20260710.txt` at 97589860bc4, deleted in 13723e501a3.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Suppression still pool-wide: `CasGc.cpp:5163-5206` `suppress_destructive = suppressed_by_intake \ | \ | parent_unconfirmed`. AC2 mostly met: `system.cas_gc_log` `namespaces_held`, `is_deletion_suppressed` (`cas_gc_log.md:69-70`), `cas_log` `NamespaceFoldHold` rows with namespace and attempts (`cas_log.md:127`). AC1 (design note, family matrix) and AC3 (test) absent. Left: Design decision (task says needs owner decision), test per destructive family.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

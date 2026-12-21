@@ -1,10 +1,10 @@
 ---
 id: CAS-1.3
 title: Show a durable garbage collection backlog after restart
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -90,6 +90,8 @@ First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier tr
 Identifier trace: the earliest docs mention of `spared` is 2026-06-02 (c0a7046a3a7); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
 
 Blocks CAS-289.3 (CAS Grafana dashboard v2): see docs/superpowers/specs/2026-09-30-cas-grafana-dashboards-design.md §8.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): no longer relevant. Evidence: `pending_reclaim` and `CASGCPendingReclaim_<disk>` removed (`migration.md:376,534`). Replaced by pool statistics written by the GC leader with each fold: `system.cas_gc.blobs_condemned`, `CASPoolBlobsCondemned_<disk>`, `statistics_generation` (`monitoring.md:361-407`). PR 3144. Left: Nothing for the old gauge. After a restart the value shows again once the server reads the leader's object (one GC tick), not instantly. Closed as not relevant: the field this task asks to recompute no longer exists.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

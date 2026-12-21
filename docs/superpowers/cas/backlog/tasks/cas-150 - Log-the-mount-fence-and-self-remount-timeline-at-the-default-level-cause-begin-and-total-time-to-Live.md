@@ -1,10 +1,10 @@
 ---
 id: CAS-150
-title: 'Log each mount fence and self-remount timeline'
+title: Log each mount fence and self-remount timeline
 status: In Progress
 assignee: []
 created_date: '2026-07-28'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:mounts'
@@ -37,7 +37,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
   - docs/superpowers/cas/2026-09-04-gcs-soak-15min.md
-priority: high
+priority: low
 type: enhancement
 ordinal: 193000
 ---
@@ -85,6 +85,8 @@ Correction: issue #2421 was closed on 2026-09-26 as not reproducible. Its one re
 2026-10-08: renewal progress columns are in https://github.com/Altinity/ClickHouse/pull/2513; the pause/resume log lines land with 9b (branch `fix/antalya-26.6/cas-operator-budget-contract`, opens after https://github.com/Altinity/ClickHouse/pull/2517 merges).
 
 2026-11-07 audit: renewal progress columns merged in https://github.com/Altinity/ClickHouse/pull/2513 as c147de3f55e (2026-10-15). Pause/resume log lines are still on an unpushed branch.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: Only per-attempt lines: `CasPool.cpp:1553-1562` ("remount attempt N succeeded/failed at step"), pause warning `CasMountRuntime.cpp:255`. No fence-armed-with-cause line, no remount-begin line, no fence-to-`Live` duration, no DNS wording, no ordered-lines test. Left: All three AC. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

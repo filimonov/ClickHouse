@@ -1,10 +1,10 @@
 ---
 id: CAS-501
-title: "Measure first GC completion on large migrated pools"
+title: Measure first GC completion on large migrated pools
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - cas
@@ -63,6 +63,12 @@ Not a regression of the blob-intents change; it decides how long a large migrate
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Measurements are in the task comments: netem stand (5 rounds / 38.8 min to the first complete cut at 80 ms, 97% of intake waiting on manifest reads) and AWS S3 (14 ref logs/s, 0 deletes in 105 min). Slice is now 30 min (`CasGc.h:749`). Left: Owner's first-cut target; a change for the serial manifest wait; rerun on the 26.8 head.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

@@ -1,10 +1,10 @@
 ---
 id: CAS-2.1
 title: Resolve unreachable CAS server request counters
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -80,6 +80,8 @@ Mount and lease activity stays observable meanwhile through `system.cas_log` and
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `Server` is 2026-06-07 (e46642b3237); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): done. Evidence: `git grep "M(CASServer"` in `ProfileEvents.cpp`: 0. `classifyCasNs` and `CasNs::Server` gone (`CasInstrumentedBackend.cpp` no hit). Classification pinned: `gtest_cas_request_metrics.cpp:100-103` (`ServerRoot` for owner, epoch, mount, `serverRootsPrefix`). PR 3122.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

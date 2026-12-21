@@ -4,7 +4,7 @@ title: Size the manifest cache for the number of parts
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -40,7 +40,7 @@ documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f25
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f9
   - docs/en/antalya/cas/configuration.md
-priority: high
+priority: low
 type: enhancement
 ordinal: 357000
 ---
@@ -89,6 +89,8 @@ Neighbours: CAS-22 (part-folder view weight), CAS-176.4 (seed the view after com
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `CasManifestReader` is 2026-07-15 (416c982b5d6); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1 met: `src/Common/ProfileEvents.cpp:891-893` `CASManifestDecodeCacheHits/Misses/Evictions`, used in `Pool/CasManifestReader.cpp:11-13`; documented in `docs/en/antalya/metrics_and_events.md:229-231`. AC2/AC3 not: `ContentAddressedSettings.cpp:89` default still `128ULL << 20`, `configuration.md:122` has no memory-per-1000-parts figure, no before/after measurement exists. Left: Measure on a canary-sized part count, choose default or sizing rule, document it. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

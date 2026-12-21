@@ -1,10 +1,10 @@
 ---
 id: CAS-88
-title: "Reduce peak memory while writing a GC shard run"
+title: Reduce peak memory while writing a GC shard run
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -30,7 +30,7 @@ references:
   - docs/superpowers/cas/2031-triage.md#cas-035
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f29
-priority: high
+priority: medium
 type: enhancement
 ordinal: 123000
 ---
@@ -75,6 +75,8 @@ signal comes from it" predates spec B1 and must be re-examined once B1 lands.
 First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-035')
 
 2031-triage CAS-035: label added; LIST half is CAS-29.1.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `DB::WriteBufferFromOwnString out` (`Gc/CasBlobInDegree.cpp:522`) then `const String run_bytes = out.str();` (`:1160`) copied for checksum and `putDeterministicArtifact` (`:1164-1166`). Left: Bind by reference; pin bytes/checksum in a gtest; native bound is separate. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

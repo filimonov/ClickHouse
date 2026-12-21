@@ -4,7 +4,7 @@ title: Stop repeated merges during a sustained object-store outage
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-29 21:58'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:replication'
@@ -29,7 +29,7 @@ references:
   - >-
     src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasRequests.cpp
   - utils/ca-soak/docker-compose-s3faultproxy.yml
-priority: high
+priority: low
 type: bug
 ordinal: 321000
 ---
@@ -77,6 +77,8 @@ Reviewer note (PR 8 review): the claim that the loop also runs on the base is un
 Reproduced 2026-10-18 (tmp/cas405/REPORT.md): the node cut off from the store for 120 s re-ran merges 127-397 times with NETWORK_ERROR (210); 264-397 with GC every 10 s, 22 with a 180 s lease. Part of the CAS-405 goal (disk that tolerates a temporary loss of connectivity).
 
 2026-11-29: re-run the repro on the build of https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29) before working on this: shutdown and stops now cancel a running merge, a postponed replicated queue entry keeps num_tries unchanged while a stop holds, and the OOM canary cancels only current merges.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): cannot be judged without a run. Evidence: Retry class exists (`NETWORK_ERROR` via `throwCasTransientUnavailable`, 19 callers). Repro rerun owed on PR 2974 build; no result in repo. Left: Repro on 26.8 count of `MergePartsStart` per queue entry, then fsck fixpoint. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

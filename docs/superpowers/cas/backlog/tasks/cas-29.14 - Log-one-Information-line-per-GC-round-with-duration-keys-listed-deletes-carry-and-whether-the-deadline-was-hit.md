@@ -4,7 +4,7 @@ title: Complete the GC round summary in the text log
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-30 21:06'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -36,7 +36,7 @@ documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f28
   - docs/en/antalya/cas/operations/monitoring.md
 parent_task_id: CAS-29
-priority: high
+priority: low
 type: enhancement
 ordinal: 175000
 ---
@@ -89,6 +89,8 @@ First recorded: 2026-09-26 (83949645ce7, by 'audit F28')
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Delivered in PR 2831 by `9614529f050`. Fields `carried` and `deadline_hit` wait for CAS-29.10.
 
 2026-12-01, stabilization batch 1: not taken as a small fix. The round finish line is already delivered; the rest needs an owner policy and CAS-29.10. Evidence: tmp/stab/batch-01/DOSSIER.md.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: `Gc/CasGcScheduler.cpp:343` `runRoundLogged` logs `Success`, `Aborted`, `Error`, `Stopped`; gtests `CASGCLog.FinishLogLineMatchesCasGcLogRow`, `CASGCLog.AnAbortedRoundLogsExactlyOneFinishLine` (`gtest_cas_gc_log.cpp:428, 517`). Left: No line for `Deferred` / `NotALeader` (owner policy); fields `carried` and `deadline_hit` wait for CAS-29.10. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

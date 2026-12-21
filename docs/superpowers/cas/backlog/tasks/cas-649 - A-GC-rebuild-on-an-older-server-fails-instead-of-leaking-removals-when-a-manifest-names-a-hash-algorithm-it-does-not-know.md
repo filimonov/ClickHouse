@@ -6,6 +6,7 @@ title: >-
 status: To Do
 assignee: []
 created_date: '2026-12-18 22:16'
+updated_date: '2026-12-21 21:00'
 labels:
   - 'area:gc'
   - 'impact:storage-leak'
@@ -51,3 +52,9 @@ Owner decision 2026-12-18: a narrow case, does not block pull request 3144.
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21: criterion 1 is designed in section A1 step 3 of docs/superpowers/specs/2026-12-21-cas-review-findings-followup-design.md; see CAS-637. Not scheduled.
+<!-- SECTION:NOTES:END -->

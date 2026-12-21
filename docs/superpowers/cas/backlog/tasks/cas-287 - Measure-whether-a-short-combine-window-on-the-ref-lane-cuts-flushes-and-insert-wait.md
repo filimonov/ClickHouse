@@ -1,10 +1,10 @@
 ---
 id: CAS-287
-title: "Measure whether a short ref-ledger batching window helps inserts"
+title: Measure whether a short ref-ledger batching window helps inserts
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -36,7 +36,7 @@ documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f25
   - >-
     docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#conclusions
-priority: high
+priority: low
 type: spike
 ordinal: 359000
 ---
@@ -85,6 +85,8 @@ Identifier trace: the earliest docs mention of `flushRefBatch` is 2026-07-12 (e1
 2026-11-14: part of the direction in CAS-487 (cheaper ref-log append instead of fewer appends). Measured on 26.8: of about 6 ms added per INSERT only 1.9 ms is store time, the rest is ref batch queue wait (8.5 -> 15.5 ms).
 
 2026-11-17: PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) commit 18be198c7ab: an append is one `_log` create; `_ckpt` is written only at creation and by snapshot publication. The premise "an append is 4 requests" no longer holds. Re-measure the combine window against a one-PUT append.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No window exists: `git grep -i 'combine_window\ | batch_window'` in the CAS tree and docs finds nothing. Premise moved: task note 2026-11-17 says an append is now one `_log` create (PR 2831); CAS-487 owns the direction. Left: Re-measure against a one-PUT append, with at least two window sizes. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

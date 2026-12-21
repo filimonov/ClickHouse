@@ -4,7 +4,7 @@ title: Verify per-namespace reference cleanup under catalog churn
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -37,7 +37,7 @@ documentation:
   - >-
     docs/superpowers/specs/2026-09-15-cas-gc-dead-namespace-debris-cleanup-design.md
 parent_task_id: CAS-29
-priority: high
+priority: low
 type: design
 ordinal: 114000
 ---
@@ -99,6 +99,8 @@ Scratch TLC experiment (not committed, tmp/cas298/erase_epoch): `Erase` gated on
 2026-11-11 owner decision: the dependency on CAS-29.6 is removed. The spec (docs/superpowers/specs/2026-11-11-cas-ref-cleanup-per-life-licence-design.md, Non-goals) states the licence change does not depend on cleanup listing its own range. Delivery: one pull request on top of PR 2805 with one commit series per story: CAS-368 + CAS-449, CAS-366, CAS-448, CAS-29.8 + CAS-29.7.
 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Delivered in PR 2831 by `20e4b2fd7f3`: the licence depends on the namespace's own row and life and on the GC lease; a moved row or life skips that namespace only. Open: read `CASRefCleanup*` stop counters from a `cas s3` lane run.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Implemented by `20e4b2fd7f39` (ancestor): `CasGc.cpp:5815-5860` `licenceForChunk` compares only this namespace's row and life plus `gc/state` owner and seq. AC1 already ticked (adjudication report). AC2, AC3 covered by `gtest_cas_ref_gc.cpp` `CASRefGcCleanupAuthority`: `UnrelatedNamespaceCreatedBetweenCutAndCleanupStillDeletesCoveredKeys` (1089), `OwnRowMoveRefusesOnlyThatNamespace`, `GcFenceMoveRefusesEveryNamespace`. Left: AC4 only: zero refusals with unchanged row and life on the `ca-s3` lane, read from `namespaces_skipped`. No such measurement recorded. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

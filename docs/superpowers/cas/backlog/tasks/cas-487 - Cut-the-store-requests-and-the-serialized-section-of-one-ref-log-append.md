@@ -4,7 +4,7 @@ title: Measure the remaining cost of a ref-log append
 status: To Do
 assignee: []
 created_date: '2026-11-14 10:18'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - cas
@@ -26,7 +26,7 @@ labels:
   - 'difficulty:medium'
   - 'estimate:2-3d'
 dependencies: []
-priority: high
+priority: low
 type: task
 ordinal: 592000
 ---
@@ -184,6 +184,8 @@ Not in this change (Part B): the catalog `GET` of a positive append stays, so a 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Delivered in PR 2831: an ordinary append is one create of `_log/{epoch,seq}` under generation 3, `_ckpt` is written only at creation, by snapshot publication and by the generation 3 stamp. INSERT 25 to 14 requests, 22.2 to 11.6 ms (local RustFS, median of 25). Open: the per-append timeline with queue wait and `DataPartsLock` time, and the A/B against 26.6.
 
 2026-11-17: Children after PR 2831: CAS-488 partly (one test criterion open), CAS-489 and CAS-494 done, CAS-495 partly; CAS-490 (rolling upgrade: an owner decision), CAS-491, CAS-492, CAS-493 open.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC2 delivered: warm append is one `_log` create, pinned by `CASRefWriterAppendLane.PartPublishCostsTwoLogCreatesAndNoCatalogOrCkptRequest` (`gtest_cas_ref_writer.cpp:2030`) and `05485_cas_ref_append_requests`. AC3 delivered: `stageManifest`/`promote` reuse staged leaves, no manifest GET in promote (`Pool/CasPartWriteTxn.cpp:658-740`, `05485`). Left: AC1 per-append timeline on S3 (queue vs service vs `DataPartsLock`); AC4 A/B against 26.6. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

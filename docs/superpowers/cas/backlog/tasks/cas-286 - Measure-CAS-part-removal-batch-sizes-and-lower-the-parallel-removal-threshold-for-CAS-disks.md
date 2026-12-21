@@ -1,10 +1,10 @@
 ---
 id: CAS-286
-title: "Measure part removal batches and choose a CAS parallel threshold"
+title: Measure part removal batches and choose a CAS parallel threshold
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:write-path'
@@ -35,7 +35,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f18
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f2
-priority: high
+priority: low
 type: enhancement
 ordinal: 358000
 ---
@@ -87,6 +87,8 @@ ordinal: 358000
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `MergeTreeData` is 2026-06-02 (c0a7046a3a7); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `src/Storages/MergeTree/MergeTreeSettings.cpp:1876` `concurrent_part_removal_threshold_for_remote_disk` still 16; no CAS-aware default (`git grep` in `docs/en/antalya` has no mention); no distribution of `parts_to_remove.size()` recorded. Left: All three AC: measurement, threshold decision, before/after. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

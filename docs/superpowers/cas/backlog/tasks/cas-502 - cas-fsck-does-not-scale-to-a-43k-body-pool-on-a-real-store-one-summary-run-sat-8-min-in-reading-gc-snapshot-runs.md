@@ -1,10 +1,10 @@
 ---
 id: CAS-502
-title: "Speed up fsck on pools with many objects"
+title: Speed up fsck on pools with many objects
 status: To Do
 assignee: []
 created_date: '2026-11-19 10:38'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - cas
@@ -56,6 +56,12 @@ Real GCS, pool `ca_live_20260902_r1` (43,227 bodies, 43k manifests). (1) `cas-fs
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Progress/tick lines and failure naming shipped (PR 2941, notes). The only bounded pool in `Tools/CasFsck.cpp` is `io_pool` for `removeLegacyMarkers` (`:2060`); retired-body HEAD, intent and manifest passes show no concurrency. Left: Bounded parallel reads for the serial HEAD/intent/manifest passes; time-based tick.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

@@ -1,10 +1,10 @@
 ---
 id: CAS-134
-title: "Show progress and account for time in GC rounds"
+title: Show progress and account for time in GC rounds
 status: To Do
 assignee: []
 created_date: '2026-07-02'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -38,7 +38,7 @@ documentation:
     docs/superpowers/specs/2026-09-25-cas-gc-rounds-in-minutes-design.md#c5-observability
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f28
   - docs/en/antalya/cas/operations/monitoring.md
-priority: high
+priority: low
 type: enhancement
 ordinal: 176000
 ---
@@ -91,6 +91,8 @@ Provenance: BACKLOG/gc.md#gc-observability [GC round progress observability] and
 First recorded: 2026-07-02 (c6ed3162fa0, by 'GC round progress observability')
 
 Blocks CAS-289.3 (CAS Grafana dashboard v2): see docs/superpowers/specs/2026-09-30-cas-grafana-dashboards-design.md §8.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1 met: `system.cas_gc` has `gc_round_number`, `phase`, `round_start_time`, `phase_elapsed_microseconds`, `phase_work_done/total`. AC4 met: `PhaseFinish` row with `status = 'Failed'` names the phase (`cas_gc_log.md:83,260`). Left: AC2: no `unaccounted_ms`; `cas_gc_log.md:50` still says "untimed work". AC3: only ref intake logs progress, hard-coded 60 s (`CasGc.cpp:2988,4292`), no configurable interval, other phases silent. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

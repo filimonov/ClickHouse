@@ -1,10 +1,10 @@
 ---
 id: CAS-302
-title: "Decide whether to sync old CAS fixes to cas-gc-rebuild"
-status: To Do
+title: Decide whether to sync old CAS fixes to cas-gc-rebuild
+status: Done
 assignee: []
 created_date: '2026-09-26 12:37'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:ci'
@@ -66,6 +66,12 @@ ordinal: 381000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): no longer relevant. Evidence: The four fixes are in the 26.8 line: merge commits `08bfad8aa2ab` (#2393), `714fa2d5bc50` (#2384), `71ce71a25043` (#2326), cherry-pick `a10547bddcd7` (#2349), all in the history of `87a4515908ab`. They are NOT ancestors of local `cas-gc-rebuild`, which now carries backlog, specs and docs. Task note: grooming 2026-11-21 and deep study 2026-11-22 both say obsolete. Left: Owner confirmation that `cas-gc-rebuild` is not a code target. AC3 (one-line drift check) could become a 26.6 vs 26.8 task. Closed as not relevant: `cas-gc-rebuild` is no longer a code branch (it carries backlog, specs and the soak harness); CAS code branches from `antalya-26.8`, which has all four fixes.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

@@ -1,10 +1,10 @@
 ---
 id: CAS-29.13
-title: "Measure S3 listing cost after the page-size fix"
+title: Measure S3 listing cost after the page-size fix
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:backend'
@@ -36,7 +36,7 @@ documentation:
   - >-
     docs/superpowers/specs/2026-09-25-cas-gc-rounds-in-minutes-design.md#verification-items
 parent_task_id: CAS-29
-priority: high
+priority: low
 type: task
 ordinal: 174000
 ---
@@ -91,6 +91,8 @@ First recorded: 2026-09-26 (fc7b142789d, by 'audit F6')
 2026-11-13: PR https://github.com/Altinity/ClickHouse/pull/2831 (branch head a3967637843, draft, not merged). Commits bd712122b60 "List CAS pages of 999 keys so the sentinel fits the batch" and e1be3807259 "Let a list caller turn off the next-page prefetch" cover: #1 a 10000-key walk costs 11 `ListObjectsV2` requests instead of 27 (tests in `gtest_cas_s3_single_attempt_client.cpp`, `gtest_cas_namespace_janitor.cpp`, `gtest_object_storage_iterator_async.cpp`); #3 the first-page probe bound and the no-`start_after` fallback are pinned by existing tests plus new ones. `ObjectStorageIteratorAsync.{h,cpp}` is the only shared upstream code touched (`prefetch_next_page`, default `true`). Still open: #2 stand ratio of `S3ListObjects` per list page (not measured); the 9.3 requests per page seen on otel.demo remain unexplained. Evidence on the head tree: `CAS*` gtests 3052 passed (release) and 3056 (ASan), 59 of 59 `*_cas_*` stateless tests.
 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Delivered in PR 2831 by `bd712122b60` and `e1be3807259`: a 10000-key walk costs 21 requests instead of 27 (and 11 without prefetch). Open: the stand ratio.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Code landed: `Backend/CasRequests.h:388` `kCasListPageKeys = 999`; `CasObjectStorageBackend.cpp:1139-1141` `prefetch_next_page = false`; `gtest_object_storage_iterator_async.cpp` extended by `e1be3807259` (task note records the 10000-key walk at 11 requests). AC3 existing tests unchanged. Left: AC2: stand measurement of `S3ListObjects` per list page, and the 9.3 requests per page seen on `otel.demo`. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

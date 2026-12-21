@@ -1,10 +1,10 @@
 ---
 id: CAS-482
-title: "Reduce the restart wait after a forced exit"
+title: Reduce the restart wait after a forced exit
 status: To Do
 assignee: []
 created_date: '2026-11-13 14:29'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:lease'
@@ -23,7 +23,7 @@ labels:
   - 'risk:high'
   - 'estimate:more'
 dependencies: []
-priority: high
+priority: low
 type: design
 ordinal: 587000
 ---
@@ -65,6 +65,8 @@ ordinal: 587000
 2026-11-13: variant 'two thresholds in one lease' examined and rejected. Idea: the holder stops writing after 30 s without a renewal, foreign fencers keep waiting 120 s, a same-uuid restart waits 30 s. Read at a3967637843: (1) revival after local expiry already exists: the production background renewal is `renewUntilDefinitive` on the open plane (`CasMountRuntime.cpp:637`, bounded only for decommission at `CasPool.cpp:1004`) and a late commit re-arms the deadline (`publishRenewedDeadline`, `CasMountRuntime.cpp:603-611`); (2) the declared lease is already in the slot as `expires_at_ms - started_at_ms` and the claimer waits max(own, declared) (`CasServerRoot.cpp:1202-1218`). Why rejected: the 120 s default exists for the write window, not for slot ownership. Commit b528b234dca: 'A 30 s lease leaves a 4 s write window in an outage ... 120 s ... so the window is 94 s' (envelope 7 s = 5 s attempt + 2 x 1 s connect cap; write reserve 2 envelopes + 2 s margin = 16 s; renew period 10 s; 30 - 10 - 16 = 4). A 30 s write window restores exactly the 4 s figure: a refused admission throws a transient error instead of riding through the outage inside the 120 s request window. The restart wait cannot be shorter than the time the old holder may keep writing without a renewal; shortening one shortens the other by the same amount. Ways left that do not trade the write window: proof of death (this task, shelved), store-side protection for R1-R4 of tmp/prbundle/wave2/lease-inventory.md, lease release on controlled exits (CAS-355), test-side pins.
 
 2026-11-17: The default mount lease is 40 s since PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) commit feb86da1f4a (30 s -> 120 s -> 40 s). Earlier notes that name 120 s no longer describe the default. At 40 s a restart after a kill waits about 47 s. The earlier note gave a 14 s write window; current configuration documentation derives 24 s from the start of the last successful renewal (`40 - 16`). The rejection text "the 120 s default exists for the write window" needs the same correction.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No witness/flock in the CAS tree (`git grep UncleanLocalDeath\ | flock` empty); owner decision in task notes. Left: Owner reopen decision; design needs TLA model extensions first. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

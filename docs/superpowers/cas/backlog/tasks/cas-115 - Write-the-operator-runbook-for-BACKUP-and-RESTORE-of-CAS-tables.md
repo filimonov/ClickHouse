@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@k-morozov'
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -31,7 +31,7 @@ references:
   - 'https://github.com/Altinity/ClickHouse/pull/2437'
 documentation:
   - docs/superpowers/cas/umbrella-roadmap.md
-priority: high
+priority: medium
 type: docs
 ordinal: 153000
 ---
@@ -79,6 +79,8 @@ First recorded: 2026-09-26 (4afa7f68ee1, by 'b198-backup-restore-runbook')
 PR #2415 (draft), branch cas/backup-native-copy-bug, adds `docs/en/antalya/cas/operations/backup.md` (135 lines) and links it from the CAS index and roadmap. Suite coverage for AC #2 comes from PR #2437 (draft). Both PRs are still open, so the premise 'Basic BACKUP/RESTORE works on CAS' holds only once they merge.
 
 2026-11-04: https://github.com/Altinity/ClickHouse/pull/2508 merged docs/en/antalya/cas/operations/backup.md (BACKUP to S3 on the pool's endpoint, ranged copy, GCS note, what is unsupported). Check AC#1 (clickhouse-backup embedded mode, restore onto a non-CAS policy) and AC#2 (commands copied from a run) against that page before closing.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: `docs/en/antalya/cas/operations/backup.md` (162 lines, rewritten 2026-12-15): `BACKUP` to `S3`/`Disk`/`File`, restore onto any disk, limitations list names snapshot/mirror/CAS destination (AC3 met). Left: AC1: no `clickhouse-backup` embedded mode; no explicit restore-onto-CAS-policy vs plain-policy commands. AC2: no recorded run on a current build. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

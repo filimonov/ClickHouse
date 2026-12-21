@@ -4,7 +4,7 @@ title: Investigate duplicate rows after a replica dies during partition move
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:replication'
@@ -29,7 +29,7 @@ dependencies: []
 references:
   - src/Storages/MergeTree/MergeTreePartsMover.cpp
   - utils/ca-soak/scenarios/cards/s36_s37_disk_move.py
-priority: high
+priority: low
 type: bug
 ordinal: 318000
 ---
@@ -67,6 +67,8 @@ ordinal: 318000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (0f266066bef, by 'killed-mid-move-partition')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No `test_cas_move_partition_restart` or failpoint repro in `tests/integration`. Study: S37 inserted both copies of each id, so the original symptom may be an oracle artifact. Left: Deterministic repro with local control; then close or fix. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

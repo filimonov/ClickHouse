@@ -4,7 +4,7 @@ title: Keep garbage collection moving during heavy table churn
 status: To Do
 assignee: []
 created_date: '2026-11-11 19:20'
-updated_date: '2026-11-29 21:58'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -109,6 +109,8 @@ Evidence: `tmp/prbundle/measure/runs/{R1b_before_churn,R2b_after_churn}/{gc_all_
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 removes the mechanism in the description: no loop freezes a policy (`CasOperation::freeze` is gone). The erase loop in `CasRefCatalog::deleteCompletedRemovingAtSnapshot` now runs at most `kCasMaxDecisions` (100) erases, each erase and resolution read with its own window and a growing `Retry::backoff` pause between erases, so the option "a fresh bound per namespace" is in. The "after zero attempt(s)" refusal of a spent shared window cannot recur. Unverified: AC1 (rounds succeed under `ddl16`) needs a rerun; a drain that loses 100 races still aborts the round (AC2, CAS-463.1).
 
 2026-11-29: re-measure on the ddl16 stand before starting: the erase loop is capped at 100 decisions and reads again after its pause (PR 2970), so the frozen 90 s loop of the original observation is gone. Still true: every lost conditional write of a regression job is on data/cas/ref_catalog (59949 of 60565 at PR 2970 head; tmp/ci-2970/metrics/REPORT.md).
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: `freeze` is gone; erases are capped at `kCasMaxDecisions`=100 with a pause before the resolution read (`Pool/CasRefCatalog.cpp:226-260`). `removing_rows_erased` phase metric exists (`CasGc.cpp:6203`). But `CatalogLifecycleReconciler::reconcile` (`Gc/CatalogLifecycleReconciler.cpp:130-205`) still erases one row per catalog CAS and throws `throwCasRequestRetryLater` when a row stays, so a lost drain aborts the round (AC2). Task notes: 2026-11-22 stand run reproduced the stall (3 rounds finished in 36 min at 12 stmt/s). Left: AC1 rerun after batched drain (CAS-321.3); AC2 fold with drain debt (CAS-463.1); AC3 count of erases left (only "erased" exists).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -4,7 +4,7 @@ title: Make per-disk garbage collection health clear to operators
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -37,7 +37,7 @@ documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
   - docs/superpowers/cas/umbrella-roadmap.md
   - docs/en/antalya/cas/operations/monitoring.md
-priority: critical
+priority: medium
 type: enhancement
 ordinal: 1000
 ---
@@ -78,6 +78,8 @@ Roadmap §3 "Fix misleading metrics" carries the same ask.
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (20329364650, by 'gc-health-zero-is-ambiguous')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: `system.cas_gc` has `state` (`Disabled`, `Running`, `Stopped`, `Idle`, `Follower`), `gc_stopped_since`, `last_success_time`; async `CASGCIsStopped_<disk>`, `CASGCStoppedSeconds_<disk>`; documented in `docs/en/operations/system-tables/cas_gc.md` ("States") and `monitoring.md:243-250`. CAS-1.1, CAS-1.4 are in `completed/`. Left: AC1 needs CAS-1.2 and CAS-1.3 closed on the board. CAS-1.2 AC3 (rate-limited periodic warning while GC is stopped or disabled) is not in code: `CasGcScheduler.cpp` has one `LOG_WARNING` (line 384, unrelated). "shed" in the title still undefined. Never-led and follower share `Follower`. Priority critical -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

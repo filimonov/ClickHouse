@@ -4,7 +4,7 @@ title: Cover cross-namespace copies during GC intake
 status: To Do
 assignee: []
 created_date: '2026-11-19 11:48'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - cas
@@ -27,7 +27,7 @@ labels:
   - 'difficulty:high'
   - 'estimate:2w'
 dependencies: []
-priority: high
+priority: medium
 type: task
 ordinal: 610000
 ---
@@ -73,6 +73,12 @@ Update 2026-11-21: Part
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: 1,012-cell matrix (`gtest_cas_gc_round_interleave.cpp:825`), 64-cell `CASInterleavePlanningGap` (`gtest_cas_gc_intents.cpp:5289`), between-namespace hook, `tests/integration/test_cas_cross_table_copy_gc`. Left: Two-namespace record model; decommission/catalog interleaving case; soak phase and scenario card (outside `87a4515908ab`). Priority high -> medium: the main defect is fixed or has a workaround.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

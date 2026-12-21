@@ -1,10 +1,10 @@
 ---
 id: CAS-169
-title: "Count throttled CAS writes by object class"
+title: Count throttled CAS writes by object class
 status: To Do
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -33,7 +33,7 @@ references:
     src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Backend/CasRequests.cpp
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f26
-priority: high
+priority: low
 type: enhancement
 ordinal: 215000
 ---
@@ -78,6 +78,8 @@ Provenance: BACKLOG/gcs.md#environment [cas-throttling-by-key-class]. Verified 2
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-02 (9f87032fde6, by 'cas-throttling-by-key-class')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `CasRequestMetrics.cpp:15-17` outcomes `ok exists conflict miss error`; description (`:58`) points to generic `S3WriteRequestsThrottling`. No per-class throttle counter. The `object` label exists, so the class split is half there. Left: Throttle outcome or event per class, gtest, monitoring row, one stand reading. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

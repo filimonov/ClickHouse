@@ -4,7 +4,7 @@ title: Audit CAS counters against operator and diagnostic needs
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -32,7 +32,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
   - docs/superpowers/cas/umbrella-roadmap.md
-priority: high
+priority: low
 type: chore
 ordinal: 6000
 ---
@@ -79,6 +79,8 @@ Related, owned elsewhere: the `CASRelinkConfirmRefused*` 7 to 4 merge (gcs.md F1
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (9e105470c4a, by 'profileevents-surface-residuals')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: `M(CAS` registrations 207 -> 90 (`ProfileEvents.cpp`); request counters folded into `cas_requests_total` (PR 3122). AC5: `monitoring.md:268` names `outcome="conflict"` by object. Left: AC1 inventory table with readers not in repo; AC3 not checked for every removed name; AC4 needs CAS-2.2. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

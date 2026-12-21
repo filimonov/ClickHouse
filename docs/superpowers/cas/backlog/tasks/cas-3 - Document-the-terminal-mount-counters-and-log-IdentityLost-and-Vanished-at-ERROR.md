@@ -4,7 +4,7 @@ title: Make terminal CAS mount failures visible to operators
 status: To Do
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-11-30 21:39'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -36,7 +36,7 @@ references:
   - src/Common/ProfileEvents.cpp
 documentation:
   - docs/en/antalya/cas/operations/monitoring.md
-priority: critical
+priority: high
 type: bug
 ordinal: 9000
 ---
@@ -84,6 +84,8 @@ First recorded: 2026-08-22 (f07a9ed680d, by 'terminal-counters-undocumented-and-
 2026-12-01, stabilization batch 1: taking the part that is clear (ERROR level for IdentityLost and Vanished(replaced), the monitoring docs). Left open here: severity of Vanished(forgotten) (many stateless tests end with FORGET; ERROR there may fail the server-log check) and which seven counters the task means. Evidence: tmp/stab/batch-01/DOSSIER.md.
 
 2026-12-01, stabilization batch 1: dropped at the spec review. Criterion 2 asks ERROR for Vanished, and the level of Vanished(forgotten) needs the owner's decision (FORGET is routine); a partial commit would leave the criterion unmet. Found on the way: the task's seven counters are listed in opus-review-triage.md:1011-1015; use CASRequestFenceLostPostWrite for the retired name. Evidence: tmp/stab/batch-01/SPEC-REVIEW-r1-sol.md.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `Pool/CasMountRuntime.cpp:1131` `LOG_WARNING` for `IdentityLost`; `enterVanished` (`:1139`) still logs WARNING; `grep IdentityLost\ | Vanished docs/en/antalya/cas/operations/monitoring.md` finds nothing (only `troubleshooting.md`, `debugging.md`, `metrics_and_events.md:65-66`). Left: Both AC; owner decision on `Vanished(forgotten)` severity (routine `FORGET`), per task note 2026-12-01. Priority critical -> high: no longer a release blocker by itself.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

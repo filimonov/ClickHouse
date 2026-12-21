@@ -1,10 +1,10 @@
 ---
 id: CAS-89
-title: "Design incremental GC snapshot runs"
+title: Design incremental GC snapshot runs
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -32,7 +32,7 @@ documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f29
   - >-
     docs/superpowers/specs/2026-09-25-cas-gc-rounds-in-minutes-design.md#c4-not-in-c
-priority: high
+priority: medium
 type: design
 ordinal: 124000
 ---
@@ -75,6 +75,8 @@ A new run layout is an on-S3 format change: it needs a new format version and a 
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (b4420fe512a, by 'gc-snapshot-log-structured-runs')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No spec on log-structured/incremental runs under `docs/superpowers/specs`; fold still rewrites full shard run. Left: Cost baseline, then a reviewed layout spec. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

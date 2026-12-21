@@ -1,10 +1,10 @@
 ---
 id: CAS-321
-title: "Match plain S3 performance on the same workload"
+title: Match plain S3 performance on the same workload
 status: To Do
 assignee: []
 created_date: '2026-09-28 16:46'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'theme:parity'
@@ -91,6 +91,8 @@ ordinal: 400000
 CAS-487 acknowledges an append with no `_ckpt` write. The recorded rule "the client ack follows the checkpoint that covers the entry" is replaced by the mount lease recheck. The stage 3 gate "no `_ckpt` per append" is met. The acked-durability and GC frontier arguments of this umbrella must be restated for that rule. Dependencies CAS-167, CAS-176.1 and CAS-176.2 are subsumed or obsolete as noted on each.
 
 2026-11-17: PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) delivers the per-append and promote request cuts: a lone INSERT 25 -> 14 store requests, 22.2 -> 11.6 ms on a local RustFS stand. Children: CAS-176.1 and CAS-176.3 landed (176.1 keeps one open test criterion), CAS-176.2 and CAS-167 closed as obsolete, CAS-85 partly (a shard killed by the job time limit uploads no dump), CAS-79 and CAS-223 open. Upload pool default is 64 (9fbdefb5711).
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: `utils/cas-yardstick` (master branch) has all seven cards of AC1 plus `compact_insert`, six policies, paired ratios; full run in `docs/superpowers/cas/reports/2026-12-21-test-results/gen.py:354` (master branch). AC2/AC3 not met (below). Left: AC2: cold/hot CAS/plain-S3 wall ratios in that run: `wide_part_insert` 1.28/1.23, `compact_insert` 1.17/1.32, `attach_200` 1.31 cold (gates need <= 1.0); `cycle` 0.53/0.51, `dup_content` 0.90/0.82 pass. GET <= 12 and PUT <= 31 per cycle not reported. AC3: no CI evidence of the 1.2x sanitizer-shard bound; children .3 .4 .5 .6 open.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

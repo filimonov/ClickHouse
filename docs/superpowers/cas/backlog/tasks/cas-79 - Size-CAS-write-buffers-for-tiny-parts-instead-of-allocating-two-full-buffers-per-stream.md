@@ -4,7 +4,7 @@ title: Measure and reduce write buffer costs for tiny parts
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -32,7 +32,7 @@ references:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f18
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f18
-priority: high
+priority: low
 type: enhancement
 ordinal: 104000
 ---
@@ -89,6 +89,8 @@ First recorded: 2026-08-04 (0f266066bef, by 'write-path-alloc-audit')
 2026-11-17 (later): ac144e848aa is NOT part of PR 2831; it goes to a follow-up PR. It sits on the local branch work/antalya-26.8/cas-upload-buffers (worktree cas-pr1), on top of 44fc40023c1. Until it merges, 03770_min_columns_to_activate_adaptive_write_buffer is red on the cas s3 storage lane with cas_blob_upload_pool_size = 64.
 
 2026-11-17: PR 2831 merged as 0aa837e942e without the upload-buffer fix. This task stays open until ac144e848aa merges in the follow-up PR promised in https://github.com/Altinity/ClickHouse/pull/2831#issuecomment-6959088982.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Upload stage sized: `blobTransferBufferSize` (`Backend/CasBackend.h:112`). Write stage unchanged: `CaContentWriteBuffer` still allocates an outer buffer and a second `WriteBufferFromFile` sink per stream (`ContentAddressedTransaction.cpp:2348-2373`). Soak report 2026-12-21: 18-40% of server allocations on inserts. Left: AC1 profile; the write-stage change if warranted. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

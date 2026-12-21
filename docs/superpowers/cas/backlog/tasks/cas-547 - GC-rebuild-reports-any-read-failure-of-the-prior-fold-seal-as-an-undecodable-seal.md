@@ -4,7 +4,7 @@ title: Preserve store errors when GC rebuild reads a fold seal
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
-updated_date: '2026-12-01 06:06'
+updated_date: '2026-12-21 21:00'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -51,4 +51,6 @@ Related: CAS-506 (moving the rebuild to `clickhouse-disks`), CAS-32 (repair path
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: implemented in the stabilization batch 6 and removed at the final code review. Keeping the store error exposes errors raised before the request loop (for example MEMORY_LIMIT_EXCEEDED while building the seal key) to SYSTEM CAS GC REBUILD ... ON CLUSTER, where DDLWorker treats them as retryable and can run the rebuild again; and both decode catches kept the raw seal (up to 256 MiB) alive while formatting the error. Next attempt: scope the buffer to each decode try, and decide what the distributed form should report. Review: tmp/stab/batch-06/final/FINAL-REVIEW-sol.md.
+
+2026-12-21: covered by the design in section A1 of docs/superpowers/specs/2026-12-21-cas-review-findings-followup-design.md (store errors keep their identity through the rebuild reads); see the note of the same date in CAS-637. Not scheduled.
 <!-- SECTION:NOTES:END -->

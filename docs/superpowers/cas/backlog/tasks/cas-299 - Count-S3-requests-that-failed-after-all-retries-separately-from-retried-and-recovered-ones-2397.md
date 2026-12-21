@@ -4,7 +4,7 @@ title: Count S3 requests that fail after retries
 status: To Do
 assignee: []
 created_date: '2026-09-26 12:37'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -33,7 +33,7 @@ references:
   - 'https://github.com/Altinity/ClickHouse/issues/2397'
   - src/IO/ReadBufferFromS3.cpp
   - src/Common/ProfileEvents.cpp
-priority: high
+priority: medium
 type: upstream
 ordinal: 378000
 ---
@@ -78,6 +78,8 @@ ordinal: 378000
 
 <!-- SECTION:NOTES:BEGIN -->
 Blocks CAS-289.3 (CAS Grafana dashboard v2): see docs/superpowers/specs/2026-09-30-cas-grafana-dashboards-design.md §8.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC3 met: `docs/reference/system-tables/errors.mdx:39` "`value` counts occurrences ... caught and retried successfully ... still counted" (PR 3143). AC1, AC2 not: `src/Common/ProfileEvents.cpp:788-799` has per-attempt `S3*RequestsErrors/Throttling` only; the give-up counters `CASRequestGaveUp` (`:898`) and `CASBlobPublishGaveUp` (`:825`) are CAS-only. Left: Core counter for terminal S3 failure, test with recovered 503s, upstream-shaped PR (AC4). Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

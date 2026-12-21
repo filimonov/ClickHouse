@@ -4,7 +4,7 @@ title: Avoid false corruption alarms during GC view replay
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -35,7 +35,7 @@ references:
   - >-
     src/Disks/DiskObjectStorage/MetadataStorages/ContentAddressed/Gc/CasOrphanManifestSweep.cpp
   - src/Common/Exception.cpp
-priority: high
+priority: medium
 type: bug
 ordinal: 394000
 ---
@@ -82,6 +82,8 @@ Provenance: utils/ca-soak/scenarios/BACKLOG.md:2978 (Investigations closed 2026-
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-10-13: CAS-358 removes the sweep's view replay, so the sweep half of this task (CasOrphanManifestSweep.cpp:600-611 catch) disappears with it. What remains: fsck and preview replays, and the fold's seed walk (CAS-358 §4.3), which walks only immutable objects from a validated _ckpt triple to the fold cursor. AC #3 (written argument that the cut is unreachable) is the likely close for the seed path.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Sweep half superseded: the sweep now walks immutable objects (`Gc/CasOrphanManifestSweep.cpp:600` `activeManifestKeys`), not a replay. Chain walk decides before it throws: `Pool/CasRefProtocol.cpp:928-936` returns `BaseMoved` if `_ckpt` moved. Writer-side throw stays (`CasRefProtocol.cpp:341`). No gtest for AC1; the generic `catch (const Exception &)` at `CasOrphanManifestSweep.cpp:622` still skips on any exception. Left: Test or written argument (AC3) for the fsck, preview and seed paths. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

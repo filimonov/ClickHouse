@@ -1,10 +1,10 @@
 ---
 id: CAS-176
-title: "Verify the remaining part-publish request reductions"
+title: Verify the remaining part-publish request reductions
 status: To Do
 assignee: []
 created_date: '2026-08-03'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -36,7 +36,7 @@ references:
   - docs/superpowers/cas/umbrella-roadmap.md
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
-priority: high
+priority: medium
 type: feature
 ordinal: 229000
 ---
@@ -93,6 +93,8 @@ CAS-487 delivers part of this task: two of the four reads are gone (the `_ckpt` 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. PR 2831 delivers AC1 to AC3: a lone INSERT issues no catalog, `_ckpt` or manifest read, and an append is one `_log` PUT. AC4 needs one decision: the fallback reads it lists mostly no longer exist; close with that reason after CAS-176.1 AC3.
 
 2026-11-17: Children after PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) : CAS-176.1 and CAS-176.3 landed, CAS-176.2 closed as obsolete, CAS-176.4 open.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Task notes: PR 2831 delivered AC1-AC3 (one `_log` PUT, no `_ckpt`, no manifest re-read on a lone INSERT); test `gtest_cas_ref_writer.cpp:2030` `PartPublishCostsTwoLogCreatesAndNoCatalogOrCkptRequest`. Left: AC4 (remount/ambiguity path with catalog-read assertion, = CAS-176.1 AC3); view GET after publish (CAS-176.4). Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

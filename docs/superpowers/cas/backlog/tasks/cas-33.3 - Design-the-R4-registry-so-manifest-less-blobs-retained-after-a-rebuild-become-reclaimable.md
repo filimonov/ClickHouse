@@ -1,10 +1,10 @@
 ---
 id: CAS-33.3
-title: "Design safe reclamation of blobs left after a rebuild"
+title: Design safe reclamation of blobs left after a rebuild
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-21 21:07'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -29,7 +29,7 @@ references:
 documentation:
   - docs/superpowers/cas/2026-09-03-test-vacuity-audit/AUDIT-B.md
 parent_task_id: CAS-33
-priority: low
+priority: medium
 type: design
 ordinal: 43000
 ---
@@ -70,6 +70,10 @@ ordinal: 43000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-29 (b8f5c9a8453, by 'REBUILD R4 residual — manifest-less blobs unreclaimable')
+
+2026-12-21: related draft docs/superpowers/specs/2026-12-21-cas-rebuild-condemned-rows-design.md: a rebuild writes a fold seal with an empty condemned summary, so blobs condemned and not yet deleted at the time of a rebuild are never deleted (no GC code lists blobs/). The draft carries the condemned rows of the adopted seal into the rebuilt one. Review note: a rebuild can also resolve a hold that suppresses pool-wide deletion and restart rotating budgets, so the change needs its own adversarial review. Four open decisions are listed in the draft.
+
+OWNER 2026-12-21: deferred. Full record in docs/superpowers/cas/reports/2026-12-21-review-followup/README.md, section A2: the defect (a candidate row without a confirmed intent is lost by a rebuild, a one-time bounded space leak, size not measured), why the change is not safe to implement yet (no own review; review-r2-codex.md finding 1: a rebuild resolves a pool-wide hold and restarts rotating budgets, so carried rows of other lives progress to deletion; open proof that the rebuilt seal with carried rows is a valid parent of a regular fold; new trust in rebuilt edges for a candidate whose manifest is deleted; four open decisions), the asymmetry (today a leak, a mistake deletes a live blob) and the cheapest next step (measure candidate rows without an intent at REBUILD FORCE on a loaded pool). Draft: docs/superpowers/specs/2026-12-21-cas-rebuild-condemned-rows-design.md; study: docs/superpowers/cas/reports/2026-12-21-review-followup/condemned-rows-study.md. Priority raised low -> medium: the leak reaches every pool that runs the documented REBUILD FORCE after an upgrade.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

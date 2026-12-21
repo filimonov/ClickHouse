@@ -4,7 +4,7 @@ title: Verify the CAS directory-probe request reductions (#2439)
 status: To Do
 assignee: []
 created_date: '2026-07-06'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:read-path'
@@ -34,7 +34,7 @@ references:
   - 'https://github.com/Altinity/ClickHouse/issues/2439'
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
-priority: high
+priority: low
 type: enhancement
 ordinal: 130000
 ---
@@ -81,6 +81,8 @@ Spec rev.1 (2026-09-26) for 95.1+95.2: docs/superpowers/specs/2026-09-26-cas-dir
 2026-09-27: scope reduced to 95.1 (PartFile shape); 95.2 closed, see spec section 0; acceptance #2's clearOldTemporaryDirectories half withdrawn (155 LIST per 10 min stays).
 
 2026-09-30, CI evidence from PR #2396 (Stress test amd_asan_ubsan, cas s3 storage, head dd44241da88f): the pre-stress restart with async_load_databases=false issued 23,739 S3 requests in the first 40 s of synchronous table loading for 106 parts on cas_s3; 18,692 of them (79%) are LISTs of `cas/ns/state/<ns>/_files/`, over only 24 distinct prefixes (one prefix listed 3,681 times, median 300), about 176 LISTs per part. The rest: 1,567 manifest GETs (~15 per part), 1,279 ref-log, 1,084 blob, 782 ns/state, 287 ref_catalog. The server reached 94.7% of loading when the stress script gave up after ~75 s (CAS-322). Same signature as the otel-demo restart. Parsed log: lane-g/tmp/pr2396/h3/stress_asan_cas/sync_load.log.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Part-file fix shipped (`05053_cas_part_file_probes_no_list`, `CASDirectoryProbes.CheckSizeProbesOfFiftyPartsAddNoList`, `test_cas_s3::test_attach_lists_do_not_grow_with_parts` at `tests/integration/test_cas_s3/test.py:279`): AC1 is covered by regression tests. Left: AC2 (warm `detached_parts` catalog requests, tracked in CAS-95.3); AC3 closing #2439 with before/after numbers. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

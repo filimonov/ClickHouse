@@ -4,7 +4,7 @@ title: Quiet expected S3 cancellation messages
 status: To Do
 assignee: []
 created_date: '2026-09-26 07:42'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -34,7 +34,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
   - docs/superpowers/cas/umbrella-roadmap.md
-priority: high
+priority: low
 type: bug
 ordinal: 228000
 ---
@@ -75,6 +75,8 @@ ordinal: 228000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `WriteBufferFromS3.cpp:322` ("was canceled") and `:506` ("Nothing to abort") are `LOG_INFO`; no conditional-write distinction. Left: Demote on conditional refusal, keep real aborts, test. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

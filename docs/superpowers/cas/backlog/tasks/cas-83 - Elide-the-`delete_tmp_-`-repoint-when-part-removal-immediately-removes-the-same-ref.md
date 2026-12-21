@@ -1,10 +1,10 @@
 ---
 id: CAS-83
 title: Verify recovery and cost of single-drop part removal
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -38,7 +38,7 @@ documentation:
   - docs/superpowers/cas/2026-09-16-msan-cas-s3-shard-budget-rca.md
   - >-
     docs/superpowers/specs/2026-09-25-cas-gc-rounds-in-minutes-design.md#open-questions
-priority: high
+priority: medium
 type: enhancement
 ordinal: 118000
 ---
@@ -91,6 +91,8 @@ ordinal: 118000
 2026-10-22, on `feature/cas-disk-transactions` @ 7a16106160c (19 commits on PR Altinity/ClickHouse#2579 head e612f2f6c94, antalya-26.8): a same-namespace rename of a committed part (`delete_tmp_*` included) is one ref-log `Move` with the manifest unchanged: no manifest PUT, no `_ckpt` write from the republish, one append + the later drop. The elision target on 26.8 is therefore one Move append per removal, not a repoint; re-measure on otel.demo after the 26.8 rollout before sizing the remaining work.
 
 2026-11-07 audit: related merges: https://github.com/Altinity/ClickHouse/pull/2452 (41824f955e7, antalya-26.6, 2026-10-01), https://github.com/Altinity/ClickHouse/pull/2579 (003a998407b) and https://github.com/Altinity/ClickHouse/pull/2647 (d8d64d936e2) on antalya-26.8. Remaining: re-measure after the 26.8 rollout.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1 done: CAS part removal bypasses the `delete_tmp_` rename (`DataPartStorageOnDiskBase.cpp:1051-1058`); `05054_cas_part_removal_one_ref_drop` asserts no `delete_tmp_` events. Left: AC2 restart-recovery test around the drop (none found); AC3 stand measurement of `CASRefRepoint`/intake per removal. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

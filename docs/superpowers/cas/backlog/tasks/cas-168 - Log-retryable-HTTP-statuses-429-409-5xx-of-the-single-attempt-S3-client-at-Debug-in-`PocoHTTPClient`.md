@@ -1,10 +1,10 @@
 ---
 id: CAS-168
-title: "Reduce retryable S3 status log noise"
+title: Reduce retryable S3 status log noise
 status: To Do
 assignee: []
 created_date: '2026-09-05'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -38,7 +38,7 @@ references:
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f28
   - docs/superpowers/cas/umbrella-roadmap.md
-priority: high
+priority: low
 type: upstream
 ordinal: 214000
 ---
@@ -84,6 +84,8 @@ Provenance: BACKLOG/gcs.md#single-attempt-client-status-error-log-site (incl. it
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-05 (6b752525a36, by 'single-attempt-client-status-error-log-site')
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `PocoHTTPClient.cpp:783-787` still `LOG_ERROR "Response status"` for 429/5xx; no `single_attempt` flag. 412 and declared 409 log at Info (lines 767, 771), declared 404 silent; not Debug and not the requested rule. Left: Flag, 429/409/5xx to Debug, gtest, GCS smoke. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-283
-title: 'Apply CAS S3 keep-alive settings to test configurations'
+title: Apply CAS S3 keep-alive settings to test configurations
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:backend'
@@ -33,7 +33,7 @@ references:
   - docs/en/antalya/cas/configuration.md
 documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md
-priority: high
+priority: low
 type: chore
 ordinal: 350000
 ---
@@ -75,6 +75,8 @@ The recommendation is operator config, not a code default; CAS-74 decides whethe
 First recorded: 2026-09-26 (filed during the Backlog.md migration; no earlier trace in docs/superpowers history)
 
 Identifier trace: the earliest docs mention of `test_cas_*` is 2026-06-16 (518d2a1e67d); the finding itself has no record before this migration, so the creation date stays 2026-09-26.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Docs and the main configs carry the pair: `docs/en/antalya/cas/tuning.md` rows `http_keep_alive_timeout` / `http_keep_alive_max_requests`; `tests/config/config.d/cas_s3_storage_policy_for_merge_tree_by_default.xml` (3 hits); 51 of 67 CAS disk blocks in `tests/` and `utils/` (parsed XML). 16 S3 CAS disk blocks set neither key. Left: Add the pair to 16 blocks in 12 files, or record why a block is out of scope (read-only disks). Files: `test_backup_restore_new/configs/cas_storage.xml`, `test_backup_restore_on_cluster/configs/cas_storage.xml`, `test_backup_restore_storage_policy/configs/storage_config.xml`, `test_cas_encrypted_disk/configs/storage.xml`, `test_cas_janitor_drain/configs/storage_conf.xml` (3 disks), `test_cas_log_early_rows/configs/storage_conf.xml`, `test_cas_replicated_relink/configs/storage_conf_other_pool.xml` (2), `test_cas_request_window/configs/cut_ro_disks.xml` (2), `test_cas_s3/configs/storage_conf.xml` (`disk_cas_s3_requests`, `disk_cas_s3_blob_lost`), `test_database_backup/configs/backups.xml`, `.../backups_local_metadata.xml`. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

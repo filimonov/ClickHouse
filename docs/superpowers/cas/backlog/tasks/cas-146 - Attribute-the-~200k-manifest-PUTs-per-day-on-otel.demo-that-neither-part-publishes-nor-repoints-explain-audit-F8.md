@@ -1,10 +1,10 @@
 ---
 id: CAS-146
-title: "Account for manifest writes on the current deployment"
+title: Account for manifest writes on the current deployment
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -29,7 +29,7 @@ documentation:
   - docs/superpowers/reports/2026-09-25-otel-demo-cas-s3-budget-audit.md#f8
   - >-
     docs/superpowers/specs/2026-09-25-cas-gc-rounds-in-minutes-design.md#verification-items
-priority: high
+priority: low
 type: research
 ordinal: 188000
 ---
@@ -76,6 +76,8 @@ Provenance: BACKLOG/gc.md#otel-demo-s3-budget-audit-2026-09-25 (F8, one of the n
 First recorded: 2026-09-26 (83949645ce7, by 'audit F8')
 
 2026-09-30, likely answer. otel.demo (26.6.4.20001.altinityantalya), `system.cas_log` of both replicas, 6 hours before 2026-09-30 13:40 UTC: besides the 50,774 `ref_repoint` events there are 101,548 `build_publish` events on `delete_tmp_*` refs, two per removed part (the rename to `delete_tmp_<part>` publishes a new manifest, then the removal marks publish another through a repoint). That is about 406k manifest PUTs per day from the removal flow against about 204k real part publishes. The trace of one part is in the notes of CAS-83. Check against `system.blob_storage_log` before closing.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: No reconciliation anywhere in the repo or task notes. Premise changed: `CASManifestPut` is gone (`git grep` in `src`/`docs/en`: no hit); counted now as `cas_requests_total{object="manifest",request="put"}` (PR 3122, `12839ffad898`). Removal path no longer double-publishes (CAS-83). Left: A same-window per-cause split on a deployed 26.8 build against `cas_requests_total`. Rewrite AC1 to the new counter. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

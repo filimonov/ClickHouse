@@ -4,7 +4,7 @@ title: Allow persistent Join and Set tables on CAS
 status: To Do
 assignee: []
 created_date: '2026-09-26 22:02'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -27,7 +27,7 @@ labels:
   - '26.6:out-by-freeze'
   - 'ga-20261122:major'
 dependencies: []
-priority: high
+priority: medium
 ordinal: 397000
 ---
 
@@ -58,6 +58,12 @@ ordinal: 397000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `Parts/PartPathParser.h:77` `isReservedTableSubdir` knows only `deduplication_logs` and `partition_exports`; `PartPathParser.cpp:187-198` still takes the first component after the UUID as the part, so `tmp/1.bin` is refused (`ContentAddressedTransaction.cpp:1299`). No stateless test for Log/TinyLog/StripeLog/Join/Set; no doc. Left: All three AC; deep study adds a restore guard fix. Priority high -> medium: the main defect is fixed or has a workaround.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

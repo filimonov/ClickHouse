@@ -4,7 +4,7 @@ title: Audit model actions for steps that can interleave
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -26,7 +26,7 @@ dependencies: []
 references:
   - docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/SUMMARY-w1.md
   - docs/superpowers/models
-priority: high
+priority: medium
 type: task
 ordinal: 469000
 ---
@@ -47,7 +47,6 @@ ordinal: 469000
 Historical task details follow. Later evidence above corrects any stale claims.
 
 Two data-loss defects survived model checking because one action fused separate code steps (`CaGcCondemnMarkerGate:WAdopt` fuses `HEAD` and marker `GET`; `CaMountObserveCore:Write` fuses admission and store landing). A codex audit of model atomicity vs code found 11 such issues in 14 models (wave 1: docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/SUMMARY-w1.md; wave 2 was then pending for the remaining 21 models).
-
 
 Wave 1 fixes to the models, failing-first: split `WAdopt`/`ObserveMeta`/`Adopt` into body read and marker read; orphan sweep deciding from an earlier snapshot and a writer staging before namespace creation (`CaGcRootLocalPartManifestCore`); `SdkResend` in blob models; split `Write` into `WriteAdmit`/`WriteLand` with `MaxFlight`; response vs landing states in `CaMountRenewRetryCore`; let `CaRefDeltaIntakeCore` allow a losing round's delete to land; deletable seals and epochs in `CaRefTableSnapshotLogCore`; catalog value and late apply in `CaRefCatalogCore`; slot holder separate from fence in `CaRelinkConfirmCore`. Review rule to add: every action that reads or writes store state must list the code requests it stands for.
 <!-- SECTION:DESCRIPTION:END -->
@@ -72,6 +71,8 @@ Wave 1 fixes to the models, failing-first: split `WAdopt`/`ObserveMeta`/`Adopt` 
 Wave 2 done: docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/SUMMARY-w2.md. Model-fidelity items to add: `CaGcDestructiveGateCore` gates condemnation while code gates only graduation/deletion (and default/empty-proof differ); gc models erase abort/timeout intermediate states (a pre-CAS delete or artifact landed, round lost); `CaDiskLifecycle` fuses log durability with acknowledgment; `CaRelinkLaneComposition` restricts the deletion actor more than code; heartbeat create landing after timeout defeats the historical `GcLiveGate` proof; `CaGcRoundDeferCore` uses an atomic guard the code lacks. Code findings filed as separate tasks.
 
 2026-10-12 progress: split and re-checked during the CAS-360/361/36 work — CaGcCondemnMarkerGate (WAdopt → WHead/WMetaRead/WBackfill; deferred and bounded marker delete; token recurrence; OldWriter; DeposedCut) 06e331ada7c, b483e4ea41c; CaBlobPublishCore (SdkResend, ObserveMeta split) 0acdf9c7939; CaGcRootLocalPartManifestCore (sweep split into 6 steps, admitted/unresolved requests, GFence, WRemount, blob edges, PR #2528 recheck shape) a385db56107, eae836fd008, d864fe01b7c. New models carry an 'Atomicity' table (action → code → one request) starting with CaEpochAllocCore (CAS-362/363). Not yet touched: CaMountObserveCore, CaMountRenewRetryCore, CaRefLaneCore, CaRefTableSnapshotLogCore, CaRefCatalogCore, CaRefDeltaIntakeCore, CaRelinkConfirmCore, CaDiskLifecycle and the wave-2 GC models; mount-plane models describe the unmerged lease series and must be checked against the release line separately.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Models are on the master branch: `docs/superpowers/models/`; only `CaRefTableSnapshotLogCore.tla` carries an "Atomicity" table; `docs/superpowers/models/README.md` has no atomicity rule. Task notes list nine models not yet touched. Left: AC1 for the untouched models; AC2 checklist rule. Priority high -> medium: the main defect is fixed or has a workaround.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

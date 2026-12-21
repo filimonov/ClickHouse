@@ -1,10 +1,10 @@
 ---
 id: CAS-334
 title: Prevent late publisher writes from clearing legacy GC markers
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-30 21:59'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-21 18:34'
 labels:
   - 'user-impact:medium'
   - cas
@@ -72,6 +72,8 @@ Fix: the publisher never turns `Condemned` into `Clean`, on both paths of `recon
 2026-10-12 noclock audit (docs/superpowers/cas/2026-10-12-late-request-audit/objects/meta.md): CAS-334 closes S4–S7 (incl. extdrop and a late-applied `Clean`) but needs a GC companion: on the base GC never clears `Condemned` from a live hash (it removes the marker only after the body is gone), so after a resurrection every later writer re-uploads for the content's lifetime; "until GC settles the entry" in this task is wrong for the base. Companion: GC deletes the marker on spare/`Replaced`. The separate HEAD/GET race (S9) is its own task.
 
 Wave 2 (docs/superpowers/cas/2026-10-12-late-request-audit/atomicity/w2-gc.md finding 1, inferred): the conflict-retry RMW in `reconcileMetaClean` clears a newly observed `Condemned` without republishing; after namespace removal cancels the task, GC condemns the body, the resumed task clears the marker, another writer adopts, exact deletion removes its body. Guard: never clear a newly observed `Condemned` without republishing afterwards; propagate cancellation into task admission. Deferred marker delete is CAS-360.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): no longer relevant. Evidence: `reconcileMetaClean` appears nowhere in `src`; `git log -S` shows it removed with `a4083790f132` "Switch CAS blob deletion from markers to deletion intents". `Pool/CasPartWriteTxn.cpp:ensureBlobPresent` probes and publishes by intent, no marker write. `MetaState` only in `Formats/CasBlobMetaFormat.*` and `Tools/CasMigratePool.cpp`. Left: Only the 26.6 marker line and any 26.8 marker deployment still have the race; freeze rules dropped the 26.6 half. Closed as not relevant on 26.8: the marker protocol is gone. The frozen 26.6 line keeps the old code; a fix there falls under the 26.6 freeze rule.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

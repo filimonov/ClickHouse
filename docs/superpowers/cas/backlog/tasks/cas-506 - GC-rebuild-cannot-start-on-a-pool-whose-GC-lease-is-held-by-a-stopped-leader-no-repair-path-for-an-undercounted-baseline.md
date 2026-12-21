@@ -1,10 +1,10 @@
 ---
 id: CAS-506
-title: "Make GC rebuild usable on a stopped pool"
-status: To Do
+title: Make GC rebuild usable on a stopped pool
+status: Done
 assignee: []
 created_date: '2026-11-19 16:24'
-updated_date: '2026-11-27 00:30'
+updated_date: '2026-12-21 21:00'
 labels:
   - 'user-impact:medium'
   - cas
@@ -87,6 +87,10 @@ OWNER 2026-11-19, on scope item 5: the SQL command did ship in 26.6, and that do
 OWNER 2026-11-20: 'Аварийного восстановления GC на пуле с историей нет вовсе - это надо чинить. Но в followup.' Confirmed as a follow-up PR right after PR 2917; evidence: the integration test `test_gc_rebuild_force_on_a_pool_with_gc_history` shows both forms refuse; the GC's corrupt-bookkeeping messages now say that no repair is available in this build.
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 adds query-stop handling to the SQL rebuild that this task removes: the two fold-seal catches in `Gc::rebuildBaseline`'s seal reads call `rethrowIfStoppedOwnersFailure`, and `src/Disks/tests/gtest_cas_gc_rebuild.cpp` gains `CASGCRebuild.KilledRebuildIsNotUndecodableSeal` and `CASGCRebuild.KilledRebuildGivesBackClaimedLease`. When the rebuild becomes a `clickhouse-disks` command, retarget those tests to the tool's deadline or delete them. The catches still turn any other read failure into "UNDECODABLE ... recreate the pool"; that defect is filed separately today.
+
+2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): no longer relevant. Evidence: Premise (offline-only `clickhouse-disks cas-gc-rebuild`, remove the SQL command) reversed by PR 3144: `SYSTEM CAS GC REBUILD [FORCE]` stays and runs as a queued round of the scheduler under its own lease; `cas-gc-rebuild` is removed from `clickhouse-disks`. Left: Nothing of the original scope. Residual: after a restart the command is refused until the scheduler holds the lease (up to two intervals). Closed as not relevant: the plan of this task (remove the SQL command, keep an offline tool) was replaced by PR 3144, where `SYSTEM CAS GC REBUILD [FORCE]` is a queued round of the scheduler under its own lease and `clickhouse-disks cas-gc-rebuild` is gone. What is left of rebuild operability is in CAS-636 and CAS-637.
+
+OWNER 2026-12-21: confirmed. The decision of 2026-11-19 (rebuild only as an offline clickhouse-disks command, remove the SQL command) is replaced: SYSTEM CAS GC REBUILD [FORCE] stays as a SQL command on a running server, no offline command in clickhouse-disks. The task stays closed. The undecodable gc/state case stays in CAS-141.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
