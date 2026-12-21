@@ -226,7 +226,8 @@ def run_profile(args):
                      gate or intents.Gate(), log_fn=lambda m: print(m, flush=True), db_path=db_path, disk=DISK, policy=DISK)
         intents.DRAIN_CAP_SECONDS = args.drain_cap_s
         if use_intents:
-            intents.start(duration, args.seed, contents_n=args.contents, writers_n=args.intent_writers)
+            intents.start(duration, args.seed, contents_n=args.contents, writers_n=args.intent_writers,
+                          ballast_mb_s=args.ballast_mb_s, ballast_ttl_min=args.ballast_ttl_min, ballast_writers=args.ballast_writers)
         janitor = threading.Thread(target=intents.janitor, daemon=True, name="janitor")
         janitor.start()
         threading.Thread(target=disk_sampler, args=(stand, run_dir, intents.STOP), daemon=True, name="disk").start()
@@ -238,7 +239,7 @@ def run_profile(args):
                 """Outside the phase-3 chaos window only: inside it the main schedule already faults about every
                 `--chaos-interval` seconds, and the applier aims its freezes at the GC leader too."""
                 lo, hi = run_mod.chaos_window(plan)
-                return [f for f in chaos.intents_fault_track(args.seed, 60, max(60, duration - 90), compress=args.fault_compress)
+                return [f for f in chaos.intents_fault_track(args.seed, 60, max(60, duration - 90), compress=args.fault_compress, spacing=args.fault_spacing)
                         if not lo <= f.t_offset < hi]
 
             hooks = Hooks(applier, intents_track if use_intents else (lambda plan: []), gate)
@@ -266,7 +267,7 @@ def run_profile(args):
             window_end = max(60, duration - 90)
             schedule = [] if args.no_chaos else sorted(
                 [f for f in chaos.generate_chaos_schedule(args.chaos_seed, window_end, args.chaos_interval) if f.t_offset >= 60]
-                + chaos.intents_fault_track(args.seed, 60, window_end, compress=args.fault_compress), key=lambda f: f.t_offset)
+                + chaos.intents_fault_track(args.seed, 60, window_end, compress=args.fault_compress, spacing=args.fault_spacing), key=lambda f: f.t_offset)
             log(f"fault schedule: {len(schedule)} faults: " + ", ".join(
                 f"t+{f.t_offset}s {f.target.value} {f.action.value} {f.duration_s}s" for f in schedule))
             chaos_stop = threading.Event()

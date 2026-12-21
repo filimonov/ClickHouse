@@ -101,7 +101,7 @@ def generate_chaos_schedule(seed: int, duration_s: int, mean_interval_s: int):
         i += 1
     return faults
 
-def intents_fault_track(seed: int, t_start: int, t_end: int, *, compress: bool = False):
+def intents_fault_track(seed: int, t_start: int, t_end: int, *, compress: bool = False, spacing: float = 1.0):
     """The fault track of the intent-churn workload over `[t_start, t_end)`: long freezes of whichever server
     leads GC when the fault fires (`ObservedFaultApplier` resolves the target, so a deposed but alive leader
     resumes mid-round), `docker kill` of one server, and short pauses of one server.
@@ -115,6 +115,8 @@ def intents_fault_track(seed: int, t_start: int, t_end: int, *, compress: bool =
     minutes = {FaultAction.FREEZE_LONG: (3, 5) if compress else (8, 12),
                FaultAction.KILL: (2, 4) if compress else (5, 10),
                FaultAction.PAUSE: (2, 3) if compress else (5, 10)}
+    # `spacing` stretches every interval: a run whose recovery checkpoints take long needs rarer faults.
+    minutes = {k: (lo * spacing, hi * spacing) for k, (lo, hi) in minutes.items()}
     out = []
     for action, (lo, hi) in minutes.items():
         t = t_start + rnd.uniform(lo * 30, hi * 60)

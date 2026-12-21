@@ -513,19 +513,28 @@ class S08(Scenario):
         latencies = []
         t0 = time.monotonic()
         failed_inserts = 0
-        for i in range(n_parts):
+        def insert_one(i):
             node = nodes[i % len(nodes)] if clients > 1 else nodes[0]
             base = i * 1000000
             gen = f"SELECT {base} + number AS id, toUInt32(number) AS v FROM numbers({rows_per_part})"
             ti = time.monotonic()
-            try:
-                # Distinct content per insert (base offset) so each is a genuine new part, not a dedup.
-                node.command(f"INSERT INTO {table} {gen}", timeout=120)
-                latencies.append(time.monotonic() - ti)
-            except Exception as e:
-                failed_inserts += 1
-                if failed_inserts <= 5:
-                    ctx.log(f"S08: insert {i} raised: {str(e)[:160]}")
+            # Distinct content per insert (base offset) so each is a genuine new part, not a dedup.
+            node.command(f"INSERT INTO {table} {gen}", timeout=120)
+            return time.monotonic() - ti
+
+        # `clients` concurrent connections: a sequential loop needs five hours for 100000 parts.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=clients) as pool:
+            futures = [pool.submit(insert_one, i) for i in range(n_parts)]
+            for i, f in enumerate(futures):
+                try:
+                    latencies.append(f.result())
+                except Exception as e:
+                    failed_inserts += 1
+                    if failed_inserts <= 5:
+                        ctx.log(f"S08: insert {i} raised: {str(e)[:160]}")
+                if (i + 1) % 10000 == 0:
+                    ctx.log(f"S08: {i + 1}/{n_parts} inserts")
         create_s = time.monotonic() - t0
         result.timings["s08_create_s"] = round(create_s, 1)
         result.observations["s08_failed_inserts"] = failed_inserts

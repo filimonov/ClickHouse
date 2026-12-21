@@ -383,7 +383,7 @@ class S47(Scenario):
             c.check("the decommission refuses a victim whose lease looks live", "ABORTED alive or contended",
                     e.body[:400], "Code: 236" in e.body and "alive or contended" in e.body)
             c.check("the refusal names the terminal state to wait for", "text names terminated or fenced",
-                    e.body[:400], "fenced" in e.body or "terminated" in e.body,
+                    e.body[:400], "fenced" in e.body.lower() or "terminated" in e.body.lower(),
                     "the lifecycle design lists `NoWait` on a hard-killed member -> wait for state = 'Fenced' "
                     "among the refusal texts")
 

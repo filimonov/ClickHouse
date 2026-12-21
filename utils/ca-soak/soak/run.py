@@ -1996,6 +1996,13 @@ def main(argv=None):
                     help="(profile) the intents fault track every 2-5 min instead of every 5-12 min (short proof runs).")
     ap.add_argument("--contents", type=int, default=40, help="(profile intents/combined) distinct contents.")
     ap.add_argument("--intent-writers", type=int, default=4, help="(profile intents/combined) writers per server.")
+    ap.add_argument("--ballast-mb-s", type=float, default=0,
+                    help="(profile intents/combined) also write this many MB/s of incompressible rows into one replicated TTL "
+                         "table `ballast`, split between the two servers; 0 = off. It has no row oracle, only a replica comparison.")
+    ap.add_argument("--fault-spacing", type=float, default=1.0,
+                    help="(profile intents/combined) multiplier for the intervals of the intents fault track; above 1 = rarer faults.")
+    ap.add_argument("--ballast-writers", type=int, default=1, help="(profile intents/combined) ballast writer threads per server.")
+    ap.add_argument("--ballast-ttl-min", type=int, default=90, help="(profile intents/combined) TTL of the ballast rows, minutes.")
     ap.add_argument("--keep-stand", action="store_true", help="(profile) leave the stand running at the end.")
     ap.add_argument("--min-free-gb", type=int, default=30, help="(profile) refuse to start with less free disk.")
     ap.add_argument("--drain-cap-s", type=int, default=3600,

@@ -52,7 +52,8 @@ CNT = {"inserts": 0, "reads": 0, "checks": 0, "drops": 0, "truncates": 0, "drop_
        "gc_calls": 0, "gc_led": 0, "gc_folded": 0, "noise": 0, "failures": 0, "uncertain_ops": 0, "boomerang_inserts": 0,
        "inserts_of_unreferenced_content": 0, "inserts_of_unreferenced_content_gap_lt_30s": 0, "inserts_of_unreferenced_content_gap_lt_10s": 0,
        "attach_from": 0, "attach_from_refused": 0, "move_partition": 0, "move_partition_refused": 0,
-       "clone_as": 0, "clone_as_refused": 0, "copy_gave_up": 0, "copy_uncertain": 0, "copy_dst_reads": 0}
+       "clone_as": 0, "clone_as_refused": 0, "copy_gave_up": 0, "copy_uncertain": 0, "copy_dst_reads": 0,
+       "ballast_inserts": 0, "ballast_insert_errors": 0, "ballast_disk_waits": 0}
 CLOCK = threading.Lock()
 _TLS = threading.local()
 
@@ -546,6 +547,7 @@ def copy_ending(srv, t, kind, rnd):
 
 
 DEADLINE = [0.0]
+BALLAST = [False, 90]   # enabled, TTL minutes
 
 
 # ---- writers --------------------------------------------------------------------------------------------------
@@ -664,6 +666,84 @@ def writer(srv, wid, contents, hot, seed, deadline):
                     quarantine(t)
                 pause_after_failure()
         time.sleep(rnd.random() * 0.3)
+
+
+# ---- ballast: volume without an oracle ----------------------------------------------------------------------
+
+BALLAST_TABLE = "ballast"
+BALLAST_ROWS = 10000          # rows per insert
+BALLAST_PAYLOAD = 1024        # bytes of random (incompressible) payload per row
+BALLAST_MIN_FREE_GB = 150     # the writer waits while the host has less free disk than this
+
+
+def ballast_ddl(ttl_min):
+    # Ten-minute partitions with `ttl_only_drop_parts`: expiry drops whole parts, and several hundred parts stay active.
+    return ("CREATE TABLE IF NOT EXISTS %s (ts DateTime DEFAULT now(), k UInt64, payload String) "
+            "ENGINE = ReplicatedMergeTree('/clickhouse/tables/%s','{replica}') PARTITION BY toStartOfTenMinutes(ts) ORDER BY k "
+            "TTL ts + INTERVAL %d MINUTE DELETE SETTINGS storage_policy = '%s', min_bytes_for_wide_part = 0, min_rows_for_wide_part = 0, "
+            "ttl_only_drop_parts = 1, merge_with_ttl_timeout = 60, search_orphaned_parts_disks = 'local'"
+            % (BALLAST_TABLE, BALLAST_TABLE, ttl_min, POLICY))
+
+
+def host_free_gb():
+    st = os.statvfs(RUN)
+    return st.f_bavail * st.f_frsize / 1e9
+
+
+def ballast_writer(srv, wid, mb_per_s, ttl_min, deadline):
+    """Writes about `mb_per_s` MB/s of incompressible rows into one replicated TTL table. It has no row oracle: a
+    failed insert is counted and retried as new data; `ballast_check` compares the replicas at the end."""
+    _TLS.gated = True
+    period = BALLAST_ROWS * BALLAST_PAYLOAD / 1e6 / mb_per_s
+    created = False
+    next_at = time.time()
+    seq = 0
+    while not STOP.is_set() and time.time() < deadline:
+        try:
+            if not created:
+                q(srv, ballast_ddl(ttl_min), timeout=300)
+                created = True
+            if host_free_gb() < BALLAST_MIN_FREE_GB:
+                inc("ballast_disk_waits")
+                time.sleep(30)
+                next_at = time.time()
+                continue
+            seq += 1
+            q(srv, "INSERT INTO %s (k, payload) SELECT %d + number, randomString(%d) FROM numbers(%d)"
+                   % (BALLAST_TABLE, (srv << 56) + (wid << 48) + seq * BALLAST_ROWS, BALLAST_PAYLOAD, BALLAST_ROWS),
+              settings={"max_threads": "1", "max_insert_threads": "1"}, timeout=600)
+            inc("ballast_inserts")
+        except (ConnErr, QueryErr) as e:
+            inc("ballast_insert_errors")
+            if CNT.get("ballast_insert_errors", 0) % 50 == 1:
+                log("ballast: insert on server %d failed (%d so far): %s" % (srv, CNT["ballast_insert_errors"], str(e)[:200].replace("\n", " ")))
+            time.sleep(5)
+            next_at = time.time()
+            continue
+        next_at += period
+        pause = next_at - time.time()
+        if pause > 0:
+            time.sleep(pause)
+        elif pause < -30:
+            next_at = time.time()    # far behind the pace: do not burst to catch up
+
+
+def ballast_check():
+    """After the workload: both replicas hold the same rows of the ballast table."""
+    # Rows close to expiry are left out: a part may be dropped by TTL between the two reads.
+    cutoff = int(time.time()) - max(0, BALLAST[1] - 10) * 60
+    res = {}
+    for srv in (1, 2):
+        try:
+            _q(srv, "SYSTEM SYNC REPLICA %s" % BALLAST_TABLE, None, 1800)
+            res[srv] = _q(srv, "SELECT count(), sum(sipHash64(k)), countDistinct(_part), formatReadableSize(sum(length(payload))) FROM %s "
+                               "WHERE ts >= toDateTime(%d)" % (BALLAST_TABLE, cutoff), None, 1800).strip()
+        except (ConnErr, QueryErr) as e:
+            fail("ballast_read", srv, BALLAST_TABLE, "SYNC + count", str(e)[:500])
+            return
+    log("ballast: server 1 = %s; server 2 = %s; counters %s" % (res[1], res[2], {k: v for k, v in CNT.items() if k.startswith("ballast")}))
+    if res[1].split("\t")[:2] != res[2].split("\t")[:2]:
+        fail("ballast_replica_mismatch", 0, BALLAST_TABLE, "count(), sum(sipHash64(k))", "server 1: %s; server 2: %s" % (res[1], res[2]))
 
 
 def verifier(srv, seed, deadline):
@@ -864,7 +944,7 @@ def init(run_dir, nodes, noise, gate, log_fn, db_path, disk="ca", policy="ca"):
     os.makedirs(os.path.join(RUN, "state"), exist_ok=True)
 
 
-def start(duration_s, seed, contents_n=40, writers_n=4):
+def start(duration_s, seed, contents_n=40, writers_n=4, ballast_mb_s=0, ballast_ttl_min=90, ballast_writers=1):
     """Starts the workload threads; they stop at the deadline (or `STOP`). Returns the deadline."""
     global EXP
     contents = list(range(1, contents_n + 1))
@@ -884,6 +964,15 @@ def start(duration_s, seed, contents_n=40, writers_n=4):
         THREADS.append(threading.Thread(target=verifier, args=(srv, seed + srv + 50, deadline), name=f"intents-v{srv}b"))
         THREADS.append(threading.Thread(target=gc_loop, args=(srv, seed + srv + 99, deadline), name=f"intents-gc{srv}"))
         THREADS.append(threading.Thread(target=fsck_loop, args=(srv, deadline), name=f"intents-fsck{srv}"))
+    BALLAST[0] = ballast_mb_s > 0
+    BALLAST[1] = ballast_ttl_min
+    if BALLAST[0]:
+        log("ballast: %.1f MB/s in total, TTL %d min, %d rows x %d bytes per insert" % (ballast_mb_s, ballast_ttl_min, BALLAST_ROWS, BALLAST_PAYLOAD))
+        for srv in (1, 2):
+            # The ballast stops ten minutes before the deadline so that its last merges settle inside the run.
+            for w in range(ballast_writers):
+                THREADS.append(threading.Thread(target=ballast_writer, args=(srv, w, ballast_mb_s / 2 / ballast_writers, ballast_ttl_min, deadline - 600),
+                                                name=f"ballast-{srv}-{w}"))
     for t in THREADS:
         t.daemon = True
         t.start()
@@ -903,6 +992,8 @@ def stop_and_read_back():
     STOP.clear()
     for srv in (1, 2):
         wait_up(srv)
+    if BALLAST[0]:
+        ballast_check()
     with REGLOCK:
         final = list(REG.values())
     for t in final:

@@ -77,8 +77,10 @@ class S23(Scenario):
                                              "all replicas healthy", "not healthy", False))
                     continue
                 ctx.cluster = Cluster(node_count=cluster_boot.node_count_for(variant))
-                ctx.extra["since_event_time"] = ctx.cluster.node1.scalar(
-                    "SELECT toString(now())").strip()
+            # An idle pool writes no `system.cas_log` row after the mount claim at server start, so the
+            # window opens there: the claim rows are what tells a quiet log from an unread one.
+            ctx.extra["since_event_time"] = ctx.cluster.node1.scalar(
+                "SELECT toString(now() - toIntervalSecond(uptime() + 60))").strip()
             saved_obs, result.observations = result.observations, {}
             orig_add = result.add
 

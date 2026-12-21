@@ -354,6 +354,10 @@ class S04(Scenario):
                                             "unreachable > 0 after dropping tables",
                                             f"post-drop fsck failed: {e}"))
 
+        # Writes stop here. The quiescence check below counts only GC rounds that finish after this
+        # moment: rounds of the prefill run next to live writers and may replace or spare blobs.
+        quiet_since = cl.node1.scalar("SELECT toString(now())").strip()
+
         # --- drive explicit GC to fixpoint, sampling memory + per-round drain --------------
         smp = sampler_mod.MetricsSampler(sampler_mod.open_db(ctx.path("metrics.sqlite")), cl,
                                          interval_s=2.0, pool_every=1000,
@@ -386,9 +390,11 @@ class S04(Scenario):
         summary = gc_all.get("summary", {})
         durs = _finish_durations(gc_all)
         deleted_total = int(summary.get("deleted_total", 0))
-        replaced = int(summary.get("replaced_total", 0))
-        spared = int(summary.get("spared_total", 0))
+        quiet_summary = observe.gc_log_all(cl, quiet_since).get("summary", {})
+        replaced = int(quiet_summary.get("replaced_total", 0))
+        spared = int(quiet_summary.get("spared_total", 0))
         result.observations["drain_gc_summary"] = summary
+        result.observations["quiet_gc_summary"] = quiet_summary
         result.observations["drain_gc_durations_ms"] = durs
 
         nrounds = len([d for d in durs if d is not None]) or len(history) or 1

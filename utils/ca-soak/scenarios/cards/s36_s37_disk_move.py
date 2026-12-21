@@ -485,9 +485,11 @@ class S37(Scenario):
             "restart_timeout_s": 300, "kill_delay_s": 0.6, "down_s": 4,
         },
         "full": {
-            "small_rows": 10000, "small_payload_bytes": 4096,
+            # small and ttl parts must stay UNDER the 4 MiB hot-volume cap (~2.9 MiB of random payload),
+            # or they are routed to `ca` and the routing and MOVE TO VOLUME 'hot' legs cannot hold.
+            "small_rows": 1000, "small_payload_bytes": 3072,
             "big_rows": 200, "big_payload_bytes": 524288,      # ~100 MiB
-            "ttl_rows": 10000, "ttl_payload_bytes": 4096,
+            "ttl_rows": 1000, "ttl_payload_bytes": 3072,
             "mixed_parts": 10, "mixed_rows": 56, "mixed_payload_bytes": 65536,
             "restart_timeout_s": 420, "kill_delay_s": 1.0, "down_s": 6,
         },
