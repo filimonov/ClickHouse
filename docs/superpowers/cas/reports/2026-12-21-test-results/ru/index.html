@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Состояние CAS: тесты и известные проблемы</title>
+<meta name="claude:search" content="Внутренний отчёт команды о проверке хранилища CAS в ClickHouse: прогоны soak, сценарии и yardstick, реестр находок с причинами и задачами, известные ограничения для пользователей и пробелы в покрытии. Страница с боковой навигацией, таблицами и фильтром находок по типу.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: fixed section rail on the left, one reading column on the right; state shown by pills and a severity stripe. */
+:root {
+  --bg: #f4f5f3; --panel: #ffffff; --ink: #1b2126; --muted: #5d6871; --line: #d9ddd9;
+  --accent: #1f5f8b; --good: #2f7d4f; --warn: #a66a00; --bad: #b3372f; --code: #eceeea;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14181b; --panel: #1c2226; --ink: #e4e8ea; --muted: #97a3ab; --line: #2f383e;
+    --accent: #6fb1dc; --good: #62b987; --warn: #d9a441; --bad: #e0776f; --code: #262e33; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14181b; --panel: #1c2226; --ink: #e4e8ea; --muted: #97a3ab; --line: #2f383e;
+  --accent: #6fb1dc; --good: #62b987; --warn: #d9a441; --bad: #e0776f; --code: #262e33; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); }
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 40px; max-width: 1240px; margin: 0 auto; padding: 0 24px 80px; }
+nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 0 24px; display: flex; flex-direction: column; gap: 2px; }
+nav .lbl { font: 600 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+nav a { color: var(--ink); text-decoration: none; padding: 6px 10px; border-left: 2px solid var(--line); font-size: 14.5px; }
+nav a:hover, nav a:focus-visible { border-left-color: var(--accent); color: var(--accent); outline: none; }
+nav a.cur { border-left-color: var(--accent); color: var(--accent); font-weight: 600; }
+main { min-width: 0; padding-top: 28px; }
+h1 { font: 600 38px/1.1 var(--display); margin: 0 0 10px; text-wrap: balance; }
+h2 { font: 600 27px/1.2 var(--display); margin: 56px 0 14px; padding-top: 14px; border-top: 2px solid var(--ink); text-wrap: balance; }
+h3 { font: 600 17px/1.3 var(--body); margin: 28px 0 10px; }
+p, li, dd { max-width: 74ch; }
+.lede { color: var(--muted); font-size: 17px; margin: 0; }
+code { font: 0.88em var(--mono); background: var(--code); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--muted); padding: 14px 16px; }
+.tile.good { border-top-color: var(--good); } .tile.warn { border-top-color: var(--warn); } .tile.bad { border-top-color: var(--bad); }
+.tname { font-size: 13px; color: var(--muted); }
+.tbig { font: 600 30px/1.2 var(--display); margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.tile.good .tbig { color: var(--good); } .tile.warn .tbig { color: var(--warn); } .tile.bad .tbig { color: var(--bad); }
+.tile p { margin: 0; font-size: 14px; }
+.tw { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--line); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px var(--body); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.cid { font: 500 14px var(--mono); white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pill { display: inline-block; font: 600 11.5px var(--body); letter-spacing: .04em; padding: 2px 8px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.pass { color: var(--good); } .pill.fail { color: var(--bad); } .pill.stop, .pill.inc { color: var(--warn); } .pill.skip, .pill.none { color: var(--muted); }
+.att { padding-left: 22px; display: flex; flex-direction: column; gap: 12px; }
+.att li { padding-left: 4px; }
+.ahead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.codes { font: 12.5px var(--mono); color: var(--accent); }
+.att p { margin: 3px 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.fb { font: 500 13.5px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 16px; cursor: pointer; }
+.fb span { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.fb:hover, .fb:focus-visible { border-color: var(--accent); outline: none; }
+.fb.on { background: var(--accent); border-color: var(--accent); color: var(--bg); } .fb.on span { color: var(--bg); }
+.fnd { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--line); padding: 14px 18px; margin: 10px 0; }
+.fnd.sev1 { border-left-color: var(--bad); } .fnd.sev2 { border-left-color: var(--warn); } .fnd.sev3 { border-left-color: var(--muted); }
+.fnd header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.fid { font: 500 14px var(--mono); }
+.chip { font: 500 12px var(--body); padding: 1px 8px; border-radius: 3px; background: var(--code); color: var(--muted); }
+.chip.c-product { color: var(--accent); } .chip.c-open { color: var(--warn); }
+.chip.k-yes { color: var(--good); } .chip.k-partly { color: var(--warn); } .chip.k-no { color: var(--bad); }
+.what { margin: 0 0 8px; font-weight: 500; }
+dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: 14.5px; }
+dt { color: var(--muted); } dd { margin: 0; }
+.area { margin-top: 30px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
+.bars { min-width: 130px; }
+.bar { display: block; height: 7px; background: var(--code); margin: 5px 0; }
+.bar i { display: block; height: 100%; }
+.bar i.good { background: var(--good); } .bar i.mid { background: var(--muted); } .bar i.bad { background: var(--bad); }
+.gaps li { margin-bottom: 8px; }
+.src { color: var(--muted); font-size: 14px; margin-top: 28px; }
+[hidden] { display: none !important; }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 1fr; gap: 0; padding: 0 16px 60px; }
+  nav { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 16px 0 0; }
+  nav .lbl { width: 100%; margin: 0; }
+  nav a { border-left: 0; border: 1px solid var(--line); border-radius: 14px; padding: 4px 10px; font-size: 13.5px; }
+  dl { grid-template-columns: 1fr; gap: 0; } dt { margin-top: 6px; }
+  h1 { font-size: 30px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Разделы"><div class="lbl">Разделы</div><a href="#summary">Главное</a><a href="#attention">На что наткнётся пользователь</a><a href="#how">Как устроены тесты</a><a href="#runs">Прогоны и итоги</a><a href="#findings">Реестр находок</a><a href="#cards">Каталог сценариев</a><a href="#yardstick">Скорость: yardstick</a><a href="#known">Известные ограничения</a><a href="#gaps">Пробелы в покрытии</a><a href="#decisions">Открытые решения</a></nav>
+<main>
+<h1>Состояние CAS: тесты и известные проблемы</h1>
+<p class="lede">Что проверили, что нашли и на что может наткнуться пользователь. Сборка <code>3d8c5e06d058</code> (<code>antalya-26.8</code> плюс открытые PR), 19–21 декабря 2026, локальный стенд с RustFS.</p>
+<section id="summary"><h2>Главное</h2>
+<div class="tiles">
+<div class="tile good"><div class="tname">Целостность данных</div><div class="tbig">0 потерь</div><p><code>dangling</code> 0 во всех fsck всех прогонов. Реплики совпали по строкам и контрольной сумме. 189 сбоев в soak на 12 часов, все восстановлены.</p></div>
+<div class="tile bad"><div class="tname">Возврат места под нагрузкой</div><div class="tbig">GC стоит</div><p>При потоке 20 МБ/с сборка мусора не продвигалась 20 минут. Пул вырос до 220 ГБ при 58 ГиБ живых данных.</p></div>
+<div class="tile warn"><div class="tname">Запись при перегрузке хранилища</div><div class="tbig">Код 210</div><p><code>CREATE</code> и <code>INSERT</code> отказывают без какого-либо сбоя, когда хранилище отвечает медленно. Повтор помогает.</p></div>
+<div class="tile warn"><div class="tname">Скорость против обычного S3</div><div class="tbig">0,5–1,3</div><p>Отношение времени CAS к обычному диску. Быстрее на цикле и повторах, медленнее на мелких вставках.</p></div>
+</div>
+<p>Формально три прогона из шести завершились с FAIL. Ни один отказ не связан с потерей или порчей данных. Отказы делятся на четыре группы: медленное удаление в GC, отказы записи при перегрузке хранилища, ошибки самих тестов и эффекты стенда. Ниже каждая находка отнесена к одной из них.</p>
+<p>В реестре 30 находок: 20 относятся к продукту, у 5 причина не доказана. У 13 находок нет записи в backlog.</p>
+</section>
+<section id="attention"><h2>На что наткнётся пользователь</h2>
+<p>Отсортировано по тому, насколько больно и насколько вероятно. Коды ведут в реестр находок.</p>
+<ol class="att">
+<li><div class="ahead"><strong>Хранилище растёт, место не возвращается</strong><span class="codes">GC-1, GC-2</span></div><p>При постоянной записи с merge сборка мусора может отставать или стоять совсем. Мусор удаляется только в паузах нагрузки. Проверено на RustFS; на настоящем S3 скорость удаления другая, но пакет в 1000 ключей и удаление по одному ключу остаются.</p></li>
+<li><div class="ahead"><strong>Запросы на запись отказывают при медленном хранилище</strong><span class="codes">AV-1</span></div><p>Код 210 с разными текстами. Это не потеря аренды и не сбой: достаточно, чтобы продление аренды занимало несколько секунд. Клиент должен уметь повторять запрос.</p></li>
+<li><div class="ahead"><strong>Сервер не стартует во время проблем с хранилищем</strong><span class="codes">AV-4</span></div><p>Перезапуск во время перегрузки хранилища может закончиться выходом с кодом 48 и сообщением о неподдерживаемом хранилище. Нужен повторный запуск вручную.</p></li>
+<li><div class="ahead"><strong>Локальный диск заполняется после аварийных остановок</strong><span class="codes">LD-1</span></div><p>Каждое убийство сервера во время записи оставляет подготовленные файлы. Сами они не удаляются. Для больших частей это десятки гигабайт.</p></li>
+<li><div class="ahead"><strong>Тысячи таблиц на одном пуле</strong><span class="codes">CT-1, GC-3</span></div><p><code>CREATE TABLE</code> замедляется с ростом числа таблиц, а GC читает каждую таблицу каждый раунд. 10 тыс. таблиц работают, но создаются больше часа и стоят миллионы GET в час.</p></li>
+<li><div class="ahead"><strong>Сбой хранилища дольше 40 секунд</strong><span class="codes">AV-3, GC-4</span></div><p>Запись останавливается, сервер может потерять аренду и перемонтировать диск. Данные целы. Мёртвый участник пула выводится из работы за время двух раундов GC, под нагрузкой это до 17 минут.</p></li>
+<li><div class="ahead"><strong>Мелкие вставки и лишняя работа реплик</strong><span class="codes">WR-1, WR-2</span></div><p>Мелкая вставка медленнее обычного S3-диска на 20–40 %. Каждая реплика сама делает merge и мутацию. Обходной путь для второго есть.</p></li>
+<li><div class="ahead"><strong>Пугающие строки в журнале</strong><span class="codes">GC-6, GC-9, CH-1</span></div><p><code>CORRUPTED_DATA</code> от смещённого лидера GC, повторяющееся <code>namespace removal is stuck</code>, десятки тысяч строк повторов очереди репликации. Данные при этом в порядке, но дежурный этого не знает.</p></li>
+</ol></section>
+<section id="how"><h2>Как устроены тесты</h2>
+<h3>Soak</h3>
+<p>Два сервера ClickHouse в docker делят один пул CAS на локальном RustFS. Генератор с заданным зерном льёт нагрузку, расписание сбоев ломает стенд, в конце выносится один вердикт. Запуск: <code>python3 -m soak.run --profile combined</code> из <code>utils/ca-soak</code>.</p>
+<div class="tw"><table><thead><tr><th>Часть</th><th>Что делает</th><th>На какой вопрос отвечает</th></tr></thead><tbody>
+<tr><td><strong>Основная нагрузка</strong></td><td>Вставки, merge, мутации и удаления на <code>ReplicatedMergeTree</code>. Каждое действие записано в модель в памяти. На контрольных точках стенд затихает, и данные сверяются с моделью.</td><td>Держат ли обе реплики ровно те данные, что в модели, и чист ли пул.</td></tr>
+<tr><td><strong>Нагрузка на намерения удаления</strong></td><td>Фиксированный набор содержимого вставляют и удаляют снова и снова на обоих серверах, копируют между таблицами, GC запускают подряд.</td><td>Теряется ли блоб, когда одно и то же содержимое приговорено к удалению и тут же нужно снова.</td></tr>
+<tr><td><strong>Сбои</strong></td><td>По одному за раз: убийство сервера, перезапуск, пауза, заморозка лидера GC на 60–90 с (дольше аренды), перезапуск и пауза RustFS.</td><td>После каждого сбоя сервер обязан обслужить запись и чтение через CAS за 180 с.</td></tr>
+<tr><td><strong>Строгое завершение</strong></td><td>GC до тишины, офлайн-fsck, удаление всех таблиц, перезапуск, GC до пустого пула.</td><td>Остаётся ли в хранилище хоть один объект, который никому не нужен.</td></tr>
+<tr><td><strong>Сканер журналов</strong></td><td>Ищет в журналах серверов <code>LOGICAL_ERROR</code>, <code>Fatal</code>, <code>Sanitizer</code>, <code>SIGSEGV</code>, а вне окон сбоев ещё <code>CORRUPTED_DATA</code> и <code>dangling</code>.</td><td>Любое попадание это отказ прогона. Поэтому запросы наблюдателя со словами сканера в тексте тоже дают отказ.</td></tr>
+</tbody></table></div>
+<p>PASS означает ноль отказов по всем источникам сразу. Один сторонний запрос с неудачным словом делает прогон формально красным, что и случилось дважды.</p>
+<p><strong>Тяжёлый soak</strong> это тот же стенд с добавкой: отдельная таблица-балласт, в которую три писателя на сервер льют блоки по 10 МБ, чтобы накопить около 100 ГБ и сотни частей. Обычный soak держит мегабайты данных.</p>
+<h3>Сценарии</h3>
+<p>Набор из 58 карточек. Каждая карточка ставит одну неудобную ситуацию, поднимает свой стенд, выполняет шаги и проверяет список утверждений. Запись «PASS 15/15» значит, что выполнены все 15 утверждений. У всех карточек общие жёсткие проверки: fsck без висячих ссылок, совпадение реплик, отсутствие логических ошибок в журнале.</p>
+<p>Два масштаба. <strong>Малый</strong> (<code>--scale dev</code>) проверяет логику за минуты. <strong>Прод-масштаб</strong> (<code>--scale full</code>) берёт объёмы, близкие к боевым: 10 тыс. таблиц, 100 тыс. частей, блоб на 8 ГиБ. На прод-масштабе для каждой карточки снимались стеки процессора, ожидания и памяти из <code>trace_log</code>, журнал GC и счётчики запросов. Из них собран реестр находок.</p>
+<h3>Yardstick</h3>
+<p>Замер скорости: одни и те же операции на шести конфигурациях диска (CAS, обычный S3, S3 plain, каждая с кешем и без). Результат: время на единицу работы и число запросов к хранилищу на единицу. Запуск холодный и горячий. Это не тест корректности.</p>
+</section>
+<section id="runs"><h2>Прогоны и итоги</h2>
+<div class="tw"><table><thead><tr><th>Прогон</th><th>Итог</th><th>Цифра</th><th>Что за ней стоит</th></tr></thead><tbody>
+<tr><td><strong>Soak 30 минут</strong></td><td><span class="pill pass">PASS</span></td><td>0 отказов</td><td>Проверочный прогон перед длинным.</td></tr>
+<tr><td><strong>Soak 12 часов</strong></td><td><span class="pill fail">FAIL</span></td><td>25 строк в сканере журналов</td><td>24 строки вызваны запросами наблюдения, одна продуктовая (GC-7). Нагрузка чистая: 37 401 вставка и 74 442 чтения в нагрузке на намерения, 189 сбоев (53 убийства, 62 паузы, 38 заморозок, 36 перезапусков), все восстановлены. Пул очищен до нуля, офлайн-fsck чистый.</td></tr>
+<tr><td><strong>Сценарии, малый масштаб</strong></td><td><span class="pill fail">FAIL</span></td><td>48 PASS из 57</td><td>4 FAIL, 4 без вывода, 1 снята. Три FAIL (S47, S57, S58) ушли после повторных запусков на правильном стенде, S39 прошёл при повторе. S47 при повторе на 90 минут упал на времени вывода участника (GC-4).</td></tr>
+<tr><td><strong>Сценарии, прод-масштаб</strong></td><td><span class="pill fail">FAIL</span></td><td>35 PASS, 7 FAIL, 4 остановлены</td><td>Из 7 FAIL: 2 это параметры карточек (исправлены, PASS), 1 лимит памяти стенда, 1 гонка проверки, 3 ведут к находкам (AV-3, AV-2, ME-1, ME-2).</td></tr>
+<tr><td><strong>Тяжёлый soak, 4 часа</strong></td><td><span class="pill fail">FAIL</span></td><td>Остановился на 89-й минуте, 30 отказов</td><td>22 отказа записи с кодом 210 (AV-1), 1 fsck (GC-8), 1 контрольная точка (GC-5), 3 отказа очистки из-за стенда, 3 строки сканера от запросов наблюдения. 7406 вставок балласта, 74 ГБ, 13,9 МБ/с. Реплики совпали: 52 560 000 строк, одна контрольная сумма.</td></tr>
+<tr><td><strong>Yardstick</strong></td><td><span class="pill pass">PASS</span></td><td>Полный прогон без пропусков</td><td>Автоматическое сравнение с эталоном не сработало: эталон несовместим. Общие карточки сравнены вручную: время CAS в пределах от −10 до +5 %.</td></tr>
+</tbody></table></div>
+<h3>Откуда взялись отказы</h3>
+<div class="tw"><table><thead><tr><th>Группа</th><th>Где</th><th>Сколько</th></tr></thead><tbody>
+<tr><td><strong>Поведение продукта</strong></td><td>Код 210 при перегрузке; отбор аренды в S39; отказ за сбоем соседа в S42; время вывода участника в S47</td><td>22 + 3 карточки</td></tr>
+<tr><td><strong>Причина не доказана</strong></td><td><code>CORRUPTED_DATA groupRefKeys</code> в soak 12 ч; <code>KeyUnparsable</code> в тяжёлом soak; память простоя в S23</td><td>2 строки + 1 карточка</td></tr>
+<tr><td><strong>Ошибки тестов</strong></td><td>Параметры S04 и S37; гонка проверки в S08; проверка пробного прогона; S29 мерит память всего сервера</td><td>5 карточек, 1 точка</td></tr>
+<tr><td><strong>Стенд и наблюдатель</strong></td><td>Запросы наблюдения со словами сканера; <code>DROP</code> балласта отклонён лимитом размера; S28 не влез в память; S11, S13, S47 не влезли во время или диск</td><td>27 строк, 3 отказа, 4 карточки</td></tr>
+</tbody></table></div></section>
+<section id="findings"><h2>Реестр находок</h2>
+<p>Каждая строка: что видно, где видели, доказана ли причина, есть ли задача, что можно сделать. «Подтверждено» значит, что находку видели больше одного раза или причина прослежена по журналам или коду.</p>
+<div class="filters" role="group" aria-label="filter">
+<button type="button" class="fb on" data-f="all">Все <span>30</span></button>
+<button type="button" class="fb" data-f="product">Продукт <span>20</span></button>
+<button type="button" class="fb" data-f="open">Причина не доказана <span>5</span></button>
+<button type="button" class="fb" data-f="generic">Общий ClickHouse <span>4</span></button>
+<button type="button" class="fb" data-f="test">Тест <span>1</span></button>
+<button type="button" class="fb" data-f="nofile">Нет записи в backlog <span>13</span></button>
+</div>
+<div id="flist">
+<h3 class="area">Сборка мусора</h3>
+<article class="fnd sev1" id="gc-1" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-1</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">GC удаляет объекты медленно: 17–54 объекта в секунду. Под нагрузкой раунд длится до 1133 с, очередь на удаление растёт до 100 тыс. объектов.</p>
+<dl>
+<dt>Где видели</dt><dd>S03, S04, S08, S18, S30, S42, S47, оба soak</dd>
+<dt>Причина</dt><dd>Объекты ref-журнала удаляются по одному ключу на запрос: счётчик пакетного API за весь прогон остался равен 1. Фазы удаления идут последовательно. На S08 фаза <code>DeleteFoldedRefObjects</code> заняла 2833 с из 3500 с. Локальный RustFS тоже отвечает на удаления медленно, поэтому абсолютные цифры на настоящем S3 будут другими.</dd>
+<dt>Backlog</dt><dd>CAS-284, CAS-284.5, CAS-337, CAS-644</dd>
+<dt>Возможное исправление</dt><dd>Условные пакетные удаления; удаление по ключу на пуле ввода-вывода GC; параллельные фазы.</dd>
+</dl></article>
+<article class="fnd sev1" id="gc-2" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-2</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Пакет удаления на 1000 ключей не укладывается в таймаут на загруженном хранилище, и весь раунд GC завершается ошибкой. Раунд повторяется с тем же пакетом, GC не продвигается. За час накопилось около 160 ГБ мусора при 58 ГиБ живых данных.</p>
+<dl>
+<dt>Где видели</dt><dd>S42, тяжёлый soak (4 раунда подряд), soak 12 ч (102 запроса)</dd>
+<dt>Причина</dt><dd>Размер пакета фиксирован и не уменьшается после таймаута. Попытка ограничена 5 с, хранилище удаляет 17–50 ключей в секунду. Когда нагрузку остановили, раунд прошёл и удалил 43 тыс. блобов за 10 минут.</dd>
+<dt>Backlog</dt><dd>CAS-644, CAS-29.9.1. Отдельной задачи на остановку GC нет</dd>
+<dt>Возможное исправление</dt><dd>Уменьшать пакет после таймаута; считать частично удалённый пакет прогрессом, а не ошибкой раунда.</dd>
+</dl></article>
+<article class="fnd sev2" id="gc-3" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-3</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Раунд GC читает все пространства имён, даже неизменившиеся: 2 GET на таблицу за раунд. При 10 тыс. таблиц это 8,66 млн GET за 2,3 часа. Холостой раунд всё равно перечисляет все ключи ref-журнала: 68–77 LIST и 5 с.</p>
+<dl>
+<dt>Где видели</dt><dd>S05, S14, S48</dd>
+<dt>Причина</dt><dd>Стоимость раунда пропорциональна числу таблиц и числу ref-ключей, а не объёму изменений. На RustFS это быстро, на облачном хранилище это задержка и счёт за запросы.</dd>
+<dt>Backlog</dt><dd>CAS-29.1, CAS-29.6, CAS-29.13</dd>
+<dt>Возможное исправление</dt><dd>Читать только пространства имён, у которых журнал сдвинулся с прошлого раунда; точечные пробы вместо общего LIST.</dd>
+</dl></article>
+<article class="fnd sev2" id="gc-4" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-4</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Вывод мёртвого участника пула из работы занял 17 минут 35 секунд: нужно два начала раунда GC, а раунды длинные.</p>
+<dl>
+<dt>Где видели</dt><dd>S47 (малый и прод-масштаб)</dd>
+<dt>Причина</dt><dd>Следствие GC-1. Принудительный <code>SYSTEM CAS GC RUN</code> ждал 25 минут за плановым раундом.</dd>
+<dt>Backlog</dt><dd>Через GC-1. Отдельной задачи нет</dd>
+<dt>Возможное исправление</dt><dd>Проверять аренды участников отдельно от длинных фаз удаления.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-5" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-5</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Пробный прогон GC (<code>cas-gc-dryrun</code>) показывает к удалению блоб, который за это время записали заново и который настоящий раунд пощадит.</p>
+<dl>
+<dt>Где видели</dt><dd>Тяжёлый soak, контрольная точка</dd>
+<dt>Причина</dt><dd>Прослежено по <code>system.cas_log</code>: блоб приговорён, через минуту записан снова, следующий раунд его пощадил. Ничего не удалено. Проявляется, когда раунды идут по 10 минут.</dd>
+<dt>Backlog</dt><dd>CAS-324 (проверка стенда). По продукту задачи нет</dd>
+<dt>Возможное исправление</dt><dd>Пробный прогон должен учитывать повторную запись; либо документировать, что вывод завышен.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-6" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-6</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Лидер GC, проснувшийся после заморозки, доделывает устаревший раунд: раунд <code>Failed</code>, до 7 аномалий, в журнале ошибка <code>gc/state moved during the round</code>. Удаления в таком раунде подавлены.</p>
+<dl>
+<dt>Где видели</dt><dd>Soak 12 ч, 5 раз</dd>
+<dt>Причина</dt><dd>Задуманное поведение: новый лидер уже удалил объекты, старый видит пропажу и останавливается. Данные не страдают. Но сообщение уровня Error и слово <code>CORRUPTED_DATA</code> выглядят как авария.</dd>
+<dt>Backlog</dt><dd>CAS-496, CAS-372</dd>
+<dt>Возможное исправление</dt><dd>Отличать смещённого лидера от повреждения и писать это уровнем ниже.</dd>
+</dl></article>
+<article class="fnd sev2" id="gc-7" data-cls="open" data-nofile="1">
+<header><span class="fid">GC-7</span><span class="chip c-open">Причина не доказана</span><span class="chip k-partly">Причина: частично</span></header>
+<p class="what">GC один раз отменил раунд с ошибкой <code>CORRUPTED_DATA groupRefKeys</code>: в листинге оказался ключ с <code>/</code> на конце.</p>
+<dl>
+<dt>Где видели</dt><dd>Soak 12 ч, один раз</dd>
+<dt>Причина</dt><dd>По <code>blob_storage_log</code>: запись именно этого объекта завершилась через 30 мс после листинга. Хранилище (RustFS) вернуло запись-каталог для объекта, чей PUT ещё шёл. Следующие раунды чистые. На настоящем S3 не проверено.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Не считать такую запись повреждением: пропустить и повторить листинг.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-8" data-cls="open" data-nofile="1">
+<header><span class="fid">GC-8</span><span class="chip c-open">Причина не доказана</span><span class="chip k-no">Причина: нет</span></header>
+<p class="what">Онлайн-fsck один раз вернул <code>KeyUnparsable</code> (один ключ). Все проверки до и после чистые.</p>
+<dl>
+<dt>Где видели</dt><dd>Тяжёлый soak, один раз</dd>
+<dt>Причина</dt><dd>Вероятно, тот же артефакт листинга, что в GC-7. Не доказано: имя ключа есть только в подробном отчёте, в журнал оно не пишется.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>fsck должен писать в журнал ключ, который не смог разобрать.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-9" data-cls="product" data-nofile="1">
+<header><span class="fid">GC-9</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Предупреждение <code>CAS GC namespace removal is stuck</code> повторяется каждый раунд: 152 строки за 2 минуты после убийства сервера посреди <code>DROP</code>.</p>
+<dl>
+<dt>Где видели</dt><dd>Soak 12 ч, 2 всплеска</dd>
+<dt>Причина</dt><dd>Порог в 10 раундов достигается за секунды, когда раунды идут подряд. Ситуация разрешается сама после возврата сервера.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Порог по времени, а не по числу раундов; одно предупреждение на пространство имён.</dd>
+</dl></article>
+<h3 class="area">Доступность записи</h3>
+<article class="fnd sev1" id="av-1" data-cls="product" data-nofile="0">
+<header><span class="fid">AV-1</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Перегруженное хранилище без какого-либо сбоя приводит к отказам <code>CREATE</code> и <code>INSERT</code> с кодом 210 (retry later). В тяжёлом soak так отказали 22 запроса.</p>
+<dl>
+<dt>Где видели</dt><dd>Тяжёлый soak (20 МБ/с на двух серверах)</dd>
+<dt>Причина</dt><dd>Цепочка подтверждена журналами: хранилище перегружено, продление аренды занимает 3–4 с, запись приостанавливается у дедлайна аренды, запросы пользователя падают. Аренда при этом не терялась. Тексты ошибок разные (<code>no lease budget for one more request</code>, <code>writes are paused</code>, <code>refused BEFORE any request was sent</code>) и не называют причину.</dd>
+<dt>Backlog</dt><dd>Рядом: CAS-185, CAS-405.3, CAS-583, CAS-162. Отдельной задачи нет</dd>
+<dt>Возможное исправление</dt><dd>Аренда 120 с вместо 40 с; запрос ждёт продления вместо отказа; одно сообщение с причиной.</dd>
+</dl></article>
+<article class="fnd sev3" id="av-2" data-cls="product" data-nofile="1">
+<header><span class="fid">AV-2</span><span class="chip c-product">Продукт</span><span class="chip k-partly">Причина: частично</span></header>
+<p class="what">Один неудачный append в ref-журнал отклоняет запросы, стоявшие за ним в очереди: 7 вставок получили код 210 за те же 60 мс.</p>
+<dl>
+<dt>Где видели</dt><dd>S42, одно событие за 30 минут</dd>
+<dt>Причина</dt><dd>Вероятно, лидер очереди получил внедрённый сбой, а последователи были отклонены. Не доказано: сообщение не называет причину. Повторяемо, ничего не записано.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Назвать причину в сообщении.</dd>
+</dl></article>
+<article class="fnd sev2" id="av-3" data-cls="product" data-nofile="0">
+<header><span class="fid">AV-3</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">При сбое хранилища дольше срока аренды GC может отобрать аренду сервера. Сервер перемонтирует диск сам (эпоха 1, затем 2), данные целы, но запись недоступна дольше, чем простая пауза.</p>
+<dl>
+<dt>Где видели</dt><dd>S39 (оба масштаба), soak 12 ч</dd>
+<dt>Причина</dt><dd>Задуманное поведение, зависит от того, попал ли раунд GC в окно сбоя. Карточка S39 ждёт только паузу. В документации это поведение не описано.</dd>
+<dt>Backlog</dt><dd>CAS-344 (карточка). Вопрос об ожидаемом поведении открыт</dd>
+<dt>Возможное исправление</dt><dd>Решить, что считать нормой, и записать в документацию.</dd>
+</dl></article>
+<article class="fnd sev1" id="av-4" data-cls="product" data-nofile="1">
+<header><span class="fid">AV-4</span><span class="chip c-product">Продукт</span><span class="chip k-partly">Причина: частично</span></header>
+<p class="what">Сервер не запускается, если хранилище перегружено в момент старта: процесс завершается с кодом 48 и сообщением о неподдерживаемом хранилище.</p>
+<dl>
+<dt>Где видели</dt><dd>S13, один раз</dd>
+<dt>Причина</dt><dd>Проверка возможностей хранилища при монтировании (<code>CasProbe</code>) читает временный отказ как отсутствие нужной функции. За секунды до этого RustFS отвечал 503. Причина найдена по коду, повторно не воспроизводили.</dd>
+<dt>Backlog</dt><dd>Не записано. Рядом: CAS-550, CAS-149.1</dd>
+<dt>Возможное исправление</dt><dd>Повторять пробу на временных ответах; различать «не поддерживается» и «не ответило».</dd>
+</dl></article>
+<h3 class="area">Много таблиц</h3>
+<article class="fnd sev2" id="ct-1" data-cls="product" data-nofile="0">
+<header><span class="fid">CT-1</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what"><code>CREATE TABLE</code> замедляется линейно с числом таблиц на сервере: 137 мс при 400 таблицах, 273–326 мс при 6400–10000. Создание 10 тыс. таблиц на двух серверах заняло 79 минут.</p>
+<dl>
+<dt>Где видели</dt><dd>S05, S14</dd>
+<dt>Причина</dt><dd>Число запросов на <code>CREATE</code> постоянно. Растёт работа в памяти: каталог пула читается целиком, по нему строится индекс, при записи он кодируется заново. Это до 24 % аллокаций сервера.</dd>
+<dt>Backlog</dt><dd>CAS-72, CAS-321.5, CAS-540, CAS-541</dd>
+<dt>Возможное исправление</dt><dd>Поиск в каталоге по одному пространству имён; каталог на сервер вместо общего.</dd>
+</dl></article>
+<article class="fnd sev3" id="ct-2" data-cls="open" data-nofile="0">
+<header><span class="fid">CT-2</span><span class="chip c-open">Причина не доказана</span><span class="chip k-partly">Причина: частично</span></header>
+<p class="what">Число LIST на таблицу растёт с числом таблиц: 2 при 20 таблицах, 5–23 при 10 тыс.</p>
+<dl>
+<dt>Где видели</dt><dd>S05, S14, отдельный замер</dd>
+<dt>Причина</dt><dd>LIST идёт только на <code>CREATE</code>, <code>DROP</code>, <code>ATTACH</code> и загрузке таблицы; на <code>INSERT</code> и <code>SELECT</code> его нет. Рост, вероятно, из-за префикса, который удлиняется с числом таблиц. Не доказано: нет журнала запросов по префиксам.</dd>
+<dt>Backlog</dt><dd>CAS-95, CAS-29.13</dd>
+<dt>Возможное исправление</dt><dd>Отвечать на проверки каталогов без LIST.</dd>
+</dl></article>
+<article class="fnd sev3" id="ct-3" data-cls="product" data-nofile="0">
+<header><span class="fid">CT-3</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Прерванный <code>CREATE TABLE</code> оставляет в каталоге пула строку <code>live</code> без таблицы. Команды для её удаления нет.</p>
+<dl>
+<dt>Где видели</dt><dd>Тяжёлый soak: 5 строк после очистки</dd>
+<dt>Причина</dt><dd>Известный дефект. На данные не влияет, строка остаётся навсегда.</dd>
+<dt>Backlog</dt><dd>CAS-515</dd>
+<dt>Возможное исправление</dt><dd>Команда оператора или уборка при монтировании.</dd>
+</dl></article>
+<h3 class="area">Стоимость записи</h3>
+<article class="fnd sev2" id="wr-1" data-cls="product" data-nofile="0">
+<header><span class="fid">WR-1</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Маленькая вставка на CAS медленнее обычного S3-диска в 1,2–1,4 раза (0,10 с против 0,07 с на одну часть).</p>
+<dl>
+<dt>Где видели</dt><dd>Yardstick, S41</dd>
+<dt>Причина</dt><dd>Больше запросов на часть: PUT 6, HEAD 6, GET 4 на маленькую часть. Большая вставка во много партиций, наоборот, быстрее (0,79 от обычного диска), а повтор тех же данных ещё вдвое быстрее.</dd>
+<dt>Backlog</dt><dd>CAS-321, CAS-176.1, CAS-488</dd>
+<dt>Возможное исправление</dt><dd>Убрать GET каталога из каждого append.</dd>
+</dl></article>
+<article class="fnd sev2" id="wr-2" data-cls="product" data-nofile="0">
+<header><span class="fid">WR-2</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Каждая реплика сама выполняет каждый merge и каждую мутацию. Повторная загрузка тела не происходит, но процессор и локальный диск тратятся дважды. Иногда вторая реплика заново публикует уже приговорённый блоб.</p>
+<dl>
+<dt>Где видели</dt><dd>S01, S02, S04, S10</dd>
+<dt>Причина</dt><dd>Обычное поведение <code>ReplicatedMergeTree</code>. Обходной путь уже есть: <code>always_fetch_merged_part</code> или <code>execute_merges_on_single_replica_time_threshold</code>.</dd>
+<dt>Backlog</dt><dd>CAS-103</dd>
+<dt>Возможное исправление</dt><dd>Одна реплика сливает, остальные переиспользуют результат без копирования.</dd>
+</dl></article>
+<article class="fnd sev2" id="wr-3" data-cls="product" data-nofile="0">
+<header><span class="fid">WR-3</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">На каждый записываемый файл выделяются два буфера записи. Это 18–40 % всех аллокаций сервера на вставках.</p>
+<dl>
+<dt>Где видели</dt><dd>S03, S05, S47, оба soak</dd>
+<dt>Причина</dt><dd>Известное устройство <code>CaContentWriteBuffer</code>: свой буфер и буфер файла на локальном диске.</dd>
+<dt>Backlog</dt><dd>CAS-79</dd>
+<dt>Возможное исправление</dt><dd>Размер по файлу, ленивое выделение.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-4" data-cls="generic" data-nofile="1">
+<header><span class="fid">WR-4</span><span class="chip c-generic">Общий ClickHouse</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">MD5 и SHA-256 тел запросов занимают до 50 % процессора сервера на вставках с multipart.</p>
+<dl>
+<dt>Где видели</dt><dd>S01–S04, S46</dd>
+<dt>Причина</dt><dd>Не код CAS. MD5 считает общий S3-клиент ClickHouse для каждого <code>PutObject</code> и <code>UploadPart</code>, на обычном S3-диске так же. SHA-256 считается только по HTTP без TLS, то есть это эффект стенда.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Сравнить с <code>disable_checksum</code> для CAS-дисков: целостность блоба уже даёт адрес по содержимому.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-5" data-cls="product" data-nofile="1">
+<header><span class="fid">WR-5</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Публикация части ждёт завершения загрузки каждого блоба: 10–46 % времени вставки. Часть из 10 тыс. столбцов это 20 тыс. мелких загрузок.</p>
+<dl>
+<dt>Где видели</dt><dd>S04, S06, S09</dd>
+<dt>Причина</dt><dd>Много мелких блобов на часть, ширина параллельной загрузки не подобрана под число файлов.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Проверить ширину параллельной загрузки; компактные части для узких таблиц.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-6" data-cls="product" data-nofile="1">
+<header><span class="fid">WR-6</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Локальная подготовка файлов стоит процессора: чтение подготовленного файла обратно и копирование 15 %, удаление файлов при коммите 7 % на потоке 20 МБ/с.</p>
+<dl>
+<dt>Где видели</dt><dd>S01, S40, тяжёлый soak</dd>
+<dt>Причина</dt><dd>Устройство локальной подготовки. Доля <code>unlink</code> замечена впервые.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Пакетное или отложенное удаление подготовленных файлов.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-7" data-cls="generic" data-nofile="1">
+<header><span class="fid">WR-7</span><span class="chip c-generic">Общий ClickHouse</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Вставка во много партиций пишет части одну за другой: 10 тыс. строк в 256 партиций за 62 с.</p>
+<dl>
+<dt>Где видели</dt><dd>S11, S41</dd>
+<dt>Причина</dt><dd>Общее свойство MergeTree на объектном хранилище. Обычный S3-диск здесь медленнее CAS (0,30 с против 0,24 с на часть).</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Коммитить части одного <code>INSERT</code> параллельно.</dd>
+</dl></article>
+<h3 class="area">Локальный диск</h3>
+<article class="fnd sev1" id="ld-1" data-cls="product" data-nofile="0">
+<header><span class="fid">LD-1</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">После убийства сервера подготовленные файлы остаются на локальном диске навсегда. На простаивающем сервере нашли 485 файлов на 39,6 ГБ, из них 27,6 ГБ старше запуска сервера.</p>
+<dl>
+<dt>Где видели</dt><dd>S13</dd>
+<dt>Причина</dt><dd>В коде нет уборки каталога <code>cas_scratch</code> при старте. Проверки свободного места перед записью тоже нет.</dd>
+<dt>Backlog</dt><dd>CAS-101, CAS-125 (приоритет low, стоит поднять)</dd>
+<dt>Возможное исправление</dt><dd>Убирать осиротевшие файлы при монтировании.</dd>
+</dl></article>
+<h3 class="area">Чтение</h3>
+<article class="fnd sev2" id="rd-1" data-cls="open" data-nofile="1">
+<header><span class="fid">RD-1</span><span class="chip c-open">Причина не доказана</span><span class="chip k-no">Причина: нет</span></header>
+<p class="what">Чтение широкой таблицы стоит много GET: 313 тыс. GET на 100 частей по 60 столбцов, около 52 GET на файл столбца. 86 % времени запроса это ожидание ответов.</p>
+<dl>
+<dt>Где видели</dt><dd>S21</dd>
+<dt>Причина</dt><dd>Чтение диапазонами мелкими шагами. Сравнения с обычным S3-диском на тех же данных нет, поэтому неизвестно, особенность ли это CAS.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Сначала сравнить с обычным диском и с настройками упреждающего чтения.</dd>
+</dl></article>
+<h3 class="area">Репликация</h3>
+<article class="fnd sev3" id="rd-2" data-cls="product" data-nofile="0">
+<header><span class="fid">RD-2</span><span class="chip c-product">Продукт</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Получение части без копирования (relink) иногда отклоняется: <code>NO_REPLICA_HAS_PART ... did not prove it still holds the manifest</code>. Повторяется автоматически, потерь нет. Под нагрузкой такое получение занимает секунды (в среднем 2,6 с).</p>
+<dl>
+<dt>Где видели</dt><dd>S03, S04, S08 (270 раз), S22, S47, soak</dd>
+<dt>Причина</dt><dd>Известный открытый вопрос о живучести подтверждения relink.</dd>
+<dt>Backlog</dt><dd>CAS-170, CAS-123</dd>
+<dt>Возможное исправление</dt><dd>По плану CAS-170.</dd>
+</dl></article>
+<h3 class="area">Память</h3>
+<article class="fnd sev3" id="me-1" data-cls="open" data-nofile="0">
+<header><span class="fid">ME-1</span><span class="chip c-open">Причина не доказана</span><span class="chip k-no">Причина: нет</span></header>
+<p class="what">Память простаивающего сервера растёт на 76–86 МиБ за 15 минут (RSS на 180–256 МиБ).</p>
+<dl>
+<dt>Где видели</dt><dd>S23</dd>
+<dt>Причина</dt><dd>94 % аллокаций не из CAS: запись системных журналов самого сервера при включённом профилировщике. Вероятно, эффект стенда. Рост от плато не отличён: окно слишком короткое.</dd>
+<dt>Backlog</dt><dd>CAS-97</dd>
+<dt>Возможное исправление</dt><dd>Замер на 60 минут со свежего запуска.</dd>
+</dl></article>
+<article class="fnd sev3" id="me-2" data-cls="test" data-nofile="1">
+<header><span class="fid">ME-2</span><span class="chip c-test">Тест</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Вставка с большим skip-индексом: пик памяти 2 ГиБ. Доля CAS 259 МиБ.</p>
+<dl>
+<dt>Где видели</dt><dd>S29</dd>
+<dt>Причина</dt><dd>Профиль по байтам: 1,9 ГиБ это общий конвейер вставки (<code>Squashing</code>), 0,9 ГиБ построение строк в <code>SELECT</code>. CAS добавляет буфер загрузки 155 МиБ и буфер на диске 104 МиБ. Карточка мерила память всего сервера.</dd>
+<dt>Backlog</dt><dd>Не записано (правка карточки)</dd>
+<dt>Возможное исправление</dt><dd>Мерить в карточке по стекам, а не по RSS.</dd>
+</dl></article>
+<h3 class="area">Общий ClickHouse</h3>
+<article class="fnd sev3" id="ch-1" data-cls="generic" data-nofile="1">
+<header><span class="fid">CH-1</span><span class="chip c-generic">Общий ClickHouse</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">Очередь репликации повторяет запись без паузы: около 800 попыток merge за 8 минут (<code>PART_IS_TEMPORARILY_LOCKED</code>), 64 тыс. строк журнала за минуту (<code>NO_REPLICA_HAS_PART</code>), пока вторая реплика недоступна.</p>
+<dl>
+<dt>Где видели</dt><dd>Soak 12 ч</dd>
+<dt>Причина</dt><dd>Поведение <code>ReplicatedMergeTree</code> после merge, отменённого на коммите. CAS не задерживает удаление части: она ушла ровно через <code>old_parts_lifetime</code>. Шум в журнале и процессор, на данные не влияет.</dd>
+<dt>Backlog</dt><dd>Не записано. Сверить с upstream</dd>
+<dt>Возможное исправление</dt><dd>Задержка между попытками.</dd>
+</dl></article>
+<article class="fnd sev3" id="ch-2" data-cls="generic" data-nofile="1">
+<header><span class="fid">CH-2</span><span class="chip c-generic">Общий ClickHouse</span><span class="chip k-yes">Причина: подтверждено</span></header>
+<p class="what">При 50–100 тыс. активных частей 87 % процессора сервера уходит на проверку числа частей перед каждой вставкой.</p>
+<dl>
+<dt>Где видели</dt><dd>S08</dd>
+<dt>Причина</dt><dd><code>getMaxPartsCountAndSizeForPartitionWithState</code> в общем MergeTree. Только при остановленных merge.</dd>
+<dt>Backlog</dt><dd>Не записано</dd>
+<dt>Возможное исправление</dt><dd>Нет, запись для сведения.</dd>
+</dl></article>
+</div></section>
+<section id="cards"><h2>Каталог сценариев</h2>
+<p>Что делает каждая карточка и чем закончилась. «Не запускали» значит, что на этом масштабе вердикта нет.</p>
+<h3>Большие объекты и масштаб</h3>
+<div class="tw"><table class="cards"><thead><tr><th>№</th><th>Что проверяет</th><th>Малый</th><th>Прод</th><th>Замечание</th></tr></thead><tbody>
+<tr><td class="cid">S01</td><td>Один блоб на 8 ГиБ: вставка, merge, получение репликой</td><td><span class="pill inc">Нет вывода</span></td><td><span class="pill pass">PASS</span></td><td>Малый масштаб: блоб 64 МиБ слишком мал для вывода о памяти</td></tr>
+<tr><td class="cid">S02</td><td>Тот же большой блоб вставлен дважды: тело не должно загружаться повторно</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S03</td><td>Миллион живых объектов, холостой GC</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>GC-1: 47 блобов в секунду</td></tr>
+<tr><td class="cid">S04</td><td>100 таблиц по 20 вставок, <code>DROP</code>, очистка GC</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>Окно проверки в карточке слишком широкое. После правки PASS 19/19</td></tr>
+<tr><td class="cid">S05</td><td>10 тыс. таблиц, по одной вставке</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>142 минуты. CT-1, GC-3</td></tr>
+<tr><td class="cid">S06</td><td>Часть из 10 тыс. столбцов</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>Вставка 27 с, merge 67 с. WR-5</td></tr>
+<tr><td class="cid">S07</td><td>Предел размера манифеста (карточка снята)</td><td><span class="pill skip">Снята</span></td><td><span class="pill skip">Снята</span></td><td></td></tr>
+<tr><td class="cid">S08</td><td>100 тыс. частей по одной строке</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>Гонка самой проверки: fsck и пробный прогон шли во время удаления старых частей. На тихом стенде чисто</td></tr>
+<tr><td class="cid">S12</td><td>Десять реплик на общем пуле, параллельные вставки</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S14</td><td>Перезапуск с 10 тыс. таблиц</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>Чистый перезапуск 1 мин 46 с</td></tr>
+<tr><td class="cid">S28</td><td>8 одновременных вставок по 20 ГиБ</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>Не влезло в лимит памяти стенда 25 ГиБ. Не находка</td></tr>
+<tr><td class="cid">S29</td><td>Вставка с большим skip-индексом, пик памяти</td><td><span class="pill inc">Нет вывода</span></td><td><span class="pill fail">FAIL</span></td><td>ME-2: доля CAS 259 МиБ</td></tr>
+</tbody></table></div>
+<h3>Мутации и удаления</h3>
+<div class="tw"><table class="cards"><thead><tr><th>№</th><th>Что проверяет</th><th>Малый</th><th>Прод</th><th>Замечание</th></tr></thead><tbody>
+<tr><td class="cid">S09</td><td>Мутация переносит неизменённые файлы без повторной загрузки</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S10</td><td>Patch-части и лёгкие удаления</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>WR-2</td></tr>
+<tr><td class="cid">S11</td><td>Тяжёлый <code>ALTER TABLE ... DELETE</code> по 256 партициям</td><td><span class="pill pass">PASS</span></td><td><span class="pill stop">Остановлен</span></td><td>Нужно 4,5 часа при лимите 150 минут. На прод-масштабе вердикта нет</td></tr>
+<tr><td class="cid">S32</td><td>Истечение TTL и возврат места</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+</tbody></table></div>
+<h3>Сбои процессов и хранилища</h3>
+<div class="tw"><table class="cards"><thead><tr><th>№</th><th>Что проверяет</th><th>Малый</th><th>Прод</th><th>Замечание</th></tr></thead><tbody>
+<tr><td class="cid">S13</td><td>Убийство сервера во время записи и GC, 40 раундов</td><td><span class="pill pass">PASS</span></td><td><span class="pill stop">Остановлен</span></td><td>Остановлен защитой диска: пул 197 ГБ. По дороге найдены LD-1 и AV-4</td></tr>
+<tr><td class="cid">S22</td><td>Хранилище отвечает 429 и 503, таймауты соединения</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S27</td><td>Неоднозначная постраничная выдача LIST</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S38</td><td>Запоздавший PUT от убитого предшественника не должен примениться</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S39</td><td>Продление аренды при деградации хранилища</td><td><span class="pill fail">FAIL</span></td><td><span class="pill fail">FAIL</span></td><td>AV-3. Повтор на малом масштабе прошёл 18/18</td></tr>
+<tr><td class="cid">S40</td><td>Пауза хранилища 135 с и убийство реплики под 8 писателями: подтверждённая вставка не должна пропасть</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>568 понятных отказов во время паузы</td></tr>
+<tr><td class="cid">S42</td><td>Сбои выделения памяти под 8 писателями и 4 читателями</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>AV-2, GC-2. Данные и fsck чистые</td></tr>
+<tr><td class="cid">S46</td><td>Перезапуски сервера во время GC</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+</tbody></table></div>
+<h3>Жизненный цикл таблиц и частей</h3>
+<div class="tw"><table class="cards"><thead><tr><th>№</th><th>Что проверяет</th><th>Малый</th><th>Прод</th><th>Замечание</th></tr></thead><tbody>
+<tr><td class="cid">S15</td><td>GC с 8 шардами против одного</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>Дамп содержит только последний вариант</td></tr>
+<tr><td class="cid">S16</td><td>Одно и то же содержимое вставляют и удаляют по кругу</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S17</td><td><code>DETACH</code>, <code>ATTACH</code>, <code>DROP DETACHED</code></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S18</td><td><code>FREEZE</code> и <code>UNFREEZE</code></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S19</td><td>Клонирование и перенос партиций между таблицами</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S20</td><td>Получение части репликой без копирования</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S21</td><td>Много чтений по таблице из 100 частей и 60 столбцов</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>RD-1</td></tr>
+<tr><td class="cid">S25</td><td>Базы не <code>Atomic</code></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>См. известные ограничения</td></tr>
+<tr><td class="cid">S26</td><td>Файлы уровня таблицы: частая перезапись</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S30</td><td>1000 циклов создать, вставить, удалить</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S31</td><td>Полнота пробного прогона GC при нескольких шардах</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S33</td><td>Ручной GC на двух репликах одновременно</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S34</td><td>Работа GC не растёт с числом когда-либо созданных таблиц</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S35</td><td>Пересоздание таблицы с одним именем по кругу</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S43</td><td>Пересоздание таблицы с тем же UUID</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S44</td><td>Пересоздание при одновременном чтении и записи файлов таблицы</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S48</td><td>Копии между таблицами заново вставленного содержимого под GC</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>1080 раундов</td></tr>
+<tr><td class="cid">S53</td><td>Шторм DDL с трёх серверов на большом каталоге</td><td><span class="pill inc">Нет вывода</span></td><td><span class="pill pass">PASS</span></td><td>На малом масштабе запущен не на своём стенде</td></tr>
+</tbody></table></div>
+<h3>Диски, политики, участники пула</h3>
+<div class="tw"><table class="cards"><thead><tr><th>№</th><th>Что проверяет</th><th>Малый</th><th>Прод</th><th>Замечание</th></tr></thead><tbody>
+<tr><td class="cid">S23</td><td>Простаивающий пул: память и запросы</td><td><span class="pill inc">Нет вывода</span></td><td><span class="pill fail">FAIL</span></td><td>ME-1</td></tr>
+<tr><td class="cid">S36</td><td>Перенос частей между локальным диском и CAS</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S37</td><td>Политики хранения из нескольких дисков</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>Параметры карточки. После правки PASS 25/25</td></tr>
+<tr><td class="cid">S45</td><td>Вывод участника пула со скрытыми удаляемыми таблицами</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S47</td><td>Вывод мёртвого участника под нагрузкой, с убийством команды после каждого шага</td><td><span class="pill fail">FAIL</span></td><td><span class="pill stop">Остановлен</span></td><td>GC-4. Прод-масштаб не уложился в 240 минут, пройдены 3 цикла из 8</td></tr>
+<tr><td class="cid">S59</td><td><code>SYSTEM CAS GC REBUILD FORCE</code> под нагрузкой</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+</tbody></table></div>
+<h3>Остановка загрузки посередине</h3>
+<div class="tw"><table class="cards"><thead><tr><th>№</th><th>Что проверяет</th><th>Малый</th><th>Прод</th><th>Замечание</th></tr></thead><tbody>
+<tr><td class="cid">S49</td><td><code>KILL QUERY</code> для <code>INSERT</code> во время загрузки тела</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td>На своём стенде</td></tr>
+<tr><td class="cid">S50</td><td><code>max_execution_time</code> во время загрузки</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td></td></tr>
+<tr><td class="cid">S51</td><td>Остановка сервера во время загрузки</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td></td></tr>
+<tr><td class="cid">S52</td><td>Общий лимит скорости записи и продление аренды</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td></td></tr>
+<tr><td class="cid">S54</td><td><code>SYSTEM STOP MERGES</code> во время загрузки результата merge</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td></td></tr>
+<tr><td class="cid">S55</td><td><code>KILL MUTATION</code> во время загрузки</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td></td></tr>
+<tr><td class="cid">S56</td><td>Остановка сервера во время фоновой загрузки merge или мутации</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td></td></tr>
+<tr><td class="cid">S57</td><td><code>SYSTEM STOP MOVES</code> при переносе части на CAS</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td>Первый запуск был не на своём стенде</td></tr>
+<tr><td class="cid">S58</td><td><code>SYSTEM STOP FETCHES</code> при получении части копированием</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Не запускали</span></td><td>Первый запуск был не на своём стенде</td></tr>
+</tbody></table></div>
+<h3>Сравнение скорости</h3>
+<div class="tw"><table class="cards"><thead><tr><th>№</th><th>Что проверяет</th><th>Малый</th><th>Прод</th><th>Замечание</th></tr></thead><tbody>
+<tr><td class="cid">S41</td><td>Запись на CAS против обычного S3-диска на тех же данных</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>Большая вставка 0,79 от обычного диска, маленькая 1,36</td></tr>
+</tbody></table></div>
+</section>
+<section id="yardstick"><h2>Скорость: yardstick</h2>
+<p>Отношение времени CAS ко времени обычного S3-диска без кеша на единицу работы. Меньше 1 значит, что CAS быстрее. Один стенд, один прогон: разницу в несколько процентов считать шумом.</p>
+<div class="tw"><table class="yard"><thead><tr><th>Карточка</th><th>Что меряет</th><th>Холодный</th><th>Горячий</th><th></th></tr></thead><tbody>
+<tr><td><code>cycle</code></td><td>Полный цикл: вставка, merge, чтение</td><td class="num">0,53</td><td class="num">0,51</td><td class="bars"><span class="bar"><i class="good" style="width:38%"></i></span><span class="bar"><i class="good" style="width:36%"></i></span></td></tr>
+<tr><td><code>compact_insert</code></td><td>Вставка компактной части</td><td class="num">1,17</td><td class="num">1,32</td><td class="bars"><span class="bar"><i class="bad" style="width:84%"></i></span><span class="bar"><i class="bad" style="width:94%"></i></span></td></tr>
+<tr><td><code>wide_part_insert</code></td><td>Вставка широкой части</td><td class="num">1,28</td><td class="num">1,23</td><td class="bars"><span class="bar"><i class="bad" style="width:91%"></i></span><span class="bar"><i class="bad" style="width:88%"></i></span></td></tr>
+<tr><td><code>attach_200</code></td><td><code>ATTACH</code> 200 частей</td><td class="num">1,31</td><td class="num">0,61</td><td class="bars"><span class="bar"><i class="bad" style="width:94%"></i></span><span class="bar"><i class="good" style="width:44%"></i></span></td></tr>
+<tr><td><code>mutation</code></td><td>Мутация</td><td class="num">1,04</td><td class="num">0,93</td><td class="bars"><span class="bar"><i class="mid" style="width:74%"></i></span><span class="bar"><i class="good" style="width:66%"></i></span></td></tr>
+<tr><td><code>lwd_concurrent</code></td><td>Параллельные лёгкие удаления</td><td class="num">1,01</td><td class="num">0,98</td><td class="bars"><span class="bar"><i class="mid" style="width:72%"></i></span><span class="bar"><i class="mid" style="width:70%"></i></span></td></tr>
+<tr><td><code>select_subset</code></td><td>Чтение части столбцов</td><td class="num">0,96</td><td class="num">1,01</td><td class="bars"><span class="bar"><i class="mid" style="width:69%"></i></span><span class="bar"><i class="mid" style="width:72%"></i></span></td></tr>
+<tr><td><code>dup_content</code></td><td>Повторная вставка того же содержимого</td><td class="num">0,90</td><td class="num">0,82</td><td class="bars"><span class="bar"><i class="good" style="width:64%"></i></span><span class="bar"><i class="good" style="width:59%"></i></span></td></tr>
+</tbody></table></div>
+<p>Число GET на единицу работы по сравнению с эталоном от 3 декабря снизилось: мутация с 2 до 1, параллельные лёгкие удаления с 2148 до 1621 на холодном запуске. Отдельная карточка S41 на своём стенде дала тот же знак: большая вставка во много партиций 0,79 от обычного диска, маленькая 1,36.</p>
+</section>
+<section id="known"><h2>Известные ограничения</h2>
+<p>Документ для заметок к релизу: <code>docs/superpowers/cas/release-notes/known-issues.md</code>. Первая таблица проверена запуском на той же сборке. Вторая собрана из задач и прошлых прогонов; в правом столбце сказано, что из неё подтвердилось сейчас.</p>
+<h3>SQL, который ведёт себя иначе, чем на обычном диске</h3>
+<div class="tw"><table><thead><tr><th>Что</th><th>Что видит пользователь</th><th>Обходной путь</th><th>Backlog</th></tr></thead><tbody>
+<tr><td><strong>Таблицы <code>Join</code> и <code>Set</code> с <code>persistent = 1</code></strong></td><td><code>INSERT</code> падает с <code>NOT_IMPLEMENTED</code>. Строки видны до перезапуска, потом таблица пуста</td><td>Держать такие таблицы на другом диске</td><td>CAS-318</td></tr>
+<tr><td><strong>Настройка <code>always_use_copy_instead_of_hardlinks</code></strong></td><td>Настройка принимается, после чего мутация не завершается никогда</td><td><code>ALTER TABLE ... RESET SETTING</code>, мутация завершится сама</td><td>CAS-111</td></tr>
+<tr><td><strong>Повторный <code>FREEZE WITH NAME</code></strong></td><td>Второй freeze с тем же именем проходит и смешивает файлы двух версий части</td><td>Новое имя для каждого freeze</td><td>CAS-260</td></tr>
+<tr><td><strong>Базы с движком <code>Ordinary</code></strong></td><td>Нельзя создать таблицу <code>detached</code> или <code>moving</code>; <code>CREATE</code> сразу после <code>DROP</code> того же имени отказывает несколько минут; <code>BACKUP</code> таблицы не работает</td><td>Использовать базу <code>Atomic</code></td><td>Задача не заведена</td></tr>
+<tr><td><strong>Память на часть у таблицы с проекцией</strong></td><td>Около 2,7 КБ на столбец на каждую записанную часть. Гигабайты только у широких таблиц с тысячами частей</td><td>Дать пройти merge; перезапуск освобождает всё</td><td>CAS-652</td></tr>
+<tr><td><strong>Настройка <code>use_reader_executor</code></strong></td><td>Не действует на таблицы на CAS-диске. Результаты те же</td><td>Не требуется</td><td></td></tr>
+</tbody></table></div>
+<h3>Эксплуатационные ограничения</h3>
+<div class="tw"><table><thead><tr><th>Что</th><th>Что видит пользователь</th><th>Обходной путь</th><th>Backlog</th><th>Статус в этом прогоне</th></tr></thead><tbody>
+<tr><td><strong>Сбой или перегрузка хранилища</strong></td><td>Запись, ожидание мутации и получение части репликой падают с кодом 210, пока диск не перемонтируется сам. Реплики временно расходятся по <code>count()</code></td><td>Повторить запрос, когда хранилище отвечает</td><td>CAS-185, CAS-405</td><td>Подтверждено этим прогоном: AV-1, AV-3</td></tr>
+<tr><td><strong>Повтор неудачного <code>INSERT</code></strong></td><td><code>INSERT</code> вернул ошибку, хотя коммит мог состояться. Слепой повтор может задвоить строки</td><td>Проверить данные перед повтором</td><td>CAS-393, CAS-113, CAS-177, CAS-417</td><td>Найдено чтением кода, не воспроизведено</td></tr>
+<tr><td><strong>Обновление пула в одну сторону</strong></td><td>После <code>cas-migrate-pool</code> сервер старого релиза не открывает пул, даже если остальное обновление не удалось</td><td>Скопировать пул до миграции</td><td>CAS-518, CAS-410</td><td>По задачам, в этом прогоне не проверялось</td></tr>
+<tr><td><strong>Место освобождается с задержкой</strong></td><td><code>DROP</code> и merge не освобождают место сразу. Под нагрузкой GC может не успевать или вовсе стоять</td><td>Следить за здоровьем GC</td><td>CAS-29, CAS-463, CAS-501</td><td>Подтверждено и усилено этим прогоном: GC-1, GC-2</td></tr>
+<tr><td><strong>Больше запросов, чем у обычного S3-диска</strong></td><td>Больше запросов на ту же нагрузку. Каждая реплика сама сливает и загружает</td><td><code>always_fetch_merged_part</code></td><td>CAS-321, CAS-103</td><td>Подтверждено: WR-1, WR-2</td></tr>
+<tr><td><strong>Конфигурация</strong></td><td><code>SYSTEM RELOAD CONFIG</code> не применяет настройки CAS-диска. Опечатка в префиксе создаёт пустой пул вместо ошибки. Пул, который не открылся при старте, останавливает весь сервер</td><td>Перезапуск; проверять префикс</td><td>CAS-66, CAS-295, CAS-149.1</td><td>Третий пункт подтверждён: AV-4</td></tr>
+<tr><td><strong>Холодный старт</strong></td><td>Первое открытие таблицы читает её ref-журнал по одному объекту. <code>system.remote_data_paths</code> обходит весь пул</td><td>Нет</td><td>CAS-618</td><td>По задачам</td></tr>
+</tbody></table></div>
+<h3>Чего в документе пока нет, а стоит добавить</h3><ul>
+<li>Сервер может не стартовать при перегруженном хранилище (AV-4).</li>
+<li>Подготовленные файлы на локальном диске остаются после аварийной остановки (LD-1).</li>
+<li><code>CREATE TABLE</code> замедляется с числом таблиц на пуле (CT-1).</li>
+<li>GC может не продвигаться при постоянной нагрузке; пробный прогон GC завышает список (GC-2, GC-5).</li>
+<li>Ограничения <code>SYSTEM CAS GC REBUILD</code>, если релиз выйдет раньше исправляющего PR.</li>
+<li>Временные файлы проекций в манифесте части: исправлено в PR 3170, он ещё не влит.</li>
+</ul>
+<h3>Ограничения из документации</h3><ul>
+<li>CAS экспериментален: настройки, команды <code>SYSTEM CAS</code>, системные таблицы и имена метрик могут меняться между релизами.</li>
+<li>Azure Blob Storage не поддерживается. У бакета никогда не должно было быть включено версионирование.</li>
+<li>Диск <code>encrypted</code> поверх CAS отклоняется при загрузке конфигурации.</li>
+<li><code>BACKUP</code> не сохраняет дедупликацию; CAS-диск не может быть целью резервной копии.</li>
+</ul></section>
+<section id="gaps"><h2>Пробелы в покрытии</h2><ul class="gaps">
+<li><strong>Всё на локальном RustFS.</strong> Ни один прогон этой серии не шёл на настоящем S3 или GCS. Скорости удаления, таймауты и артефакты листинга (GC-7, GC-8) могут быть свойством RustFS. Могут и не быть.</li>
+<li><strong>Тяжёлый soak не дошёл до конца.</strong> Из 4 часов прошло 89 минут. TTL не успел сработать, цель в 100 ГБ не достигнута (74 ГБ). Повтор требует трёх правок стенда.</li>
+<li><strong>Soak 12 ч держал мало данных:</strong> около 13 МБ и 35 активных частей на сервер из-за TTL 90 минут. Он проверяет протокол под сбоями, а не объём.</li>
+<li><strong>Без вердикта на прод-масштабе:</strong> S11 (нужно 4,5 часа), S13 (остановлен защитой диска), S47 (3 цикла из 8). Карточки остановки загрузки S49–S52 и S54–S58 на прод-масштабе не запускались.</li>
+<li><strong>Чтение почти не мерили.</strong> Нет сравнения чтения широкой таблицы с обычным S3-диском (RD-1). В yardstick одна карточка чтения.</li>
+<li><strong>Эталон yardstick несовместим.</strong> Прошлый эталон от 3 декабря имеет другой набор карточек, автоматическое сравнение не сработало. Общие карточки сравнены вручную.</li>
+<li><strong>Сборка не равна ветке релиза.</strong> Тесты шли на сборке <code>3d8c5e06d058</code>: <code>antalya-26.8</code> плюс все открытые на тот момент PR. Часть PR с тех пор влита, часть изменилась.</li>
+<li><strong>Два сервера.</strong> Soak и большинство карточек идут на двух репликах одного шарда. Десять реплик только в S12, четыре сервера в S47.</li>
+<li><strong>Красное в CI, не связанное с этим прогоном:</strong> наборы регрессии <code>cas</code>, <code>cas_s3_cache</code> и <code>oauth</code> красные на каждом PR (исправление влито не в ту ветку набора), гонка под TSan из issue 3150 открыта.</li>
+<li><strong>Ограничения <code>SYSTEM CAS GC REBUILD</code> из ревью PR 3144</strong> ещё не закрыты: плановый rebuild может потерять приговорённые строки без намерения на удаление; ошибка чтения хранилища принимается за конец цепочки. Готовится отдельный PR.</li>
+<li><strong>Ветка 26.6:</strong> issue 3173 там не исправлен, на 26.8 исправлен.</li>
+<li><strong>Не проверено совсем:</strong> Azure (не поддерживается), Ceph RGW (монтируется, хотя удаления там не атомарны, CAS-514), CAS на локальном объектном хранилище (не для прода).</li>
+</ul></section>
+<section id="decisions"><h2>Открытые решения</h2><ol>
+<li>Повторять ли тяжёлый soak на 4 часа после трёх правок стенда.</li>
+<li>Завести ли задачи на находки без записи в backlog: GC-2 (остановка GC), GC-7, GC-8, GC-9, AV-1, AV-2, AV-4, WR-4, WR-5, WR-6, RD-1, CH-1.</li>
+<li>Поднять ли приоритет уборки локального диска (CAS-101, CAS-125): сейчас low, а утечка подтверждена на 27,6 ГБ.</li>
+<li>Что считать нормой, когда сбой хранилища длится дольше аренды (AV-3): только пауза записи или допустимо перемонтирование.</li>
+<li>Запускать ли S11 на прод-масштабе отдельно (4,5 часа).</li>
+<li>Повторить ли ключевые прогоны на настоящем S3 или GCS, чтобы отделить свойства RustFS от свойств продукта.</li>
+</ol>
+<p class="src">Источники: журнал прогонов <code>tmp/integ-soak/scenarios/full/JOURNAL.md</code>, каталоги прогонов <code>tmp/integ-soak/runs/</code>, <code>utils/ca-soak/README.md</code> и <code>utils/ca-soak/scenarios/README.md</code>, backlog в <code>docs/superpowers/cas/backlog/</code>.</p>
+</section>
+</main>
+</div>
+<script>
+(function () {
+  var btns = document.querySelectorAll('.fb'), items = document.querySelectorAll('.fnd'), areas = document.querySelectorAll('#flist .area');
+  function apply(f) {
+    items.forEach(function (el) {
+      var show = f === 'all' || (f === 'nofile' ? el.dataset.nofile === '1' : el.dataset.cls === f);
+      el.hidden = !show;
+    });
+    areas.forEach(function (h) {
+      var n = h.nextElementSibling, any = false;
+      while (n && !n.classList.contains('area')) { if (!n.hidden) any = true; n = n.nextElementSibling; }
+      h.hidden = !any;
+    });
+    btns.forEach(function (b) { b.classList.toggle('on', b.dataset.f === f); });
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { apply(b.dataset.f); }); });
+  var links = document.querySelectorAll('nav a'), secs = document.querySelectorAll('main section');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) links.forEach(function (a) { a.classList.toggle('cur', a.getAttribute('href') === '#' + e.target.id); });
+      });
+    }, { rootMargin: '-10% 0px -80% 0px' });
+    secs.forEach(function (s) { io.observe(s); });
+  }
+  addEventListener('claude:export', function (e) {
+    var rows = [];
+    items.forEach(function (el) {
+      var dd = el.querySelectorAll('dd');
+      rows.push({ id: el.querySelector('.fid').textContent, what: el.querySelector('.what').textContent,
+        seen: dd[0].textContent, cause: dd[1].textContent, backlog: dd[2].textContent, fix: dd[3].textContent });
+    });
+    e.detail.setRows('#flist', rows);
+  });
+})();
+</script>
+</body>
+</html>

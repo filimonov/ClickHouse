@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAS status: tests and known issues</title>
+<meta name="claude:search" content="Internal team report on testing the CAS storage in ClickHouse: soak, scenario and yardstick runs, a register of findings with causes and tasks, known user-facing limits and coverage gaps. A page with side navigation, tables and a filter of findings by type.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: fixed section rail on the left, one reading column on the right; state shown by pills and a severity stripe. */
+:root {
+  --bg: #f4f5f3; --panel: #ffffff; --ink: #1b2126; --muted: #5d6871; --line: #d9ddd9;
+  --accent: #1f5f8b; --good: #2f7d4f; --warn: #a66a00; --bad: #b3372f; --code: #eceeea;
+  --display: "IBM Plex Sans Condensed", "Arial Narrow", sans-serif;
+  --body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14181b; --panel: #1c2226; --ink: #e4e8ea; --muted: #97a3ab; --line: #2f383e;
+    --accent: #6fb1dc; --good: #62b987; --warn: #d9a441; --bad: #e0776f; --code: #262e33; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14181b; --panel: #1c2226; --ink: #e4e8ea; --muted: #97a3ab; --line: #2f383e;
+  --accent: #6fb1dc; --good: #62b987; --warn: #d9a441; --bad: #e0776f; --code: #262e33; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--body); }
+.shell { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 40px; max-width: 1240px; margin: 0 auto; padding: 0 24px 80px; }
+nav { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding: 28px 0 24px; display: flex; flex-direction: column; gap: 2px; }
+nav .lbl { font: 600 12px var(--body); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+nav a { color: var(--ink); text-decoration: none; padding: 6px 10px; border-left: 2px solid var(--line); font-size: 14.5px; }
+nav a:hover, nav a:focus-visible { border-left-color: var(--accent); color: var(--accent); outline: none; }
+nav a.cur { border-left-color: var(--accent); color: var(--accent); font-weight: 600; }
+main { min-width: 0; padding-top: 28px; }
+h1 { font: 600 38px/1.1 var(--display); margin: 0 0 10px; text-wrap: balance; }
+h2 { font: 600 27px/1.2 var(--display); margin: 56px 0 14px; padding-top: 14px; border-top: 2px solid var(--ink); text-wrap: balance; }
+h3 { font: 600 17px/1.3 var(--body); margin: 28px 0 10px; }
+p, li, dd { max-width: 74ch; }
+.lede { color: var(--muted); font-size: 17px; margin: 0; }
+code { font: 0.88em var(--mono); background: var(--code); padding: 1px 5px; border-radius: 3px; overflow-wrap: anywhere; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 18px 0; }
+.tile { background: var(--panel); border: 1px solid var(--line); border-top: 4px solid var(--muted); padding: 14px 16px; }
+.tile.good { border-top-color: var(--good); } .tile.warn { border-top-color: var(--warn); } .tile.bad { border-top-color: var(--bad); }
+.tname { font-size: 13px; color: var(--muted); }
+.tbig { font: 600 30px/1.2 var(--display); margin: 2px 0 6px; font-variant-numeric: tabular-nums; }
+.tile.good .tbig { color: var(--good); } .tile.warn .tbig { color: var(--warn); } .tile.bad .tbig { color: var(--bad); }
+.tile p { margin: 0; font-size: 14px; }
+.tw { overflow-x: auto; margin: 12px 0 18px; border: 1px solid var(--line); background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { font: 600 12px var(--body); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.cid { font: 500 14px var(--mono); white-space: nowrap; }
+td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pill { display: inline-block; font: 600 11.5px var(--body); letter-spacing: .04em; padding: 2px 8px; border-radius: 10px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.pass { color: var(--good); } .pill.fail { color: var(--bad); } .pill.stop, .pill.inc { color: var(--warn); } .pill.skip, .pill.none { color: var(--muted); }
+.att { padding-left: 22px; display: flex; flex-direction: column; gap: 12px; }
+.att li { padding-left: 4px; }
+.ahead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.codes { font: 12.5px var(--mono); color: var(--accent); }
+.att p { margin: 3px 0 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.fb { font: 500 13.5px var(--body); color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; border-radius: 16px; cursor: pointer; }
+.fb span { color: var(--muted); font-variant-numeric: tabular-nums; margin-left: 4px; }
+.fb:hover, .fb:focus-visible { border-color: var(--accent); outline: none; }
+.fb.on { background: var(--accent); border-color: var(--accent); color: var(--bg); } .fb.on span { color: var(--bg); }
+.fnd { background: var(--panel); border: 1px solid var(--line); border-left: 5px solid var(--line); padding: 14px 18px; margin: 10px 0; }
+.fnd.sev1 { border-left-color: var(--bad); } .fnd.sev2 { border-left-color: var(--warn); } .fnd.sev3 { border-left-color: var(--muted); }
+.fnd header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.fid { font: 500 14px var(--mono); }
+.chip { font: 500 12px var(--body); padding: 1px 8px; border-radius: 3px; background: var(--code); color: var(--muted); }
+.chip.c-product { color: var(--accent); } .chip.c-open { color: var(--warn); }
+.chip.k-yes { color: var(--good); } .chip.k-partly { color: var(--warn); } .chip.k-no { color: var(--bad); }
+.what { margin: 0 0 8px; font-weight: 500; }
+dl { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 5px 14px; margin: 0; font-size: 14.5px; }
+dt { color: var(--muted); } dd { margin: 0; }
+.area { margin-top: 30px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; font-size: 13px; }
+.bars { min-width: 130px; }
+.bar { display: block; height: 7px; background: var(--code); margin: 5px 0; }
+.bar i { display: block; height: 100%; }
+.bar i.good { background: var(--good); } .bar i.mid { background: var(--muted); } .bar i.bad { background: var(--bad); }
+.gaps li { margin-bottom: 8px; }
+.src { color: var(--muted); font-size: 14px; margin-top: 28px; }
+[hidden] { display: none !important; }
+@media (max-width: 860px) {
+  .shell { grid-template-columns: 1fr; gap: 0; padding: 0 16px 60px; }
+  nav { position: static; max-height: none; flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 16px 0 0; }
+  nav .lbl { width: 100%; margin: 0; }
+  nav a { border-left: 0; border: 1px solid var(--line); border-radius: 14px; padding: 4px 10px; font-size: 13.5px; }
+  dl { grid-template-columns: 1fr; gap: 0; } dt { margin-top: 6px; }
+  h1 { font-size: 30px; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav aria-label="Sections"><div class="lbl">Sections</div><a href="#summary">Summary</a><a href="#attention">What a user can hit</a><a href="#how">How the tests work</a><a href="#runs">Runs and results</a><a href="#findings">Findings register</a><a href="#cards">Scenario catalog</a><a href="#yardstick">Speed: yardstick</a><a href="#known">Known issues</a><a href="#gaps">Coverage gaps</a><a href="#decisions">Open decisions</a></nav>
+<main>
+<h1>CAS status: tests and known issues</h1>
+<p class="lede">What was tested, what was found, and what a user can run into. Build <code>3d8c5e06d058</code> (<code>antalya-26.8</code> plus the open PRs), 19–21 December 2026, a local stand with RustFS.</p>
+<section id="summary"><h2>Summary</h2>
+<div class="tiles">
+<div class="tile good"><div class="tname">Data integrity</div><div class="tbig">0 losses</div><p><code>dangling</code> 0 in every fsck of every run. Replicas matched by rows and checksum. 189 faults in the 12-hour soak, all recovered.</p></div>
+<div class="tile bad"><div class="tname">Space reclaim under load</div><div class="tbig">GC stalls</div><p>At 20 MB/s garbage collection made no progress for 20 minutes. The pool grew to 220 GB next to 58 GiB of live data.</p></div>
+<div class="tile warn"><div class="tname">Writes on an overloaded store</div><div class="tbig">Code 210</div><p><code>CREATE</code> and <code>INSERT</code> fail with no fault at all when the store answers slowly. A retry helps.</p></div>
+<div class="tile warn"><div class="tname">Speed against plain S3</div><div class="tbig">0.5–1.3</div><p>CAS time over plain disk time. Faster on the full cycle and on repeats, slower on small inserts.</p></div>
+</div>
+<p>Formally three of six runs ended in FAIL. No failure involves lost or damaged data. The failures fall into four groups: slow GC deletes, write refusals on an overloaded store, errors of the tests themselves, and stand effects. Each finding below is assigned to one of them.</p>
+<p>The register holds 30 findings: 20 are product findings, 5 have no proven cause. 13 findings have no backlog entry.</p>
+</section>
+<section id="attention"><h2>What a user can hit</h2>
+<p>Ordered by how much it hurts and how likely it is. The codes point into the findings register.</p>
+<ol class="att">
+<li><div class="ahead"><strong>The store grows and space does not come back</strong><span class="codes">GC-1, GC-2</span></div><p>With steady writes and merges, garbage collection can fall behind or stall entirely. Garbage is removed only in load pauses. Checked on RustFS; real S3 deletes at another rate, but the 1000-key batch and the one-key deletes remain.</p></li>
+<li><div class="ahead"><strong>Write statements fail when the store is slow</strong><span class="codes">AV-1</span></div><p>Code 210 with several different texts. It is neither a lost lease nor an outage: a lease renewal that takes a few seconds is enough. The client must be able to retry.</p></li>
+<li><div class="ahead"><strong>A server does not start during store trouble</strong><span class="codes">AV-4</span></div><p>A restart during a store brown-out can end with exit code 48 and a message about an unsupported store. Someone has to start it again.</p></li>
+<li><div class="ahead"><strong>The local disk fills up after unclean stops</strong><span class="codes">LD-1</span></div><p>Every server kill during a write leaves staged files behind. They are never removed. For large parts that is tens of gigabytes.</p></li>
+<li><div class="ahead"><strong>Thousands of tables on one pool</strong><span class="codes">CT-1, GC-3</span></div><p><code>CREATE TABLE</code> slows down as tables accumulate, and GC reads every table every round. 10k tables work, but take over an hour to create and cost millions of GET per hour.</p></li>
+<li><div class="ahead"><strong>A store outage longer than 40 seconds</strong><span class="codes">AV-3, GC-4</span></div><p>Writes stop; the server may lose its lease and remount the disk. Data is intact. A dead pool member is fenced after two GC rounds, which is up to 17 minutes under load.</p></li>
+<li><div class="ahead"><strong>Small inserts and duplicate replica work</strong><span class="codes">WR-1, WR-2</span></div><p>A small insert is 20–40% slower than on a plain S3 disk. Every replica runs each merge and mutation itself. A workaround exists for the second.</p></li>
+<li><div class="ahead"><strong>Alarming log lines</strong><span class="codes">GC-6, GC-9, CH-1</span></div><p><code>CORRUPTED_DATA</code> from a deposed GC leader, a repeating <code>namespace removal is stuck</code>, tens of thousands of replication queue retry lines. The data is fine, but the on-call engineer cannot tell.</p></li>
+</ol></section>
+<section id="how"><h2>How the tests work</h2>
+<h3>Soak</h3>
+<p>Two ClickHouse servers in docker share one CAS pool on a local RustFS. A seeded generator drives the load, a fault schedule breaks the stand, and the run ends with one verdict. Start: <code>python3 -m soak.run --profile combined</code> from <code>utils/ca-soak</code>.</p>
+<div class="tw"><table><thead><tr><th>Part</th><th>What it does</th><th>The question it answers</th></tr></thead><tbody>
+<tr><td><strong>Main workload</strong></td><td>Inserts, merges, mutations and deletes on a <code>ReplicatedMergeTree</code>. Every action is recorded in an in-memory model. At checkpoints the stand quiesces and the data is compared with the model.</td><td>Do both replicas hold exactly the model's data, and is the pool clean.</td></tr>
+<tr><td><strong>Deletion-intent workload</strong></td><td>A fixed set of contents is inserted and dropped again and again on both servers and copied between tables, with GC run back to back.</td><td>Is a blob lost when the same content is condemned and needed again at once.</td></tr>
+<tr><td><strong>Faults</strong></td><td>One at a time: server kill, restart, pause, a 60–90 s freeze of the GC leader (longer than the lease), RustFS restart and pause.</td><td>After every fault the server must serve a write and a read through CAS within 180 s.</td></tr>
+<tr><td><strong>Strict end</strong></td><td>GC until quiet, offline fsck, drop of every table, restart, GC until the pool is empty.</td><td>Is any object left in the store that nobody needs.</td></tr>
+<tr><td><strong>Log scan</strong></td><td>Looks in server logs for <code>LOGICAL_ERROR</code>, <code>Fatal</code>, <code>Sanitizer</code>, <code>SIGSEGV</code>, and outside fault windows also for <code>CORRUPTED_DATA</code> and <code>dangling</code>.</td><td>Any hit fails the run. So an observer's query that contains a scan word also fails it.</td></tr>
+</tbody></table></div>
+<p>PASS means zero failures across all sources at once. A single outside query with an unlucky word makes the run formally red, which happened twice.</p>
+<p><strong>The heavy soak</strong> is the same stand plus a ballast table: three writers per server insert 10 MB blocks to accumulate about 100 GB and hundreds of parts. The ordinary soak holds megabytes of data.</p>
+<h3>Scenarios</h3>
+<p>A suite of 58 cards. Each card sets up one awkward situation, brings up its own stand, runs the steps and checks a list of assertions. "PASS 15/15" means all 15 assertions held. Every card shares the hard checks: fsck with no dangling references, replicas equal, no logical errors in the log.</p>
+<p>Two scales. <strong>Dev</strong> (<code>--scale dev</code>) checks the logic in minutes. <strong>Full</strong> (<code>--scale full</code>) uses volumes close to production: 10k tables, 100k parts, an 8 GiB blob. At full scale every card was sampled for CPU, wait and memory stacks from <code>trace_log</code>, the GC log and request counters. The findings register is built from those.</p>
+<h3>Yardstick</h3>
+<p>A speed measurement: the same operations on six disk configurations (CAS, plain S3, S3 plain, each with and without a cache). The result is wall time per unit of work and store requests per unit, cold and hot. It is not a correctness test.</p>
+</section>
+<section id="runs"><h2>Runs and results</h2>
+<div class="tw"><table><thead><tr><th>Run</th><th>Result</th><th>Figure</th><th>What is behind it</th></tr></thead><tbody>
+<tr><td><strong>Soak, 30 minutes</strong></td><td><span class="pill pass">PASS</span></td><td>0 failures</td><td>A check run before the long one.</td></tr>
+<tr><td><strong>Soak, 12 hours</strong></td><td><span class="pill fail">FAIL</span></td><td>25 log-scan lines</td><td>24 lines came from observation queries, one is a product line (GC-7). The workload is clean: 37,401 inserts and 74,442 reads in the intent workload, 189 faults (53 kills, 62 pauses, 38 freezes, 36 restarts), all recovered. The pool drained to zero, offline fsck clean.</td></tr>
+<tr><td><strong>Scenarios, dev scale</strong></td><td><span class="pill fail">FAIL</span></td><td>48 PASS of 57</td><td>4 FAIL, 4 inconclusive, 1 retired. Three FAILs (S47, S57, S58) went away on reruns on the right stand; S39 passed on a rerun. The 90-minute rerun of S47 failed on the time to fence a member (GC-4).</td></tr>
+<tr><td><strong>Scenarios, full scale</strong></td><td><span class="pill fail">FAIL</span></td><td>35 PASS, 7 FAIL, 4 stopped</td><td>Of the 7 FAILs: 2 are card parameters (fixed, PASS), 1 is the stand's memory cap, 1 is a race of the check, 3 lead to findings (AV-3, AV-2, ME-1, ME-2).</td></tr>
+<tr><td><strong>Heavy soak, 4 hours</strong></td><td><span class="pill fail">FAIL</span></td><td>Ended at minute 89 with 30 failures</td><td>22 write refusals with code 210 (AV-1), 1 fsck (GC-8), 1 checkpoint (GC-5), 3 drain failures caused by the stand, 3 scan lines from observation queries. 7406 ballast inserts, 74 GB, 13.9 MB/s. Replicas matched: 52,560,000 rows, one checksum.</td></tr>
+<tr><td><strong>Yardstick</strong></td><td><span class="pill pass">PASS</span></td><td>Full run, nothing unavailable</td><td>The automatic comparison with the reference failed: the reference is incompatible. Shared cards were compared by hand: CAS time within −10 to +5%.</td></tr>
+</tbody></table></div>
+<h3>Where the failures came from</h3>
+<div class="tw"><table><thead><tr><th>Group</th><th>Where</th><th>How many</th></tr></thead><tbody>
+<tr><td><strong>Product behaviour</strong></td><td>Code 210 under overload; lease fence in S39; refusal after a neighbour's fault in S42; time to fence in S47</td><td>22 + 3 cards</td></tr>
+<tr><td><strong>Cause not proven</strong></td><td><code>CORRUPTED_DATA groupRefKeys</code> in the 12 h soak; <code>KeyUnparsable</code> in the heavy soak; idle memory in S23</td><td>2 lines + 1 card</td></tr>
+<tr><td><strong>Test errors</strong></td><td>S04 and S37 parameters; the check race in S08; the dry-run check; S29 measures whole-server memory</td><td>5 cards, 1 checkpoint</td></tr>
+<tr><td><strong>Stand and observer</strong></td><td>Observation queries with scan words; the ballast <code>DROP</code> refused by a size limit; S28 did not fit memory; S11, S13, S47 did not fit time or disk</td><td>27 lines, 3 failures, 4 cards</td></tr>
+</tbody></table></div></section>
+<section id="findings"><h2>Findings register</h2>
+<p>Each row: what shows, where it was seen, whether the cause is proven, whether a task exists, what can be done. "Confirmed" means the finding was seen more than once or its cause was traced in logs or code.</p>
+<div class="filters" role="group" aria-label="filter">
+<button type="button" class="fb on" data-f="all">All <span>30</span></button>
+<button type="button" class="fb" data-f="product">Product <span>20</span></button>
+<button type="button" class="fb" data-f="open">Cause not proven <span>5</span></button>
+<button type="button" class="fb" data-f="generic">Generic ClickHouse <span>4</span></button>
+<button type="button" class="fb" data-f="test">Test <span>1</span></button>
+<button type="button" class="fb" data-f="nofile">No backlog entry <span>13</span></button>
+</div>
+<div id="flist">
+<h3 class="area">Garbage collection</h3>
+<article class="fnd sev1" id="gc-1" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-1</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">GC deletes slowly: 17–54 objects per second. Under load one round takes up to 1133 s and the delete backlog grows to 100k objects.</p>
+<dl>
+<dt>Seen in</dt><dd>S03, S04, S08, S18, S30, S42, S47, both soaks</dd>
+<dt>Cause</dt><dd>Ref log objects are deleted one key per request: the batch API counter stayed at 1 for a whole run. Delete phases run one after another. On S08 <code>DeleteFoldedRefObjects</code> took 2833 s of 3500 s. The local RustFS also answers deletes slowly, so the absolute figures on real S3 will differ.</dd>
+<dt>Backlog</dt><dd>CAS-284, CAS-284.5, CAS-337, CAS-644</dd>
+<dt>Possible fix</dt><dd>Conditional bulk deletes; per-key deletes on the GC I/O pool; parallel phases.</dd>
+</dl></article>
+<article class="fnd sev1" id="gc-2" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-2</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">A 1000-key delete batch does not fit the timeout on a loaded store, and the whole GC round fails. The round is retried with the same batch, so GC makes no progress. About 160 GB of garbage piled up in one hour next to 58 GiB of live data.</p>
+<dl>
+<dt>Seen in</dt><dd>S42, heavy soak (4 rounds in a row), 12 h soak (102 requests)</dd>
+<dt>Cause</dt><dd>The batch size is fixed and does not shrink after a timeout. One attempt is limited to 5 s while the store deletes 17–50 keys per second. Once the load was paused, a round passed and deleted 43k blobs in 10 minutes.</dd>
+<dt>Backlog</dt><dd>CAS-644, CAS-29.9.1. No task for the GC stall itself</dd>
+<dt>Possible fix</dt><dd>Shrink the batch after a timeout; treat a partly deleted batch as progress, not as a failed round.</dd>
+</dl></article>
+<article class="fnd sev2" id="gc-3" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-3</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">A GC round reads every namespace, changed or not: 2 GET per table per round. With 10k tables that is 8.66M GET in 2.3 hours. An idle round still lists every ref key: 68–77 LIST and 5 s.</p>
+<dl>
+<dt>Seen in</dt><dd>S05, S14, S48</dd>
+<dt>Cause</dt><dd>Round cost follows the number of tables and ref keys, not the amount of change. It is fast on RustFS; on a cloud store it is latency and a request bill.</dd>
+<dt>Backlog</dt><dd>CAS-29.1, CAS-29.6, CAS-29.13</dd>
+<dt>Possible fix</dt><dd>Read only namespaces whose log moved since the last round; exact probes instead of the global LIST.</dd>
+</dl></article>
+<article class="fnd sev2" id="gc-4" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-4</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">Fencing a dead pool member took 17 min 35 s: it needs two GC round starts, and rounds are long.</p>
+<dl>
+<dt>Seen in</dt><dd>S47 (dev and full scale)</dd>
+<dt>Cause</dt><dd>A consequence of GC-1. A forced <code>SYSTEM CAS GC RUN</code> waited 25 minutes behind the scheduled round.</dd>
+<dt>Backlog</dt><dd>Through GC-1. No task of its own</dd>
+<dt>Possible fix</dt><dd>Check member leases apart from the long delete phases.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-5" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-5</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">The GC dry run (<code>cas-gc-dryrun</code>) lists for deletion a blob that was written again meanwhile and that the real round spares.</p>
+<dl>
+<dt>Seen in</dt><dd>Heavy soak, checkpoint</dd>
+<dt>Cause</dt><dd>Traced in <code>system.cas_log</code>: the blob was condemned, written again a minute later, and spared by the next round. Nothing was deleted. Shows up when rounds take 10 minutes.</dd>
+<dt>Backlog</dt><dd>CAS-324 (stand check). No product task</dd>
+<dt>Possible fix</dt><dd>The dry run should account for a rewrite; or document that its output overstates.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-6" data-cls="product" data-nofile="0">
+<header><span class="fid">GC-6</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">A GC leader that wakes after a freeze continues its stale round: the round is <code>Failed</code>, up to 7 anomalies, and the log has the error <code>gc/state moved during the round</code>. Deletes are suppressed in such a round.</p>
+<dl>
+<dt>Seen in</dt><dd>12 h soak, 5 times</dd>
+<dt>Cause</dt><dd>By design: the new leader already deleted the objects, the old one sees them missing and stops. No data effect. But an Error-level message and the word <code>CORRUPTED_DATA</code> look like an incident.</dd>
+<dt>Backlog</dt><dd>CAS-496, CAS-372</dd>
+<dt>Possible fix</dt><dd>Tell a deposed leader from corruption and log it at a lower level.</dd>
+</dl></article>
+<article class="fnd sev2" id="gc-7" data-cls="open" data-nofile="1">
+<header><span class="fid">GC-7</span><span class="chip c-open">Cause not proven</span><span class="chip k-partly">Cause: partly</span></header>
+<p class="what">GC aborted one round with <code>CORRUPTED_DATA groupRefKeys</code>: the listing held a key ending in <code>/</code>.</p>
+<dl>
+<dt>Seen in</dt><dd>12 h soak, once</dd>
+<dt>Cause</dt><dd>From <code>blob_storage_log</code>: the upload of exactly that object finished 30 ms after the listing. The store (RustFS) returned a directory-like entry for an object whose PUT was in flight. Later rounds were clean. Not checked on real S3.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>Do not treat such an entry as corruption: skip it and list again.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-8" data-cls="open" data-nofile="1">
+<header><span class="fid">GC-8</span><span class="chip c-open">Cause not proven</span><span class="chip k-no">Cause: no</span></header>
+<p class="what">An online fsck returned <code>KeyUnparsable</code> once (one key). Every check before and after was clean.</p>
+<dl>
+<dt>Seen in</dt><dd>Heavy soak, once</dd>
+<dt>Cause</dt><dd>Probably the same listing artifact as GC-7. Not proven: the key name is only in the detail report and is not logged.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>fsck should log the key it could not parse.</dd>
+</dl></article>
+<article class="fnd sev3" id="gc-9" data-cls="product" data-nofile="1">
+<header><span class="fid">GC-9</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">The warning <code>CAS GC namespace removal is stuck</code> repeats every round: 152 lines in 2 minutes after a server was killed mid-<code>DROP</code>.</p>
+<dl>
+<dt>Seen in</dt><dd>12 h soak, 2 bursts</dd>
+<dt>Cause</dt><dd>The 10-round threshold is reached in seconds when rounds run back to back. It resolves by itself once the server returns.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>A time threshold instead of a round count; one warning per namespace.</dd>
+</dl></article>
+<h3 class="area">Write availability</h3>
+<article class="fnd sev1" id="av-1" data-cls="product" data-nofile="0">
+<header><span class="fid">AV-1</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">An overloaded store, with no fault at all, makes <code>CREATE</code> and <code>INSERT</code> fail with code 210 (retry later). 22 statements failed this way in the heavy soak.</p>
+<dl>
+<dt>Seen in</dt><dd>Heavy soak (20 MB/s on two servers)</dd>
+<dt>Cause</dt><dd>The chain is confirmed by logs: the store is overloaded, a lease renewal takes 3–4 s, writes pause near the lease deadline, user statements fail. The lease was never lost. The error texts differ (<code>no lease budget for one more request</code>, <code>writes are paused</code>, <code>refused BEFORE any request was sent</code>) and none names the cause.</dd>
+<dt>Backlog</dt><dd>Related: CAS-185, CAS-405.3, CAS-583, CAS-162. No task of its own</dd>
+<dt>Possible fix</dt><dd>A 120 s lease instead of 40 s; a statement waits for the renewal instead of failing; one message that names the cause.</dd>
+</dl></article>
+<article class="fnd sev3" id="av-2" data-cls="product" data-nofile="1">
+<header><span class="fid">AV-2</span><span class="chip c-product">Product</span><span class="chip k-partly">Cause: partly</span></header>
+<p class="what">One failed ref-log append refuses the statements queued behind it: 7 inserts got code 210 in the same 60 ms.</p>
+<dl>
+<dt>Seen in</dt><dd>S42, one event in 30 minutes</dd>
+<dt>Cause</dt><dd>Probably the lane leader took the injected fault and its followers were refused. Not proven: the message does not name the cause. Retryable, nothing was written.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>Name the cause in the message.</dd>
+</dl></article>
+<article class="fnd sev2" id="av-3" data-cls="product" data-nofile="0">
+<header><span class="fid">AV-3</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">During a store outage longer than the lease, GC can fence the server's lease. The server remounts by itself (epoch 1, then 2) and data is intact, but writes are unavailable longer than a plain pause.</p>
+<dl>
+<dt>Seen in</dt><dd>S39 (both scales), 12 h soak</dd>
+<dt>Cause</dt><dd>By design; depends on whether a GC round falls into the outage window. Card S39 expects only a pause. The documentation does not describe it.</dd>
+<dt>Backlog</dt><dd>CAS-344 (card). The expected behaviour is an open question</dd>
+<dt>Possible fix</dt><dd>Decide what is normal and document it.</dd>
+</dl></article>
+<article class="fnd sev1" id="av-4" data-cls="product" data-nofile="1">
+<header><span class="fid">AV-4</span><span class="chip c-product">Product</span><span class="chip k-partly">Cause: partly</span></header>
+<p class="what">A server does not start when the store is overloaded at that moment: the process exits with code 48 and a message about an unsupported store.</p>
+<dl>
+<dt>Seen in</dt><dd>S13, once</dd>
+<dt>Cause</dt><dd>The capability probe at mount (<code>CasProbe</code>) reads a transient failure as a missing feature. RustFS was answering 503 seconds before. The cause was found in code; it was not reproduced again.</dd>
+<dt>Backlog</dt><dd>Not filed. Related: CAS-550, CAS-149.1</dd>
+<dt>Possible fix</dt><dd>Retry the probe on transient answers; tell "not supported" from "not answered".</dd>
+</dl></article>
+<h3 class="area">Many tables</h3>
+<article class="fnd sev2" id="ct-1" data-cls="product" data-nofile="0">
+<header><span class="fid">CT-1</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what"><code>CREATE TABLE</code> slows down linearly with the number of tables on the server: 137 ms at 400 tables, 273–326 ms at 6400–10000. Creating 10k tables on two servers took 79 minutes.</p>
+<dl>
+<dt>Seen in</dt><dd>S05, S14</dd>
+<dt>Cause</dt><dd>The request count per <code>CREATE</code> is constant. The in-memory work grows: the pool catalog is read whole, an index is built over it, and it is encoded again on every write. That is up to 24% of the server's allocations.</dd>
+<dt>Backlog</dt><dd>CAS-72, CAS-321.5, CAS-540, CAS-541</dd>
+<dt>Possible fix</dt><dd>Per-namespace catalog lookup; one catalog per server instead of a shared one.</dd>
+</dl></article>
+<article class="fnd sev3" id="ct-2" data-cls="open" data-nofile="0">
+<header><span class="fid">CT-2</span><span class="chip c-open">Cause not proven</span><span class="chip k-partly">Cause: partly</span></header>
+<p class="what">LIST requests per table grow with the table count: 2 at 20 tables, 5–23 at 10k.</p>
+<dl>
+<dt>Seen in</dt><dd>S05, S14, a separate measurement</dd>
+<dt>Cause</dt><dd>LIST happens only on <code>CREATE</code>, <code>DROP</code>, <code>ATTACH</code> and table load; <code>INSERT</code> and <code>SELECT</code> do none. The growth probably comes from a prefix that gets longer with the table count. Not proven: there is no request log by prefix.</dd>
+<dt>Backlog</dt><dd>CAS-95, CAS-29.13</dd>
+<dt>Possible fix</dt><dd>Answer directory probes without a LIST.</dd>
+</dl></article>
+<article class="fnd sev3" id="ct-3" data-cls="product" data-nofile="0">
+<header><span class="fid">CT-3</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">An interrupted <code>CREATE TABLE</code> leaves a <code>live</code> row in the pool catalog with no table. No operator command removes it.</p>
+<dl>
+<dt>Seen in</dt><dd>Heavy soak: 5 rows after the drain</dd>
+<dt>Cause</dt><dd>A known defect. No data effect; the row stays forever.</dd>
+<dt>Backlog</dt><dd>CAS-515</dd>
+<dt>Possible fix</dt><dd>An operator command, or a sweep at mount.</dd>
+</dl></article>
+<h3 class="area">Write cost</h3>
+<article class="fnd sev2" id="wr-1" data-cls="product" data-nofile="0">
+<header><span class="fid">WR-1</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">A small insert on CAS is 1.2–1.4 times slower than on a plain S3 disk (0.10 s against 0.07 s for one part).</p>
+<dl>
+<dt>Seen in</dt><dd>Yardstick, S41</dd>
+<dt>Cause</dt><dd>More requests per part: PUT 6, HEAD 6, GET 4 for a small part. A large insert into many partitions is faster instead (0.79 of the plain disk), and a repeat of the same data is twice as fast again.</dd>
+<dt>Backlog</dt><dd>CAS-321, CAS-176.1, CAS-488</dd>
+<dt>Possible fix</dt><dd>Drop the catalog GET from every append.</dd>
+</dl></article>
+<article class="fnd sev2" id="wr-2" data-cls="product" data-nofile="0">
+<header><span class="fid">WR-2</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">Every replica runs every merge and every mutation itself. The body is not uploaded twice, but CPU and local disk are spent twice. Sometimes the second replica publishes again a blob that was already condemned.</p>
+<dl>
+<dt>Seen in</dt><dd>S01, S02, S04, S10</dd>
+<dt>Cause</dt><dd>Ordinary <code>ReplicatedMergeTree</code> behaviour. A workaround exists: <code>always_fetch_merged_part</code> or <code>execute_merges_on_single_replica_time_threshold</code>.</dd>
+<dt>Backlog</dt><dd>CAS-103</dd>
+<dt>Possible fix</dt><dd>One replica merges, the others relink the result.</dd>
+</dl></article>
+<article class="fnd sev2" id="wr-3" data-cls="product" data-nofile="0">
+<header><span class="fid">WR-3</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">Two write buffers are allocated for every written file. That is 18–40% of the server's allocations on inserts.</p>
+<dl>
+<dt>Seen in</dt><dd>S03, S05, S47, both soaks</dd>
+<dt>Cause</dt><dd>The known design of <code>CaContentWriteBuffer</code>: its own buffer plus the buffer of the local staging file.</dd>
+<dt>Backlog</dt><dd>CAS-79</dd>
+<dt>Possible fix</dt><dd>Size by file, allocate lazily.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-4" data-cls="generic" data-nofile="1">
+<header><span class="fid">WR-4</span><span class="chip c-generic">Generic ClickHouse</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">MD5 and SHA-256 of request bodies take up to 50% of server CPU on multipart inserts.</p>
+<dl>
+<dt>Seen in</dt><dd>S01–S04, S46</dd>
+<dt>Cause</dt><dd>Not CAS code. MD5 is computed by the common ClickHouse S3 client for every <code>PutObject</code> and <code>UploadPart</code>, the same on a plain S3 disk. SHA-256 is computed only over HTTP without TLS, so that part is a stand effect.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>A/B <code>disable_checksum</code> for CAS disks: the content address already gives blob integrity.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-5" data-cls="product" data-nofile="1">
+<header><span class="fid">WR-5</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">Publishing a part waits for the upload of every blob: 10–46% of insert wall time. A part of 10k columns is 20k small uploads.</p>
+<dl>
+<dt>Seen in</dt><dd>S04, S06, S09</dd>
+<dt>Cause</dt><dd>Many small blobs per part; the upload fan-out width is not matched to the number of files.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>Check the fan-out width; compact parts for narrow tables.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-6" data-cls="product" data-nofile="1">
+<header><span class="fid">WR-6</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">Local staging costs CPU: reading the staged file back and copying it 15%, unlinking the files at commit 7% at 20 MB/s.</p>
+<dl>
+<dt>Seen in</dt><dd>S01, S40, heavy soak</dd>
+<dt>Cause</dt><dd>The local staging design. The <code>unlink</code> share is a new observation.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>Batched or deferred removal of staged files.</dd>
+</dl></article>
+<article class="fnd sev3" id="wr-7" data-cls="generic" data-nofile="1">
+<header><span class="fid">WR-7</span><span class="chip c-generic">Generic ClickHouse</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">An insert that spans many partitions writes its parts one after another: 10k rows into 256 partitions in 62 s.</p>
+<dl>
+<dt>Seen in</dt><dd>S11, S41</dd>
+<dt>Cause</dt><dd>A generic MergeTree property on object storage. The plain S3 disk is slower than CAS here (0.30 s against 0.24 s per part).</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>Commit the parts of one <code>INSERT</code> in parallel.</dd>
+</dl></article>
+<h3 class="area">Local disk</h3>
+<article class="fnd sev1" id="ld-1" data-cls="product" data-nofile="0">
+<header><span class="fid">LD-1</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">After a server kill the staged files stay on the local disk forever. An idle server held 485 files, 39.6 GB, of which 27.6 GB were older than the server start.</p>
+<dl>
+<dt>Seen in</dt><dd>S13</dd>
+<dt>Cause</dt><dd>The code has no sweep of <code>cas_scratch</code> at startup. There is no free-space check before a staging write either.</dd>
+<dt>Backlog</dt><dd>CAS-101, CAS-125 (priority low; worth raising)</dd>
+<dt>Possible fix</dt><dd>Sweep orphaned files at mount.</dd>
+</dl></article>
+<h3 class="area">Reads</h3>
+<article class="fnd sev2" id="rd-1" data-cls="open" data-nofile="1">
+<header><span class="fid">RD-1</span><span class="chip c-open">Cause not proven</span><span class="chip k-no">Cause: no</span></header>
+<p class="what">Reading a wide table costs many GET: 313k GET for 100 parts of 60 columns, about 52 GET per column file. 86% of query wall time is waiting for answers.</p>
+<dl>
+<dt>Seen in</dt><dd>S21</dd>
+<dt>Cause</dt><dd>Ranged reads in small steps. There is no comparison with a plain S3 disk on the same data, so it is unknown whether this is specific to CAS.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>First compare with a plain disk and with the read-ahead settings.</dd>
+</dl></article>
+<h3 class="area">Replication</h3>
+<article class="fnd sev3" id="rd-2" data-cls="product" data-nofile="0">
+<header><span class="fid">RD-2</span><span class="chip c-product">Product</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">A fetch by relink is sometimes refused: <code>NO_REPLICA_HAS_PART ... did not prove it still holds the manifest</code>. It is retried automatically, with no loss. Under load such a fetch takes seconds (2.6 s on average).</p>
+<dl>
+<dt>Seen in</dt><dd>S03, S04, S08 (270 times), S22, S47, soak</dd>
+<dt>Cause</dt><dd>The known open item on relink-confirm liveness.</dd>
+<dt>Backlog</dt><dd>CAS-170, CAS-123</dd>
+<dt>Possible fix</dt><dd>As planned in CAS-170.</dd>
+</dl></article>
+<h3 class="area">Memory</h3>
+<article class="fnd sev3" id="me-1" data-cls="open" data-nofile="0">
+<header><span class="fid">ME-1</span><span class="chip c-open">Cause not proven</span><span class="chip k-no">Cause: no</span></header>
+<p class="what">Memory of an idle server grows by 76–86 MiB in 15 minutes (RSS by 180–256 MiB).</p>
+<dl>
+<dt>Seen in</dt><dd>S23</dd>
+<dt>Cause</dt><dd>94% of allocations are not CAS: the server's own system log writers with the profiler on. Probably a stand effect. Growth is not told apart from a plateau: the window is too short.</dd>
+<dt>Backlog</dt><dd>CAS-97</dd>
+<dt>Possible fix</dt><dd>A 60-minute measurement from a fresh boot.</dd>
+</dl></article>
+<article class="fnd sev3" id="me-2" data-cls="test" data-nofile="1">
+<header><span class="fid">ME-2</span><span class="chip c-test">Test</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">An insert with a large skip index: 2 GiB memory peak. The CAS share is 259 MiB.</p>
+<dl>
+<dt>Seen in</dt><dd>S29</dd>
+<dt>Cause</dt><dd>Byte-weighted profile: 1.9 GiB is the generic insert pipeline (<code>Squashing</code>), 0.9 GiB is string building in the <code>SELECT</code>. CAS adds a 155 MiB upload buffer and a 104 MiB spool buffer. The card measured whole-server memory.</dd>
+<dt>Backlog</dt><dd>Not filed (card fix)</dd>
+<dt>Possible fix</dt><dd>Measure by stack in the card, not by RSS.</dd>
+</dl></article>
+<h3 class="area">Generic ClickHouse</h3>
+<article class="fnd sev3" id="ch-1" data-cls="generic" data-nofile="1">
+<header><span class="fid">CH-1</span><span class="chip c-generic">Generic ClickHouse</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">The replication queue retries an entry with no backoff: about 800 merge attempts in 8 minutes (<code>PART_IS_TEMPORARILY_LOCKED</code>), 64k log lines in one minute (<code>NO_REPLICA_HAS_PART</code>) while the other replica is away.</p>
+<dl>
+<dt>Seen in</dt><dd>12 h soak</dd>
+<dt>Cause</dt><dd><code>ReplicatedMergeTree</code> behaviour after a merge cancelled at commit. CAS does not delay the part removal: it left exactly after <code>old_parts_lifetime</code>. Log noise and CPU, no data effect.</dd>
+<dt>Backlog</dt><dd>Not filed. Check against upstream</dd>
+<dt>Possible fix</dt><dd>Backoff between attempts.</dd>
+</dl></article>
+<article class="fnd sev3" id="ch-2" data-cls="generic" data-nofile="1">
+<header><span class="fid">CH-2</span><span class="chip c-generic">Generic ClickHouse</span><span class="chip k-yes">Cause: confirmed</span></header>
+<p class="what">With 50–100k active parts, 87% of server CPU goes to the part-count check before every insert.</p>
+<dl>
+<dt>Seen in</dt><dd>S08</dd>
+<dt>Cause</dt><dd><code>getMaxPartsCountAndSizeForPartitionWithState</code> in generic MergeTree. Only with merges stopped.</dd>
+<dt>Backlog</dt><dd>Not filed</dd>
+<dt>Possible fix</dt><dd>None; noted only.</dd>
+</dl></article>
+</div></section>
+<section id="cards"><h2>Scenario catalog</h2>
+<p>What each card does and how it ended. "Not run" means there is no verdict at that scale.</p>
+<h3>Large objects and scale</h3>
+<div class="tw"><table class="cards"><thead><tr><th>No.</th><th>What it checks</th><th>Dev</th><th>Full</th><th>Note</th></tr></thead><tbody>
+<tr><td class="cid">S01</td><td>One 8 GiB blob: insert, merge, fetch by the replica</td><td><span class="pill inc">Inconclusive</span></td><td><span class="pill pass">PASS</span></td><td>Dev scale: a 64 MiB blob is too small for the memory verdict</td></tr>
+<tr><td class="cid">S02</td><td>The same large blob inserted twice: the body must not be uploaded again</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S03</td><td>A million live objects, idle GC</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>GC-1: 47 blobs per second</td></tr>
+<tr><td class="cid">S04</td><td>100 tables with 20 inserts each, <code>DROP</code>, GC drain</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>The card's check window was too wide. PASS 19/19 after the fix</td></tr>
+<tr><td class="cid">S05</td><td>10k tables, one insert each</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>142 minutes. CT-1, GC-3</td></tr>
+<tr><td class="cid">S06</td><td>A part of 10k columns</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>Insert 27 s, merge 67 s. WR-5</td></tr>
+<tr><td class="cid">S07</td><td>Manifest size cap (retired card)</td><td><span class="pill skip">Retired</span></td><td><span class="pill skip">Retired</span></td><td></td></tr>
+<tr><td class="cid">S08</td><td>100k one-row parts</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>A race of the check itself: fsck and the dry run ran while old parts were being removed. Clean on a quiet stand</td></tr>
+<tr><td class="cid">S12</td><td>Ten replicas on a shared pool, parallel inserts</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S14</td><td>Restart with 10k tables</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>A clean restart takes 1 min 46 s</td></tr>
+<tr><td class="cid">S28</td><td>8 concurrent 20 GiB inserts</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>Did not fit the stand's 25 GiB memory cap. Not a finding</td></tr>
+<tr><td class="cid">S29</td><td>Insert with a large skip index, memory peak</td><td><span class="pill inc">Inconclusive</span></td><td><span class="pill fail">FAIL</span></td><td>ME-2: the CAS share is 259 MiB</td></tr>
+</tbody></table></div>
+<h3>Mutations and deletes</h3>
+<div class="tw"><table class="cards"><thead><tr><th>No.</th><th>What it checks</th><th>Dev</th><th>Full</th><th>Note</th></tr></thead><tbody>
+<tr><td class="cid">S09</td><td>A mutation carries unchanged files forward without a new upload</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S10</td><td>Patch parts and lightweight deletes</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>WR-2</td></tr>
+<tr><td class="cid">S11</td><td>Heavy <code>ALTER TABLE ... DELETE</code> over 256 partitions</td><td><span class="pill pass">PASS</span></td><td><span class="pill stop">Stopped</span></td><td>Needs 4.5 hours against a 150-minute limit. No verdict at full scale</td></tr>
+<tr><td class="cid">S32</td><td>TTL expiry and space reclaim</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+</tbody></table></div>
+<h3>Process and store faults</h3>
+<div class="tw"><table class="cards"><thead><tr><th>No.</th><th>What it checks</th><th>Dev</th><th>Full</th><th>Note</th></tr></thead><tbody>
+<tr><td class="cid">S13</td><td>Server kill during write and GC, 40 rounds</td><td><span class="pill pass">PASS</span></td><td><span class="pill stop">Stopped</span></td><td>Stopped by the disk guard: the pool reached 197 GB. LD-1 and AV-4 were found on the way</td></tr>
+<tr><td class="cid">S22</td><td>The store answers 429 and 503, connect timeouts</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S27</td><td>Ambiguous LIST pagination</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S38</td><td>A late PUT from a killed predecessor must not take effect</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S39</td><td>Lease renewal against a degraded store</td><td><span class="pill fail">FAIL</span></td><td><span class="pill fail">FAIL</span></td><td>AV-3. The dev rerun passed 18/18</td></tr>
+<tr><td class="cid">S40</td><td>A 135 s store pause and a replica kill under 8 writers: an acknowledged insert must not be lost</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>568 clear refusals during the pause</td></tr>
+<tr><td class="cid">S42</td><td>Allocation faults under 8 writers and 4 readers</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>AV-2, GC-2. Data and fsck are clean</td></tr>
+<tr><td class="cid">S46</td><td>Server restarts while GC runs</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+</tbody></table></div>
+<h3>Table and part lifecycle</h3>
+<div class="tw"><table class="cards"><thead><tr><th>No.</th><th>What it checks</th><th>Dev</th><th>Full</th><th>Note</th></tr></thead><tbody>
+<tr><td class="cid">S15</td><td>GC with 8 shards against one</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>The dump holds only the last variant</td></tr>
+<tr><td class="cid">S16</td><td>The same content is inserted and dropped in a loop</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S17</td><td><code>DETACH</code>, <code>ATTACH</code>, <code>DROP DETACHED</code></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S18</td><td><code>FREEZE</code> and <code>UNFREEZE</code></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S19</td><td>Cloning and moving partitions between tables</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S20</td><td>Replica fetch by relink</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S21</td><td>Read-heavy load on 100 parts of 60 columns</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>RD-1</td></tr>
+<tr><td class="cid">S25</td><td>Non-<code>Atomic</code> databases</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>See known issues</td></tr>
+<tr><td class="cid">S26</td><td>Table-level file churn</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S30</td><td>1000 create, insert, drop cycles</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S31</td><td>GC dry-run completeness with several shards</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S33</td><td>Manual GC on both replicas at once</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S34</td><td>GC work does not grow with the number of tables ever created</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S35</td><td>Recreating a table of the same name in a loop</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S43</td><td>Recreating a table with the same UUID</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S44</td><td>Recreation with concurrent readers and writers of table files</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S48</td><td>Copies between tables of re-inserted content under GC</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>1080 rounds</td></tr>
+<tr><td class="cid">S53</td><td>A DDL storm from three servers on a large catalog</td><td><span class="pill inc">Inconclusive</span></td><td><span class="pill pass">PASS</span></td><td>At dev scale it ran on the wrong stand</td></tr>
+</tbody></table></div>
+<h3>Disks, policies, pool members</h3>
+<div class="tw"><table class="cards"><thead><tr><th>No.</th><th>What it checks</th><th>Dev</th><th>Full</th><th>Note</th></tr></thead><tbody>
+<tr><td class="cid">S23</td><td>An idle pool: memory and requests</td><td><span class="pill inc">Inconclusive</span></td><td><span class="pill fail">FAIL</span></td><td>ME-1</td></tr>
+<tr><td class="cid">S36</td><td>Moving parts between a local disk and CAS</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S37</td><td>Multi-disk storage policies</td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span></td><td>Card parameters. PASS 25/25 after the fix</td></tr>
+<tr><td class="cid">S45</td><td>Decommission of a member with hidden tables in removal</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+<tr><td class="cid">S47</td><td>Decommission of a dead member under load, killing the command after each step</td><td><span class="pill fail">FAIL</span></td><td><span class="pill stop">Stopped</span></td><td>GC-4. Full scale did not fit 240 minutes; 3 cycles of 8 passed</td></tr>
+<tr><td class="cid">S59</td><td><code>SYSTEM CAS GC REBUILD FORCE</code> under load</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td></td></tr>
+</tbody></table></div>
+<h3>Stopping an upload midway</h3>
+<div class="tw"><table class="cards"><thead><tr><th>No.</th><th>What it checks</th><th>Dev</th><th>Full</th><th>Note</th></tr></thead><tbody>
+<tr><td class="cid">S49</td><td><code>KILL QUERY</code> on an <code>INSERT</code> during the body upload</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td>On its own stand</td></tr>
+<tr><td class="cid">S50</td><td><code>max_execution_time</code> during the upload</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td></td></tr>
+<tr><td class="cid">S51</td><td>Server stop during the upload</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td></td></tr>
+<tr><td class="cid">S52</td><td>The server-wide write limit and lease renewal</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td></td></tr>
+<tr><td class="cid">S54</td><td><code>SYSTEM STOP MERGES</code> during the merge upload</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td></td></tr>
+<tr><td class="cid">S55</td><td><code>KILL MUTATION</code> during the upload</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td></td></tr>
+<tr><td class="cid">S56</td><td>Server stop during a background merge or mutation upload</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td></td></tr>
+<tr><td class="cid">S57</td><td><code>SYSTEM STOP MOVES</code> while a part moves onto CAS</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td>The first run was on the wrong stand</td></tr>
+<tr><td class="cid">S58</td><td><code>SYSTEM STOP FETCHES</code> during a byte fetch</td><td><span class="pill pass">PASS</span></td><td><span class="pill none">Not run</span></td><td>The first run was on the wrong stand</td></tr>
+</tbody></table></div>
+<h3>Speed comparison</h3>
+<div class="tw"><table class="cards"><thead><tr><th>No.</th><th>What it checks</th><th>Dev</th><th>Full</th><th>Note</th></tr></thead><tbody>
+<tr><td class="cid">S41</td><td>Writes on CAS against a plain S3 disk on the same data</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td>Large insert 0.79 of the plain disk, small one 1.36</td></tr>
+</tbody></table></div>
+</section>
+<section id="yardstick"><h2>Speed: yardstick</h2>
+<p>CAS wall time over plain S3 disk wall time, no cache, per unit of work. Below 1 means CAS is faster. One stand, one run: treat a difference of a few percent as noise.</p>
+<div class="tw"><table class="yard"><thead><tr><th>Card</th><th>What it measures</th><th>Cold</th><th>Hot</th><th></th></tr></thead><tbody>
+<tr><td><code>cycle</code></td><td>Full cycle: insert, merge, read</td><td class="num">0.53</td><td class="num">0.51</td><td class="bars"><span class="bar"><i class="good" style="width:38%"></i></span><span class="bar"><i class="good" style="width:36%"></i></span></td></tr>
+<tr><td><code>compact_insert</code></td><td>Compact part insert</td><td class="num">1.17</td><td class="num">1.32</td><td class="bars"><span class="bar"><i class="bad" style="width:84%"></i></span><span class="bar"><i class="bad" style="width:94%"></i></span></td></tr>
+<tr><td><code>wide_part_insert</code></td><td>Wide part insert</td><td class="num">1.28</td><td class="num">1.23</td><td class="bars"><span class="bar"><i class="bad" style="width:91%"></i></span><span class="bar"><i class="bad" style="width:88%"></i></span></td></tr>
+<tr><td><code>attach_200</code></td><td><code>ATTACH</code> of 200 parts</td><td class="num">1.31</td><td class="num">0.61</td><td class="bars"><span class="bar"><i class="bad" style="width:94%"></i></span><span class="bar"><i class="good" style="width:44%"></i></span></td></tr>
+<tr><td><code>mutation</code></td><td>Mutation</td><td class="num">1.04</td><td class="num">0.93</td><td class="bars"><span class="bar"><i class="mid" style="width:74%"></i></span><span class="bar"><i class="good" style="width:66%"></i></span></td></tr>
+<tr><td><code>lwd_concurrent</code></td><td>Concurrent lightweight deletes</td><td class="num">1.01</td><td class="num">0.98</td><td class="bars"><span class="bar"><i class="mid" style="width:72%"></i></span><span class="bar"><i class="mid" style="width:70%"></i></span></td></tr>
+<tr><td><code>select_subset</code></td><td>Read of a column subset</td><td class="num">0.96</td><td class="num">1.01</td><td class="bars"><span class="bar"><i class="mid" style="width:69%"></i></span><span class="bar"><i class="mid" style="width:72%"></i></span></td></tr>
+<tr><td><code>dup_content</code></td><td>Repeat insert of the same content</td><td class="num">0.90</td><td class="num">0.82</td><td class="bars"><span class="bar"><i class="good" style="width:64%"></i></span><span class="bar"><i class="good" style="width:59%"></i></span></td></tr>
+</tbody></table></div>
+<p>GET per unit of work went down against the reference of 3 December: mutation from 2 to 1, concurrent lightweight deletes from 2148 to 1621 on the cold run. The separate card S41 on its own stand gave the same sign: a large many-partition insert 0.79 of the plain disk, a small one 1.36.</p>
+</section>
+<section id="known"><h2>Known issues</h2>
+<p>The release-notes document: <code>docs/superpowers/cas/release-notes/known-issues.md</code>. The first table was checked by running on the same build. The second comes from tasks and earlier runs; the right column says what this series confirmed.</p>
+<h3>SQL that behaves differently from an ordinary disk</h3>
+<div class="tw"><table><thead><tr><th>What</th><th>What the user sees</th><th>Workaround</th><th>Backlog</th></tr></thead><tbody>
+<tr><td><strong><code>Join</code> and <code>Set</code> tables with <code>persistent = 1</code></strong></td><td><code>INSERT</code> fails with <code>NOT_IMPLEMENTED</code>. The rows stay visible until a restart, then the table is empty</td><td>Keep such tables on another disk</td><td>CAS-318</td></tr>
+<tr><td><strong>The <code>always_use_copy_instead_of_hardlinks</code> setting</strong></td><td>The setting is accepted, and then a mutation never finishes</td><td><code>ALTER TABLE ... RESET SETTING</code>; the mutation then completes by itself</td><td>CAS-111</td></tr>
+<tr><td><strong>A repeated <code>FREEZE WITH NAME</code></strong></td><td>A second freeze with the same name succeeds and mixes the files of two versions of a part</td><td>A new name for every freeze</td><td>CAS-260</td></tr>
+<tr><td><strong>Databases with the <code>Ordinary</code> engine</strong></td><td>A table named <code>detached</code> or <code>moving</code> cannot be created; <code>CREATE</code> right after <code>DROP</code> of the same name fails for a few minutes; <code>BACKUP</code> of a table fails</td><td>Use an <code>Atomic</code> database</td><td>No task filed</td></tr>
+<tr><td><strong>Memory per part for a table with a projection</strong></td><td>About 2.7 KB per column for every written part. Gigabytes only for wide tables with thousands of parts</td><td>Let merges run; a restart releases all of it</td><td>CAS-652</td></tr>
+<tr><td><strong>The <code>use_reader_executor</code> setting</strong></td><td>No effect for tables on a CAS disk. Results are the same</td><td>None needed</td><td></td></tr>
+</tbody></table></div>
+<h3>Operational limits</h3>
+<div class="tw"><table><thead><tr><th>What</th><th>What the user sees</th><th>Workaround</th><th>Backlog</th><th>Status in this series</th></tr></thead><tbody>
+<tr><td><strong>Store outage or overload</strong></td><td>Writes, mutation waits and replica fetches fail with code 210 until the disk remounts by itself. Replicas differ in <code>count()</code> for a while</td><td>Retry once the store answers</td><td>CAS-185, CAS-405</td><td>Confirmed by this run: AV-1, AV-3</td></tr>
+<tr><td><strong>Retrying a failed <code>INSERT</code></strong></td><td>The <code>INSERT</code> returned an error although the commit may have landed. A blind retry can duplicate rows</td><td>Check the data before retrying</td><td>CAS-393, CAS-113, CAS-177, CAS-417</td><td>Found by code reading, not reproduced</td></tr>
+<tr><td><strong>One-way pool upgrade</strong></td><td>After <code>cas-migrate-pool</code> a server of the older release cannot open the pool, even when the rest of the upgrade failed</td><td>Copy the pool before migrating</td><td>CAS-518, CAS-410</td><td>From tasks; not exercised in this run</td></tr>
+<tr><td><strong>Delayed space reclamation</strong></td><td><code>DROP</code> and merges do not free space at once. Under load GC can fall behind or stall entirely</td><td>Watch GC health</td><td>CAS-29, CAS-463, CAS-501</td><td>Confirmed and made worse by this run: GC-1, GC-2</td></tr>
+<tr><td><strong>More requests than a plain S3 disk</strong></td><td>More requests for the same workload. Every replica merges and uploads by itself</td><td><code>always_fetch_merged_part</code></td><td>CAS-321, CAS-103</td><td>Confirmed: WR-1, WR-2</td></tr>
+<tr><td><strong>Configuration</strong></td><td><code>SYSTEM RELOAD CONFIG</code> does not apply CAS disk settings. A mistyped prefix creates an empty pool instead of an error. A pool that fails to open at startup stops the whole server</td><td>Restart; check the prefix</td><td>CAS-66, CAS-295, CAS-149.1</td><td>The third item is confirmed: AV-4</td></tr>
+<tr><td><strong>Cold start</strong></td><td>The first open of a table reads its ref log one object at a time. <code>system.remote_data_paths</code> walks the whole pool</td><td>None</td><td>CAS-618</td><td>From tasks</td></tr>
+</tbody></table></div>
+<h3>Missing from the document and worth adding</h3><ul>
+<li>A server may not start when the store is overloaded (AV-4).</li>
+<li>Staged files stay on the local disk after an unclean stop (LD-1).</li>
+<li><code>CREATE TABLE</code> slows down with the number of tables on the pool (CT-1).</li>
+<li>GC can make no progress under steady load; the GC dry run overstates its list (GC-2, GC-5).</li>
+<li>The limits of <code>SYSTEM CAS GC REBUILD</code>, if a release is cut before the follow-up PR.</li>
+<li>Temporary projection files in a part manifest: fixed by PR 3170, which is not merged yet.</li>
+</ul>
+<h3>Limits stated in the documentation</h3><ul>
+<li>CAS is experimental: settings, <code>SYSTEM CAS</code> statements, system tables and metric names can change between releases.</li>
+<li>Azure Blob Storage is not supported. Bucket versioning must never have been enabled.</li>
+<li>An <code>encrypted</code> disk over CAS is refused when the configuration loads.</li>
+<li><code>BACKUP</code> does not keep deduplication; a CAS disk cannot be a backup destination.</li>
+</ul></section>
+<section id="gaps"><h2>Coverage gaps</h2><ul class="gaps">
+<li><strong>Everything ran on a local RustFS.</strong> No run of this series used real S3 or GCS. Delete rates, timeouts and listing artifacts (GC-7, GC-8) may be RustFS properties. They may also not be.</li>
+<li><strong>The heavy soak did not finish.</strong> 89 minutes of 4 hours ran. TTL never fired and the 100 GB target was not reached (74 GB). A rerun needs three stand fixes.</li>
+<li><strong>The 12 h soak held little data:</strong> about 13 MB and 35 active parts per server because of the 90-minute TTL. It checks the protocol under faults, not volume.</li>
+<li><strong>No verdict at full scale:</strong> S11 (needs 4.5 hours), S13 (stopped by the disk guard), S47 (3 cycles of 8). The upload-stop cards S49–S52 and S54–S58 were not run at full scale.</li>
+<li><strong>Reads were barely measured.</strong> There is no comparison of wide-table reads with a plain S3 disk (RD-1). The yardstick has one read card.</li>
+<li><strong>The yardstick reference is incompatible.</strong> The previous reference of 3 December has a different card set, so the automatic comparison failed. Shared cards were compared by hand.</li>
+<li><strong>The build is not the release branch.</strong> Tests ran on build <code>3d8c5e06d058</code>: <code>antalya-26.8</code> plus every PR open at that time. Some of them have been merged since, some have changed.</li>
+<li><strong>Two servers.</strong> The soak and most cards run two replicas of one shard. Ten replicas only in S12, four servers in S47.</li>
+<li><strong>Red in CI, unrelated to this run:</strong> the regression suites <code>cas</code>, <code>cas_s3_cache</code> and <code>oauth</code> are red on every PR (the fix went into another branch of the suite); the TSan race of issue 3150 is open.</li>
+<li><strong>Limits of <code>SYSTEM CAS GC REBUILD</code> from the PR 3144 review</strong> are still open: a planned rebuild can drop condemned rows that have no deletion intent; a store read error is taken for the end of a chain. A follow-up PR is in preparation.</li>
+<li><strong>Branch 26.6:</strong> issue 3173 is not fixed there; it is fixed on 26.8.</li>
+<li><strong>Not tested at all:</strong> Azure (not supported), Ceph RGW (it mounts although its deletes are not atomic, CAS-514), CAS on local object storage (not for production).</li>
+</ul></section>
+<section id="decisions"><h2>Open decisions</h2><ol>
+<li>Whether to rerun the 4-hour heavy soak after three stand fixes.</li>
+<li>Whether to file tasks for the findings with no backlog entry: GC-2 (the GC stall), GC-7, GC-8, GC-9, AV-1, AV-2, AV-4, WR-4, WR-5, WR-6, RD-1, CH-1.</li>
+<li>Whether to raise the priority of the local disk sweep (CAS-101, CAS-125): it is low now, and the leak is confirmed at 27.6 GB.</li>
+<li>What is normal when a store outage outlasts the lease (AV-3): a write pause only, or a remount as well.</li>
+<li>Whether to run S11 at full scale on its own (4.5 hours).</li>
+<li>Whether to repeat the key runs on real S3 or GCS, to separate RustFS properties from product properties.</li>
+</ol>
+<p class="src">Sources: the run journal <code>tmp/integ-soak/scenarios/full/JOURNAL.md</code>, run directories <code>tmp/integ-soak/runs/</code>, <code>utils/ca-soak/README.md</code> and <code>utils/ca-soak/scenarios/README.md</code>, the backlog in <code>docs/superpowers/cas/backlog/</code>.</p>
+</section>
+</main>
+</div>
+<script>
+(function () {
+  var btns = document.querySelectorAll('.fb'), items = document.querySelectorAll('.fnd'), areas = document.querySelectorAll('#flist .area');
+  function apply(f) {
+    items.forEach(function (el) {
+      var show = f === 'all' || (f === 'nofile' ? el.dataset.nofile === '1' : el.dataset.cls === f);
+      el.hidden = !show;
+    });
+    areas.forEach(function (h) {
+      var n = h.nextElementSibling, any = false;
+      while (n && !n.classList.contains('area')) { if (!n.hidden) any = true; n = n.nextElementSibling; }
+      h.hidden = !any;
+    });
+    btns.forEach(function (b) { b.classList.toggle('on', b.dataset.f === f); });
+  }
+  btns.forEach(function (b) { b.addEventListener('click', function () { apply(b.dataset.f); }); });
+  var links = document.querySelectorAll('nav a'), secs = document.querySelectorAll('main section');
+  if ('IntersectionObserver' in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (e.isIntersecting) links.forEach(function (a) { a.classList.toggle('cur', a.getAttribute('href') === '#' + e.target.id); });
+      });
+    }, { rootMargin: '-10% 0px -80% 0px' });
+    secs.forEach(function (s) { io.observe(s); });
+  }
+  addEventListener('claude:export', function (e) {
+    var rows = [];
+    items.forEach(function (el) {
+      var dd = el.querySelectorAll('dd');
+      rows.push({ id: el.querySelector('.fid').textContent, what: el.querySelector('.what').textContent,
+        seen: dd[0].textContent, cause: dd[1].textContent, backlog: dd[2].textContent, fix: dd[3].textContent });
+    });
+    e.detail.setRows('#flist', rows);
+  });
+})();
+</script>
+</body>
+</html>
