@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -90,6 +90,8 @@ Provenance: BACKLOG/ref-protocol.md#cas-txn-commit-inside-noexcept-aftercommit. 
 2026-11-07 audit: https://github.com/Altinity/ClickHouse/pull/2396 merged as a782c4c589a (antalya-26.6, 2026-10-05). Stays In Progress for the upstream port https://github.com/ClickHouse/ClickHouse/pull/123134 (open).
 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: `MergeTreeTransaction.cpp:57,372-375` `retryMetadataStore`; test `05053_transaction_metadata_store_retry.sh` (tag `no-object-storage`, so no CAS run). AC2: post-repoint `abandon` is caught and logged, `ContentAddressedTransaction.cpp:838-850` (PR 3053, `2023c1ddba78`). Left: AC3: no test forces a transient CAS refusal during `COMMIT`; none for the contained abandon. Priority critical -> medium: the main defect is fixed or has a workaround.
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

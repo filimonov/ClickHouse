@@ -1,10 +1,10 @@
 ---
 id: CAS-565
-title: "Finish masking cancellation during cleanup"
+title: Finish masking cancellation during cleanup
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
-updated_date: '2026-11-29 21:58'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:low'
   - 'area:upstream'
@@ -62,4 +62,6 @@ ordinal: 670000
 2026-11-27: upstream master now has the mask this task asks for: ThreadStatus::QueryCancellationBlocker (while alive, isQueryCanceled is false and throwIfQueryCanceled does nothing in the thread; ThreadPool carries it into scheduled jobs). https://github.com/ClickHouse/ClickHouse/pull/130818 (merged 2026-11-12) holds it in WriteBufferFromS3::abortMultipartUpload, the multipart abort of copyS3File, DiskObjectStorageTransaction::undo and IMergeTreeDataPart::removeIfNeeded, as MergeTreeData::Transaction::rollback already does. Related upstream: 128185 (stop the other S3 reads of a failed merge or mutation), 127813. None of this is in antalya-26.8 (grep QueryCancellationBlocker: 0). The task becomes a backport plus the CAS finalizers that should hold the blocker.
 
 2026-11-29: partly done by https://github.com/Altinity/ClickHouse/pull/2974 (head b5edc12cfc0, 2026-11-29): QueryCancellationBlocker is in the tree (upstream 66ab027fa0e), carried into pool jobs (c3d80332e98), held around multipart abort, disk undo, part removal and part rollback (16d34d5a333, 85c0301d2b5), and around transaction finalization. Remaining scope to re-check: CAS finalizers that are not under one of those scopes.
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->

@@ -4,7 +4,7 @@ title: Reduce repeated path scans while staging a part
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:low'
   - 'area:write-path'
@@ -69,6 +69,8 @@ ordinal: 32000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (10bf7f7162f, by 'staging-vector-quadratic-path-scans')
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

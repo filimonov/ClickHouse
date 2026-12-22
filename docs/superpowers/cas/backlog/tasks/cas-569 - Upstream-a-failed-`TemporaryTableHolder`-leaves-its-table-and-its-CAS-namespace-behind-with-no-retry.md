@@ -4,7 +4,7 @@ title: Retry failed temporary table cleanup
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
-updated_date: '2026-11-27 00:36'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
   - 'area:upstream'
@@ -53,3 +53,9 @@ ordinal: 674000
 - [ ] #1 A temporary table whose drop fails in `~TemporaryTableHolder` is dropped later without a restart (test without CAS)
 - [ ] #2 A `TemporaryTableHolder` constructor that fails after creating the storage leaves no table directory, and on CAS no namespace
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+<!-- SECTION:NOTES:END -->

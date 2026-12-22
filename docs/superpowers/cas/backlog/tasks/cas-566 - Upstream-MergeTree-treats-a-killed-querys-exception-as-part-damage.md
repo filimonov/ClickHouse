@@ -4,7 +4,7 @@ title: Keep query cancellation from marking healthy parts broken
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
-updated_date: '2026-12-19 15:50'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
   - 'area:upstream'
@@ -66,4 +66,6 @@ Other open upstream work, not this defect: 116257 (reader and prefetch cancellat
 Porting: by hand, not as a cherry-pick. From 112918 only the call-site hunks (about 40 lines in 6 files), keeping isQueryCancellation where it is; it needs isIOErrorException from 127381. From 113423 the isCodeOfCancelledQuery part (query_status->throwIfKilled and a code comparison), self-contained.
 What the detach path does on a CAS disk, from the runs of 2026-12-19 (the trigger there was a manifest defect, not a killed query; the path after "looks broken" is the same): the part AND the parts it covers are detached (broken_ and covered-by-broken_ prefixes); with two replicas the part is fetched back in about 7 s; with one replica it is replaced by an empty part, count() goes to 0, and system.replicas shows nothing wrong (is_readonly 0, queue_size 0). Nothing detaches a part without an explicit CHECK TABLE (idle, full reads, restart tried). Recovery on a CAS disk: stop the server, rename the detached part with clickhouse-disks move, start, ATTACH PART; documented in docs/en/antalya/cas/operations/troubleshooting.md section attach-prefixed-detached-part on branch fix/antalya-26.8/cas-tmp-projection-leftovers. Attaching both the covered part and its cover duplicates rows.
 Not done: no run with a killed query as the trigger on this build; the listed damage actions other than replicated CHECK TABLE were not exercised.
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->

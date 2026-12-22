@@ -1,10 +1,10 @@
 ---
 id: CAS-508
-title: "Make copied blobs carry and discharge their source proof"
+title: Make copied blobs carry and discharge their source proof
 status: To Do
 assignee: []
 created_date: '2026-11-20 02:53'
-updated_date: '2026-11-27 00:30'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
   - cas
@@ -119,6 +119,8 @@ Appendix: the design consult's text for steps 3 and 4 (gpt-6.2-astra, 2026-11-20
 Two more instances of the same staging bookkeeping class, seen on 2026-11-20 and NOT fixed in PR 2917 (no production caller reaches them): (1) `removeRecursive` on a projection subdirectory of a staged part does nothing to that part's staged or committed files: if the caller keeps the part, the files stay; (2) a projection re-key (`.tmp_proj` to `.proj`) onto a `.proj` name that the COMMITTED part already holds merges the two directories: the guard added in PR 2917 checks staged entries only. Step 3 (one container whose value carries its provenance, removals recorded in the same structure) should make both impossible; add tests for them.
 
 2026-11-27: PR https://github.com/Altinity/ClickHouse/pull/2970 does not touch the known leftover above: `CasRefLedger::confirmPinnedRef` still blocks on `rt.state_mutex` (`std::lock_guard wait_for_holder`) between its try-lock passes, and a killed query does not end that wait (a query's stop never ends a wait, `Backend/CasOwner.h`). Fix direction from the stop design: on a failed try-lock return a transient refusal as `confirmExactRef` does instead of blocking; the four state-lock tests in `src/Disks/tests/gtest_cas_part_folder_access.cpp` change with it.
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

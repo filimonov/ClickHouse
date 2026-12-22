@@ -1,10 +1,10 @@
 ---
 id: CAS-232
-title: "Reconcile shared fork fixes with upstream"
+title: Reconcile shared fork fixes with upstream
 status: To Do
 assignee: []
 created_date: '2026-07-12'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:none'
   - 'area:upstream'
@@ -72,6 +72,8 @@ ordinal: 295000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-12 (e1e76106f40, by 'Group G')
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-370
-title: "Detect late writes to table files after a lease takeover"
+title: Detect late writes to table files after a lease takeover
 status: To Do
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:low'
   - 'area:write-path'
@@ -74,6 +74,12 @@ ordinal: 464000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

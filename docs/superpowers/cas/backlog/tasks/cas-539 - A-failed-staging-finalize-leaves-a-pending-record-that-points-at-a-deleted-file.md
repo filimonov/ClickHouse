@@ -1,9 +1,10 @@
 ---
 id: CAS-539
-title: "Prevent a failed finalize from leaving a deleted upload source"
+title: Prevent a failed finalize from leaving a deleted upload source
 status: To Do
 assignee: []
 created_date: '2026-11-25 03:42'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
 dependencies: []
@@ -48,3 +49,9 @@ ordinal: 644000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+<!-- SECTION:NOTES:END -->

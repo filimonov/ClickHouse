@@ -4,7 +4,7 @@ title: Test provider contracts and CAS transaction wiring
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -85,6 +85,8 @@ ordinal: 255000
 First recorded: 2026-09-26 (5245fbc7a76, by 'review-14-coverage-gaps')
 
 2031-triage CAS-065: item 1 (no `Mode::Native` contract-suite row) is the audit's remaining residual. Its other half, a GCS-generation lane, is closed by `4c1916e1a89`: `tests/integration/test_cas_gcs` (24 tests against a fake GCS with disjoint generation and ETag domains, OAuth and HMAC disks), present on both branches.
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

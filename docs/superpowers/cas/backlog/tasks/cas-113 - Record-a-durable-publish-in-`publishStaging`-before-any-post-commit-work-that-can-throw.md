@@ -1,10 +1,10 @@
 ---
 id: CAS-113
-title: "Record a committed part before cache cleanup can fail"
+title: Record a committed part before cache cleanup can fail
 status: To Do
 assignee: []
 created_date: '2026-07-26'
-updated_date: '2026-11-22 10:34'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -76,6 +76,8 @@ Provenance: BACKLOG/operability-and-introspection.md#partb-review-findings (2026
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-07-26 (ba45217f307, by 'partb-review-findings')
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

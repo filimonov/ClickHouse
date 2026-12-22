@@ -4,7 +4,7 @@ title: Allow persistent Join and Set tables on CAS
 status: To Do
 assignee: []
 created_date: '2026-09-26 22:02'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -63,6 +63,8 @@ ordinal: 397000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `Parts/PartPathParser.h:77` `isReservedTableSubdir` knows only `deduplication_logs` and `partition_exports`; `PartPathParser.cpp:187-198` still takes the first component after the UUID as the part, so `tmp/1.bin` is refused (`ContentAddressedTransaction.cpp:1299`). No stateless test for Log/TinyLog/StripeLog/Join/Set; no doc. Left: All three AC; deep study adds a restore guard fix. Priority high -> medium: the main defect is fixed or has a workaround.
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

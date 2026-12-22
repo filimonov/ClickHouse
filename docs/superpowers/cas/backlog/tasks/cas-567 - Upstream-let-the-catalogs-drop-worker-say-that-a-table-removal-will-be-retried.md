@@ -4,6 +4,7 @@ title: Mark catalog removals that will be retried
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:36'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:none'
   - 'area:upstream'
@@ -46,3 +47,9 @@ ordinal: 672000
 - [ ] #1 `tableRemovalResumesAfterRestart` reads an explicit marker set by the catalog's drop worker, not the path shape
 - [ ] #2 A `removeRecursive` of an `Atomic` table directory outside the drop worker is not stopped by shutdown (gtest)
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+<!-- SECTION:NOTES:END -->

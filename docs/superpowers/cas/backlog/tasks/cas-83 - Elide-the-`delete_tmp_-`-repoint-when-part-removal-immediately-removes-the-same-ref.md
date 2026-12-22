@@ -4,7 +4,7 @@ title: Verify recovery and cost of single-drop part removal
 status: To Do
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:none'
   - 'area:write-path'
@@ -93,6 +93,8 @@ ordinal: 118000
 2026-11-07 audit: related merges: https://github.com/Altinity/ClickHouse/pull/2452 (41824f955e7, antalya-26.6, 2026-10-01), https://github.com/Altinity/ClickHouse/pull/2579 (003a998407b) and https://github.com/Altinity/ClickHouse/pull/2647 (d8d64d936e2) on antalya-26.8. Remaining: re-measure after the 26.8 rollout.
 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1 done: CAS part removal bypasses the `delete_tmp_` rename (`DataPartStorageOnDiskBase.cpp:1051-1058`); `05054_cas_part_removal_one_ref_drop` asserts no `delete_tmp_` events. Left: AC2 restart-recovery test around the drop (none found); AC3 stand measurement of `CASRefRepoint`/intake per removal. Priority high -> medium: the main defect is fixed or has a workaround.
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments

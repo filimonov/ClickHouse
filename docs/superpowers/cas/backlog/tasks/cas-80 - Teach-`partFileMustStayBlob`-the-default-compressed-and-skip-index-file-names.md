@@ -4,7 +4,7 @@ title: Route common index and mark files directly to blobs
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 12:49'
+updated_date: '2026-12-22 12:13'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -72,6 +72,8 @@ ordinal: 105000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-21 (693ed9cc5be, by 'part-file-suffix-allowlist-memory')
+
+2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
