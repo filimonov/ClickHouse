@@ -4,6 +4,7 @@ title: Read ahead the ref log when a CAS table is first opened
 status: To Do
 assignee: []
 created_date: '2026-12-08 08:47'
+updated_date: '2026-12-22 19:48'
 labels:
   - 'area:ref-ledger'
   - 'area:read-path'
@@ -65,3 +66,12 @@ The single terminal 404 that proves the end of the chain stays.
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-22: the replay at server start can begin before the table is loaded. `DatabaseOrdinary::convertMergeTreeToReplicatedIfNeeded` probes the `convert_to_replicated` flag file while it reads the metadata. On a CAS disk, `ContentAddressedMetadataStorage::existsFile` of a table-level file goes through `CasRefLedger::namespaceFilesLifeIfReadable`, which runs `ensureRefTableRecovered`: two catalog reads and the full ref-log walk.
+- Only `MergeTree` family tables that are not replicated are probed, and only on the first disk of the storage policy. A `ReplicatedMergeTree` table, or a policy with a local disk first, does not pay it.
+- The recovered table stays in memory, so the table load should reuse it. Without the probe the walk would only move to the load. Read from the code, not measured.
+- Measure server start with many such tables, not only a cold `ATTACH` of one table.
+<!-- SECTION:NOTES:END -->
