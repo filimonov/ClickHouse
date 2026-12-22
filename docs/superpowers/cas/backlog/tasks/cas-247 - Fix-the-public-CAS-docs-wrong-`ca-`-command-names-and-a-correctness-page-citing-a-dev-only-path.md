@@ -1,10 +1,10 @@
 ---
 id: CAS-247
 title: Remove development paths from the CAS correctness page
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-19 08:56'
+updated_date: '2026-12-22 12:04'
 labels:
   - 'user-impact:low'
   - 'area:docs'
@@ -73,6 +73,8 @@ First recorded: 2026-08-21 (3c7cd13190e, by 'public-docs-accuracy-m12')
 The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `97a6e3717f0d` (source commit `b3d90986fafb` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 
 2026-12-19: the history of pull request 3167 was rebuilt into 41 commits (head `0154d3bbd588`); the commit hash above no longer exists on the branch. The change itself is unchanged: find it in the pull request by its subject.
+
+2026-12-22: pull request https://github.com/Altinity/ClickHouse/pull/3167 merged into `antalya-26.8` as `6501593e0a74` (2026-12-22 06:24 UTC). Done.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

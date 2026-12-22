@@ -1,10 +1,10 @@
 ---
 id: CAS-614
 title: Fix the hot-key leave comment and drop two unused test externs
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-12-01 04:06'
-updated_date: '2026-12-19 08:57'
+updated_date: '2026-12-22 12:04'
 labels:
   - 'area:testing'
   - 'risk:low'
@@ -46,4 +46,6 @@ Split from CAS-70.5.
 The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `0ed9c351b2f7` (source commit `c8c5ed7ff538` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 
 2026-12-19: the history of pull request 3167 was rebuilt into 41 commits (head `0154d3bbd588`); the commit hash above no longer exists on the branch. The change itself is unchanged: find it in the pull request by its subject.
+
+2026-12-22: pull request https://github.com/Altinity/ClickHouse/pull/3167 merged into `antalya-26.8` as `6501593e0a74` (2026-12-22 06:24 UTC). Done.
 <!-- SECTION:NOTES:END -->

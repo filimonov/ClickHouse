@@ -1,10 +1,10 @@
 ---
 id: CAS-637
 title: Classify read outcomes once for GC rebuild and fsck
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-12-16 17:17'
-updated_date: '2026-12-21 21:08'
+updated_date: '2026-12-22 12:04'
 labels:
   - 'area:gc'
 dependencies: []
@@ -38,4 +38,6 @@ PR 3144 merged 2026-12-21 (`0907c6aae2a5`) with this limitation open. The extern
 2026-12-21: a worked design for the rest of this task exists as section A1 of docs/superpowers/specs/2026-12-21-cas-review-findings-followup-design.md (read-boundary conversion to a new error code for an invalid store answer, narrow chain-end causes, unknown enum handling), reviewed three times against 87a4515908ab; cause census and test inventory in docs/superpowers/specs/2026-12-21-cas-review-findings-followup-evidence.md. Owner decision 2026-12-21: not taken into a follow-up PR now, the case is exotic; pick the design up from there when this task is scheduled.
 
 OWNER 2026-12-21: deferred. The A1 design converged in three review rounds but is large for a narrow trigger: a new error code in the shared ErrorCodes.cpp, conversion at five read points, 69 test sites that inject CORRUPTED_DATA, open decisions 1, 2 and 6 of the main spec. Record, reviews and ledgers: docs/superpowers/cas/reports/2026-12-21-review-followup/README.md and the files it lists.
+
+2026-12-22: pull requests https://github.com/Altinity/ClickHouse/pull/3167 (`6501593e0a74`) and https://github.com/Altinity/ClickHouse/pull/3178 (`f01c900fadda`) merged into `antalya-26.8`; neither carries this task. The whole A1 design is still to do (deferred by the owner on 2026-12-21): read-boundary conversion to a new error code, narrow chain-end causes. Record: `docs/superpowers/cas/reports/2026-12-21-review-followup/`. Back to To Do.
 <!-- SECTION:NOTES:END -->

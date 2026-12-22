@@ -1,10 +1,10 @@
 ---
 id: CAS-636
 title: Show and control a queued GC rebuild
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-12-16 17:17'
-updated_date: '2026-12-21 21:08'
+updated_date: '2026-12-22 12:04'
 labels:
   - 'area:gc'
 dependencies: []
@@ -38,4 +38,6 @@ PR 3144 merged 2026-12-21 (`0907c6aae2a5`) with this limitation open. Review ite
 2026-12-21: a worked design for the rest of this task exists in sections A3 (STOP signals before lifecycle_mutex; known limit: a second START plus a newly admitted rebuild) and A4 (columns rebuild_queued and rebuild_queued_is_forced in system.cas_gc, a log line on every dropped request) of docs/superpowers/specs/2026-12-21-cas-review-findings-followup-design.md, with corrected test designs. Owner decision 2026-12-21: not taken into a follow-up PR now; pick it up from there when this task is scheduled.
 
 OWNER 2026-12-21: correction to the note above. A3 and A4 are taken into the follow-up PR (small, converged in review round 3, no data-safety risk). What stays here after it: the known limit of A3 (a round admitted after the early signal), a restart loses the queued request. Record: docs/superpowers/cas/reports/2026-12-21-review-followup/README.md.
+
+2026-12-22: pull request https://github.com/Altinity/ClickHouse/pull/3178 merged into `antalya-26.8` as `f01c900fadda`. It carries A3 (`SYSTEM CAS GC STOP` signals before `lifecycle_mutex`) and A4 (columns `rebuild_queued` and `rebuild_queued_is_forced` in `system.cas_gc`, a log line on every dropped request). Left here: the known limit of A3 (a round admitted after the early signal is not cancelled), and a restart loses the queued request. Back to To Do with that remainder.
 <!-- SECTION:NOTES:END -->

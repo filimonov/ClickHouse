@@ -1,10 +1,10 @@
 ---
 id: CAS-562
 title: Test three CAS stop guarantees
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-27 00:35'
-updated_date: '2026-12-19 08:57'
+updated_date: '2026-12-22 12:04'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -58,4 +58,6 @@ ordinal: 667000
 The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `fa51a9c5d60e` (source commit `6acfffcfd5d1` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 
 2026-12-19: the history of pull request 3167 was rebuilt into 41 commits (head `0154d3bbd588`); the commit hash above no longer exists on the branch. The change itself is unchanged: find it in the pull request by its subject.
+
+2026-12-22: pull request https://github.com/Altinity/ClickHouse/pull/3167 merged into `antalya-26.8` as `6501593e0a74` (2026-12-22 06:24 UTC). Done.
 <!-- SECTION:NOTES:END -->

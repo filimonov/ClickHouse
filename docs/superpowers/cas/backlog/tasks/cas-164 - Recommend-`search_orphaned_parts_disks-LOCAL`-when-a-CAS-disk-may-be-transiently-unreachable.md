@@ -1,10 +1,10 @@
 ---
 id: CAS-164
 title: Explain how to avoid unrelated remote disk probes at startup
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-07-23'
-updated_date: '2026-12-19 08:56'
+updated_date: '2026-12-22 12:04'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -74,6 +74,8 @@ First recorded: 2026-07-23 (87aeefac9bd, by 'disk-lifecycle-rev8-closure')
 The change is in draft pull request https://github.com/Altinity/ClickHouse/pull/3167 as commit `26a6f5fca364` (source commit `e9776ab68f74` on the local branch `work/antalya-26.8/cas-stabilization-small-2` never reached `antalya-26.8`). Set Done when that pull request merges.
 
 2026-12-19: the history of pull request 3167 was rebuilt into 41 commits (head `0154d3bbd588`); the commit hash above no longer exists on the branch. The change itself is unchanged: find it in the pull request by its subject.
+
+2026-12-22: pull request https://github.com/Altinity/ClickHouse/pull/3167 merged into `antalya-26.8` as `6501593e0a74` (2026-12-22 06:24 UTC). Done.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
