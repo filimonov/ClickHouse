@@ -4,7 +4,7 @@ title: Make CAS insert retries safe after an uncertain commit
 status: To Do
 assignee: []
 created_date: '2026-10-15 08:43'
-updated_date: '2026-11-22 10:34'
+updated_date: '2026-12-22 14:45'
 labels:
   - 'user-impact:high'
   - 'area:ref-ledger'
@@ -60,6 +60,8 @@ ordinal: 491000
 2026-10-15: https://github.com/Altinity/ClickHouse/pull/2577 makes the commit error texts honest (durable but not acknowledged / outcome unknown / nothing is durable); it does not fix the duplicate or the dedup loss.
 
 2026-11-04: the #2577 audit (https://github.com/Altinity/ClickHouse/pull/2577, alsugiliazova 2026-10-23, Medium) names the loss case: with non_replicated_deduplication_window > 0, MergeTreeSink::commitPart records the block id before the CAS commit and keeps it when the commit throws, so a client retry is reported as a duplicate and writes nothing, also when nothing was durable. Owner decision: not fixed in #2577; covered by this task (block id written in the same ref-log transaction).
+
+2026-12-22: CAS-656 records a loss that needs no deduplication (a covering merge removes the late-durable part at the next table load) and proposes the small shared-code change that drops the deduplication record on a failed rename. Do both tasks together.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

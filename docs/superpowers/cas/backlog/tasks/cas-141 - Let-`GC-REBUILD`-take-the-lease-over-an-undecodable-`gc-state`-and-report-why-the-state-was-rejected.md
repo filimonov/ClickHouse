@@ -4,7 +4,7 @@ title: Repair undecodable GC state and explain the refusal
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-22 14:45'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -87,6 +87,8 @@ ordinal: 183000
 - First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-069')
 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1+AC2: `gtest_cas_gc_rebuild_lost_state.cpp:334` `GarbageStateIsReplacedOnItsToken` (regular round throws `CORRUPTED_DATA`; rebuild replaces on the read token; next regular round succeeds). AC4: `debugging.md:539` "does not decode ... run it on any one server". Failure path names decode error (`CasGc.cpp:6932-6933`, test `gtest_cas_gc_rebuild.cpp:1027`). Left: AC3 on the success path: the decode message is not logged and not in the report row (`state_decode_error` is only appended to a thrown exception). Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
+
+2026-12-22: CAS-659 covers the case where the store refuses to return gc/state: DROP TABLE hangs and REBUILD FORCE fails.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

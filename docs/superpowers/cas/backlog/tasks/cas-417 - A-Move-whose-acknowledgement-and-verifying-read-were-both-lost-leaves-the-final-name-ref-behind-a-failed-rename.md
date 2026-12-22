@@ -4,7 +4,7 @@ title: Resolve an ambiguous part rename before rollback
 status: To Do
 assignee: []
 created_date: '2026-10-22 23:27'
-updated_date: '2026-12-22 12:13'
+updated_date: '2026-12-22 14:45'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -71,6 +71,8 @@ ordinal: 520000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+
+2026-12-22: option (a) of this task is the first fix proposed in CAS-656. The expectation here that the rows 'may appear' is wrong once a merge ran before the table reload: see CAS-656.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
