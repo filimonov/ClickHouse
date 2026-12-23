@@ -190,4 +190,4 @@ the remaining safety invariants), `build/task5_review1_predecessor_deletes_succe
 `Removing` adoption), and `build/task5_review1_prefold_safe_attempt2.log` (final exhaustive GREEN).
 The clean eighteen-case gate is `build/task5_review1_prefold_full_gate.log`. Earlier post-LIST and
 cut-to-intake provenance evidence remains recorded in the prior report history. The runner also writes
-per-config TLC logs under `tmp/tlc_CaRefPreFoldDrainCore_<config>.log`.
+per-config TLC logs under `tmp/tlc-CaRefPreFoldDrainCore-XXXXXX/tlc_CaRefPreFoldDrainCore_<config>.log`.

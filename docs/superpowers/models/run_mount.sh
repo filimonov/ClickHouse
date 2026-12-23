@@ -177,28 +177,32 @@ CONFIGS=(
 )
 [[ "${SLOW:-0}" == "1" ]] && CONFIGS+=("rev6_observe  incomplete  -")
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "../../../tmp/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-38s %-11s %-40s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
   read -r name expect want module <<<"$row"
   module="${module:-$MODULE}"
   cfg="${MODULE}_${name}.cfg"
-  log="../../../tmp/tlc_${MODULE}_${name}.log"
-  meta="../../../tmp/tlc-meta-mount-${name}"
+  log="$run_dir/tlc_${MODULE}_${name}.log"
+  meta="$run_dir/tlc-meta-mount-${name}"
   if [[ -n "${ADMISSIONS:-}" ]]; then
-    cfg="../../../tmp/${MODULE}_adm${ADMISSIONS}_${name}.cfg"
+    cfg="$run_dir/${MODULE}_adm${ADMISSIONS}_${name}.cfg"
     sed -E "s/MaxAdmissions = [1-9][0-9]*/MaxAdmissions = ${ADMISSIONS}/" "${MODULE}_${name}.cfg" > "$cfg"
-    log="../../../tmp/tlc_${MODULE}_adm${ADMISSIONS}_${name}.log"
-    meta="../../../tmp/tlc-meta-mount-adm${ADMISSIONS}-${name}"
+    log="$run_dir/tlc_${MODULE}_adm${ADMISSIONS}_${name}.log"
+    meta="$run_dir/tlc-meta-mount-adm${ADMISSIONS}-${name}"
   fi
   # rev6_observe is the only config allowed to run out of time; every other one must finish, and a
   # timeout there has to read as a FAILURE rather than as a quiet "error".
   tmo=3600; [[ "$expect" == "incomplete" ]] && tmo=10800
-  rm -rf "$meta"
   start=$SECONDS
   timeout "$tmo" /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -config "$cfg" "$module.tla" >"$log" 2>&1
   rc=$?
+  rm -rf "$meta"
   elapsed=$((SECONDS - start))
 
   if grep -q "No error has been found" "$log"; then
@@ -230,12 +234,12 @@ done
 if [[ "${COVERAGE:-0}" == "1" ]]; then
   echo
   echo "COVERAGE=1: re-running the v9 green gate with -coverage 1"
-  log="../../../tmp/tlc_cov_${MODULE}_v9_recoverygen.log"
-  meta="../../../tmp/tlc-meta-cov-mount-v9_recoverygen"
-  rm -rf "$meta"
+  log="$run_dir/tlc_cov_${MODULE}_v9_recoverygen.log"
+  meta="$run_dir/tlc-meta-cov-mount-v9_recoverygen"
   timeout 3600 /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -coverage 1 \
     -config "${MODULE}_v9_recoverygen.cfg" "$MODULE.tla" >"$log" 2>&1
+  rm -rf "$meta"
   echo "  coverage v9_recoverygen: $log"
 fi
 

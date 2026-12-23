@@ -149,19 +149,22 @@ fi
 OUT="${REFSNAPLOG_OUT:-../../../tmp}"
 mkdir -p "$OUT"
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "$OUT/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-26s %-10s %-30s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
   read -r name expect want <<<"$row"
   cfg="${MODULE}_${name}.cfg"
-  log="$OUT/tlc_${MODULE}_${name}.log"
-  meta="$OUT/tlc-meta-refsnap-${name}"
+  log="$run_dir/tlc_${MODULE}_${name}.log"
+  meta="$run_dir/tlc-meta-refsnap-${name}"
   free_gib=$(df -BG --output=avail / | tail -1 | tr -dc '0-9')
   if (( free_gib < 40 )); then
     echo "refusing $name: only ${free_gib} GiB free on /" >&2
     exit 5
   fi
-  rm -rf "$meta"
   start=$SECONDS
   timeout "${TLC_TIMEOUT:-1200}" nice -n 10 /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:--Xmx8g} \
     -cp "$JAR" tlc2.TLC -metadir "$meta" -workers "${TLC_WORKERS:-4}" -config "$cfg" "$MODULE.tla" >"$log" 2>&1

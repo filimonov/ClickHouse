@@ -118,6 +118,6 @@ was shrunk according to the TLA-phase plan rather than dropping a property or sc
 bash docs/superpowers/models/run_deltaintake.sh
 ```
 
-The runner writes `build/task5b_delta_intake_<cfg>.log` and validates both the expected verdict and the
+The runner writes `build/tlc-CaRefDeltaIntakeCore-XXXXXX/task5b_delta_intake_<cfg>.log` and validates both the expected verdict and the
 name of every violated invariant. It includes `_plan_safe`, `_sab_adaptermints`, and
 `_witness_planbuilt`; the earlier runner's claim to run every config while omitting those three is fixed.

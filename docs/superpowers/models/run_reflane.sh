@@ -6,11 +6,11 @@ cd "$(dirname "$0")"
 JAR=../../../tmp/tla2tools.jar
 MODULE=CaRefLaneCore
 RUN_ID="${RUN_ID:-$(date +%Y%m%dT%H%M%S)-$$}"
-LOG_ROOT="../../../build/tlc-runs/reflane/${RUN_ID}"
-META_ROOT="../../../build/tlc-meta/reflane/${RUN_ID}"
 
 [[ -f "$JAR" ]] || { echo "jar not found: $JAR" >&2; exit 3; }
-mkdir -p "$LOG_ROOT" "$META_ROOT"
+source ./tlc_run_dir.sh
+LOG_ROOT="$(make_tlc_run_dir "../../../build/tlc-runs/reflane/${RUN_ID}")" || exit 3
+META_ROOT="${LOG_ROOT}/meta"
 
 # Sabotages precede honest and witness runs.
 CONFIGS=(

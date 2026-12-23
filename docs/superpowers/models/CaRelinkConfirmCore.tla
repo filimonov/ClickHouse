@@ -47,16 +47,16 @@
        three-phase graduation's sparing can never recover it.  The confirm protocol cannot repair
        this; it is an independent release-blocker.
 
-   Each Sabotage* flag removes exactly ONE load-bearing rule and MUST yield a counterexample:
+   Each Sabotage* flag defeats one named safeguard and MUST yield a counterexample.  The flags do not
+   partition the safeguards: SabotageStaleCache and SabotageTouchBlind both defeat rule 3, and
+   SabotagePublishAfterConfirm inverts an order instead of removing a rule:
      SabotageNoGate1            -> gate 1 rule 5 degenerates to ref-NAME match (drops exact
                                    ManifestRef equality) -> ABA: a repoint to another manifest
                                    answers *yes* over blobs the token's manifest no longer owns.
      SabotageStaleCache         -> gate 1 rule 3 dropped entirely -> the confirm reads a committed row
                                    that lags a DURABLE removal or repoint of the queried ref.
-     SabotageTouchBlind         -> gate 1 rule 3's touch check is blind to the admitted mutation's
-                                   SHAPE; with only two admitted shapes that leaves rule 3 with no
-                                   case in which it can refuse, so it degenerates to unconditionally
-                                   quiescent and the same stale row confirms as under
+     SabotageTouchBlind         -> `sTouches` is constant FALSE, whatever shapes exist, so rule 3
+                                   can never refuse and the same stale row confirms as under
                                    SabotageStaleCache -- the two configurations share one
                                    counterexample, kept as the model's record that the touch check
                                    is what carries rule 3's content, not its mere presence.
@@ -258,7 +258,8 @@ SenderAdmit(nb) ==
 
 (* Admission of a mutation of ANOTHER ref: its record is edge-neutral and it leaves the queried
    binding alone.  It needs no `sDurableRef = Token` guard -- the other ref's life is independent
-   of ours. *)
+   of ours.  `~NoopDurable` is needed: `TenureDurable` accepts any durable noop record of the sender,
+   so a second noop tenure could apply or poison on the first one's record, without its own PUT. *)
 SenderAdmitNoop ==
     /\ sFence
     /\ ~sPending
@@ -273,7 +274,8 @@ SenderAdmitNoop ==
 
 (* The conditional PUT is acked: the transaction is DURABLE and GC can fold it.  The in-memory
    committed row is NOT yet updated -- this is the post-durable-PUT window (§Problem 2).  A noop
-   tenure writes NsNoise's edge-neutral record at most once per behaviour (same guard as NsNoise). *)
+   tenure writes an edge-neutral record at most once per behaviour: one per sender, as `NsNoise` allows
+   one per receiver. *)
 SenderDurable ==
     /\ sPending
     /\ nextId <= MaxId

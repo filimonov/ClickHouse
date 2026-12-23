@@ -52,6 +52,14 @@ behind each is told in prose below.
   automatically. The five audited Task 10g runners also call `check_tlc_pin` before any row, so a
   safety-only table cannot keep using the former jar. `test_tlc_temporal_gate.sh` pins the digest and
   both smoke-selection branches.
+- **A runner invocation owns its `-metadir`, logs and generated configs.** Two TLC runs that share a
+  metadir corrupt each other's state and report false results. A runner gets a new directory from
+  `make_tlc_run_dir` (`tlc_run_dir.sh`) or puts a `run_id` of module, PID and nanosecond time in every path; a
+  fixed path is not allowed. A caller's label such as `RUN_ID` is only a name and does not make a path unique.
+  An interrupted run leaves its directory; delete it by hand.
+- **A model that needs a non-empty set says so with an explicit `ASSUME`**, as `CaBuildRootPrecommit` does with
+  `ASSUME BuildTree \in Trees`. If an empty set is valid for the model, do not add the `ASSUME`: it would only
+  hide a checker defect. `2026-07-30-empty-set-survey.md` has both cases.
 - `states/`, `tmp/`, `_apalache-out/` — tool scratch output, gitignored / untracked.
 - `*_RESULTS.md` — supplementary raw TLC run evidence (state counts, counterexample traces) for
   the matching model. `<date>-*-RESULTS.md` — a whole-phase gate across several models

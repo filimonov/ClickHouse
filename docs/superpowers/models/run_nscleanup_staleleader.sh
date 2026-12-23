@@ -41,17 +41,21 @@ CONFIGS=(
   "witness_captureatdeposition violation WITNESS_CAPTURED_BEFORE_REBIRTH"
 )
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "../../../tmp/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-20s %-10s %-28s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
   read -r name expect want <<<"$row"
   cfg="${MODULE}_${name}.cfg"
-  log="../../../tmp/tlc_${MODULE}_${name}.log"
-  meta="../../../tmp/tlc-meta-nscleanup-${name}"
-  rm -rf "$meta"
+  log="$run_dir/tlc_${MODULE}_${name}.log"
+  meta="$run_dir/tlc-meta-nscleanup-${name}"
   start=$SECONDS
   /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -config "$cfg" "$MODULE.tla" >"$log" 2>&1
+  rm -rf "$meta"
   elapsed=$((SECONDS - start))
 
   if grep -q "No error has been found" "$log"; then
@@ -75,12 +79,12 @@ done
 if [[ "${COVERAGE:-0}" == "1" ]]; then
   echo
   echo "COVERAGE=1: re-running the non-vacuity green with -coverage 1"
-  log="../../../tmp/tlc_cov_${MODULE}_safe.log"
-  meta="../../../tmp/tlc-meta-cov-nscleanup-safe"
-  rm -rf "$meta"
+  log="$run_dir/tlc_cov_${MODULE}_safe.log"
+  meta="$run_dir/tlc-meta-cov-nscleanup-safe"
   /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -coverage 1 \
     -config "${MODULE}_safe.cfg" "$MODULE.tla" >"$log" 2>&1
+  rm -rf "$meta"
   echo "  coverage safe: $log"
 fi
 

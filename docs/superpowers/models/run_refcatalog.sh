@@ -87,25 +87,29 @@ CONFIGS=(
   "witness_orphaneaten        violation  WITNESS_ORPHAN_EATEN"
 )
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "../../../tmp/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-28s %-10s %-34s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
   read -r name expect want <<<"$row"
   cfg="${MODULE}_${name}.cfg"
-  log="../../../tmp/tlc_${MODULE}_${name}.log"
-  meta="../../../tmp/tlc-meta-refcatalog-${name}"
+  log="$run_dir/tlc_${MODULE}_${name}.log"
+  meta="$run_dir/tlc-meta-refcatalog-${name}"
   if [[ -n "${BOUND:-}" ]]; then
     # Written to the scratch tree, never beside the module: `-config` takes a path, so a BOUND run
     # leaves nothing behind in the tracked directory even if it is interrupted.
-    cfg="../../../tmp/${MODULE}_bound${BOUND}_${name}.cfg"
+    cfg="$run_dir/${MODULE}_bound${BOUND}_${name}.cfg"
     sed -E "s/MaxInc = [0-9]+/MaxInc = ${BOUND}/" "${MODULE}_${name}.cfg" > "$cfg"
-    log="../../../tmp/tlc_${MODULE}_bound${BOUND}_${name}.log"
-    meta="../../../tmp/tlc-meta-refcatalog-bound${BOUND}-${name}"
+    log="$run_dir/tlc_${MODULE}_bound${BOUND}_${name}.log"
+    meta="$run_dir/tlc-meta-refcatalog-bound${BOUND}-${name}"
   fi
-  rm -rf "$meta"
   start=$SECONDS
   /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -config "$cfg" "$MODULE.tla" >"$log" 2>&1
+  rm -rf "$meta"
   elapsed=$((SECONDS - start))
 
   if grep -q "No error has been found" "$log"; then

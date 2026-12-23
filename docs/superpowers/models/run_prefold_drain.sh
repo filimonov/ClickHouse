@@ -34,17 +34,21 @@ ALL_ROWS_CONFIGS=(
   "safe               green     -"
 )
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "../../../tmp/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-40s %-10s %-38s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
   read -r name expect want <<<"$row"
   cfg="${MODULE}_${name}.cfg"
-  log="../../../tmp/tlc_${MODULE}_${name}.log"
-  meta="../../../tmp/tlc-meta-prefold-${name}"
-  rm -rf "$meta"
+  log="$run_dir/tlc_${MODULE}_${name}.log"
+  meta="$run_dir/tlc-meta-prefold-${name}"
   start=$SECONDS
   /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -config "$cfg" "$MODULE.tla" >"$log" 2>&1
+  rm -rf "$meta"
   elapsed=$((SECONDS - start))
 
   if grep -q "No error has been found" "$log"; then
@@ -67,12 +71,12 @@ done
 for row in "${ALL_ROWS_CONFIGS[@]}"; do
   read -r name expect want <<<"$row"
   cfg="${ALL_ROWS_MODULE}_${name}.cfg"
-  log="../../../tmp/tlc_${ALL_ROWS_MODULE}_${name}.log"
-  meta="../../../tmp/tlc-meta-prefold-allrows-${name}"
-  rm -rf "$meta"
+  log="$run_dir/tlc_${ALL_ROWS_MODULE}_${name}.log"
+  meta="$run_dir/tlc-meta-prefold-allrows-${name}"
   start=$SECONDS
   /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -config "$cfg" "$ALL_ROWS_MODULE.tla" >"$log" 2>&1
+  rm -rf "$meta"
   elapsed=$((SECONDS - start))
 
   if grep -q "No error has been found" "$log"; then

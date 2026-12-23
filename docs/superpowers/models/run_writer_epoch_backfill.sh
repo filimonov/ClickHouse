@@ -16,18 +16,22 @@ CONFIGS=(
   "safe                    green     -"
 )
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "../../../tmp/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-24s %-10s %-42s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
   read -r name expect want <<<"$row"
   cfg="${MODULE}_${name}.cfg"
-  log="../../../tmp/tlc_${MODULE}_${name}.log"
-  meta="../../../tmp/tlc-meta-writer-epoch-${name}"
-  rm -rf "$meta"
+  log="$run_dir/tlc_${MODULE}_${name}.log"
+  meta="$run_dir/tlc-meta-writer-epoch-${name}"
   start=$SECONDS
   timeout 300 /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers "${TLC_WORKERS:-1}" -config "$cfg" "${MODULE}.tla" >"$log" 2>&1
   rc=$?
+  rm -rf "$meta"
   elapsed=$((SECONDS - start))
 
   if grep -q "No error has been found" "$log"; then

@@ -12,17 +12,21 @@ CONFIGS=(
   "witness_deletion      violation          WITNESS_DEAD_A_DELETED"
 )
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "../../../tmp/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-26s %-20s %-40s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
     read -r name expect wanted <<<"$row"
     cfg="${MODULE}_${name}.cfg"
-    log="../../../tmp/tlc_${MODULE}_${name}.log"
-    meta="../../../tmp/tlc-meta-namespace-janitor-cursor-${name}"
-    rm -rf "$meta"
+    log="$run_dir/tlc_${MODULE}_${name}.log"
+    meta="$run_dir/tlc-meta-namespace-janitor-cursor-${name}"
     start=$SECONDS
     /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
         -metadir "$meta" -workers "${TLC_WORKERS:-1}" -config "$cfg" "$MODULE.tla" >"$log" 2>&1
+    rm -rf "$meta"
     elapsed=$((SECONDS - start))
 
     if grep -q "No error has been found" "$log"; then

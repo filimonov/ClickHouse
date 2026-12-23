@@ -596,6 +596,6 @@ flock ../../../tmp/tlc.lock ./run_refsnaplog.sh                       # 51 confi
 flock ../../../tmp/tlc.lock env REFSNAPLOG_EPOCH=1 ./run_refsnaplog.sh # the 18 CAS-366 configs, ~30 s
 ```
 
-Logs land in `$REFSNAPLOG_OUT` (default `tmp/`) as `tlc_CaRefTableSnapshotLogCore_<cfg>.log`.
+Logs land in `$REFSNAPLOG_OUT/tlc-CaRefTableSnapshotLogCore-XXXXXX/` (`$REFSNAPLOG_OUT` is `tmp/` by default) as `tlc_CaRefTableSnapshotLogCore_<cfg>.log`.
 Defaults: `timeout 1200`, `-workers 4`, `-Xmx8g`, `nice 10`; the runner refuses to start below
 40 GiB free on `/`.

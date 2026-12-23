@@ -54,17 +54,21 @@ CONFIGS=(
   "v9_hold                  green      -"
 )
 
+source ./tlc_run_dir.sh
+run_dir="$(make_tlc_run_dir "../../../build/tlc-${MODULE}")" || exit 3
+echo "run directory: $run_dir"
+
 overall=0
 printf '%-26s %-10s %-32s %-8s %s\n' "CONFIG" "EXPECT" "RESULT" "SECONDS" "VERDICT"
 for row in "${CONFIGS[@]}"; do
   read -r name expect want <<<"$row"
   cfg="${MODULE}_${name}.cfg"
-  log="../../../build/task5b_delta_intake_${name}.log"
-  meta="../../../build/tlc-meta-task5b-deltaintake-${name}"
-  rm -rf "$meta"
+  log="$run_dir/task5b_delta_intake_${name}.log"
+  meta="$run_dir/tlc-meta-task5b-deltaintake-${name}"
   start=$SECONDS
   /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
     -metadir "$meta" -workers auto -config "$cfg" "$MODULE.tla" >"$log" 2>&1
+  rm -rf "$meta"
   elapsed=$((SECONDS - start))
 
   if grep -q "No error has been found" "$log"; then
@@ -89,12 +93,12 @@ if [[ "${COVERAGE:-0}" == "1" ]]; then
   echo
   echo "COVERAGE=1: re-running the non-vacuity greens with -coverage 1"
   for name in v9_safe v9_hold; do
-    log="../../../build/task5b_delta_intake_cov_${name}.log"
-    meta="../../../build/tlc-meta-task5b-deltaintake-cov-${name}"
-    rm -rf "$meta"
+    log="$run_dir/task5b_delta_intake_cov_${name}.log"
+    meta="$run_dir/tlc-meta-task5b-deltaintake-cov-${name}"
     /usr/bin/java -XX:+UseParallelGC ${TLC_JAVA_OPTS:-} -cp "$JAR" tlc2.TLC \
       -metadir "$meta" -workers auto -coverage 1 \
       -config "${MODULE}_${name}.cfg" "$MODULE.tla" >"$log" 2>&1
+    rm -rf "$meta"
     echo "  coverage ${name}: $log"
   done
 fi

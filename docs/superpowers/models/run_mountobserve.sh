@@ -312,8 +312,8 @@ then
     for row in "${MARGIN_POINTS[@]}"
     do
         read -r name ttl period allowance cadence span gain margin <<<"$row"
-        at="../../../tmp/${MODULE}_sweep_${name}_at.cfg"
-        above="../../../tmp/${MODULE}_sweep_${name}_above.cfg"
+        at="../../../tmp/${MODULE}_sweep_${run_id}_${name}_at.cfg"
+        above="../../../tmp/${MODULE}_sweep_${run_id}_${name}_above.cfg"
         sweep_cfg "$at" "$ttl" "$period" "$allowance" "$cadence" "$span" "$gain" "$margin"
         sweep_cfg "$above" "$ttl" "$period" "$allowance" "$cadence" "$span" "$gain" "$((margin + 1))"
         run_row "sweep_${name}_margin_${margin}" "$at" green -

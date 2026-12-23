@@ -341,8 +341,8 @@ this very trace.
 
 `ConfirmedRelinkNeverDangles is violated`, 12-state counterexample, structurally identical to
 `_sab_stalecache`'s: rule 3's `quiescent` predicate stays `TRUE` unconditionally under
-`SabotageTouchBlind` just as it does under `SabotageStaleCache`, because with only two admitted
-shapes a confirm blind to shape can never see a touching mutation as touching.
+`SabotageTouchBlind` just as it does under `SabotageStaleCache`, because
+`sTouches` is constant FALSE under the flag, whatever shapes exist.
 
 - **S2–S3** `SenderAdmit("m2")` → `SenderDurable`: a **touching** mutation (`sShape = "touching"`) is
   admitted and its removal becomes durable; `sDurableRef = "m2"` while `sCacheRef` is still `"m1"` and
@@ -393,7 +393,7 @@ rule 3, which is why it needs its own sabotage:
 - **S4** `SenderPoison`: the in-memory apply **throws** on a durable transaction. The tenure closes
   — `sPending = FALSE`, `sLeader = FALSE`, so **the lane is genuinely quiescent** and rule 3 sees
   nothing wrong — but `sCacheRef` stays permanently `"m1"`.
-- **S5–S9** GC folds the `-1`, condemns, graduates.
+- **S5–S9** GC folds the `-1`, marks the blob condemned, then `delete_pending`.
 - **S10–S12** publish, confirm → **"yes"** off the poisoned row, promote.
 - **S13** `GSettle` physically deletes `b1`. **Violation.**
 
