@@ -1,10 +1,10 @@
 ---
 id: CAS-29.11
 title: 'Verify GC outcome counters beyond the old 5,000-entry cap'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:gc'

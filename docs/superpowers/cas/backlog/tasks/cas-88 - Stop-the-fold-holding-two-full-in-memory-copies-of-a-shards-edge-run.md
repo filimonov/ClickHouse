@@ -1,10 +1,10 @@
 ---
 id: CAS-88
 title: Reduce peak memory while writing a GC shard run
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:high'
   - 'area:gc'

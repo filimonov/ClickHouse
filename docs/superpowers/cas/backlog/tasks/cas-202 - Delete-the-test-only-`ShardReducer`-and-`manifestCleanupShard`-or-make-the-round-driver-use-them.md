@@ -1,10 +1,10 @@
 ---
 id: CAS-202
 title: Decide the fate of test-only manifest cleanup routing
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-23 02:33'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:gc'

@@ -1,10 +1,10 @@
 ---
 id: CAS-4
 title: Document usable garbage collection alerts and fill signal gaps
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-23 04:26'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:high'
   - 'area:observability'

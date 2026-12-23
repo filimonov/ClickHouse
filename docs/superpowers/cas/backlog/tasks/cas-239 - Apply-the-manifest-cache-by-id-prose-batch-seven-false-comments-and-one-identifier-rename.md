@@ -1,10 +1,10 @@
 ---
 id: CAS-239
 title: Correct manifest cache comments and names
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:low'
   - 'area:read-path'

@@ -1,10 +1,10 @@
 ---
 id: CAS-353
 title: Clarify lease write refusals after slow renewals
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:low'
   - 'area:lease'

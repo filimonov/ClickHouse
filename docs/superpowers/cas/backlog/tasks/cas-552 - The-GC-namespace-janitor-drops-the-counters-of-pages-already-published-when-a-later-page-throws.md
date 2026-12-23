@@ -1,10 +1,10 @@
 ---
 id: CAS-552
 title: Record completed GC cleanup pages when a later page fails
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-27 00:33'
-updated_date: '2026-12-23 02:33'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:low'
   - 'area:gc'

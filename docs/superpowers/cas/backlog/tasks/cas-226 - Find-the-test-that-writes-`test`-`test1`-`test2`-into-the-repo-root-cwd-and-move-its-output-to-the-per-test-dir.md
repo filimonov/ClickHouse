@@ -1,10 +1,10 @@
 ---
 id: CAS-226
 title: Find the test that leaves files in the repository root
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:ci'

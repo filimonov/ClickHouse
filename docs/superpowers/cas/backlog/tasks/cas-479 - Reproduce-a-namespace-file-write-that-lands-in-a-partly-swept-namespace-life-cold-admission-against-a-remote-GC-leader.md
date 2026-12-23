@@ -1,10 +1,10 @@
 ---
 id: CAS-479
 title: Test cold admission during a partial remote sweep
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-13 04:38'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'

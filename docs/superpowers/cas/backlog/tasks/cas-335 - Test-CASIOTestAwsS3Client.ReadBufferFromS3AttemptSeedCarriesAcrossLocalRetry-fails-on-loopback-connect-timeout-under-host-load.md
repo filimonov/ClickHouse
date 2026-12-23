@@ -1,10 +1,10 @@
 ---
 id: CAS-335
 title: Remove the S3 client test’s loopback timing flake
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-10-01 02:34'
-updated_date: '2026-12-23 04:26'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - ci

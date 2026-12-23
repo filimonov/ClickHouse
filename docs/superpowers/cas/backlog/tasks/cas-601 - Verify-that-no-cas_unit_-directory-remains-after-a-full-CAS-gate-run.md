@@ -1,10 +1,10 @@
 ---
 id: CAS-601
 title: Verify that no cas_unit_* directory remains after a full CAS gate run
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30 23:09'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:18'
 labels:
   - 'user-impact:none'
   - 'area:testing'

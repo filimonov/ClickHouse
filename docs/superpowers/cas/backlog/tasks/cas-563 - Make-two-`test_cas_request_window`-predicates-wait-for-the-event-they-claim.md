@@ -1,10 +1,10 @@
 ---
 id: CAS-563
 title: Wait for committed parts in CAS stop tests
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-27 00:35'
-updated_date: '2026-12-23 04:26'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:testing'

@@ -1,10 +1,10 @@
 ---
 id: CAS-150
 title: Log each mount fence and self-remount timeline
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-07-28'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 09:15'
 labels:
   - 'user-impact:low'
   - 'area:mounts'

@@ -1,11 +1,11 @@
 ---
 id: CAS-115
 title: Complete and verify the CAS backup and restore runbook
-status: In Progress
+status: To Do
 assignee:
   - '@k-morozov'
 created_date: '2026-09-26'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 09:15'
 labels:
   - 'user-impact:medium'
   - 'area:docs'

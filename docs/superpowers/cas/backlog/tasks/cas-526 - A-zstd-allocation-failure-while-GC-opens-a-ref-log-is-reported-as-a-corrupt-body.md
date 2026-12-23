@@ -1,10 +1,10 @@
 ---
 id: CAS-526
 title: Report zstd allocation failures as memory errors
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23 20:18'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:low'
   - cas

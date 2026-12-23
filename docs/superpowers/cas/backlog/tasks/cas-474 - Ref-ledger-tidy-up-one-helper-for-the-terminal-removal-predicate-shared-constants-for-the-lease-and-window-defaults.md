@@ -1,10 +1,10 @@
 ---
 id: CAS-474
 title: Reuse ref-ledger predicates and share matching defaults
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-13 03:02'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'

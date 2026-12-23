@@ -1,10 +1,10 @@
 ---
 id: CAS-1.2
 title: 'Show whether local garbage collection is running, stopped, or disabled'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:18'
 labels:
   - 'user-impact:high'
   - 'area:observability'

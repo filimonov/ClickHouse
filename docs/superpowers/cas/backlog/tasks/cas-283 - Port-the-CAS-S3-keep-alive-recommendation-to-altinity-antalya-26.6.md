@@ -1,10 +1,10 @@
 ---
 id: CAS-283
 title: Apply CAS S3 keep-alive settings to test configurations
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-23 04:26'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:backend'

@@ -1,10 +1,10 @@
 ---
 id: CAS-200
 title: Clean up CAS test object-store directories
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:testing'

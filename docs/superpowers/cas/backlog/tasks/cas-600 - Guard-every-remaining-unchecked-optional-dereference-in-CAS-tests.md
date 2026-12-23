@@ -1,10 +1,10 @@
 ---
 id: CAS-600
 title: Guard every remaining unchecked optional dereference in CAS tests
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-30 23:09'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:testing'

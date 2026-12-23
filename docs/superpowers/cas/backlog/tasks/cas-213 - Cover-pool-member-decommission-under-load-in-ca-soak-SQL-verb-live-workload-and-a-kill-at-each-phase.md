@@ -1,10 +1,10 @@
 ---
 id: CAS-213
 title: Qualify decommission under load with six interruption points
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-23 09:15'
 labels:
   - 'user-impact:none'
   - 'area:soak'

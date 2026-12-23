@@ -1,10 +1,10 @@
 ---
 id: CAS-488
 title: Pin the catalog-read contract after a remount
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'

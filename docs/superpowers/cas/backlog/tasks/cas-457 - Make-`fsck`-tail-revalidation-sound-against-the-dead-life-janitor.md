@@ -1,10 +1,10 @@
 ---
 id: CAS-457
 title: Avoid false fsck chain errors during namespace cleanup
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-11 17:18'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:low'
   - 'area:fsck'

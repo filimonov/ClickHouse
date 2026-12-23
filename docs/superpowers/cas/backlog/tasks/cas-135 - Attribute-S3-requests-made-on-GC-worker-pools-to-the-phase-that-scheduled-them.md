@@ -1,10 +1,10 @@
 ---
 id: CAS-135
 title: Attribute GC worker requests to their phases
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-12-23 04:26'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:medium'
   - 'area:observability'

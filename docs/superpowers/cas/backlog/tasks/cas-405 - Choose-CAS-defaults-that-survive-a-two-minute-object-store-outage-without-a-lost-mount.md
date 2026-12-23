@@ -1,10 +1,10 @@
 ---
 id: CAS-405
-title: "Keep CAS writes available through a two-minute store outage"
-status: In Progress
+title: Keep CAS writes available through a two-minute store outage
+status: To Do
 assignee: []
 created_date: '2026-10-18 13:52'
-updated_date: '2026-11-22 22:27'
+updated_date: '2026-12-23 09:15'
 labels:
   - 'user-impact:medium'
   - 'area:mounts'

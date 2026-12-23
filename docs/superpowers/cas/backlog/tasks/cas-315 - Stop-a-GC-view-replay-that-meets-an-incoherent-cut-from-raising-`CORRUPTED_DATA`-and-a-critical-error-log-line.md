@@ -1,10 +1,10 @@
 ---
 id: CAS-315
 title: Avoid false corruption alarms during GC view replay
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:18'
 labels:
   - 'user-impact:low'
   - 'area:gc'

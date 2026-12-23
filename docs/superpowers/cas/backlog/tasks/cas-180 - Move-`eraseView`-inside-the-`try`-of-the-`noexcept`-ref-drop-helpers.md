@@ -1,10 +1,10 @@
 ---
 id: CAS-180
 title: Protect rollback from allocation failures
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-08-24'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'

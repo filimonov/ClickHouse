@@ -1,10 +1,10 @@
 ---
 id: CAS-350
 title: Test the remount handover before the ref append gate
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-10-08 16:33'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'

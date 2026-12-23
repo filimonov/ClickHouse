@@ -1,10 +1,10 @@
 ---
 id: CAS-509
 title: Test the hard limits on CAS part manifests
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-20 08:28'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - cas

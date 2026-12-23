@@ -1,10 +1,10 @@
 ---
 id: CAS-254
 title: Copy file contents when moving parts off a CAS disk
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-23 04:26'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'

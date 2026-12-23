@@ -1,10 +1,10 @@
 ---
 id: CAS-308
 title: Investigate truncated blob objects and decide how writers recover
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-09-26 14:38'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'

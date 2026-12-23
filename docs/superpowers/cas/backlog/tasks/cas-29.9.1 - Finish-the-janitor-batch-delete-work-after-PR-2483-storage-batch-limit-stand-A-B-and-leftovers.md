@@ -1,10 +1,10 @@
 ---
 id: CAS-29.9.1
 title: Finish the remaining janitor batch-delete follow-ups
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-10-05 15:50'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-12-23 09:15'
 labels:
   - 'user-impact:low'
   - 'area:gc'

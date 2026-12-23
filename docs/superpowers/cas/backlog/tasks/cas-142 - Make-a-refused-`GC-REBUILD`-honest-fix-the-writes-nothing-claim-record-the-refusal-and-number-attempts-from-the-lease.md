@@ -1,10 +1,10 @@
 ---
 id: CAS-142
 title: Record refused GC rebuilds and prevent attempt reuse
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:low'
   - 'area:gc'

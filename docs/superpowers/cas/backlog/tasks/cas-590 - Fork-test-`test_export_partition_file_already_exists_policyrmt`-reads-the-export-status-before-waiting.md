@@ -3,10 +3,10 @@ id: CAS-590
 title: >-
   Wait for export status in
   `test_export_partition_file_already_exists_policy[rmt]`
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-29 21:59'
-updated_date: '2026-12-23 04:26'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
 dependencies: []

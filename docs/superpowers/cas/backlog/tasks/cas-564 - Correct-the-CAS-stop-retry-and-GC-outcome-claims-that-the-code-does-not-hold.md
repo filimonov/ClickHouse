@@ -1,10 +1,10 @@
 ---
 id: CAS-564
 title: 'Correct misleading CAS stop, retry and GC documentation'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-27 00:35'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:medium'
   - 'area:docs'

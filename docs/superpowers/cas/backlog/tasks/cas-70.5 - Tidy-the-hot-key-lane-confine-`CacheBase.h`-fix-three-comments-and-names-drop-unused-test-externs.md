@@ -1,10 +1,10 @@
 ---
 id: CAS-70.5
 title: 'Clean up hot-key includes, comments and test declarations'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'

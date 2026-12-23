@@ -1,10 +1,10 @@
 ---
 id: CAS-539
 title: Prevent a failed finalize from leaving a deleted upload source
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-25 03:42'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:medium'
 dependencies: []

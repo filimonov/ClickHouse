@@ -1,10 +1,10 @@
 ---
 id: CAS-529
 title: Check writes through committed projection transactions
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-23 22:17'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-23 09:17'
 labels:
   - 'user-impact:medium'
   - cas
