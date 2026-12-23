@@ -9,27 +9,32 @@ doc_type: 'guide'
 
 # CAS backend request contract {#cas-backend-request-contract}
 
-Revision 13. Revision 12 was the revision the implementation plan was written from; this revision
-brings the document in line with what landed. The construction found, and this revision folds in,
+Revision 14 corrects these points against the code at `65159a3eefb0`: which key uses the hot-key lane,
+how `ensureBlobPresent` publishes, which errors CAS treats as a credential failure, and which ref-lane
+creates run under `once`. It also corrects every statement about when a request stops, when a loop stops,
+who pauses and who reads after a refusal. The rest of the document is as revision 13 left it and was not
+rechecked.
+
+Revision 12 was the revision the implementation plan was written from; revision 13
+brought the document in line with what landed. The construction found, and revision 13 folded in,
 five things review could not have found without building it: `Conflict`, `Refused` and `GaveUp` all
 carry `attempts_sent`, because an operator's attempt counters sum over every ending of a write, not
-only `Committed`, while `Declined` carries none (a decline is answered by the resolve read, not by an
+only `Committed`, while `Declined` carries none (a decline is answered by the read it was decided on, not by an
 attempt); a `replace`'s resolve read checks the unchanged precondition *before* byte equality, because
 byte equality is a proof only once the precondition has moved; the ambiguity a write settles is scoped
 to one inner write of a `readModifyWrite`, not the call, so a conflict on write two does not retroactively
 convict write one's attempts; the four bootstrap-control shapes (`claimMount` and its siblings, epoch
-allocation, and the remount's re-anchor renewal) run on the open plane, `Pool::openRequests()`
-(renamed from `gcRequests()`, which now serves more than GC), because a self-remount runs with the
+allocation, and the remount's re-anchor renewal) run off the mount fence, on `Pool::openRequests()`
+(renamed from `gcRequests()`, which now serves more than GC) or `Pool::leaseRequests()`, because a self-remount runs with the
 mount fence already latched lost; and the GC drain's liveness is the leader's own cached authority,
 refreshed before every erase attempt and again before the drain-complete verdict, not a read per
-decision. The revision also records what six review rounds already knew but the checklist had not
-yet written down: `CasOperation::pause`/`CasRequests::pause` for the two hand-written loops that pace
+decision. Revision 13 also records what six review rounds already knew but the checklist had not
+yet written down: `CasOperation::pause`/`CasRequests::pause` (now `sleepFor`) for the hand-written loops that pace
 themselves; the `ensureBlobPresent` inventory row's actual shape (`publish` under `once`, a fresh
-envelope per physical attempt, `reconcileMetaClean` create-first); one `txn_generation` captured at
+envelope per physical attempt); one `txn_generation` captured at
 transaction start and carried by every upload task through `resume`; that `CasFsck` only classifies
 and never removes; that `stream` takes no size; that the identity probe is admitted with no liveness
-predicate at all; that `isDefinitelyRefusedWrite` is compiled under `USE_AWS_S3`, so `Refused` is
-unreachable on a non-S3 build; that the engine reserves `Backend::attemptTimeoutMs()` per attempt, not
+predicate at all; that the engine reserves the backend's own figure per attempt (now `Backend::attemptEnvelopeMs()`), not
 a field on the retry budget; and `Etag`'s class comment, which now states the role the value plays
 rather than the wire field it happens to be on a given backend. `CAS_WRITE_UNATTRIBUTED` is recorded
 as an open product question, not a decision: its only throw site died with the legacy write path, and
@@ -97,8 +102,8 @@ A second waste rides along: `get` issues a `HEAD` and a `GET` though a `GET` ret
 > retry does not compile.
 >
 > **One engine serves reads and writes alike, and every control-plane request is one physical
-> attempt** — exponential backoff with full jitter, a deadline that is the only bound, an ambiguous
-> write resolved by an exact read before reissue. Under a lease-bound policy no attempt or sleep that
+> attempt** — exponential backoff with full jitter, a window per request, and an exact read that settles an
+> ambiguous write before it is reissued, except after a [failed connection](#retry). Under a lease-bound policy no attempt or sleep that
 > would end past the lease is started.
 >
 > **A write reports what happened and what was seen, and never throws for a store answer.**
@@ -108,7 +113,7 @@ A second waste rides along: `get` issues a `HEAD` and a `GET` though a `GET` ret
 > was sent — because the ref lane's three arms and the renewer's "vanished" verdict hang on exactly
 > those bits. `Committed`, `Conflict`, `Refused` and `GaveUp` all carry `attempts_sent`, because an
 > operator's attempt counters have to sum over every ending of a write, not only the successful one;
-> `Declined` carries none, since a decline is the resolve read's answer, not an attempt's.
+> `Declined` carries none, since a decline is the answer of the read it was decided on, not an attempt's.
 
 ## One type {#one-type}
 
@@ -228,13 +233,14 @@ policy governs is the *initiation*.
 
 **`CasRequests` is the only caller, and an operation is its unit.** It is constructed with a
 **fence**, because the fence is a property of whoever owns the lease, not of a call: the mount plane
-passes the mount fence, the GC plane an open fence (its writes are guarded by the `gc/state`
+passes the mount fence, the GC plane a fence that only pool teardown closes (its writes are guarded by the `gc/state`
 incarnation, not by a mount lease, as today), the tools an open fence (`CasDecommission` and `CasFsck`
 consult no fence today — by omission, not by a stated choice; this makes the choice stated). The
 bootstrap-control shapes — `claimMount`/`claimMountAwaitingExpiry`, `MountLeaseRenewer::claim`,
-`claimOwnerOrThrow`, `allocateWriterEpoch`, and the remount driver's re-anchor renewal — also run on an
-open fence, on `Pool::openRequests()` (renamed from `gcRequests()`, which now serves more than the GC
-plane): a self-remount runs with the mount fence already latched lost, so a claim or a renewal made
+`claimOwnerOrThrow`, `allocateWriterEpoch`, and the remount driver's re-anchor renewal — never run on the
+mount fence. The renewer's `claim` and the re-anchor renewal use `Pool::leaseRequests()`, an open fence; the
+others use `Pool::openRequests()` (renamed from `gcRequests()`, which now serves more than the GC
+plane), which refuses once teardown begins: a self-remount runs with the mount fence already latched lost, so a claim or a renewal made
 while re-establishing that fence cannot itself be admitted under it; each of these sites' safety is
 its own conditional write's precondition, never fence admission. The
 fence has one non-throwing admission predicate over the two things it owns, the generation and the
@@ -247,7 +253,7 @@ struct Fence
     std::function<uint64_t()> generation;                                              // never throws
     std::function<Admit(uint64_t admitted_generation, uint64_t needed_ms)> admit;      // never throws
     std::function<void(uint64_t admitted_generation)> check_or_throw;                  // for the sites that want the exception
-    static Fence open();   // generation 0 forever, admit always Ok — the GC plane and the tools
+    static Fence open();   // generation 0 forever, admit always Ok — the lease plane and the offline tools
 };
 ```
 
@@ -257,8 +263,8 @@ the one an engine needs: `checkFenceOrThrow` knows the generation and can only t
 knows the budget and never compares the generation. `admit` is both.
 
 **The admitted generation is the operation's, not the engine's, and the fence is not the only
-fact.** `ensureBlobPresent` captures the generation once and carries it across a `HEAD`, a publish and
-a create ("this generation belongs to the operation, not to one attempt"); a part-write transaction
+fact.** `ensureBlobPresent` captures the generation once and carries it across a `HEAD`, an intent read
+and a publish ("this generation belongs to the operation, not to one attempt"); a part-write transaction
 captures its own `txn_generation` once, at transaction start, and fans it out — not the operation
 itself, which is single-threaded — so every concurrent upload task builds its own `CasOperation` via
 `mountRequests().resume(txn_generation, liveness)` rather than sharing one across threads; `publishCkpt` takes it as a
@@ -279,14 +285,14 @@ public:
     CasRequests(BackendPtr, Fence);
     CasOperation admit(Liveness = {});                             // admitted now, under generation()
     CasOperation resume(uint64_t admitted_generation, Liveness = {});   // admitted earlier; the generation came from a runtime record
-    void pause(uint64_t ms);                                       // a caller's own inter-iteration wait, on the engine's own clock
+    void sleepFor(uint64_t ms);                                    // a caller's own inter-iteration wait, on the engine's own clock; checks no fence, owner or deadline
 };
 
 class CasOperation                                             // move-only; every request re-checks its admission
 {
 public:
     bool admitted() const;                                     // fence and predicate; for verdict points
-    void pause(uint64_t ms);                                   // same wait, for a loop that holds an operation rather than the plane
+    void sleepFor(uint64_t ms);                                // same wait, for a loop that holds an operation rather than the plane
 
     std::optional<Object>       read  (key, const Retry &);
     std::optional<Meta>         head  (key, const Retry &);
@@ -308,25 +314,31 @@ struct Meta   { uint64_t size; Etag etag; };
 enum class Removal { Removed, Gone, Mismatch };                       // a delete marker throws CAS_DELETE_MARKER, carrying the store's answer
 ```
 
-At three points — before every attempt, before every sleep, after a proven commit — the engine calls
-`fence.admit(op.generation, sleep + reservation)` and then the liveness predicate. `LostOrRearmed` or
+At three points — before every attempt, before every sleep of its own, after a proven commit — the engine calls
+`fence.admit(op.generation, needed)` and then the liveness predicate. `needed` is the reservation before an
+attempt, the pause plus the reservation before a pause that ends in a reissue, the pause alone before a pause
+between two decisions, and zero after a commit. `LostOrRearmed` or
 a false predicate before sending is `GaveUp{FenceLost, sent_any = false}`; after a proven commit it
 is `GaveUp{FenceLost, sent_any = true}`, never `Committed` — the check `putIfAbsentControlled` makes
 today, reported as `FenceLostPostWrite`, on which the ref lane wedges because the write may be
 durable. `NoBudget` is `GaveUp{Deadline}` with the lease as its source. The generation is bumped by
 every loss *and every re-arm*, so an operation admitted under a prior lease incarnation gives up even
-when the fence is currently open. The GC plane and the tools `admit()` against an open fence, whose
-generation never moves. The predicate returns `bool` because the engine does not need to know why. `renew` distinguishes
-"not attempted because we are stopping" from a fence or deadline refusal today, from the stop cause
-*as sampled by the gate that refused*; under this contract it samples its own cancellation flag
-**before** issuing the operation and carries that sample, so a `GaveUp{FenceLost, sent_any = false}`
-is classified by a value taken before the race, not after it. One verdict changes: a stop requested
-*during* the operation is classified terminal instead of `NotAttempted` (today the refusing gate
-sampled the flag after it flipped), so `consumeRenewResult`'s `Terminal` arm rethrows a shutdown-race renewal that its `NotAttempted` arm
-used to report and swallow — noisier, not blinder, and the `CASMountRenewalDeadlineExceeded` counter is
-unaffected. There is no `Why::Cancelled`: a false
-predicate is `FenceLost`, and the only party that knows about cancellation is the one that sampled
-it.
+when the fence is currently open. The GC plane and the tools `admit()` against a fence whose generation never moves; the GC plane's
+refuses once pool teardown begins. The predicate returns `bool` because the engine does not need to know why. `renew` distinguishes
+"not attempted because we are stopping" from a fence or deadline refusal: it reads its cancellation flag
+after the refusal, and a `GaveUp{FenceLost, sent_any = false}` with the flag set is `NotAttempted`. Every other
+`GaveUp` of a renewal is terminal. There is no `Why::Cancelled`: a false predicate is
+`FenceLost`.
+
+**The owner of the work can stop it too, and that is not admission.** The owner is the query, or a
+background owner such as the GC scheduler's stop (`CasOwner.h`). A background owner's stop is checked before
+a mutation, a retry, a decision and a pause between decisions; it ends the call with the owner's own exception,
+unless a write may have landed.
+A query's stop is checked only after a failed attempt and in the pause that follows it, never before a
+first attempt and never in the pause after a conflict. Outside `OwnerScope::owed`, nothing is resent after either stop; a
+failure seen after a stop is never retried. A write that may have
+landed is still settled by its read, and ends as `GaveUp{Unresolved}` if the read does not prove the outcome.
+Work inside `OwnerScope::owed`, such as that read, is not cut short.
 
 About forty-four hand-written admitted-generation checks exist today in seven files. The handle
 replaces the ones that immediately precede a request. The ones that guard a verdict —
@@ -342,31 +354,32 @@ The three write verbs are the three shapes the audit found, named by what the ca
 `create` holds bytes and a claim to be first; `replace` holds bytes and an observation;
 `readModifyWrite` holds only a decision. `removeCurrent` is the delete-shaped sibling of
 `readModifyWriteOnPresence`, for `casRemoveObject`'s `head` → `deleteExact` loop — the one hand-rolled
-no-sleep loop that would otherwise survive. `forEachListedKey` is the one verb whose single call is an
+no-sleep loop that would otherwise survive. It re-heads after `conflictBackoff` and stops after
+`kCasMaxDecisions` mismatches; under `once` the first mismatch ends it. `forEachListedKey` is the one verb whose single call is an
 unbounded number of requests — `Gc::fold` over the whole refs prefix, the orphan-manifest sweep,
 `CasFsck::listAll` — so its policy governs **each page**, not the walk: a walk of a thousand pages under
-`standard` is a thousand ninety-second budgets, never a truncated enumeration, and a partial fold is
+`standard` is a thousand request windows, never a truncated enumeration, and a partial fold is
 exactly the error GC's coverage record exists to prevent. It keeps `page_limit` and `on_page_fetched`,
 which `Gc::fold` and `CasFsck` set independently today, and its callback returns `bool` — `false`
-stops the walk — so `probePoolBootstrapResidual`'s first-page short-circuit is a `forEachListedKey`
+stops the walk — so `probePoolBootstrapResidual`'s stop at the first decisive key is a `forEachListedKey`
 and not a twelfth hand-written pagination loop. Today's five controller entry points go;
 `resolveByExactGet` is the engine's own resolve step, not an entry point.
 
 ## One write result {#write-result}
 
 ```cpp
-struct NotObserved {};                 // no read happened: admission was refused before sending, or the resolve read itself failed
-struct ProvenAbsent {};                // the resolve read completed and found no object
+struct NotObserved {};                 // no read answered: admission was refused before sending, the resolve read itself failed, or it was never sent
+struct ProvenAbsent {};                // the read completed and found no object
 using Observation = std::variant<NotObserved, ProvenAbsent, Meta, Object>;   // Meta from a presence-only resolve, Object from a body read
 
 struct Committed { Etag etag; uint32_t attempts_sent; bool resolved_by_read; };
-struct Declined  { Observation seen; };                      // readModifyWrite only: decide returned nullopt; no attempts_sent — a decline is the resolve read's answer, not an attempt's
+struct Declined  { Observation seen; };                      // readModifyWrite only: decide returned nullopt; no attempts_sent — a decline is the answer of the read it was decided on, not an attempt's
 struct Conflict  { Observation seen; uint32_t attempts_sent; bool any_ambiguous; };   // a competing write won; `any_ambiguous`: an attempt of the inner write was ambiguous before the resolve read settled it
 struct Refused   { int store_error; String message; uint32_t attempts_sent; };      // the store proved this write never applied (the definite-failure whitelist)
 struct GaveUp
 {
-    enum Why { Deadline, FenceLost, Unresolved } why;         // every member has a producer; there is no Cancelled
-    enum Source { Policy, Lease } deadline_source;           // which bound of untilLeaseSafe produced Deadline
+    enum Why { Deadline, FenceLost, Unresolved, Attempts } why;   // every member has a producer; there is no Cancelled
+    enum Source { Policy, Lease } deadline_source;           // which bound produced Deadline: the request's own, or the lease
     bool sent_any;
     Observation last_seen;
     uint32_t attempts_sent;                                  // the same count Committed carries; sent_any alone cannot feed an attempt counter
@@ -376,13 +389,13 @@ std::optional<Etag> orThrow(WriteResult &&, std::string_view what);   // Committ
 ```
 
 `orThrow` throws, per alternative: `Conflict` → `ABORTED` with the observation rendered;
-`Refused` → the store's own error code and message (today's `S3_ERROR` text); `GaveUp{Deadline}` and
-`GaveUp{Unresolved}` → `throwCasWriteRetryLater` (`NETWORK_ERROR`, the retry-later class today's
-budget exhaustion uses); `GaveUp{FenceLost}` → `throwCasTransientUnavailable`. `allocateWriterEpoch`,
-which today treats non-convergence as a corruption verdict, uses the shared `orThrow` instead: the
-bound moved from an attempts cap to a deadline, so a call that never converges by the deadline is
-retry-later (`NETWORK_ERROR`), not `CORRUPTED_DATA` — a recorded departure from the earlier plan, kept
-because a deadline exhausted under contention is not proof of a corrupted epoch record.
+`Refused` → the store's own error code and message (today's `S3_ERROR` text); `GaveUp{Deadline}`,
+`GaveUp{Unresolved}` and `GaveUp{Attempts}` → `throwCasWriteRetryLater` (`NETWORK_ERROR`, the retry-later
+class today's budget exhaustion uses); `GaveUp{FenceLost}` → `throwCasTransientUnavailable`.
+`allocateWriterEpoch`, which today treats non-convergence as a corruption verdict, uses the shared `orThrow`
+instead: a call that does not converge after `kCasMaxDecisions` decisions, or whose request runs out of its
+window, is retry-later (`NETWORK_ERROR`), not `CORRUPTED_DATA` — a recorded departure from the earlier plan,
+kept because contention or a throttled store is not proof of a corrupted epoch record.
 
 A controlled write has three outcomes today, and the third is consumed as a **protocol fact**, not a
 diagnostic: `CasRefLedger::commitRefChunk` releases the transaction id only when the unresolved
@@ -412,7 +425,8 @@ value by `putIfAbsentControlled`, and `commitRefChunk` switches on it: `Definite
 append attempt to `Ready` and reports the transaction id never used — distinct from the
 `sent_any = false` arm and from the wedge. `stageManifest` compares against it too, and `isDeterministicBlobPublicationFailure` — the
 publication loop's rethrow-versus-retry decision around `publish` in `ensureBlobPresent` — is its
-third consumer; it stays with that loop, over `isDefinitelyRefusedWrite`, and moves out of the old
+third consumer; it stays with that loop, over `isDefinitelyRefusedWrite` without the refreshable credential class, because the loop's
+next publication signs with the refreshed credentials, and moves out of the old
 controller's file before the lock deletes it. Folding it into
 `GaveUp{Unresolved}` would set `sent_any = true` and **wedge the lane** on an access-denied; folding
 it into `sent_any = false` would be the lie `DefiniteFailureAfterAmbiguity` exists to prevent
@@ -423,17 +437,19 @@ a `catch` at two sites. So it is an alternative, and the write surface stays exc
 **`Why::Unresolved`** is the outcome `slotOccupy` reports as `AttemptsExhausted` today: an ambiguous
 attempt whose resolve read proves the precondition still satisfiable — `create`: the resolve found
 `ProvenAbsent`; `replace`: the resolve's `Object` or `Meta` shows the *same* incarnation this call
-expected — is unresolved but repeatable, and under `once` there is no reissue left to settle it, so it
+expected — is unresolved but repeatable. When the call may not reissue (`once`,
+`resend_unresolved = false`, or a stopped owner) it
 ends here with `sent_any = true` and `last_seen` carrying whichever of `ProvenAbsent`, `Object` or
-`Meta` the resolve produced; a resolve read that itself failed at the transport ends here too, with
-`last_seen = NotObserved`. No deadline passed and no fence was lost — the only honest label is that it
+`Meta` the resolve produced; when that resolve read itself failed, `last_seen = NotObserved`. A call
+that may reissue does so instead. A `readModifyWrite` whose own read failed before any write, with no bound refusing
+that read (for example, the store refused it), also ends here, with `sent_any = false`. No deadline passed and no fence was lost — the only honest label is that it
 is unresolved. (Admission lost *after* a send is not this; it is `GaveUp{FenceLost, sent_any = true}`;
 a resolve read that instead shows the precondition has *moved* is not this either — it is `Conflict`.)
 **`Committed`** carries `attempts_sent` and `resolved_by_read`, and **`GaveUp`** its `deadline_source`
 and its own `attempts_sent`, because the mount runtime's counters (`CASMountRenewalAttempts`,
 `CASMountRenewalRetries`, `CASMountRenewalRecovered`, `CASMountRenewalDeadlineExceeded`) are computed
 from exactly those, and an operator reads `deadline_source` to learn whether the lease or the policy
-bound ended the renewal. `Declined` carries no `attempts_sent`, even though the `readModifyWrite` that
+bound ended a bounded renewal. `Declined` carries no `attempts_sent`, even though the `readModifyWrite` that
 declined may have spent inner attempts before its final `decide` returned `nullopt`; a consumer that
 needs that count is a reason to widen it, not a reason to assume it today.
 
@@ -447,38 +463,47 @@ occupant and throw.
 ```cpp
 struct Retry
 {
-    uint64_t deadline_ms;         // absolute, boot clock; the one bound
-    bool     single_attempt;      // once(): one write attempt, no reissue, no sleep; the resolve read is not an attempt
+    std::optional<uint64_t> window_ms;           // how long one request may keep starting attempts; empty: the plane's window
+    std::optional<uint64_t> lease_deadline_ms;   // absolute, boot clock, safety margin already subtracted
+    bool single_attempt;                         // once(): one attempt, no reissue, no sleep; the resolve read is not an attempt
+    bool resend_unresolved = true;               // false: an ambiguous write is settled and returned, never resent
+    std::optional<uint64_t> outside_cap_ms;      // absolute; set only by cappedAt
+    std::optional<uint64_t> attempt_spacing_ms;  // set: attempts start about this far apart, instead of the growing backoff
 
-            static uint64_t backoff(uint32_t attempt);              // the engine's jittered sleep, for the two hand-written loops
-                                                                     // paced through CasRequests::pause / CasOperation::pause, the same clock the engine's own sleeps use
-    static Retry within(uint64_t ms);                           // the primitive: now + ms
-    static Retry standard();                                    // within(90 s)
-    static Retry untilLeaseSafe(uint64_t lease_deadline_ms);    // min(standard, lease - safety margin)
+    static uint64_t backoff(uint32_t attempt);        // the engine's jittered pause after a fault, also for the hand-written loops,
+                                                      // paced through CasRequests::sleepFor / CasOperation::sleepFor
+    static uint64_t conflictBackoff(uint32_t loss);   // the pause after the loss-th consecutive clean lost race
+    static Retry within(uint64_t ms);                 // a window of ms
+    static Retry standard();                          // the window of the request plane
+    static Retry untilLeaseSafe(uint64_t lease_deadline_ms, uint64_t margin, std::optional<uint64_t> window_ms = {});
     static Retry once();
+    static Retry untilDefinitive();                   // no window; attempts about 1 s apart
+    Retry cappedAt(uint64_t deadline_ms) const;       // ends no later than an outside deadline, such as a tool's --timeout
 };
 ```
 
-**The deadline is the only bound.** An attempts ceiling "as a safety net" binds first under the
-throttling this design exists for: a 429 returns in tens of milliseconds, and sixteen attempts
-exhaust in about half a minute of jittered backoff while the document promises ninety seconds. There
-is no ceiling; `once()` is a flag; there is no `GaveUp::Attempts`. Ninety seconds is one number that
-can be said aloud, and the user statement waits that long under throttling rather than failing
-faster. That is the decision, and there is one class of wait.
+**One request is bounded by its window only; a loop of requests by a count.** The window runs from the
+start of the call that sends the request; a lease deadline or an outside cap can only shorten it. It has no
+attempts ceiling, because one "as a safety net" binds first under the throttling this design exists for: a
+429 returns in tens of milliseconds, and sixteen attempts exhaust in about half a minute of jittered backoff.
+`once()` is a flag. The window of a plane is the disk setting `cas_request_window_ms` (120 s by default), and
+the user statement waits that long under throttling rather than failing faster.
 
-> **Note, 2026-11-26.** This holds for one request: its window is its only bound. A loop of requests is
-> bounded by counts (`GaveUp::Why::Attempts` exists for that), never by a deadline shared between its
-> requests. The rule and its reasons are in the `Retry` doc comment in `CasRetry.h`.
+A loop of requests never shares a deadline between them: a shared one leaves a later request no time after a
+slow early one, and can refuse the read that settles a write already sent. A loop that re-decides stops at
+`kCasMaxDecisions` (`GaveUp{Attempts}` in `readModifyWrite`). A paged listing has no bound of its own, and the
+a server's background renewal has neither a window nor a count. The rule and its reasons are in the `Retry` doc comment
+in `CasRetry.h`.
 
-**`once` means one write attempt.** The resolve read that follows an ambiguous or refused write is
+**`once` means one write attempt.** The resolve read that follows an ambiguous write or a refused precondition is
 part of settling that one attempt, not a second attempt: `slotOccupy`'s contract — `Created` costs
 one request, `Occupied` costs two (the create, then the resolve `GET`) — is exactly `create` under
 `once`, and `Conflict{Object}` is only reachable because the resolve read is made.
 
 **An attempt is reserved before it is started, and the guarantee is on the start side.** The engine
-starts no attempt and no sleep unless `now + sleep + attempt_reservation ≤ deadline`, and the
-reservation is the request timeout the single-attempt client is built with — concretely,
-`Backend::attemptTimeoutMs()`, which the engine reads per attempt (zero on backends with no such
+starts no attempt, and no sleep before a reissue, unless `now + sleep + attempt_reservation ≤ deadline`, and the
+reservation is `Backend::attemptEnvelopeMs()`: the request timeout the single-attempt client is built with
+plus two connect caps, one for TCP and one for TLS (zero on backends with no such
 timeout, such as `InMemoryBackend`). `CasRequestBudget::attempt_timeout_ms` is not what the engine
 reserves against; a test or a fixture that derives its clock arithmetic from the budget's field
 instead of the backend's is calibrated to a number the engine never reads. What that timeout bounds
@@ -486,10 +511,10 @@ must be said exactly: Poco applies it as connect, send and receive inactivity wi
 operation, set three times inside one attempt, so it bounds an attempt that **stalls** and not one
 that **trickles** — a peer that keeps sending a byte inside every window is not bounded by it. So the
 promise is: no attempt that could not finish inside the bound is *started*; an attempt already in
-flight against a trickling peer can outlive the bound. A read verb reserves one attempt timeout; **a write verb reserves two** — the write and the resolve
-read that settles it — so the invariant below ("every conflict is settled by one read") holds at the
-deadline edge and "zero requests after the boundary" stays true; that is the only second envelope, and
-it costs one attempt timeout of head-room at the edge. Today the two controlled entry points differ:
+flight against a trickling peer can outlive the bound. A read verb reserves one attempt envelope; **a write verb reserves two** — the write and the resolve
+read that settles it. The reservation bounds when the write starts, not when its read ends: the read binds a
+window of its own, so a write sent late in its window is still settled. The lease deadline and the fence bound
+the read too, so "zero requests start after the lease boundary" stays true. Today the two controlled entry points differ:
 `putIfAbsentControlled` resolves unconditionally, `putOverwriteControlledImpl` gates its resolve on
 one attempt timeout and can refuse it — which is the renewer's path, so today `Vanished` is
 unreachable at the lease edge; under the reservation it is reachable everywhere. Today
@@ -498,13 +523,15 @@ client keeps the disk's 30 s transport timeout. The carrier is the same door the
 opened: `object_storage_attempt_timeout_ms` beside `object_storage_retry_profile` in both settings
 headers. On the CAS side `attempt_timeout_ms` and `lease_safety_margin_ms` **become parsed disk
 settings** with today's values as defaults; today they are compiled-in struct defaults that
-production never assigns. `CasRequestBudget` keeps those two and the recovery walk's three
-(`recovery_retry_budget_ms`, `recovery_retry_initial_backoff_ms`, `recovery_retry_max_backoff_ms`) and
+production never assigns. `CasRequestBudget` keeps those two, the request window, the connect cap and the pauses between recovery walks
+(`recovery_retry_initial_backoff_ms`, `recovery_retry_max_backoff_ms`; the walks stop at
+`kCasMaxRecoveryWalks`, 8) and
 loses `operation_deadline_ms`, `max_attempts`, `retry_initial_backoff_ms` and `retry_max_backoff_ms`
 (the engine's base and cap are its own constants); its three non-controller consumers of the deadline
 — the two `CkptDeadline` constructions in `CasRefLedger` and `renew`'s `request_deadline` — become
-`Retry::standard()`. `validateCasRequestBudget` keeps `attempt_timeout + margin < TTL`, on which the
-successor's observation threshold rests, and loses its other three clauses with their fields.
+`Retry::standard()`. `validateCasRequestBudget` keeps `attempt envelope + margin < TTL`, on which the
+successor's observation threshold rests, and also requires two envelopes to fit into the request window and,
+with a background renewer, `renew period + 2 envelopes + margin < TTL`.
 `refAppendFenceOk` and the detached-drain deadlines read the survivors as before.
 
 **Backoff is exponential with full jitter**: `sleep = uniform(0, min(cap, base · 2ⁿ))`, base 200 ms,
@@ -512,36 +539,41 @@ cap 5 s — the shape AWS and Google Cloud Storage both document. Today's engine
 jitter, so synchronized retries from many threads land in the same second under throttling; the
 jitter is the one change to the algorithm. `Retry-After` is not honoured: neither `S3Exception` nor
 `PocoHTTPClient` surfaces the header, and reading it would widen the upstream slice for a value the
-jittered cap already approximates.
+jittered cap already approximates. Three reissues do not use this pause: a timeout of the first attempt is
+reissued at once, a write whose failure names a failed connection waits 50 ms, and `untilDefinitive` spaces its
+attempts by 0.8 to 1.2 s.
 
 **What retries**, one classification for reads and writes: 429, 408, 5xx (`SlowDown`,
-`InternalError`, `ServiceUnavailable` included), connection loss, client timeout, and the credential-refresh class (`isAccessTokenExpiredError`) after a refresh that returned a new
-client. **What does not**: 404
-(an answer), 412 (`Conflict`, an answer — settled by the resolve read below), the definite-failure
-whitelist, and the deterministic local set. **The whitelist becomes CAS-local and narrower**: today
-`classifyConditionalWriteResult` uses the general `isAccessDeniedError`, which names `ExpiredToken`
-and `InvalidToken` — so an expired credential is a definite failure on the write path today, which
-returns the append attempt to `Ready` and cannot recover. The design defines a CAS-local `isDefinitelyRefusedWrite(e) = isMalformedRequestError(e) ||
-isEntityTooLargeError(e) || (isAccessDeniedError(e) && !e.isAccessTokenExpiredError())` — the
-carve-out is the **complement of the refresh predicate** by construction, not a list of names, so
-`InvalidAccessKeyId` and `SignatureDoesNotMatch`, which the refresh predicate also fires on, are
-carved out with `ExpiredToken` and `InvalidToken` — and leaves the shared helpers untouched. The
-predicate's body is compiled only `#if USE_AWS_S3`, since it classifies an `S3Exception`; on a build
-without S3 support it always returns false, so `Refused` is unreachable and any counter or dashboard
-driven by it reads zero — not a defect in the predicate, but a fact worth stating so a zero on such a
-build is not misread as "the store never refuses". The rule
-on that class: refresh once through the callback; if a new client came back, the error is ambiguous
-and the call reissues under its deadline; if no refresh was available, it is `Refused`. There is no
-"exactly once" — the deadline is the bound, as everywhere. **Anything unlisted is the third class, ambiguous**: resolved by read and
-reissued until the deadline, never `Refused` — `NoSuchBucket`, `InvalidObjectState`, an unmodeled
+`InternalError`, `ServiceUnavailable` included), connection loss, client timeout, and the
+credential-refresh class (`isRefreshableCredentialError`) after a refresh that installed a new client. **What does not**: 404
+(an answer), 412 (`Conflict`, an answer — who reads after it is [below](#settle-rule)), the definite-failure
+whitelist, and the deterministic local set. **The whitelist and the credential class are CAS-local.**
+`isRefreshableCredentialError` matches named SDK codes (`INVALID_ACCESS_KEY_ID`, `ACCESS_DENIED`,
+`INVALID_SIGNATURE`, `INVALID_CLIENT_TOKEN_ID`) and exception names (`ExpiredToken`, `InvalidToken`,
+`InvalidAccessKeyId`, `SignatureDoesNotMatch`, `AccessDenied`, `AccountProblem`). It never matches
+`S3Errors::UNKNOWN` by code alone, which is why CAS does not use `S3Exception::isAccessTokenExpiredError`:
+the SDK reports every error it does not model as `UNKNOWN`, so the broad predicate would treat a
+throttling answer of an S3-compatible store as a credential failure. The S3 object storage and its read
+buffer keep the broad predicate ([below](#upstream-slice)).
+
+`isDefinitelyRefusedWrite` is a malformed request, an entity too large, an access denial or a refreshable
+credential error, plus two local refusals: `READONLY`, and an `errno` of `EACCES`, `EPERM` or `EROFS`. On
+a build without S3 support only the local refusals remain. A credential error is therefore a refusal of
+its own attempt, never an ambiguity. The rule on that class: the engine refreshes at most once per call.
+If the refresh installed a client, the call reissues inside its window; if not, a write is `Refused` and
+a read throws the store's error. Under `once` a write neither refreshes nor reissues; a `read`-loop verb,
+`publish` included, may refresh but does not reissue, so the caller's next request signs with the new
+credentials. A refusal that follows an unanswered attempt of the same write is settled by the resolve
+read. **Anything unlisted is the third class, ambiguous**: settled by a read and
+reissued until the window ends, never `Refused` — `NoSuchBucket`, `InvalidObjectState`, an unmodeled
 name; that fall-through is what today's classifier does on purpose, because an unclassified error may
 have landed, and a `Refused` on it would un-wedge the ref lane wrongly. The deterministic local set `isDeterministicLocalFailure` names today —
 `LOGICAL_ERROR`, `NOT_IMPLEMENTED`, `BAD_ARGUMENTS`, `CORRUPTED_DATA` — which is rethrown at once,
 because reissuing replays the same failure and buries the root cause. Three of today's four entry
 points do this; `putIfAbsentControlled` — the ref lane's own — does not, and classifies any non-S3
 exception as ambiguous. Unifying the rule means a `LOGICAL_ERROR` or `CORRUPTED_DATA` on the append
-path becomes an exception that escapes `commitRefChunk` instead of a value it switches on; that is
-the intended behaviour, and the ref-lane tests that pin it change. This design adds two producers of
+path becomes an exception instead of a value `commitRefChunk` switches on: it catches the exception, wedges the
+lane and fails the waiting transactions. That is the intended behaviour, and the ref-lane tests that pin it change. This design adds two producers of
 that set (a minting failure is `CORRUPTED_DATA` naming the key, an incarnation of the wrong key is
 `LOGICAL_ERROR`), so the rule matters more, not less.
 
@@ -565,49 +597,70 @@ inner write dead, not of the ones before it. The rest of what a call accumulates
 was already spent — stays call-wide across every inner write `readModifyWrite` makes, because those
 are properties of the one logical call an operator's counters and a `GaveUp` verdict report on.
 
-**Every conflict and every ambiguity is settled by one exact read before the call reports
-anything** — an engine invariant, for every policy, `once` included. A `RawConflict` on `create`,
+<a id="settle-rule"></a>**A conflict or an ambiguity is settled by one exact read before the call reports
+anything** — an engine invariant, for every policy, `once` included. Two exceptions:
+
+- **A clean refusal that another decision follows** returns `Conflict{NotObserved}` without that read, because
+  the next decision reads after its pause. This is `readModifyWrite` before its last decision, under a policy other than `once`, and a hot-key
+  submission that the caller repeats and whose base was read, not cached.
+- **An attempt whose failure names a failed connection** is resent before any read, because a read would meet
+  the same broken connection. This needs a policy that may resend: not `once`, not `resend_unresolved = false`.
+  If the resend is refused by the fence, the lease or the window, the call gives up without a read. If an owner
+  stopped, the read is made instead of the resend.
+
+A `RawConflict` on `create`,
 `replace` or the inner write of `readModifyWrite` is not an answer about *who* holds the key, and a
 404 and a 412 collapse onto it below the façade; the resolve read is what tells "someone else's
 object" from "vanished" — `renew`'s fail-closed `Vanished` and every "conflict terminal, its `Observation` the re-read" row
 depend on it; today only `putIfAbsentControlled` does it unconditionally, and the reservation above is
 what lets the overwrite path do it too. An
-ambiguous write is resolved the same way: an exact read under the same policy and the same deadline —
+ambiguous write is resolved the same way: an exact read under the same policy, in a window of its own —
 the engine's existing `resolved_by_get`, unchanged under the new verbs, with one ordering correction
 for `replace`: the resolve first checks whether the precondition it sent is still what the read shows
 **unchanged** (byte equality alone is not a proof — `decide` may hand back the same bytes on a
 retry — the unchanged precondition is what makes byte equality a proof of anything), and only once the
 precondition has *moved* does byte equality settle whether the new occupant is our own write landing
-or someone else's. `NotObserved` therefore has two producers only: an admission refused before
-sending, and a resolve read that itself failed. A read is idempotent and needs no resolve; a retried
+or someone else's. `NotObserved` therefore has these producers: an admission refused before
+sending, a resolve read that itself failed, and a read that was never sent: the skipped read above, or a
+resend refused before any read. A read is idempotent and needs no resolve; a retried
 `read` is a fresh read with its own first ETag, so the drift check is undisturbed.
 
-**Four policies, because there are four real differences.** (A policy names a call; a site with a
-read and a write names two.) `standard`: everything that waits for a result and can afford ninety
-seconds — catalog, `_ckpt`, table files, the GC plane, the mount at open, and **the capability
-probe**: a 429 is not an answer to "does the store enforce the precondition", a 412 is, so the
-probe's steps retry like any other request and a writable mount at open succeeds under throttling.
-`untilLeaseSafe`: renew, and every read *inside* it — nothing else. `once`: the `slotOccupy` callers,
-which drive their own outer loop, and the GC heartbeat pulse, which is periodic by nature and
-re-pulses on cadence. `within(10 s)`: the **farewell** at shutdown — a certificate of convenience
-(the clean marker lets `claimMount` reclaim without the ~36.5 s observation), harmless past the lease,
-worth a few seconds of a shutdown and not ninety; a lease-bound policy would *skip* it after a failed
-renewal, which is the case where it matters most, and a single attempt would forfeit it to one 429 on
-exactly the throttled store where the successor's wait is expensive. For the same reason the farewell
-is admitted against an **open fence**, not the mount fence: a terminal renewal trips the mount fence
-(`tripMountLost`) before the farewell runs, and an operation admitted under it would give up without
-sending. The mount plane therefore constructs two `CasRequests` over the one backend — one over the
-mount fence for everything, one over an open fence used only by the farewell — and the farewell's
-safety is `last_token`, the `If-Match` on the slot, not the lease it is retiring. A fifth shape would be a fifth
+**Five policies, because there are five real differences.** (A policy names a call; a site with a
+read and a write names two.)
+
+- `standard`: everything that waits for a result and can afford a whole request window — catalog, `_ckpt`,
+  table files, the GC plane, the mount at open, and most of **the capability probe**: a 429 is not an answer to
+  "does the store enforce the precondition", a 412 is, so its steps retry like any other request and a writable
+  mount at open succeeds under throttling.
+- `untilLeaseSafe`: the bounded renewal (startup, the remount's re-anchor, a direct call, and the background
+  renewal of a decommission claim (`bounded_background_renewal`), which runs `renew` on the mount fence), every
+  read *inside* it, and the farewell.
+- `untilDefinitive`: a server's **background renewal** only. It has no window and no lease bound. It ends on a commit, on a
+  read that shows the slot changed or gone, on a local failure, or when its liveness predicate turns false.
+- `once`: a request that its caller repeats by its own loop or cadence, or that is worth one attempt only, for
+  example the ref lane's retries, the GC heartbeat pulse, the publication of a blob body, a multi-key conditional
+  delete, the generation stamp of `_ckpt`.
+- `within`: a window of its own. No production site uses it now.
+
+The **farewell** at shutdown is a certificate of convenience: the clean marker lets `claimMount` reclaim
+without the observation wait. It is worth a few seconds of a shutdown and not a whole window, so its window is the
+larger of 10 s and two attempt envelopes plus 2 s. It also stops at the lease-safe deadline of the last
+confirmed renewal: past it the successor's reclaim does not wait for the farewell. It is not one attempt,
+because one 429 would then forfeit it. It is admitted against an **open fence**, not the mount fence: the mount fence
+may already be closed, and an operation admitted under it would give up without
+sending. The claim, the remount's re-anchor and a server's background renewal use the same open fence
+(`Pool::leaseRequests()`). The farewell's
+safety is `last_token`, the `If-Match` on the slot, not the lease it is retiring. A further shape would be a further
 named constructor, never a parameter.
 
 **The lease guarantee, mechanically.** `untilLeaseSafe` starts no attempt and no sleep that would end
 past `lease_deadline − margin`, with the reservation above as the premise — the check
 `pauseBeforeReissue` already makes, now with a reservation the transport is built to and with the
-fence's `admit` carrying the same arithmetic for the mount's own margin. The renewal's resolve `GET`
+fence's `admit` carrying the same arithmetic for the mount's own margin. The resolve `GET` of a bounded renewal
 used to live in the SDK's own loop outside this deadline — the amplifier in the audit's Gap 7 — and
-now lives under it, sharing the write's deadline. `mountObservationThresholdMs` is unaffected: its
-argument rests on `attempt_timeout + margin < TTL` and on each attempt being bounded, and the
+now stops at the same lease deadline as the write. A server's background renewal runs past the deadline on purpose: its
+`If-Match` keeps it from overwriting a successor, and the mount fence stops the writes the lease protects. `mountObservationThresholdMs` is unaffected: its
+argument rests on `attempt envelope + margin < TTL` and on each attempt being bounded, and the
 reservation makes the second premise true for an attempt that stalls; for an attempt that trickles it
 does not, today or after this design, and that is stated here rather than claimed away.
 
@@ -625,28 +678,41 @@ observations (a `Meta` instead), and has one site — `casPutObject`, whose byte
 before the loop — so that "no operation issues a request it does not need" holds in this direction
 too. The loop, once for everyone: read under the policy → `decide` → `nullopt` is `Declined{seen}`
 (nothing to write; the observation is returned so the caller can say what it saw); otherwise
-`replace` against what was read, or `create` if nothing was; `Committed` returns; on `Conflict` the engine's resolve read **is** the next iteration's read — the
-loop sleeps with jitter and re-decides on it, never reading twice per conflict on the hot keys; an
-ambiguous inner write is resolved by that same read, scoped to the inner write it settles: our bytes
-land as `Committed`; the precondition unchanged is unresolved-but-repeatable and reissues (or, under
-`once`, ends in `GaveUp{Unresolved}`); anything else is a `Conflict` and the next iteration re-decides
-on it. A 404 on the `replace` is a vanish: re-read, and `decide` sees absence;
-deadline or admission are `GaveUp` with `sent_any` and the last observation. Conflicts spend the
-same deadline as errors but not the same pace: a clean lost race is settled by the resolve read and
-reissued after `Retry::conflictBackoff()`, a flat uniform over [0, 200] ms that does not grow with the
-writer's loss count. The growing schedule belongs to transport faults, and to a conflict that settled
-one. A key several writers of one pool share is written through the hot-key lane, above this engine,
-and never conflicts with itself: see the hot-key write lane.
+`replace` against what was read, or `create` if nothing was; `Committed` returns.
+
+After a clean refused precondition (no earlier attempt of that inner write unanswered) the loop pauses,
+reads the key again and re-decides on that read. A conflict costs one read, and a write that lands during
+the pause cannot refuse the next decision. Only the last decision, and a call under `once`, settle a clean
+refusal with a resolve read, to report what won. An ambiguous inner write is settled by an exact read,
+scoped to that inner write: our bytes land as `Committed`; the precondition unchanged, or a read that failed, is
+unresolved-but-repeatable and reissues (or, under `once`, ends in `GaveUp{Unresolved}`); anything else is a
+`Conflict`. A 404 on the `replace` is a vanish: the next read finds nothing, and `decide` sees absence.
+A deadline, a lost admission or a failed read before a decision is `GaveUp` with `sent_any` and the last observation.
+
+Conflicts share no deadline: each request binds its own window, and after `kCasMaxDecisions` (100)
+decisions the call ends in `GaveUp{Attempts}`. A query or a background owner that stopped ends it earlier. A clean lost race waits `Retry::conflictBackoff(loss)`, where
+`loss` counts the consecutive clean losses of the call: `base = min(750 ms, 40 ms · (loss − 1))` plus a
+uniform draw from [0, `base` / 4], so the first retry does not wait. A conflict that settled a transport
+fault ends that run and waits `Retry::backoff`.
+
+**The ref catalog key is the only key on the hot-key lane.** `CasRefCatalog::casUpdateImpl` submits to the
+pool's one `CasHotKeys` instance, above this engine, which runs the submissions for that key one at a
+time, so they never conflict with each other. A submission can still lose to another server, and to
+`CasRefCatalog::deleteCompletedRemoving` (`deleteCompletedRemovingAtSnapshot` in the code), which replaces
+the catalog without the lane. The other read-modify-write sites on shared keys stay on this engine, and
+two writers of one pool can conflict there: `PoolMeta::admitOrValidate`, `publishCkpt`
+(`publishCkptSnapshot` in the code), `allocateWriterEpoch`, `computeHeartbeatFloor`,
+`fenceOwnClaim` and `Gc::acquireOrRenewLease`.
 
 **The decision encodes the site's terminal conditions.** `readModifyWrite` is not "retry until
-landed"; it is "re-decide until the decision is `nullopt` or lands". A site whose conflict is
+landed"; it is "re-decide, at most `kCasMaxDecisions` times, until the decision is `nullopt` or lands". A site whose conflict is
 terminal today keeps it terminal by returning `nullopt` — or is not a `readModifyWrite` at all but a
 `replace`. **`decide` may throw, and an exception from it propagates unchanged — never classified,
 never reissued.** It is the caller's control flow, not a store answer: `casUpdateImpl`'s callers throw
 four typed markers from inside `mutate`, each caught by exact type and mapped to a distinct outcome,
 and `admitOrValidate`'s `LOGICAL_ERROR` on "vanished mid-admission" is the same shape; `Declined`
 therefore needs no reason of its own. Anything the caller wants back it captures by reference; the
-primitive carries no template plumbing. There is no separate conflict cap and no between-attempts
+primitive carries no template plumbing. There is no between-attempts
 callback (observability stays on the existing `observe` diagnostics).
 
 The ref catalog — the site behind the `CREATE TABLE` failures — before and after:
@@ -661,14 +727,12 @@ for (size_t attempt = 0; attempt < kMaxCatalogCasAttempts; ++attempt)
     if (res.outcome == CasOutcome::Committed) return …;
     /// Conflict: loop, no sleep
 }
-// after
-auto op = requests.admit();
-auto result = orThrow(op.readModifyWrite(key,
+// after: one submission to the hot-key lane; `casUpdateImpl` pauses and submits again after a lost race
+WriteResult result = op.hotKeys().submit(key, op, policy,
     [&](const std::optional<Object> & current) -> std::optional<String>
     {
         return encode(apply(mutation, decode(current)));
-    },
-    Retry::standard()));
+    });
 ```
 
 ## Where each verb goes {#inventory}
@@ -687,37 +751,39 @@ from the code, and the plan's checklist carries it. Rules first, then the sites.
   row is retry-later).
 - A data-plane publish is not a conditional write and cannot be inside a `readModifyWrite`; the loop
   around it stays, its requests named.
-- **A hand-written loop captures one `Retry` before it starts, shares it across every call it makes,
-  and sleeps with the engine's jitter between iterations** — the flat `conflictBackoff` after a refused
-  precondition when the loop can tell it from a settled fault, `backoff(attempt)` otherwise and after a
-  fault (`Retry::backoff(attempt)` is the engine's own helper, exposed for exactly these two sites). The
-  loop ends when that deadline does — never a
-  hundred unslept iterations against the hot catalog key, and never a hundred ninety-second budgets.
-  This makes "conflicts spend the same budget as errors" true everywhere it is stated.
+- **A hand-written loop ends at its own count, and each request it sends binds its own window.** A server's
+  background renewal is the exception: it has no count and no window.
+  `ensureBlobPresent` stops after 8 publications, `deleteCompletedRemoving` after `kCasMaxDecisions` erases.
+  Between iterations the loop sleeps with the engine's jitter: `conflictBackoff(loss)` after a clean refused
+  precondition, `backoff(attempt)` after a fault or a refusal that settled one.
+- A poll whose end is a time, such as `Pool::confirmPinnedRef`, uses that time only to decide whether the next
+  pass starts. A started pass finishes, and its requests bind their own windows.
 
 | site | after |
 |---|---|
-| `CasRefCatalog::casUpdateImpl` | the hot-key lane's `submit`, under the caller's policy frozen once, `conflictBackoff` between submissions and `backoff` after a conflict that settled a fault; every other result handled as today |
-| `CasRefCatalog::deleteCompletedRemoving` | hand-written over `read` + `replace` + post-write `read` under one shared `standard`, jittered sleep between iterations; outcomes `Deleted` / `ProofRefused` / `EntryChanged` / `FencedOut` (via `op.admitted()`) and the retry-later throw stay. The drain's `Liveness` is not a per-decision read: it is the GC leader's own cached authority flag, refreshed by one `gc/state` read before every erase attempt and again before the drain-complete verdict is reported — a stale cache would let a deposed leader erase a row, or report completion on an authority it lost since its last erase, so both refreshes are fail-closed |
-| `PoolMeta::admitOrValidate` | `readModifyWrite`, `standard` — bounded for free (the livelock closes) |
+| `CasRefCatalog::casUpdateImpl` | the hot-key lane's `submit`, under the caller's policy, whose window each request binds anew, and at most `kCasMaxDecisions` submissions; `conflictBackoff` between submissions and `backoff` after a conflict that settled a fault. Namespace creation passes `resend_unresolved = false`: an unresolved write is not resent, and the loop pauses for `backoff` and submits a new decision. Every other result handled as today |
+| `CasRefCatalog::deleteCompletedRemoving` | not on the hot-key lane; hand-written over `read` + `replace` + post-write `read`, each under `standard`, at most `kCasMaxDecisions` erases, jittered sleep between iterations; outcomes `Deleted` / `ProofRefused` / `EntryChanged` / `FencedOut` (via `op.admitted()`) and the retry-later throw stay. The drain's `Liveness` is not a per-decision read: it is the GC leader's own cached authority flag, refreshed by one `gc/state` read before every erase attempt and again before the drain-complete verdict is reported — a stale cache would let a deposed leader erase a row, or report completion on an authority it lost since its last erase, so both refreshes are fail-closed |
+| `PoolMeta::admitOrValidate` | `readModifyWrite`, `standard` — bounded for free by `kCasMaxDecisions` (the livelock closes) |
 | `PoolMeta::createOrValidate` | `read`, `standard`; on absence `create`; on conflict the row above — the steady-state open stays one `GET` |
-| `publishCkpt` | `readModifyWrite`, `standard`; its decline-time verdicts (`IdenticalSkip`, the epoch-decrease arm) read `op.admitted()` |
-| `allocateWriterEpoch` | on `Pool::openRequests()` (bootstrap-control, not the mount fence); `readModifyWrite`, `standard`; the decide's subtree `LIST` and sentinel probe under `standard`; the post-conflict subtree re-check and its `CORRUPTED_DATA` live in captured state; non-convergence at the deadline goes through the shared `orThrow` as retry-later, not its own corruption `switch` |
+| `publishCkpt` | `readModifyWrite`, `standard`; its decline-time verdicts (`IdenticalSkip`, the epoch-decrease arm) read `op.admitted()`. The generation stamp, `stampCkptGeneration3`, is one `replace` under `once` |
+| `allocateWriterEpoch` | on `Pool::openRequests()` (bootstrap-control, not the mount fence); `readModifyWrite`, `standard`; the decide's subtree `LIST` and sentinel probe under `standard`; the post-conflict subtree re-check and its `CORRUPTED_DATA` live in captured state; non-convergence goes through the shared `orThrow` as retry-later, not its own corruption `switch` |
 | `computeHeartbeatFloor` fence-out | `readModifyWrite`, `standard`; decide = the stability classification |
 | `Gc::acquireOrRenewLease` | `readModifyWrite`, `standard`; decide **is** the machine: renew when ours; steal only when the lease tuple is unchanged across two observations **and** the heartbeat pair is unchanged **and** `allow_steal` (false on the manual path); `nullopt` otherwise; its `gc/hb` read under `standard`; `CORRUPTED_DATA` on vanish-after-observe |
-| `Gc::pulseHeartbeat` | `read` under `standard`, then `replace` (or `create` when absent) under **`once`**, `owner = gc_id` as today; conflict terminal, the next pulse comes on cadence. `heartbeatLoop` gates each pulse on `i_am_leader`, an in-process flag reset when the deposed leader's next round completes, so a deposed leader may pulse a few more times under its own name — and the lease's liveness test is observation-based (an unchanged `(owner, hb_seq)` pair) precisely so that such stray pulses are tolerated, as today; what `once` removes is a deposed leader *fighting* for ninety seconds |
+| `Gc::pulseHeartbeat` | `read` under `standard`, then `replace` (or `create` when absent) under **`once`**, `owner = gc_id` as today; conflict terminal, the next pulse comes on cadence. `heartbeatLoop` gates each pulse on `i_am_leader`, an in-process flag reset when the deposed leader's next round completes, so a deposed leader may pulse a few more times under its own name — and the lease's liveness test is observation-based (an unchanged `(owner, hb_seq)` pair) precisely so that such stray pulses are tolerated, as today; what `once` removes is a deposed leader *fighting* for a whole request window |
 | `casGcMaintenanceState` | `create` on absence, else `replace`, `standard` — "write if unchanged, else skip"; the one write made from inside a `catch (...)` is `once` |
 | `CasPlainObjects::casPutObject` | `readModifyWriteOnPresence`, `standard` — a `HEAD`, never a body |
 | `CasPlainObjects::casRemoveObject` | `removeCurrent`, `standard` |
 | GC round commit; GC rebuild commit | `replace`, `standard` — no re-decide, and the verb says so |
-| `claimMount` / `claimMountAwaitingExpiry`; `MountLeaseRenewer::claim`; `claimOwnerOrThrow` | one shape, three sites, all on `Pool::openRequests()` (bootstrap-control, not the mount fence — a claim is made precisely where no lease is yet held): `read`, then `create` or `replace`, `standard`; conflict terminal, its `Observation` the re-read; `claim`'s successful adopt goes from three requests to two |
+| `claimMount` / `claimMountAwaitingExpiry`; `MountLeaseRenewer::claim`; `claimOwnerOrThrow` | one shape, three sites, none on the mount fence (`Pool::openRequests()`, and `Pool::leaseRequests()` for the renewer's `claim`; a claim is made precisely where no lease is yet held): `read`, then `create` or `replace`, `standard`; conflict terminal, its `Observation` the re-read; `claim`'s successful adopt goes from three requests to two. `claimMountAwaitingExpiry` repeats `claimMount` at its poll interval; it stops when the slot is claimed, when the holder is one that waiting cannot replace, or when the holder's incarnation has changed more than `kMaxObservationRestarts` times |
 | `putDeterministicArtifact`; the outcomes log | `create`, `standard`; compare-adopt on the `Conflict`'s `Object` |
-| `PartWriteTxn::ensureBlobPresent` | the outer publication loop stays hand-written, bounded by its own `max_publication_attempts`, and paces itself with `op.pause(Retry::backoff(attempt))` between iterations — never the shared `standard`, because a reissued `publish` under the engine's own policy would re-send the identical envelope, and on a content-derived-ETag dialect a re-sent envelope re-publishes the incarnation GC already condemned; each iteration therefore mints a fresh envelope and calls `op.publish(…, Retry::once())`, one physical attempt per loop turn, while its `head` runs under `standard` and its dependency-proof returns stay behind `op.admitted()`; `reconcileMetaClean` is create-first — a publication with nothing at the marker key spends its `create` as the whole reconciliation, and only a `create` that loses (a racing writer's marker, or the stale `Condemned` marker a resurrect always finds) falls through to `readModifyWrite`, `standard`; a present body is adopted only on a `Clean` marker read after the `HEAD`, and an absent marker selects publication like an absent body |
-| `MountLeaseRenewer::renew` | `replace`, `untilLeaseSafe` |
-| `MountLeaseRenewer::terminate` (farewell) | `replace`, `within(10 s)`, on an operation admitted against an open fence; the refusal's `Observation` is the re-read |
-| `runCapabilityProbe` | every call `standard`; its delete-marker refusal keeps its operator message (below) |
-| `probePoolBootstrapResidual` | `forEachListedKey` with an early stop on the first page, then one `read`, both `standard`; the whole-function fail-closed `catch` stays |
-| the ref lane (`commitRefChunk`, the recovery walk, `resolveWedgeOnce`) | `create` under `standard` on a `resume(g, liveness)` handle; four arms: `Committed`, `Refused`, `GaveUp{sent_any}`, and `Conflict{Object}` — a different occupant at the content-addressed key, which the lane compares and reports as `CORRUPTED_DATA` (today the controller's resolve throws it) |
+| `PartWriteTxn::ensureBlobPresent` | a hand-written loop of at most 8 publications (`max_publication_attempts`), with `Retry::backoff(attempt)` between them; each request binds its own window. An iteration sends a `head` under `standard`. If the body is present and its ETag names an incarnation, it reads that incarnation's deletion intent under `standard`: no intent means the body is adopted, behind `op.admitted()`; an intent means a new publication. An absent body, or an ETag that names no incarnation, also means a publication. The publication is `op.publish(…, Retry::once())`, one physical attempt, never the shared `standard`: a reissue by the engine would send the identical envelope, and on a content-derived-ETag dialect that re-publishes the incarnation GC already condemned. Each streaming publication mints a fresh envelope; a server-side copy of a staged object is sent at most once per staging object, and only when the `head` found no body. A deterministic failure, a lost admission or a stopped owner ends the loop at once; a credential error does not. After the eighth failed publication the call throws retry-later |
+| `MountLeaseRenewer::renew`, `renewForRemount` | `replace`, `untilLeaseSafe` |
+| `MountLeaseRenewer::renewUntilDefinitive` (a server's background renewal) | a hand-written loop of `replace` under `untilDefinitive`. After `Refused` it waits one renewal period and sends the same body again. After a `Conflict` whose resolve read failed it repeats only the read until it observes the slot. It sends the same body again if the slot still holds our last confirmed body; any other occupant, or an absent slot, is terminal |
+| `MountLeaseRenewer::terminate` (farewell) | `replace`, `untilLeaseSafe` with a window of its own (at least 10 s), on an operation admitted against an open fence; the refusal's `Observation` is the re-read |
+| `runCapabilityProbe` | every call `standard`, except the batch conditional delete, which is `once`; its delete-marker refusal keeps its operator message (below) |
+| `probePoolBootstrapResidual` | one `read` of `_pool_meta`, then `forEachListedKey` that stops at the first decisive key and otherwise walks to the end, then one `read` of a listed catalog, all `standard`; a failed `_pool_meta` read falls through to the `LIST`, a failed `LIST` returns `Indeterminate`, and a failed catalog read returns `ResidualWithoutMeta` |
+| the ref lane's first write of a record (`commitRefChunk`; the tombstone of `ensureEpochOpenForAppend`) | `create` under `standard` on a `resume(g, liveness)` handle. `Refused` and `GaveUp{sent_any = false}` return the lane to `Ready`; `GaveUp{sent_any = true}` wedges it. On `Conflict{Object}` the lane compares the occupant: its own bytes are a commit, a successor's tombstone closes the lane, and in `commitRefChunk` any other object faults the lane with `CORRUPTED_DATA`. A `Conflict` that names no occupant wedges the lane |
+| the ref lane's retries (`resolveWedgeOnce`; the epoch tombstone of the recovery walk, `runRecoveryWalkOnce`) | `create` under **`once`**: the caller's own loop is the retry. `resolveWedgeOnce` runs on the generation that admitted the wedged attempt; `Refused` and `GaveUp` leave the lane wedged, and the next flush tries the same key again. In the recovery walk `Refused` and `GaveUp` throw retry-later, as does a `Conflict` that names no occupant; the recovery loop then pauses and starts another walk, at most `kCasMaxRecoveryWalks` in all, while the mount is still admitted; `Conflict{Object}` is a record the walk applies before it continues. The walk's reads run under `standard` |
 
 ## The upstream slice {#upstream-slice}
 
@@ -774,29 +840,33 @@ returning it. With one attempt the buffer still throws after refreshing (`last_a
 attempt one), so `read` recovers on the engine's next reissue, which then sees the installed client.
 The buffer's refresh predicate is the access-error class `isAccessTokenExpiredError`
 (`INVALID_ACCESS_KEY_ID | ACCESS_DENIED | INVALID_SIGNATURE | UNKNOWN`), and it fires on that class. The other verbs get the refresh **where their
-request is actually issued**: `head` and `remove` issue theirs inline in `S3ObjectStorage`, and a
-single `refreshAndRetryOnExpiredCredentials(fn)` helper wraps both (the same in-place shape
-`getObjectMetadata` has — catch, refresh through the callback, `client.set`, reissue once); `write`
+request is actually issued**: `head` issues its request inline in `S3ObjectStorage`, and the
+`refreshAndRetryOnExpiredCredentials(fn)` helper wraps it (catch the same broad class, refresh through the
+callback, `client.set`, reissue once). The conditional `remove` is wrapped by the same helper only outside
+the single-attempt profile; under that profile it is left to the engine. `write`
 issues its request from `WriteBufferFromS3::finalize` after `writeObject` has returned, and `list`
 from `S3IteratorAsync` on the list pool against the client captured at construction, so neither can
-recover in place — for those two the CAS backend, on the access-error class, calls
-`IObjectStorage::tryRefreshCredentialsViaCallback` so the storage installs the refreshed client, and
-the engine's next reissue (`write` again; `Backend::list` rebuilds its iterator) sees it. The credential story, per verb:
+recover in place. For every verb, except a write under `once`, the engine, on `isRefreshableCredentialError`, calls
+`IObjectStorage::tryRefreshCredentialsViaCallback` through the CAS backend, so the storage installs the
+refreshed client, and the engine's next reissue (`remove` or `write` again; `Backend::list` rebuilds its
+iterator) sees it. For `remove`, `write`, `list` and `publish` this is the only refresh; `read` and `head`
+refresh in the storage first. The credential story, per verb:
 
 | verb | request issued in | who refreshes | recovers |
 |---|---|---|---|
-| `read` | `ReadBufferFromS3` | the buffer, through the wrapping callback that installs into the storage | on the next engine reissue |
-| `head`, `remove` | `S3ObjectStorage`, inline | `refreshAndRetryOnExpiredCredentials` around the request | in place |
-| `write` | `WriteBufferFromS3::finalize`, after `writeObject` returned | the CAS backend, via `tryRefreshCredentialsViaCallback` | on the next engine reissue |
-| `list` | `S3IteratorAsync`, on the list pool | the CAS backend, via `tryRefreshCredentialsViaCallback` | on the next engine reissue (`Backend::list` rebuilds its iterator) |
+| `read` | `ReadBufferFromS3` | the buffer, through the wrapping callback that installs into the storage; then the engine, whose own refresh decides the reissue | on the next engine reissue |
+| `head` | `S3ObjectStorage`, inline | `refreshAndRetryOnExpiredCredentials` around the request | in place |
+| `remove` | `S3ObjectStorage`, inline | the engine, via `tryRefreshCredentialsViaCallback` | on the next engine reissue |
+| `write` | `WriteBufferFromS3::finalize`, after `writeObject` returned | the engine, via `tryRefreshCredentialsViaCallback` | on the next engine reissue |
+| `list` | `S3IteratorAsync`, on the list pool | the engine, via `tryRefreshCredentialsViaCallback` | on the next engine reissue (`Backend::list` rebuilds its iterator) |
 
 **The promise.** `read` is one request and never mixes two bodies; `head`, `remove` and `write` are
 one request each; `list` is one page at a time but a page may be several `ListObjectsV2` calls,
 prefetched on the list pool — so its single reservation under-reserves it, a precision gap and not a
 soundness one, since `list` never runs under a lease-bound policy; the emulated sentinel keeps its container stat, because a bare local
 `GET` cannot tell "key absent" from "pool directory gone", and the Native sentinel is one `GET`;
-credential rotation recovers on every verb within one engine reissue, per the table above; every
-attempt is bounded by the reservation as stated; `read`
+credential rotation recovers within one engine reissue on every verb whose policy may reissue, per the table
+above; every attempt is bounded by the reservation as stated; `read`
 refuses a body larger than the compress bound of the largest control-plane cap
 (`ZSTD_compressBound` over the caps table, computed once beside it, through
 `readSmallObjectAndGetObjectMetadata`'s `max_size_bytes`) — a manifest that decodes to 256 MiB may
@@ -819,7 +889,7 @@ with one operation, comparison against a `render()`, and **no path to an `Etag`*
 of a live observation of the same key:
 
 ```cpp
-auto op = requests.admit();          // the GC plane: an open fence
+auto op = requests.admit();          // the GC plane: no mount lease
 auto meta = op.head(blob_key, Retry::standard());
 if (meta && meta->incarnation.render() == persisted)
     op.remove(blob_key, meta->incarnation, Retry::standard());
@@ -846,8 +916,8 @@ Native/S3 write path the engine settles this without ever throwing: `tryMint` re
 value no grammar accepts, and the write loop treats the reset outcome as an ordinary ambiguity, settled
 by the same resolve read every other ambiguity is — `CAS_WRITE_UNATTRIBUTED` has no throw site left on
 that path. The emulated dialect still throws it, from `emuMintToken`, for the one case it alone can
-produce (a just-completed write the emulated store reports no etag for); that throw is caught nowhere
-special and propagates like any other transport failure the read-loop classifies. The fallback `HEAD`
+produce (a just-completed write the emulated store reports no etag for); the write
+loop treats that throw as an ambiguity too, settled by the same read. The fallback `HEAD`
 in `tokenFromWriteResult` is deleted, and because every write now goes through an operation there are
 no raw callers left to reach the exception even where it is still thrown. Whether a distinct
 unattributed-write *signal* (an event, a counter) is wanted on the Native path, now that the error
@@ -862,7 +932,7 @@ to two and two; the manifest reader's own change (`2026-09-02-cas-manifest-cache
 landed first and independently.
 
 **Control plane and data plane are two regimes, and the line is the nature of the request.**
-Control-plane requests — everything through an operation — are small, deadline-bound, single-attempt
+Control-plane requests — everything through an operation — are small, bounded by their policy, single-attempt
 at the transport and retried by one engine. Data-plane requests — the blob stream on the `MergeTree`
 read path (the body behind `stream`) and `publish` (multipart with its own per-part retries) — are
 large streams where the SDK's per-request retry is right, and stay on it. `stream`'s *open* is under
@@ -927,7 +997,7 @@ safe are these.
    three `IObjectStorage` overloads; no CAS identifier.
 3. **`CasRequests`, `CasOperation`, `Retry`, `WriteResult` and `TransportAccess` beside the old,
    independent of it.** The new engine is today's controller's algorithm with three changes — jitter,
-   reads, the deadline as the only bound — under the new verbs, minting from the transport's strings.
+   reads, a window as the only bound of one request — under the new verbs, minting from the transport's strings.
    The old controller is **not** rewired onto it: delegation would need a `Token`→`Etag`
    conversion, which is the door, so two engines coexist for the length of the migration and the old
    one is deleted whole at step 5. The `Backend` interface gains the new string-and-key signatures
@@ -982,17 +1052,16 @@ reached only by a dead-epoch recovery, which none of the gate's scenarios run; i
 stated exclusion. This is the audit as a test: a call under
 `Retry::once()` where `standard` was meant turns the gate red in seconds.
 
-**The lease, on fake clocks.** Under sustained 429, `untilLeaseSafe` starts its last attempt before
-`lease_deadline − margin − attempt_reservation` and issues **zero** requests after it; a renewal whose
+**The lease, on fake clocks.** Under sustained 429, `untilLeaseSafe` starts its last write attempt no later than
+`lease_deadline − margin − 2 · attempt_reservation` and starts **zero** requests after
+`lease_deadline − margin`; a bounded renewal whose
 resolve `GET` is throttled terminates by the deadline rather than hanging, with
 `GaveUp{deadline_source = Lease}`; the single-attempt client the fake S3 storage hands out is
 constructed with `request_timeout == object_storage_attempt_timeout_ms`.
 
-**The deadline is the only bound.** Under zero-latency 429s, `standard` keeps reissuing until the
-ninety-second deadline and gives up with `GaveUp{Deadline}`, never earlier; `once` sends one write
-and no sleep, and its conflict costs exactly one resolve read.
-
-> **Note, 2026-11-26.** True for one request; loops of requests are capped by counts (see the note above).
+**One request is bounded by its window only.** Under zero-latency 429s, `standard` keeps reissuing until its
+window has no room for one more attempt and gives up with `GaveUp{Deadline}`, never by a count; `once` sends
+one write and no sleep, and its conflict costs exactly one resolve read.
 
 **Backoff as a distribution.** Over a thousand series on fake clocks, `sleep ∈ [0, min(cap, base·2ⁿ)]`
 with a mean near half the ceiling; without jitter the test is red.
@@ -1004,14 +1073,14 @@ with a mean near half the ceiling; without jitter the test is red.
 on the first and wedges on the other two — the existing ref-lane tests, re-pointed at the fields.
 `Refused` from an access-denied fake: the ref lane returns the attempt to `Ready` and does not
 wedge; `stageManifest` throws its definite-failure message. The observation is honest: every
-412 is followed by one resolve read before the call returns; a resolve that finds nothing carries
+412 on a `create` or `replace` is followed by one resolve read before the call returns, unless a bound refuses that read; a resolve that finds nothing carries
 `ProvenAbsent` and `renew` reports `Vanished` on it; a resolve read that fails carries `NotObserved`
 and `renew` reports retry-later — the two existing renewer tests, re-pointed.
 `Committed::attempts_sent` and `GaveUp::deadline_source` feed the two mount counters as today.
 
 **Admission.** An operation admitted under generation *g*, with the fence re-armed to *g+1* and open
 before its next request, ends in `GaveUp{FenceLost}` without sending — on a second attempt of one
-verb, on the *next verb* of the same handle (the `ensureBlobPresent` shape: `head`, publish, create),
+verb, on the *next verb* of the same handle (the `ensureBlobPresent` shape: `head`, `read`, `publish`),
 and on a handle `resume`d from a recorded generation (the wedge shape); a fresh `admit()` after the
 re-arm passes. A liveness predicate that turns false between two attempts ends the operation the same
 way; `op.admitted()` reports false at a verdict point without a request. `admit` with `needed_ms`
@@ -1020,21 +1089,21 @@ larger than the mount's remaining `deadline − margin` returns `NoBudget` and t
 `checkFenceOrThrow` throws today.
 
 **`readModifyWrite` under contention.** Two threads incrementing one counter through it on
-`InMemoryBackend`: the total is the sum, every conflict is followed by a sleep, and a key in perpetual
-conflict ends in `GaveUp{Deadline}` — the bound `PoolMeta` lacks today. `readModifyWriteOnPresence`
+`InMemoryBackend`: the total is the sum, every clean conflict after the first of a run, except the
+last decision's, is followed by a sleep, and a key in perpetual conflict ends in `GaveUp{Attempts}` — the bound `PoolMeta` lacks today. `readModifyWriteOnPresence`
 issues `HEAD`s and no `GET`, and its observations are `Meta`, never `Object`. A decide that declines
 returns `Declined`, and `orThrow()` returns `nullopt` on it; a decide that throws propagates its
 exception unchanged with no reissue. The heartbeat under `once` issues exactly one write per pulse,
 conflict or not. `removeCurrent` on a key replaced between its `HEAD` and its `DELETE` re-heads and
 removes the new incarnation, never the old. `forEachListedKey` over more pages than one policy's
-budget could serve completes the walk.
+window could serve completes the walk.
 
 **Identity.** Key binding: `head("a")` applied to `replace("b", …)` throws before any request. Minting
 refuses empty, `*`, a comma list, `00123`, `0`, and a generation still quoted after the strip.
 Persisted compare: a matching row removes; a stale, garbage or foreign-dialect row does not, the round
 completes, `CasInspect` renders both. The write anomaly: a fake S3 client returning no ETag on
-`PutObject` makes the probe refuse the pool by name and a mounted pool throw
-`CAS_WRITE_UNATTRIBUTED`, resolved by read.
+`PutObject` makes the probe refuse the pool by name, and a mounted pool settles the write by its resolve
+read without throwing.
 
 **Requests.** `read`, `stream`, the Native `probeSentinel` issue zero `getObjectMetadata` calls; `head`
 one. `read` never mixes — a scripted `GetObject` on the fake S3 client serving one body then failing
@@ -1061,15 +1130,15 @@ every step; `Cas::Probe` passes on every supported writable store.
    `check_fence_or_throw(admitted)` remains outside the staging write buffer.
 4. The throttling gate is green with a reissue observed on every touched key, the probe included; the
    audit's twenty-three sites are all under operations.
-5. `untilLeaseSafe` issues no request past `lease_deadline − margin`; `standard` gives up only at its
-   deadline; the jitter test is red without jitter; `readModifyWrite` loses no increment under
+5. `untilLeaseSafe` starts no request past `lease_deadline − margin`; one request under `standard` that keeps
+   meeting transient faults gives up only when its window ends; the jitter test is red without jitter; `readModifyWrite` loses no increment under
    contention and bounds a hot key; the admission tests pass on every verb and on `resume`d handles.
 6. `GaveUp::sent_any` and `Refused` drive the ref lane's three arms; the `Observation` tri-state
    drives the renewer's `Vanished`-versus-retry-later verdict; an `Object` in an observation comes only
-   from a resolve read; the two mount renewal counters keep their inputs.
+   from a read, never from a write's response; the two mount renewal counters keep their inputs.
 7. Every control-plane request is one physical attempt (a `list` verb may be several
-   `ListObjectsV2` pages, prefetched off-thread) and credential rotation recovers on every verb within
-   one engine reissue; no needless `HEAD` and no needless `GET`; `read` throws on drift and on the bound; no
+   `ListObjectsV2` pages, prefetched off-thread) and credential rotation recovers within
+   one engine reissue on every verb whose policy may reissue; no needless `HEAD` and no needless `GET`; `read` throws on drift and on the bound; no
    string becomes an `Etag` anywhere; `remove` never reports `Mismatch` for any reason other
    than the store's own; `attempt_timeout_ms` and `lease_safety_margin_ms` are parsed disk settings.
 8. Existing lanes and gates green at every step.

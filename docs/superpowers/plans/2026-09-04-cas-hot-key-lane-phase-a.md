@@ -1,5 +1,5 @@
 ---
-description: 'Status and remaining work for phase A of the CAS hot-key write lane. Tasks 0-6 (the FIFO ticket, the cache, Half 2 conflict pacing, the catalog caller, the pool wiring, the gate/review/merge) shipped and are DONE. Task 7, the acceptance measurement, and the ASan run of the death-test twin are still open and tracked in BACKLOG.'
+description: 'Status and remaining work for phase A of the CAS hot-key write lane. Tasks 0-6 (the FIFO ticket, the cache, Half 2 conflict pacing, the catalog caller, the pool wiring, the gate/review/merge) shipped and are DONE, the sanitizer run included. Task 7, the acceptance measurement, is still open and tracked in BACKLOG.'
 sidebar_label: 'CAS hot-key lane phase A plan'
 sidebar_position: 9
 slug: /superpowers/plans/cas-hot-key-lane-phase-a
@@ -43,12 +43,23 @@ mergeable; end-to-end review (codex `gpt-5.6-sol`, high): three MAJORs found and
 | Task 3 (the cache under one rule) | DONE | `74eff7b8380`; `src/Disks/tests/gtest_cas_hot_keys.cpp` |
 | Task 4 (catalog writes through the lane) | DONE | `c76d3952933` (+ `56080dae51f`, `1216f815837`); `Pool/CasRefCatalog.cpp` `casUpdateImpl` calls `op.hotKeys().submit` |
 | Task 5 (pool owns the lane) | DONE | `2b46c3dbd91`; `Pool/CasPool.h` `PoolConfig::hot_key_cache_bytes`, `Pool::hot_keys` |
-| Task 6 (gate, review, merge) | DONE except the ASan sub-step | gate green, both reviews done, merged at `9bf134686af`; **Step 2 (sanitizer run of the lane tests) was never executed** — no ASan build directory exists in `lane-g` or `master`; tracked below |
+| Task 6 (gate, review, merge) | DONE | gate green, both reviews done, merged at `9bf134686af`; Step 2 (sanitizer run of the lane tests) passed on 2026-11-11, see [below](#sanitizer-evidence) |
 
-The death-test twin `CASRefCatalogDeathTest.AStaleHintCasAdmitEntryAdmitsWhenTheStoreHasRoomAborts`
-(`src/Disks/tests/gtest_cas_ref_catalog.cpp:2516`, present on both `cas-gc-rebuild` and
-`altinity/antalya-26.6`) has still never run under a debug or sanitizer build. This is tracked in
-`docs/superpowers/cas/BACKLOG.md` under `{#hot-key-lane-phase-a-followups}`, not re-added here.
+### Sanitizer run of the lane tests {#sanitizer-evidence}
+
+The death test `CASRefCatalogDeathTest.AStaleHintCasAdmitEntryAdmitsWhenTheStoreHasRoomAborts` and all 15
+`CASHotKeys` tests of that commit passed in an ASan + UBSan build of `be74be9fa7b` on 2026-11-11
+(`unit_tests_dbms`, filter `CAS*`, exit code 0). The commit is local and was not pushed;
+the full log is `tmp/prbundle/gates/pr1_final/asan_test_final.log`, not tracked by git. Excerpt:
+
+```
+Note: Google Test filter = CAS*
+[ RUN      ] CASRefCatalogDeathTest.AStaleHintCasAdmitEntryAdmitsWhenTheStoreHasRoomAborts
+[       OK ] CASRefCatalogDeathTest.AStaleHintCasAdmitEntryAdmitsWhenTheStoreHasRoomAborts (132 ms)
+[----------] 15 tests from CASHotKeys
+[----------] 15 tests from CASHotKeys (679 ms total)
+[  PASSED  ] 2962 tests.
+```
 
 ---
 
@@ -101,9 +112,3 @@ CASHotKeyReadStarts`) for the mean queue wait per submission, and set it beside 
 TABLE` duration. Combining (phase B) pays when the queue wait, not the write, dominates a
 submission. Record both numbers and the verdict under `{#hot-key-lane-phase-b}` in the BACKLOG,
 commit the BACKLOG in the master worktree with `git commit -- docs/superpowers/cas/BACKLOG.md`.
-
-Also run, as part of the same pass, Task 6 Step 2 (never executed): build `unit_tests_dbms` under
-an ASan build directory and run `--gtest_filter='CASHotKeys.*:CASRefCatalog.TheGCErase*'` (or the
-whole `CAS*` gate) to exercise
-`CASRefCatalogDeathTest.AStaleHintCasAdmitEntryAdmitsWhenTheStoreHasRoomAborts` and the lane's
-concurrency-sensitive tests under the sanitizer at least once.
