@@ -141,7 +141,10 @@ class Stand:
         for f in self.compose_files + [self.override]:
             cmd += ["-f", f]
         cmd += ["down", "-v", "--remove-orphans", "-t", "30"]
-        return f"CA_SOAK_CLICKHOUSE_BINARY={shlex.quote(self.binary)} " + " ".join(shlex.quote(c) for c in cmd)
+        env = {"CA_SOAK_CLICKHOUSE_BINARY": self.binary}
+        if "CA_SOAK_S3_PREFIX" in os.environ:    # the AWS compose file refuses every command without it
+            env["CA_SOAK_S3_PREFIX"] = os.environ["CA_SOAK_S3_PREFIX"]
+        return " ".join([f"{k}={shlex.quote(v)}" for k, v in env.items()] + [shlex.quote(c) for c in cmd])
 
     def copy_evidence(self):
         """Server logs (inside the containers) and container stdout into `<run>/srv<n>/`."""

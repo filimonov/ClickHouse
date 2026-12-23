@@ -100,7 +100,7 @@ A/B above is too noisy on a cloud store (two identical stands made 729 and 2293 
 
 ```bash
 export GCB_WORK=$PWD/tmp/gcb            # run directories, profiles
-export GCB_S3_BUCKET=<bucket> GCB_S3_REGION=<region>   # for STORE=s3; keys from configs/aws.env
+# STORE=s3 takes the keys, the region and CA_SOAK_S3_BUCKET from configs/aws.env
 cd utils/ca-soak/gc-bench
 
 # one stand, by hand: stores are rustfs (1.0.7, relaxed), rustfs-strict (1.0.6), s3, gcs

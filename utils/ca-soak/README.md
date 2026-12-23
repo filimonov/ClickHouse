@@ -45,7 +45,7 @@ Without `--profile`, `--phase 1|2|3` drives an already running stand (`docker co
 | `--project` | `ca-soak-profile` | docker compose project; containers are `<project>-ch1-1`, `<project>-ch2-1`, ... |
 | `--port-base` | 23300 | host ports: server 1 HTTP / native = base+11 / base+10, server 2 = base+21 / base+20 |
 | `--compose-file` | `docker-compose.yml` | repeatable; a cloud stand: `docker-compose-awss3.yml`, `docker-compose-gcs.yml` |
-| `--env-file` | none | repeatable; passed to `docker compose` (the GCS stand needs `configs/gcs.env`) |
+| `--env-file` | none | repeatable; passed to `docker compose` (the GCS stand needs `configs/gcs.env`; the AWS stand needs `configs/aws.env` and a new `CA_SOAK_S3_PREFIX` in the environment) |
 | `--fault-compress` | off | the intents fault track every 2-5 min instead of every 5-12 min |
 | `--no-chaos` | off | no faults |
 | `--chaos-interval` | 90 | mean seconds between faults of the main schedule |

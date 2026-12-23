@@ -13,9 +13,9 @@ ENVF=""
 case $STORE in
   rustfs) FILES="-f docker-compose.yml -f gc-bench/compose.rustfs-1.0.7-relaxed.yml" ;;
   rustfs-strict) FILES="-f docker-compose.yml" ;;
-  s3) for f in storage_conf_awss3_ch1.xml storage_conf_awss3_ch2.xml fsck_only_aws.xml; do
-        sed -E "s#https://[a-z0-9.-]+\.s3\.[a-z0-9-]+\.amazonaws\.com/[^/]+/#https://${GCB_S3_BUCKET:?}.s3.${GCB_S3_REGION:?}.amazonaws.com/$PFX/#; s#<region>us-east-1</region>#<region>${GCB_S3_REGION}</region>#" configs/$f > $D/cfg/$f
-      done; FILES="-f docker-compose-awss3.yml" ;;
+  s3) ENVF="--env-file configs/aws.env"; export CA_SOAK_S3_PREFIX=$PFX
+      cp configs/storage_conf_awss3_ch1.xml configs/storage_conf_awss3_ch2.xml configs/fsck_only_aws.xml $D/cfg/
+      FILES="-f docker-compose-awss3.yml" ;;
   gcs) ENVF="--env-file configs/gcs.env"; for f in storage_conf_gcs_ch1.xml storage_conf_gcs_ch2.xml fsck_only_gcs.xml; do
         sed -E "s#(https://storage\.googleapis\.com/[^/]+/)[^/]+/#\1$PFX/#" configs/$f > $D/cfg/$f
       done; FILES="-f docker-compose-gcs.yml" ;;

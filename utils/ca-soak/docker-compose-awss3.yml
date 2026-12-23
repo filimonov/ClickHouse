@@ -1,16 +1,16 @@
 # Real-AWS variant of the CA soak cluster (release-gate: real-S3 GC validation).
 # Same two-replica + one-keeper topology as docker-compose.yml, but the CA pool lives in a LIVE
-# AWS S3 bucket (named in storage_conf_awss3_*.xml) instead of local RustFS — so there is no
-# rustfs1/createbucket service, and the credentials are injected from the GIT-IGNORED
-# configs/aws.env (use_environment_credentials in storage_conf_awss3_*.xml). No secrets are
-# baked into any committed file.
+# AWS S3 bucket instead of local RustFS, so there is no rustfs1/createbucket service. The keys, the
+# region and the bucket come from the GIT-IGNORED configs/aws.env; no committed file names them.
 #
 # Usage:
-#   1. Fill in configs/aws.env (AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY). It is git-ignored.
-#   2. docker compose -f docker-compose-awss3.yml up -d
-#   3. Fresh-run cleanup (the bucket persists between runs, unlike `down -v` on RustFS); each
-#      run uses a UNIQUE prefix (bump the date/rN suffix in storage_conf_awss3_*.xml):
-#        aws s3 rm --recursive s3://<bucket>/<run prefix>/
+#   1. Fill in configs/aws.env: AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION,
+#      CA_SOAK_S3_BUCKET.
+#   2. Choose a prefix that no earlier run used, because the bucket persists between runs:
+#        export CA_SOAK_S3_PREFIX=ca_live_<date>_r<N>
+#        docker compose --env-file configs/aws.env -f docker-compose-awss3.yml up -d
+#      Every compose command on this file needs the same variable and `--env-file`.
+#   3. Cleanup after the run: aws s3 rm --recursive s3://<bucket>/<prefix>/
 #
 # NOTE: the CA capability probe runs on mount and is itself the FIRST validation step here — it
 # demands the store enforce conditional ops (wrong-token DELETE must fail with 412). If AWS
@@ -21,6 +21,10 @@
 # owner anchor stores that uuid, and a recreated container with a fresh uuid is refused as a
 # foreign owner (fail closed; see claimOwnerOrThrow). Plain `down`/`up` keeps the volumes;
 # `down -v` wipes them — then bump the pool prefix (or remove the stale owner objects) first.
+
+x-s3-store: &s3_store
+  AWS_DEFAULT_REGION: "${AWS_DEFAULT_REGION:?pass --env-file configs/aws.env}"
+  CA_SOAK_S3_ENDPOINT: "https://${CA_SOAK_S3_BUCKET:?set it in configs/aws.env}.s3.${AWS_DEFAULT_REGION}.amazonaws.com/${CA_SOAK_S3_PREFIX:?export a new run prefix}/soak_pool/"
 
 services:
   keeper1:
@@ -37,6 +41,7 @@ services:
     image: clickhouse/clickhouse-server:25.8
     environment:
       CLICKHOUSE_SKIP_USER_SETUP: "1"
+      <<: *s3_store
     env_file: configs/aws.env
     depends_on:
       keeper1:
@@ -69,6 +74,7 @@ services:
     image: clickhouse/clickhouse-server:25.8
     environment:
       CLICKHOUSE_SKIP_USER_SETUP: "1"
+      <<: *s3_store
     env_file: configs/aws.env
     depends_on:
       keeper1:
