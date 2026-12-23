@@ -34,6 +34,7 @@ Options:
 
 Workaround (from the code, not run):
 - Raise `cas_attempt_timeout_ms`. It is the socket timeout of the CAS `LIST`; the disk's `request_timeout_ms` does not apply to it. The mount check `cas_mount_renew_period_ms + 2 × (cas_attempt_timeout_ms + 2 × connect cap) + cas_lease_safety_margin_ms < cas_mount_lease_ttl_ms` allows less than 12000 ms with the defaults. A larger value needs a longer lease.
+  Example: `cas_attempt_timeout_ms = 20000` with `cas_mount_lease_ttl_ms = 60000` (the check needs more than 56000 ms with the other defaults). It helps only if one page takes less than 20 s. After a kill, the server waits longer for the old lease.
 - Or make the pages smaller. This needs two settings: `cas_intent_sweep_list_budget_keys` for the first page and the disk's `list_object_keys_size` for the resumed ones.
 - A longer `cas_request_window_ms` does not help when every attempt needs more than the attempt timeout: it only adds attempts.
 
