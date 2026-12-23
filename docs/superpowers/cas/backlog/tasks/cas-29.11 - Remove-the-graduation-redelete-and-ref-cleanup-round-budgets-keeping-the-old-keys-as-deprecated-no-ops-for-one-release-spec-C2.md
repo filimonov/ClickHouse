@@ -4,7 +4,7 @@ title: 'Verify GC outcome counters beyond the old 5,000-entry cap'
 status: To Do
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -110,6 +110,8 @@ Source: utils/ca-soak/scenarios/BACKLOG.md:3510 (uncommitted). Related owners: C
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Delivered in PR 2831 by `632f1b04a7d` and `9ece501b97e` in reduced form: keys stay and default to unbounded. Open: a test of `entries_redeleted` past 5000; AC1 is superseded.
 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: `ContentAddressedSettings.cpp:72` retired key, `:242-253` warning and fallback to `cas_gc_round_intent_create_budget`; documented in `configuration.md:498`, `operations/migration.md:388`. AC3: `configuration.md:317-346, 534-536`. AC2 not found: no gtest compares outcome counters with decisions past 5000 entries. Left: One test for AC2 (counters equal decisions beyond the old cap). Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (2503a1cc5d85). A gtest checks the counters beyond 5000 deletes. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

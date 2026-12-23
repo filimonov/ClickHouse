@@ -1,10 +1,10 @@
 ---
 id: CAS-121
 title: Add HTTP health checks to soak servers
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -50,8 +50,8 @@ ordinal: 159000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every ca-soak compose file defines the same HTTP healthcheck on every ClickHouse service
-- [ ] #2 `docker compose ps` reports `ch2` unhealthy after the configured consecutive probe failures
+- [x] #1 Every ca-soak compose file defines the same HTTP healthcheck on every ClickHouse service
+- [x] #2 `docker compose ps` reports `ch2` unhealthy after the configured consecutive probe failures
 <!-- AC:END -->
 
 ## Definition of Done
@@ -93,3 +93,9 @@ Owner questions: 1. Should AC2 preserve the existing consecutive-failure toleran
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-121
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. All soak compose files have the `/ping` healthcheck; the ASan and TSan files are overrides and inherit it. After `SYSTEM STOP LISTEN HTTP` `ch2` became unhealthy.
+<!-- SECTION:FINAL_SUMMARY:END -->

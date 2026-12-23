@@ -4,7 +4,7 @@ title: Make CAS stop tests fail cleanly
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:35'
-updated_date: '2026-12-01 04:07'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -56,4 +56,6 @@ ordinal: 666000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01: looked at for the stabilization batch 6 and not taken: the proposed test cleanup races the worker threads on the hook objects and its wake count is not deterministic; needs a staged cleanup and an acknowledged handshake. Details: tmp/stab/batch-06/SPEC.md (Dropped from the batch) and SPEC-REVIEW-r1-sol.md, SPEC-REVIEW-r2-sol.md.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (24906279baa5). With the notification removed the test fails within its bound and the next test runs. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->

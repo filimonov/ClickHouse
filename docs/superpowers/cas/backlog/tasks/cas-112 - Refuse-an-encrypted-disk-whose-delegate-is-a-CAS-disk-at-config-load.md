@@ -1,10 +1,10 @@
 ---
 id: CAS-112
 title: Reject encrypted CAS disks when configuration loads
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-22 12:13'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:medium'
   - 'area:mounts'
@@ -50,7 +50,7 @@ ordinal: 150000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Declaring an `encrypted` disk over a `metadata_type=cas` disk fails at config load with an error naming both disks
+- [x] #1 Declaring an `encrypted` disk over a `metadata_type=cas` disk fails at config load with an error naming both disks
 - [ ] #2 The check is removed or relaxed by `cas-encryption-at-rest` when that lands
 <!-- AC:END -->
 
@@ -74,6 +74,8 @@ Identifier trace: the earliest docs mention of `isContentAddressed` is 2026-06-0
 2026-11-05: the loud-failure half landed differently: https://github.com/Altinity/ClickHouse/pull/2773 (antalya-26.8, 95544a2caaf) refuses at the first blob part-file write with NOT_IMPLEMENTED, so an encrypted-over-CAS table can be created and fails on INSERT. The config-load refusal in AC#1 would move the failure to startup; weigh it against CAS-129.1 (support), which would remove both refusals.
 
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+
+2026-12-23, checked at 65159a3eefb0. An `encrypted` disk over a CAS disk is refused when the disk is created or its config is reloaded (`src/Disks/DiskEncrypted.cpp`). CAS-129.1 removes the check when it adds support.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

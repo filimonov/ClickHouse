@@ -4,7 +4,7 @@ title: Correct manifest cache comments and names
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:low'
   - 'area:read-path'
@@ -81,6 +81,8 @@ section; each point is a literal edit. Sites at HEAD (unchanged on both branches
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-09-03 (77905eeca69, by 'manifest-cache-by-id-prose-batch')
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (1974849231d3). Both criteria are met. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

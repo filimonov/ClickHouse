@@ -4,7 +4,7 @@ title: Clean up CAS test object-store directories
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-30 21:20'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -79,6 +79,8 @@ ordinal: 257000
 First recorded: 2026-07-29 (294a3efc23a, by 'ca-gtest-tmp-scratch-leak')
 
 2026-12-01, stabilization: not taken as a small fix. The code part is already done in base commit 44d5f2ea3a59; the rest is the gate script in the other tree. Evidence: tmp/stab/batch-01/DOSSIER-C.md.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b67610b4303b). A release gate leaves no `cas_unit_*` directory. An ASan gate leaves 46, from death-test children that end without destructors. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

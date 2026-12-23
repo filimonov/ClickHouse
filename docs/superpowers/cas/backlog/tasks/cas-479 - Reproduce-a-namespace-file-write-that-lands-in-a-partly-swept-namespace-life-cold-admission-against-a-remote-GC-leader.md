@@ -4,7 +4,7 @@ title: Test cold admission during a partial remote sweep
 status: To Do
 assignee: []
 created_date: '2026-11-13 04:38'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -55,6 +55,8 @@ ordinal: 584000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-13: related, same re-review (needs verification 2, predates wave 1): a reader of namespace files that hits a resident runtime which cannot recover (its checkpoint was swept) gets CORRUPTED_DATA until eviction, a remount, or a writer's namespaceLife call detaches the runtime; the reader path (namespaceFilesLifeIfReadable) has no catalog check of its own. Decide together with the partly swept case.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (4cbc68ece4ed). A reader over a resident runtime is not covered. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

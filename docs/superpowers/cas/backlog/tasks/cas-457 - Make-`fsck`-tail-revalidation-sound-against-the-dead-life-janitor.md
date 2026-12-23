@@ -1,10 +1,10 @@
 ---
 id: CAS-457
-title: "Avoid false fsck chain errors during namespace cleanup"
+title: Avoid false fsck chain errors during namespace cleanup
 status: To Do
 assignee: []
 created_date: '2026-11-11 17:18'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:low'
   - 'area:fsck'
@@ -64,6 +64,8 @@ After CAS-448 `checkRefStream` rereads `_ckpt` when a tail log is absent and rep
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-17: CAS-448 is done: the `_ckpt` re-read of 4848f49e21f (PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e)) covers the base and the tail. The catalog-row re-read of criterion 2 is not done.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (2503a1cc5d85). A gtest runs `fsck` against a namespace whose stream keys the janitor deleted while `_ckpt` is present; the order is a tested requirement. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

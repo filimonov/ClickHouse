@@ -4,7 +4,7 @@ title: Prevent a failed finalize from leaving a deleted upload source
 status: To Do
 assignee: []
 created_date: '2026-11-25 03:42'
-updated_date: '2026-12-22 12:13'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:medium'
 dependencies: []
@@ -54,4 +54,6 @@ ordinal: 644000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (96a9378a5c36). All three criteria are met. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->

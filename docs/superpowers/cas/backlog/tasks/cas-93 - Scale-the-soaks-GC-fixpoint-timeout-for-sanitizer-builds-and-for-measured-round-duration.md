@@ -1,10 +1,10 @@
 ---
 id: CAS-93
 title: Scale the GC soak timeout for slow rounds
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -47,8 +47,8 @@ ordinal: 128000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The bound takes a sanitizer multiplier and the observed round duration from `cas_gc_log`
-- [ ] #2 A unit test in `utils/ca-soak/tests` covers the scaled bound
+- [x] #1 The bound takes a sanitizer multiplier and the observed round duration from `cas_gc_log`
+- [x] #2 A unit test in `utils/ca-soak/tests` covers the scaled bound
 <!-- AC:END -->
 
 ## Definition of Done
@@ -88,3 +88,9 @@ Owner questions: 1. How should sanitizer pacing be configured for attached stand
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-93
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. The fixpoint bound uses the median GC round duration and `CA_SOAK_SANITIZER_MULTIPLIER`; the measured part is capped at 2 h. Unit tests cover it.
+<!-- SECTION:FINAL_SUMMARY:END -->

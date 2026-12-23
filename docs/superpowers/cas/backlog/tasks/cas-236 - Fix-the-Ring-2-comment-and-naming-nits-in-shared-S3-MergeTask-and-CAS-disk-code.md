@@ -4,7 +4,7 @@ title: 'Tidy shared-code comments, names and a test tag'
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-12-01 04:06'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:upstream'
@@ -79,6 +79,8 @@ ordinal: 301000
 First recorded: 2026-07-13 (45a6c8ee2b6, by 'Ring-2 comment/convention nits')
 
 Split off: the two comment fixes in S3Common.h (nit 1 and the CasRequestControl.cpp citation) are done by the task "Correct two stale comments in S3Common.h". Left here: the static_assert on DEFAULT_EXPECT_CONTINUE_MIN_BYTES, the cas_part_folder_cache_* member names and the no-parallel tag of 05011_cas_gc_rebuild_access.sh; criterion 1 then covers only those. New task: CAS-612.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (1974849231d3, ee27a44708a6, 76823dcdb6d4). Both criteria are met; `05011_cas_gc_rebuild_access` passes without `no-parallel`. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

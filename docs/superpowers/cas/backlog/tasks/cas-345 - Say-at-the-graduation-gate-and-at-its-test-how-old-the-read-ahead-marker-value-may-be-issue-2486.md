@@ -1,10 +1,10 @@
 ---
 id: CAS-345
 title: Explain marker read-ahead on legacy GC branches
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-07 20:29'
-updated_date: '2026-11-30 21:45'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:none'
   - cas
@@ -70,6 +70,8 @@ The comment at `confirm_condemned_marker` and the test `GraduationReadAheadDecid
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-01, stabilization: not taken as a small fix. The gate and its test do not exist on this branch. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
+
+2026-12-23, checked at 65159a3eefb0. The gate and the test do not exist on 26.8. They remain on 26.6, where the comment edit was dropped by the 2026-11-22 freeze.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

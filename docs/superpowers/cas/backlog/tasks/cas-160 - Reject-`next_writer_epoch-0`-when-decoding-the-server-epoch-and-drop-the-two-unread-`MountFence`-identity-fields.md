@@ -1,10 +1,10 @@
 ---
 id: CAS-160
-title: 'Remove unused `MountFence` identity fields'
+title: Remove unused `MountFence` identity fields
 status: In Progress
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:mounts'
@@ -75,6 +75,8 @@ First recorded: 2026-08-21 (5e6e8a16e82, by 'server-epoch-zero-and-dead-fence-id
 AC #2: PR 15 (fix/antalya-26.6/cas-remove-remount-machine, c6f42bdaa32) deleted `MountFence::server_uuid`/`writer_epoch` and `fencedIdentity`; `armMountFence` takes the deadline only.
 
 2026-11-07 audit: AC #1 merged in https://github.com/Altinity/ClickHouse/pull/2512 (2a034cdb374). AC #2 unchecked: MountFence still has server_uuid and writer_epoch on antalya-26.6 (ae6e7493aba) and antalya-26.8 (92d84fc434c); the removal is on an unpushed branch.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b5186035d53b). Both criteria are met. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

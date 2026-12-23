@@ -4,7 +4,7 @@ title: Keep fsck exit-code help consistent with the code
 status: To Do
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-30 21:45'
+updated_date: '2026-12-23 02:33'
 labels:
   - 'user-impact:low'
   - 'area:fsck'
@@ -75,6 +75,8 @@ Provenance: BACKLOG/operability-and-introspection.md#fsck-rule-restated-in-unfen
 First recorded: 2026-07-30 (f836fd80c40, by 'fsck-rule-restated-in-unfenceable-prose')
 
 2026-12-01, stabilization: not taken as a small fix. The help text is correct today; the other half is in the soak harness (other tree). Evidence: tmp/stab/batch-01/DOSSIER-D.md.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (4e060b511461). The help text of `cas-fsck` names the code that decides the exit status. The edit of `fsck.py` is in the uncommitted `utils/ca-soak` changes. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

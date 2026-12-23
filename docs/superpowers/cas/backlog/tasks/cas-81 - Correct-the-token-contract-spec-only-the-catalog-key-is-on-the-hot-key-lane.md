@@ -1,10 +1,10 @@
 ---
 id: CAS-81
 title: Correct which shared key uses the hot-key lane
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-30 21:45'
+updated_date: '2026-12-23 00:50'
 labels:
   - 'user-impact:none'
   - 'area:docs'
@@ -49,8 +49,8 @@ ordinal: 106000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The spec sentence names the catalog key as the only lane-covered shared key and lists the five raw-engine sites
-- [ ] #2 No other sentence in the spec implies lane coverage of all shared keys
+- [x] #1 The spec sentence names the catalog key as the only lane-covered shared key and lists the five raw-engine sites
+- [x] #2 No other sentence in the spec implies lane coverage of all shared keys
 <!-- AC:END -->
 
 ## Definition of Done
@@ -93,3 +93,9 @@ Links: No prerequisite. CAS-321.3 would move completed erasure into the lane and
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-81
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, Revision 14 of the token contract spec names the catalog key as the only shared key on the hot-key lane.
+<!-- SECTION:FINAL_SUMMARY:END -->

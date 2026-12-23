@@ -1,10 +1,10 @@
 ---
 id: CAS-193
 title: Keep cleanup allocations inside exception handlers
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-18 22:06'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -57,7 +57,7 @@ ordinal: 250000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `~GcPhaseTimer` builds its record and calls the sink inside one `try`.
+- [x] #1 `~GcPhaseTimer` builds its record and calls the sink inside one `try`.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -78,6 +78,8 @@ ordinal: 250000
 2026-12-01: done in the stabilization branch work/antalya-26.8/cas-stabilization-small-clean, commit 3a203fe9d2ab; not pushed yet. Spec and reviews: tmp/stab/batch-03/.
 
 Reopened 2026-12-18. The fix was committed only on the local branch `work/antalya-26.8/cas-stabilization-small-2` (never pushed, no pull request) and is not in `antalya-26.8` at `8d82ccf86e4c`. Owner decision 2026-12-18: a narrow corner case; it stays in the backlog and is not carried over with the cleanups, tests and docs of that branch. Source commit `ef4da03e2e4f`; it needs rework: the base already builds the record inside `try` (`Gc/CasGcPhaseTimer.h:94-104`), 4 of 10 old lines remain.
+
+2026-12-23, checked at 65159a3eefb0. Met. The destructor of `GcPhaseTimer` builds the record and calls the sink inside one `try`; only a `noexcept` call is outside.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

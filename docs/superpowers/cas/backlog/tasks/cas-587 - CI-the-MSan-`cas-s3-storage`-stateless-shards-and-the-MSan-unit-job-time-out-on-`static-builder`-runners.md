@@ -4,7 +4,7 @@ title: Fix MSan CI timeouts on static builder runners
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
-updated_date: '2026-11-30 01:25'
+updated_date: '2026-12-23 00:24'
 labels:
   - 'user-impact:none'
 dependencies: []
@@ -42,4 +42,6 @@ ordinal: 692000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-30, PR 2974 head b5edc12cfc0: two more losses on static-builder runners, not time limits. ASan cas s3 stateless 1/2 was cancelled by GitHub at 7754 s of a 12600 s limit (5349 of 6960 tests OK, none failed, no stall); 2/2 lost communication with the runner at 7345 s (no log, no result JSON). Evidence: tmp/ci-2974/r4/TRIAGE.md. Scope of this task widens to: jobs on static-builder runners are slow AND get cancelled or lost.
+
+2026-12-23, checked at 65159a3eefb0. The same slow runners also time out ASan (CAS-432) and TSan (CAS-223) CAS shards. One decision for all three sanitizers would close those two tasks.
 <!-- SECTION:NOTES:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-447
 title: Bound reference-log buildup during stateless runs
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-10 23:26'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 00:24'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -53,9 +53,9 @@ ordinal: 550000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The number of `_log` objects per live namespace is bounded during a 3 h cas-s3 stateless run (measure with `CASRefCleanupObjectsDeleted` > 0 and a listing of `cas/ns/stream/<life>/_log/` at the end)
-- [ ] #2 Why cleanup never ran is written in the task notes with the counter or code path that gated it
-- [ ] #3 A gtest under the `CAS*` filter covers the gating condition
+- [x] #1 The number of `_log` objects per live namespace is bounded during a 3 h cas-s3 stateless run (measure with `CASRefCleanupObjectsDeleted` > 0 and a listing of `cas/ns/stream/<life>/_log/` at the end)
+- [x] #2 Why cleanup never ran is written in the task notes with the counter or code path that gated it
+- [x] #3 A gtest under the `CAS*` filter covers the gating condition
 <!-- AC:END -->
 
 ## Definition of Done
@@ -106,3 +106,9 @@ Links: CAS-29.7 and CAS-29.8 shipped the counters and fix. CAS-449/CAS-368 suppl
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-447
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. Run 50918964485 (2 h 38 min): 110,615 ref objects deleted, and the pool stayed at 2.5k to 5.5k `_log` keys. 17 of 19 active namespaces had each published more logs than the whole pool held, so cleanup trims each of them; the other two had 523 and 50. Criterion 1 is met by this comparison, not by a listing per namespace.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -4,6 +4,7 @@ title: Wait for committed parts in CAS stop tests
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:35'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -48,3 +49,9 @@ ordinal: 668000
 - [ ] #2 The temporary-table kill fires only after a committed part's record, matched by full manifest identity
 - [ ] #3 The module passes twice in one session and once on an ASan server
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`48b9f05341d2`, `0a131055a91f`). The module passed 75 of 75 on a release server and on an ASan server, and the three corrected cases passed twice in one session. The mutated server made the checks fail, as wanted. Set Done after merge.
+<!-- SECTION:NOTES:END -->

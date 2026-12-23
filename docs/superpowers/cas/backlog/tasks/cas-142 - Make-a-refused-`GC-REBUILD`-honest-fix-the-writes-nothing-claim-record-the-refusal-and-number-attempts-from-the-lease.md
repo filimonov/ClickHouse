@@ -4,7 +4,7 @@ title: Record refused GC rebuilds and prevent attempt reuse
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -77,6 +77,10 @@ ordinal: 184000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-07-13 (45a6c8ee2b6, by 'gc-rebuild follow-ups')
+
+Owner decision 2026-12-23: two exceptions are accepted. A request refused at once leaves no audit row. Attempt numbers can collide only when two servers rebuild a lost `gc/state` at the same time. Left: tests of two refusals in a row and of the row of a refused commit.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (8c0ec2ef0daf). Two accepted exceptions: a request refused at once leaves no row, and two servers can rebuild a lost state at the same time. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

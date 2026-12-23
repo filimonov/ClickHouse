@@ -1,10 +1,10 @@
 ---
 id: CAS-216
-title: "Make soak warnings identify the real cause"
-status: To Do
+title: Make soak warnings identify the real cause
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -50,8 +50,8 @@ ordinal: 274000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The flap warning names the stage it happened in and does not claim a fault window when there was none
-- [ ] #2 `pool_size` logs subprocess timeout and empty stdout as distinct causes
+- [x] #1 The flap warning names the stage it happened in and does not claim a fault window when there was none
+- [x] #2 `pool_size` logs subprocess timeout and empty stdout as distinct causes
 <!-- AC:END -->
 
 ## Definition of Done
@@ -90,3 +90,9 @@ Links: No dependency. CAS-215 shares the physical-drain caller, and CAS-63 conce
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-216
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. The flap warning names its stage. `pool_size` logs a timeout and an empty output as different causes.
+<!-- SECTION:FINAL_SUMMARY:END -->

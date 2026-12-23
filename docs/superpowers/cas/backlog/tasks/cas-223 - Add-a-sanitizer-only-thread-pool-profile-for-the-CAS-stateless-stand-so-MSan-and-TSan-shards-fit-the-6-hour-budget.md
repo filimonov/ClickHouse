@@ -1,11 +1,11 @@
 ---
 id: CAS-223
-title: "Make sanitizer CAS CI shards finish within their budget"
+title: Make sanitizer CAS CI shards finish within their budget
 status: To Do
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-23 00:24'
 labels:
   - 'user-impact:none'
   - 'area:ci'
@@ -62,8 +62,8 @@ ordinal: 281000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Decide and record which changes will bring the sanitizer CAS shards within the budget; the original `config.d` profile was rejected on 2026-09-28.
-- [ ] #2 Measure the effect of the chosen changes; use a `system.stack_trace` census per thread group if relevant.
+- [x] #1 Decide and record which changes will bring the sanitizer CAS shards within the budget; the original `config.d` profile was rejected on 2026-09-28.
+- [x] #2 Measure the effect of the chosen changes; use a `system.stack_trace` census per thread group if relevant.
 - [ ] #3 MSan and TSan CAS shards finish inside the job budget, or the remaining gap is measured and resharding is decided
 <!-- AC:END -->
 
@@ -101,6 +101,8 @@ Issue #2298 (assigned filimonov): the ASan half is resolved on antalya-26.6 (tes
 2026-11-13: RCA on PR https://github.com/Altinity/ClickHouse/pull/2831 @a3967637843, run 43379266824 (report tmp/prbundle/wave1/ci2/sanitizer-rca.md): TSan: the lane is 1.35x slower than its non-CAS twin (1.25 to 1.44x by shard) and needs about 235 min against about 198 available with two shards; the twin has three. Tests without any MergeTree table drift from 1.14x to 1.65x slower by hour 3 (memory pressure on the 30 GiB host suspected; swap is not logged). Shedding hit only shard 2/2 from +161 min and explains at most 51 percent of its miss. MSan: 2.0x slower than its non-CAS twin; needs about 24 tests/min against 6 to 14 achieved: at least 5 shards, 6 in practice. Shedding to one worker explains up to 36, 51 and 8 percent of the three shards' misses. Two of three shards ran on 12-CPU machines with 4 workers instead of 6. The CAS cost is broad with a heavy tail (top 30 tests are 10 to 21 percent of the extra seconds), not a handful of tests. No effect of the new CAS defaults (lease, window, GC budgets, page size) is visible in per-test times. Cheapest experiments: 3 TSan shards; 6 MSan shards; a memory and swap sampler in the job log; a test-run limit of about 12000 s so that timed-out jobs still upload server logs and the CAS dumps.
 
 2026-11-17: CI run 44084349150 on 44fc40023c1 (PR 2831, upload pool 64, RustFS 1.0.6 in the base): MSan 1-3/3 and TSan 1-2/2 `cas s3 storage` shards still end at the job time limit (~3 h 38 min, empty report). Both ASan shards passed (135 and 163 min).
+
+2026-12-23, checked at 65159a3eefb0. MSan fits: 25 of 25 shard jobs pass, longest 134 min. TSan does not on slow runners: shards 2/4 and 3/4 of run 50645789044 (2026-12-20, `static-builder`) hit the limit, and no decision covers TSan. See CAS-587.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

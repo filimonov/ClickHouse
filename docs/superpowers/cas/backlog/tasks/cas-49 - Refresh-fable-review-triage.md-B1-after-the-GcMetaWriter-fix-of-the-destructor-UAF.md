@@ -1,10 +1,10 @@
 ---
 id: CAS-49
-title: "Update the historical GC review with the fix"
-status: To Do
+title: Update the historical GC review with the fix
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 00:50'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -49,8 +49,8 @@ ordinal: 59000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 fable-review-triage.md B1 carries a closing note naming `7a376f141d3` / `7f932d31352`
-- [ ] #2 Reference the etag-at-delete race and its resolution in CAS-30; it was previously described as open.
+- [x] #1 fable-review-triage.md B1 carries a closing note naming `7a376f141d3` / `7f932d31352`
+- [x] #2 Reference the etag-at-delete race and its resolution in CAS-30; it was previously described as open.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -91,3 +91,9 @@ Links: CAS-30 is the separately completed protocol change. CAS-497 tracks a sepa
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-49
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `fable-review-triage.md` B1 has a closing note with both fix commits and the resolution in CAS-30.
+<!-- SECTION:FINAL_SUMMARY:END -->

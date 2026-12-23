@@ -1,9 +1,10 @@
 ---
 id: CAS-554
-title: "Bound each physical request in a CAS listing"
+title: Bound each physical request in a CAS listing
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
+updated_date: '2026-12-23 00:01'
 labels:
   - 'user-impact:low'
   - 'area:backend'
@@ -42,3 +43,9 @@ ordinal: 659000
 - [ ] #1 With `list_object_keys_size = 1` a CAS listing sends no physical `ListObjectsV2` request after its admission bound (gtest or integration test)
 - [ ] #2 A listing cut off by its bound resumes from its continuation and is never reported as complete
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Related: CAS-660, a failed listing of deletion intents fails every GC round, so nothing is deleted in the pool.
+<!-- SECTION:NOTES:END -->

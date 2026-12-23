@@ -1,10 +1,10 @@
 ---
 id: CAS-240
 title: Update the token contract to match current request behavior
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-04'
-updated_date: '2026-11-30 21:45'
+updated_date: '2026-12-23 00:50'
 labels:
   - 'user-impact:none'
   - 'area:docs'
@@ -58,8 +58,8 @@ CAS-81 corrects another sentence of the same spec; do both in one revision.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Revision 14 states the landed policy and 8-publication cap for `ensureBlobPresent`, names `isRefreshableCredentialError` with its reason, and splits the ref-lane row into `standard` and `once`
-- [ ] #2 No sentence of the spec contradicts the code on these three points
+- [x] #1 Revision 14 states the landed policy and 8-publication cap for `ensureBlobPresent`, names `isRefreshableCredentialError` with its reason, and splits the ref-lane row into `standard` and `once`
+- [x] #2 No sentence of the spec contradicts the code on these three points
 <!-- AC:END -->
 
 ## Definition of Done
@@ -103,3 +103,9 @@ Owner questions: 1. Which revision-14 baseline should the inventory describe, th
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-240
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, Revision 14 of the token contract spec matches the code at 65159a3eefb0 on the three points, after three review rounds.
+<!-- SECTION:FINAL_SUMMARY:END -->

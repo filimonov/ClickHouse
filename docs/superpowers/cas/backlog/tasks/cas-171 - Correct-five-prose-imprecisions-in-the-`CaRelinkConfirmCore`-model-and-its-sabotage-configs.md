@@ -1,10 +1,10 @@
 ---
 id: CAS-171
 title: Clarify the relink model and sabotage comments
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-02'
-updated_date: '2026-11-30 21:45'
+updated_date: '2026-12-23 00:50'
 labels:
   - 'user-impact:none'
   - 'area:docs'
@@ -58,8 +58,8 @@ None blocking; comments only, no spec change.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each of the five texts is corrected, cited by operator or config name
-- [ ] #2 TLC re-runs of `main` and every `_sab_*` config give the same verdicts as `CaRelinkConfirmCore_RESULTS.md`
+- [x] #1 Each of the five texts is corrected, cited by operator or config name
+- [x] #2 TLC re-runs of `main` and every `_sab_*` config give the same verdicts as `CaRelinkConfirmCore_RESULTS.md`
 <!-- AC:END -->
 
 ## Definition of Done
@@ -100,3 +100,9 @@ Links: No formal dependency. CAS-170 uses this model's bounded evidence. CAS-365
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-171
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, The five texts are corrected. `run_relinkconfirm.sh` met every expectation: `main` with 278,915 states, and all sabotage configs give the recorded verdicts.
+<!-- SECTION:FINAL_SUMMARY:END -->

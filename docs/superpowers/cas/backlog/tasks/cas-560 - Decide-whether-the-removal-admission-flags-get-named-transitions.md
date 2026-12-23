@@ -1,10 +1,10 @@
 ---
 id: CAS-560
 title: Decide whether to name removal-admission transitions
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 00:34'
-updated_date: '2026-11-27 00:34'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -44,5 +44,11 @@ ordinal: 665000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The decision is recorded in this task; if taken, each removal-admission flag is written by one named transition and existing removal tests pass unchanged
+- [x] #1 The decision is recorded in this task; if taken, each removal-admission flag is written by one named transition and existing removal tests pass unchanged
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. Decision: no named transitions now, because each would have one use and the number of write sites would not fall. Reconsider only with a change to these flags (CAS-544, CAS-542, CAS-454).
+<!-- SECTION:NOTES:END -->

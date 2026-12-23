@@ -1,10 +1,10 @@
 ---
 id: CAS-51
 title: Skip the audit sink when CAS logging is disabled
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-17 14:00'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:low'
   - 'area:observability'
@@ -64,9 +64,9 @@ Provenance: BACKLOG/operability-and-introspection.md#cas-event-sink-installed-wh
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With the `cas_log` section absent, `hasEventSink` is false for a CAS disk and no `CasEvent` is constructed on the write path
-- [ ] #2 With the section present, events reach `system.cas_log` as before
-- [ ] #3 The comments in `CasPool.h` and `CasEventDispatcher.h` about the disabled path are true again
+- [x] #1 With the `cas_log` section absent, `hasEventSink` is false for a CAS disk and no `CasEvent` is constructed on the write path
+- [x] #2 With the section present, events reach `system.cas_log` as before
+- [x] #3 The comments in `CasPool.h` and `CasEventDispatcher.h` about the disabled path are true again
 <!-- AC:END -->
 
 ## Definition of Done
@@ -85,6 +85,8 @@ First recorded: 2026-08-21 (2583e3427aa, by 'cas-event-sink-installed-when-log-d
 2026-12-01, stabilization batch 1: dropped at the spec review. Deciding the sink from the config at disk open can mute a working audit log: a config reload replaces the live config while the system logs are constructed once, so a disk opened after a reload that removed <cas_log> would skip the sink although the log still accepts events (Server.cpp:2815, Context.cpp:7133-7143, SystemLog.cpp:355-361). It also throws in processes without an application config (gtests through DiskFactory). Needs one startup decision shared with system-log initialization: a design, not a small fix. Evidence: tmp/stab/batch-01/SPEC-REVIEW-r1-sol.md.
 
 2026-12-17: PR 3121 (https://github.com/Altinity/ClickHouse/pull/3121, "Keep CAS log rows emitted before the system logs exist") merged into `antalya-26.8` as merge commit `3f56661956c2`. `system.cas_log` and `system.cas_gc_log` now have a process-wide queue each (`CasSystemLogQueue`); a CAS disk mount creates it early only when the server config has the log's section, and the delivery gate of the disk reads `ContentAddressedLog::hasLogQueue` (`ContentAddressedMetadataStorage.cpp:594`). That is the gate on config presence this task asks for, and it keeps the rows of an early-opening disk. Not checked against this task: that no `CasEvent` is constructed on the write path with the section absent (criterion 1), and the comments named in criterion 3.
+
+2026-12-23, checked at 65159a3eefb0. All criteria are met. Without a `cas_log` section no log queue is made, and the emit sites check that. Tests: `CASEvent.DisabledLogDeliversNothingOnPartWriteGcOrMountAndEnablingLaterDelivers`, `test_cas_log_early_rows`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

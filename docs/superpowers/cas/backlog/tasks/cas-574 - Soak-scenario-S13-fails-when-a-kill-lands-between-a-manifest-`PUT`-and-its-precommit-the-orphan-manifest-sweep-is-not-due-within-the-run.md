@@ -1,10 +1,10 @@
 ---
 id: CAS-574
 title: Allow S13 time to sweep orphan manifests after a kill
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-27 05:21'
-updated_date: '2026-11-30 09:53'
+updated_date: '2026-12-23 04:52'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -43,8 +43,8 @@ ordinal: 679000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 S13 passes when a kill lands between the manifest PUT and the precommit
-- [ ] #2 A manifest left after a completed post-kill traversal still fails the scenario
+- [x] #1 S13 passes when a kill lands between the manifest PUT and the precommit
+- [x] #2 A manifest left after a completed post-kill traversal still fails the scenario
 <!-- AC:END -->
 
 ## Definition of Done
@@ -60,3 +60,9 @@ ordinal: 679000
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-30: S13 leaves 1 to 5 orphan manifests in 4 of 5 runs, alike on the build of pull request 2974 and on the build before it; S40 left 3 (2 on 2026-11-27); S38 left none this time. Evidence: tmp/soak-2970/all-scenarios/REPORT.md (run of 2026-11-30 on the head of pull request 2974).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. S13 drives GC until three orphan manifest sweeps have ended after the last kill, then checks for leftovers. Five runs with the seed 20261127 passed. In runs 3 and 4 the sweep deleted 1 and 4 manifests that no precommit ever named. A manifest left after the sweeps still fails the scenario, by unit test.
+<!-- SECTION:FINAL_SUMMARY:END -->

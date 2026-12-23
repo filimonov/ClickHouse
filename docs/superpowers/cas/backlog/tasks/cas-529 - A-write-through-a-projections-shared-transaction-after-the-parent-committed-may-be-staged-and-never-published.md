@@ -4,7 +4,7 @@ title: Check writes through committed projection transactions
 status: To Do
 assignee: []
 created_date: '2026-11-23 22:17'
-updated_date: '2026-12-22 12:13'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:medium'
   - cas
@@ -51,4 +51,6 @@ ordinal: 634000
 PR 3142 merged 2026-12-21 (`04d1413e6eea`). Left after its review: after a successful commit, `writeFile` / `unlinkFile` on the published part are dropped silently and a second `commit` is accepted (no SQL path found); the `CASTransactionFinished` gtest suite is instantiated as `Transfers/...`, so the `CAS*` filter skips its 16 cases.
 
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (5f3e26da3d52, de4e298f43f5, 2746b4139aa6). Use of a CAS transaction after its commit throws `LOGICAL_ERROR`. Two reviewers traced the callers and found no legal path to it. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->

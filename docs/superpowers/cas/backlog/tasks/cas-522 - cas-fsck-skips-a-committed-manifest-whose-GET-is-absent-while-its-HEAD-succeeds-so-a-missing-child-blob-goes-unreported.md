@@ -1,10 +1,10 @@
 ---
 id: CAS-522
 title: Report a manifest that cannot be read during fsck
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-22 11:47'
-updated_date: '2026-11-22 12:23'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:low'
   - bug
@@ -41,6 +41,12 @@ ordinal: 627000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. Goal met. A manifest that is absent on `GET` but present on `HEAD` is read again, then its namespace counts as unchecked and the scan is not clean. Test: `CASFsck.ManifestThatStaysAbsentAtGetButPresentAtHeadLeavesItsNamespaceUnchecked`.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

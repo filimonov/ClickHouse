@@ -1,10 +1,10 @@
 ---
 id: CAS-312
-title: "Test the replica kill and report failed checkpoints"
-status: To Do
+title: Test the replica kill and report failed checkpoints
+status: Done
 assignee: []
 created_date: '2026-09-26 14:44'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -59,9 +59,9 @@ ordinal: 391000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 S40 creates its table on every node and waits for both replicas before the fault window, or its docstring states why one replica is intended and the end checkpoint is scoped to ch1
-- [ ] #2 An S40 run on HEAD records no `quiescence failed` anomaly and its row in `RUN_HISTORY.md` has an empty note
-- [ ] #3 A failed quiescence step downgrades the scenario verdict: `checkpoint.py` sets `result.add_inconclusive = True` but `report.py` `finalize()` never reads it, so the run must end as inconclusive (or fail) instead of `pass` when quiescence fails
+- [x] #1 S40 creates its table on every node and waits for both replicas before the fault window, or its docstring states why one replica is intended and the end checkpoint is scoped to ch1
+- [x] #2 An S40 run on HEAD records no `quiescence failed` anomaly and its row in `RUN_HISTORY.md` has an empty note
+- [x] #3 A failed quiescence step downgrades the scenario verdict: `checkpoint.py` sets `result.add_inconclusive = True` but `report.py` `finalize()` never reads it, so the run must end as inconclusive (or fail) instead of `pass` when quiescence fails
 <!-- AC:END -->
 
 ## Definition of Done
@@ -102,3 +102,9 @@ Links: CAS-316 overlaps end-checkpoint table discovery and can follow the common
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-312
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. S40 creates the table on both nodes. The run 20261223T035647 passed and its `RUN_HISTORY.md` row has an empty note. A failed quiescence makes the verdict inconclusive at best, by unit test.
+<!-- SECTION:FINAL_SUMMARY:END -->

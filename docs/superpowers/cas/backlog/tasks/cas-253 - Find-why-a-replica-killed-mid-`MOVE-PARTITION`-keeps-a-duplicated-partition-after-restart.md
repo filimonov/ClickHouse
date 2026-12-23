@@ -1,10 +1,10 @@
 ---
 id: CAS-253
 title: Investigate duplicate rows after a replica dies during partition move
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 00:24'
 labels:
   - 'user-impact:medium'
   - 'area:replication'
@@ -93,3 +93,9 @@ Links: CAS-116 shares the physical move path and row/placement checks; its large
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-253
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. Not a defect: S37 inserted the same 100 ids twice, so 200 rows over 100 ids was correct, and the checksum did not change across the kill. A kill between the part moves of one `MOVE PARTITION` has not been tested at a forced point.
+<!-- SECTION:FINAL_SUMMARY:END -->

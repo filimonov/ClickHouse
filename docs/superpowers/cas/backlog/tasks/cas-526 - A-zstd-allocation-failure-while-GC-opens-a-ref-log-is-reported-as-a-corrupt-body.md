@@ -1,10 +1,10 @@
 ---
 id: CAS-526
-title: "Report zstd allocation failures as memory errors"
+title: Report zstd allocation failures as memory errors
 status: To Do
 assignee: []
 created_date: '2026-11-23 20:18'
-updated_date: '2026-11-24 20:18'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:low'
   - cas
@@ -43,6 +43,12 @@ Pre-existing; needs a real allocator failure.
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (15a719085bf6). A failed zstd allocation gives `CANNOT_ALLOCATE_MEMORY`. No test covers it. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

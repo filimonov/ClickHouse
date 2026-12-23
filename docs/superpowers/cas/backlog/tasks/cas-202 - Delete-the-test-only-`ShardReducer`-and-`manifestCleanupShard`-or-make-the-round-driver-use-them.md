@@ -4,7 +4,7 @@ title: Decide the fate of test-only manifest cleanup routing
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-23 02:33'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -77,6 +77,8 @@ ordinal: 259000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-08-21 (2583e3427aa, by 'shard-reduce-api-production-dead')
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (d825d19d31e9). The API is gone; the commit message records the decision on the manifest cleanup routing. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

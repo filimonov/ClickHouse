@@ -4,7 +4,7 @@ title: Protect rollback from allocation failures
 status: To Do
 assignee: []
 created_date: '2026-08-24'
-updated_date: '2026-11-30 22:53'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -75,6 +75,8 @@ First recorded: 2026-08-24 (45efac389eb, by 'noexcept-ref-drop-allocates')
 2026-10-22: CAS-408 folds `dropRefIfMatches` onto `dropRefExact`, which runs `eraseView` from `SCOPE_EXIT_MEMORY_SAFE`; `dropRefBestEffort` is untouched by it. Verified on `feature/cas-disk-transactions` @ 7a16106160c (`PartFolderAccess.cpp:836-840`).
 
 2026-12-01, stabilization batch 3: not taken as a small fix. dropRefBestEffort has only test callers, the live path is already guarded, and criterion 1 has no injection seam: the task needs a rewrite. Evidence: tmp/stab/batch-03/SPEC.md.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (1ea46b087076, 47da52496173). `dropRefBestEffort` is gone. A memory limit after the publication does not lose the outcome and does not stop the rollback: `CASCommitRollback.AMemoryLimitAfterThePublicationStillRollsBackTheRef` fails when any one of the three changes is reverted. It is skipped in sanitizer builds. The criterion names `eraseView`; its wording needs the owner. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

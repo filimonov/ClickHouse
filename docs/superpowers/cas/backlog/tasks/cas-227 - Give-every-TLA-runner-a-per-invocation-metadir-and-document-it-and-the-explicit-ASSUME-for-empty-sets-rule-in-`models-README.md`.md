@@ -1,10 +1,10 @@
 ---
 id: CAS-227
-title: "Give each TLA run its own metadata directory"
-status: To Do
+title: Give each TLA run its own metadata directory
+status: Done
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 00:50'
 labels:
   - 'user-impact:none'
   - 'area:tooling'
@@ -51,8 +51,8 @@ ordinal: 285000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every `docs/superpowers/models/run_*.sh` uses a per-invocation metadir, preferably from one shared helper
-- [ ] #2 `models/README.md` states the metadir rule and the explicit-`ASSUME` rule for empty entity sets
+- [x] #1 Every `docs/superpowers/models/run_*.sh` uses a per-invocation metadir, preferably from one shared helper
+- [x] #2 `models/README.md` states the metadir rule and the explicit-`ASSUME` rule for empty entity sets
 <!-- AC:END -->
 
 ## Definition of Done
@@ -91,3 +91,9 @@ Links: No hard prerequisite. CAS-228 supplies the valid-empty-domain example. CA
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-227
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, Every TLA runner takes its own metadata directory from the shared helper `tlc_run_dir.sh`; `models/README.md` has both rules. Five runners were run with it, all exit 0.
+<!-- SECTION:FINAL_SUMMARY:END -->

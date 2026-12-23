@@ -4,7 +4,7 @@ title: Investigate truncated blob objects and decide how writers recover
 status: To Do
 assignee: []
 created_date: '2026-09-26 14:38'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -79,6 +79,8 @@ ordinal: 387000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `Pool/CasPartWriteTxn.cpp:438-445` (`ensureBlobPresent`) still throws `CORRUPTED_DATA` when `present->size < blob_header_len`; no repro or `RUN_HISTORY.md` entry in the task notes; deep study 2026-11-22 attributes the run to an unarmed harness (proxy HEAD length defect). Left: AC1 record of the proxy evidence, AC3 recorded decision (refuse and report is today's behavior) with a test; AC2 only if CAS wrote it. Priority high -> medium: the main defect is fixed or has a workaround.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (96a9378a5c36). Criterion 3 is met. Keep open after the merge: the 0-byte object was not reproduced. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

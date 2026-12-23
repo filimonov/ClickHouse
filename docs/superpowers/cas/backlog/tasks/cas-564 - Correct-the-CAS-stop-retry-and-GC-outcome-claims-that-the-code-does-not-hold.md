@@ -1,9 +1,10 @@
 ---
 id: CAS-564
-title: "Correct misleading CAS stop, retry and GC documentation"
+title: 'Correct misleading CAS stop, retry and GC documentation'
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:35'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:medium'
   - 'area:docs'
@@ -49,3 +50,9 @@ ordinal: 669000
 - [ ] #1 Each item above is either corrected in the named file or shown false against the code, with the reason recorded here
 - [ ] #2 No statement in `Backend/CasOwner.h`, `Backend/CasRetry.h` or the named docs promises an exit, bound or outcome that a gtest or a code path contradicts for the cases listed
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (97b40482563a, c1eecb53981b). The comments are corrected; the documentation part is in the uncommitted changes for PR 3185. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+<!-- SECTION:NOTES:END -->

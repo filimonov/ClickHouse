@@ -3,10 +3,10 @@ id: CAS-625
 title: >-
   Soak forensics: find a manifest's history by epoch and build sequence, and
   classify never-referenced leaks
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-09 12:14'
-updated_date: '2026-12-09 12:15'
+updated_date: '2026-12-23 08:01'
 labels:
   - 'area:soak'
   - 'area:tooling'
@@ -43,9 +43,9 @@ ordinal: 726000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 For an unreachable manifest the forensics output lists its build events (build_start, manifest_put, precommit, abort) found by epoch and build sequence
-- [ ] #2 The leak verdict distinguishes a never-referenced body from a body with a folded removal
-- [ ] #3 A soak on an S3 or GCS stand dumps the ref catalog and does not fail on the harness step
+- [x] #1 For an unreachable manifest the forensics output lists its build events (build_start, manifest_put, precommit, abort) found by epoch and build sequence
+- [x] #2 The leak verdict distinguishes a never-referenced body from a body with a folded removal
+- [x] #3 A soak on an S3 or GCS stand dumps the ref catalog and does not fail on the harness step
 <!-- AC:END -->
 
 ## Definition of Done
@@ -55,3 +55,15 @@ ordinal: 726000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner decision 2026-12-23: one short soak on real S3 is allowed for criterion 3.
+
+2026-12-23: criteria 1 and 2 are met in `utils/ca-soak` (not committed) with unit tests.
+
+2026-12-23: criterion 3 is met. A 10 minute `soak.run --profile main --no-chaos` on real S3 (server code `88cdde0aa2f3`) read the ref catalog through a server and ended with 0 harness and 0 driver failures. The catalog had 0 rows, because the dump runs after the final drain. All `fsck` runs were `Ok`, and the drain left no blobs and no deletion intents. The run printed `RESULT=FAIL`: the 4 findings of the log scan are two manual monitoring queries on each server that contained the word `corrupt`.
+
+The first attempt was refused with 403, because the `awss3` configs named an old bucket. The configs now name the bucket and region that match `configs/aws.env`.
+<!-- SECTION:NOTES:END -->

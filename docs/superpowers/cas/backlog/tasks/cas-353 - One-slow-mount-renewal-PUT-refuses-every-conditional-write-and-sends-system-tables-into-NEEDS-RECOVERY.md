@@ -4,7 +4,7 @@ title: Clarify lease write refusals after slow renewals
 status: To Do
 assignee: []
 created_date: '2026-10-08 20:51'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:low'
   - 'area:lease'
@@ -91,6 +91,8 @@ ordinal: 447000
 2026-12-01, stabilization batch 1: not taken as a small fix. Criterion 2 is already done; criterion 1 is a verification, not an edit; a wording change touches five test assertions and runbooks and needs the owner's text. Evidence: tmp/stab/batch-01/DOSSIER.md.
 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC2: `Backend/CasRequestBudget.cpp:102-110` logs `write_reserve_ms` and `renewal_slack_ms` at mount; documented in `docs/en/antalya/cas/architecture/mounts-and-leases.md:213`. Defaults 40 s / 10 s (`ContentAddressedSettings.cpp:81-82`) give 14 s slack. Left: Message still says "gave up at the lease deadline" (`CasRequests.cpp:759`, `CasRefCatalog.cpp:259`); no test that a sub-period renewal stall refuses nothing (AC1); a renewal slower than the slack is unbounded. Priority high -> medium: the main defect is fixed or has a workaround.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (4cbc68ece4ed). Covered for plain object writes, not for ref log appends. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

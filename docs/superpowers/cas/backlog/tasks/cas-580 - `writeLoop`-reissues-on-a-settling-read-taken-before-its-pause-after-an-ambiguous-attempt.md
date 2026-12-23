@@ -1,9 +1,10 @@
 ---
 id: CAS-580
-title: "Assess a stale settling read before a retry"
-status: To Do
+title: Assess a stale settling read before a retry
+status: Done
 assignee: []
 created_date: '2026-11-28 18:21'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:low'
   - 'origin:review'
@@ -38,3 +39,9 @@ ordinal: 685000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. Accepted as is: a resend after an unknown outcome repeats the same bytes on the same precondition and takes no new decision, so a write by another server during the pause costs one refused resend.
+<!-- SECTION:NOTES:END -->

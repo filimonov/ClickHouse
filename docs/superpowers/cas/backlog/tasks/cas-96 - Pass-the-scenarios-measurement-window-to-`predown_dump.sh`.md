@@ -1,10 +1,10 @@
 ---
 id: CAS-96
 title: Pass the measurement window to the soak dump
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -49,8 +49,8 @@ ordinal: 134000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A scenario card can pass its measurement window and the dump's `manifest.txt` records that window
-- [ ] #2 S23 passes its idle window, and its `Memory` aggregate contains only samples from inside it
+- [x] #1 A scenario card can pass its measurement window and the dump's `manifest.txt` records that window
+- [x] #2 S23 passes its idle window, and its `Memory` aggregate contains only samples from inside it
 <!-- AC:END -->
 
 ## Definition of Done
@@ -89,3 +89,9 @@ Links: No prerequisite. Unblocks the idle allocation attribution in CAS-97. CAS-
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-96
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. S23 passes its idle window; the run 20261223T040610 has it in each `manifest.txt`, and the `trace_log` queries filter by it.
+<!-- SECTION:FINAL_SUMMARY:END -->

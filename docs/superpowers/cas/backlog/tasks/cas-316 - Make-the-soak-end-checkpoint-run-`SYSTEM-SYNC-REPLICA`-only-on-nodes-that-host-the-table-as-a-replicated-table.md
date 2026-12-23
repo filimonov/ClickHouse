@@ -1,10 +1,10 @@
 ---
 id: CAS-316
-title: "Quiesce only tables hosted on each soak node"
-status: To Do
+title: Quiesce only tables hosted on each soak node
+status: Done
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -59,8 +59,8 @@ ordinal: 395000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 S43, S46 and S40 dev runs record no `quiescence failed` anomaly and report `quiesce_s`
-- [ ] #2 A card that passes a table absent from every node still gets a quiescence failure
+- [x] #1 S43, S46 and S40 dev runs record no `quiescence failed` anomaly and report `quiesce_s`
+- [x] #2 A card that passes a table absent from every node still gets a quiescence failure
 <!-- AC:END -->
 
 ## Definition of Done
@@ -93,3 +93,9 @@ Links: Overlaps CAS-312's S40 checkpoint symptom. CAS-312 also owns the replica-
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-316
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. S43, S46 and S40 dev runs passed with no `quiescence failed` anomaly and with `quiesce_s` in the report. A table that no node has still fails, by unit test.
+<!-- SECTION:FINAL_SUMMARY:END -->

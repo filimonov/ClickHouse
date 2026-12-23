@@ -4,7 +4,7 @@ title: Resolve the unused envelope size argument
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-11-30 21:45'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:formats'
@@ -54,7 +54,7 @@ Provenance: BACKLOG/formats-and-storage.md#blob-envelope-never-read-back (2031-t
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The parameter is either checked (for example `header_len <= object_size`) with a gtest, or removed from the signature
-- [ ] #2 The fsck sampling question has a recorded yes or no; a yes adds the check
+- [x] #2 The fsck sampling question has a recorded yes or no; a yes adds the check
 <!-- AC:END -->
 
 ## Definition of Done
@@ -71,6 +71,10 @@ Provenance: BACKLOG/formats-and-storage.md#blob-envelope-never-read-back (2031-t
 First recorded: 2026-08-21 (b03f1c765f8, by 'blob-envelope-never-read-back')
 
 2026-12-01, stabilization: not taken as a small fix. 29 test callers, a size check would be vacuous, and fsck sampling needs the owner's answer. Evidence: tmp/stab/batch-01/DOSSIER-E.md.
+
+Owner decision 2026-12-23: no envelope sampling in `cas-fsck`; `cas-inspect` is the diagnostic. This settles criterion 2. Left: remove the parameter.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (74811794e084). The unused parameter is removed. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

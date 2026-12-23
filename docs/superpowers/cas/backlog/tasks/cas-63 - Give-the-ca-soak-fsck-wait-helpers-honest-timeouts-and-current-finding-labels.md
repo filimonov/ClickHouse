@@ -1,10 +1,10 @@
 ---
 id: CAS-63
 title: Update fsck soak helper timeouts and labels
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -48,8 +48,8 @@ ordinal: 77000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Every `timeout_s` default in the harness is either sized for the current backlog or degrades to an explicit skipped-gate line, never to fabricated values
-- [ ] #2 No harness docstring uses the B140 label for `awaiting-gc`
+- [x] #1 Every `timeout_s` default in the harness is either sized for the current backlog or degrades to an explicit skipped-gate line, never to fabricated values
+- [x] #2 No harness docstring uses the B140 label for `awaiting-gc`
 <!-- AC:END -->
 
 ## Definition of Done
@@ -89,3 +89,9 @@ Owner questions: 1. At the final checkpoint, should exhausted fsck coverage fail
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-63
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. The settle waits have 1260 s, room for two scans of 600 s. No docstring uses the `B140` label for `awaiting-gc`.
+<!-- SECTION:FINAL_SUMMARY:END -->

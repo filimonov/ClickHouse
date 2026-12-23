@@ -1,10 +1,10 @@
 ---
 id: CAS-314
 title: Correct the S31 garbage collection preview description
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26 14:44'
-updated_date: '2026-11-30 21:45'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -51,8 +51,8 @@ ordinal: 393000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No text in `s28_s33_corner.py` says `previewDeletes` or `cas-gc-dryrun` covers only shard 0
-- [ ] #2 The S31 verdict text states the same-instant comparison the card actually makes
+- [x] #1 No text in `s28_s33_corner.py` says `previewDeletes` or `cas-gc-dryrun` covers only shard 0
+- [x] #2 The S31 verdict text states the same-instant comparison the card actually makes
 <!-- AC:END -->
 
 ## Definition of Done
@@ -91,3 +91,9 @@ Links: CAS-324 owns the shared checkpoint's fsck/dry-run timing race. CAS-143 ow
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-314
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. The texts are corrected; the S31 run 20261223T040904 passed.
+<!-- SECTION:FINAL_SUMMARY:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-436
 title: Finish the remaining CAS port and verify release CI
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-06 02:13'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 00:24'
 labels:
   - 'user-impact:none'
   - 'area:backend'
@@ -49,8 +49,8 @@ ordinal: 539000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The eleven PRs are on antalya-26.8 with the CAS* gate and the ASan cas-s3 lane green
-- [ ] #2 PRs 2577 and 2570 are ported after they merge into antalya-26.6
+- [x] #1 The eleven PRs are on antalya-26.8 with the CAS* gate and the ASan cas-s3 lane green
+- [x] #2 PRs 2577 and 2570 are ported after they merge into antalya-26.6
 <!-- AC:END -->
 
 ## Definition of Done
@@ -112,3 +112,9 @@ Owner questions: 1. Can the later green pair on the receiving release line satis
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-436
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. The ports merged in PR 2805; the ASan `cas s3` shards and the `CAS*` unit tests are green in run 50840092377. PR 2570 was closed, and its fix reached 26.8 through PR 2831 (`31a9bd92e3d4`).
+<!-- SECTION:FINAL_SUMMARY:END -->

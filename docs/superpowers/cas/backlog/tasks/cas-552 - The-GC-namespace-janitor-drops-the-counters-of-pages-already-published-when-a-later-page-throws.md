@@ -4,6 +4,7 @@ title: Record completed GC cleanup pages when a later page fails
 status: To Do
 assignee: []
 created_date: '2026-11-27 00:33'
+updated_date: '2026-12-23 02:33'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -41,3 +42,9 @@ ordinal: 657000
 <!-- AC:BEGIN -->
 - [ ] #1 A janitor run whose second page throws after the first page published still records the first page's deletes and leaks (gtest)
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b475e59e10b3, 2503a1cc5d85). A janitor pass that a stopped owner ends keeps the counts of the published pages; a gtest covers it. A page that throws halfway still loses its own counts. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+<!-- SECTION:NOTES:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-122
 title: Show the operation and errno in soak transport failures
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -47,8 +47,8 @@ ordinal: 160000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The failure verdict names the errno, the replica and the operation that failed
-- [ ] #2 Phase-1 checkpoints wait for HTTP health, or the report states why not
+- [x] #1 The failure verdict names the errno, the replica and the operation that failed
+- [x] #2 Phase-1 checkpoints wait for HTTP health, or the report states why not
 <!-- AC:END -->
 
 ## Definition of Done
@@ -90,3 +90,9 @@ Owner questions: 1. Should phase 1 keep immediate failure for an unplanned liste
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-122
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. The `TRANSPORT FAILURE` verdict names the replica, the errno and the operation. Phase 1 still fails at once, and the verdict says why.
+<!-- SECTION:FINAL_SUMMARY:END -->

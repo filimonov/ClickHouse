@@ -1,10 +1,10 @@
 ---
 id: CAS-309
-title: "Measure S23 idle request rates for one, two and ten servers"
-status: To Do
+title: 'Measure S23 idle request rates for one, two and ten servers'
+status: Done
 assignee: []
 created_date: '2026-09-26 14:38'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -49,8 +49,8 @@ ordinal: 388000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 S23 runs its 1-server and 10-server variants and reports idle S3 requests per minute and memory for each
-- [ ] #2 `RUN_HISTORY.md` has a pass-or-fail S23 row covering all three server counts
+- [x] #1 S23 runs its 1-server and 10-server variants and reports idle S3 requests per minute and memory for each
+- [x] #2 `RUN_HISTORY.md` has a pass-or-fail S23 row covering all three server counts
 <!-- AC:END -->
 
 ## Definition of Done
@@ -84,3 +84,9 @@ Owner questions: 1. Should the published baseline retain one explicit GC call pe
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-309
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. The S23 run 20261223T040610 (dev scale) covers 1, 2 and 10 servers with the idle S3 requests and memory of each; its `RUN_HISTORY.md` row is a pass.
+<!-- SECTION:FINAL_SUMMARY:END -->

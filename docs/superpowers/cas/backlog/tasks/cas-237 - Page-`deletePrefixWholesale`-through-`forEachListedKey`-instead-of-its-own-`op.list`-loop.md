@@ -1,10 +1,10 @@
 ---
 id: CAS-237
 title: Share GC listing code without changing budget boundaries
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -70,6 +70,8 @@ ordinal: 302000
 
 <!-- SECTION:NOTES:BEGIN -->
 - First recorded: 2026-07-13 (45a6c8ee2b6, by 'C2-followups')
+
+2026-12-23, checked at 65159a3eefb0. The loop stays separate because it needs the last-page boundary for the budget and the prune cursor. Its pages are counted in `cas_requests_total` with object `gc_state` and request `list`, together with other listings under `gc/`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

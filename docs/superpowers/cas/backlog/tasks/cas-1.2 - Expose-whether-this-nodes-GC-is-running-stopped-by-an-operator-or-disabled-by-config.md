@@ -1,10 +1,10 @@
 ---
 id: CAS-1.2
-title: Show whether local garbage collection is running, stopped, or disabled
+title: 'Show whether local garbage collection is running, stopped, or disabled'
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -84,6 +84,8 @@ First recorded: 2026-08-04 (967849c785b, by 'gc-enabled-false-silent')
 Blocks CAS-289.3 (CAS Grafana dashboard v2): see docs/superpowers/specs/2026-09-30-cas-grafana-dashboards-design.md §8.
 
 Expose the state through system.metrics (CurrentMetrics), not asynchronous metrics: the transition is exact and cheap (user decision 2026-09-30, same reasoning as CAS-289.4).
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b49b9be28731, fe5cbde73d5f). The server warns about disabled or stopped GC on a live disk. The state is in `system.cas_gc`, not in `system.cas_mounts`. A disabled GC has no asynchronous metric, so criterion 2 is open. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

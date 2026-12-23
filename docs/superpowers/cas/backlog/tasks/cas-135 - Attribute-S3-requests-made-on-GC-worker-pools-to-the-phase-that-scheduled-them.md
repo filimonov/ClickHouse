@@ -1,10 +1,10 @@
 ---
 id: CAS-135
-title: "Attribute GC worker requests to their phases"
+title: Attribute GC worker requests to their phases
 status: To Do
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-11-22 10:08'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -68,7 +68,7 @@ Provenance: BACKLOG/gc.md#gc-phase-rows-lose-worker-requests. Verified 2026-09-2
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 A gtest with `gc_read_concurrency > 1` sees the same `S3GetObject` count on `fold_ref_intake` as with concurrency 1
-- [ ] #2 Worker LIST, read-ahead, intent creation and deletion requests appear in the scheduling phase and round totals.
+- [x] #2 Worker LIST, read-ahead, intent creation and deletion requests appear in the scheduling phase and round totals.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -109,6 +109,10 @@ What stays correct today: counters incremented on the round thread (all `CAS*` t
 Blocks CAS-289.3 (CAS Grafana dashboard v2): see docs/superpowers/specs/2026-09-30-cas-grafana-dashboards-design.md §8.
 
 2026-10-08: a third case since PR #2483: the namespace janitor's batch deletes run on the GC I/O pool (`Gc::removeWriteOnceOnIoPool`), so the `namespace_cleanup` row's `ProfileEvents` miss them too; the row carries a `delete_requests` phase metric as the workaround and `cas_gc_log.md` says so. Raised again by the distributed-systems audit of PR #2483 (item 3.1, https://github.com/Altinity/ClickHouse/pull/2483#issuecomment-6061665123).
+
+Owner decision 2026-12-23: a worker request counts in the phase where it runs, as the comment of `GcPhaseTimer` says; round totals include it. This settles criterion 2. Left: the test of criterion 1.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`2503a1cc5d85`). The gtest compares the request counts of `gc_read_concurrency` 1 and above 1. Set Done after merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

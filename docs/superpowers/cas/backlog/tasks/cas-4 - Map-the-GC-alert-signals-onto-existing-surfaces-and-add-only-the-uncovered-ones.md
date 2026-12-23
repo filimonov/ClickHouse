@@ -4,7 +4,7 @@ title: Document usable garbage collection alerts and fill signal gaps
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -86,6 +86,10 @@ Round-duration watchdog and fold-window events are tracked separately in `gc.md`
 First recorded: 2026-08-04 (f08734d17df, by 'gc-observability-field-list')
 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: `docs/en/antalya/cas/operations/monitoring.md:705-770` alert tables; `utils/cas-monitoring/alerts/cas-alerts-prometheus.yml` has all six roadmap alerts: lease and renewal (`CasMountLeaseTrouble`, `CasMountsFencedByGC`), round age (`CasGcSuccessStale`, `CasGcRoundSlow`), backlog (`CasNamespaceBacklogGrowing`, `CasGarbageShareHigh`, `CasOldestGarbageAgeHigh`), unresolved writes (`CasRequestGaveUp`), 5xx (`CasStoreErrorRatioHigh`); promtool tests in `alerts/tests`; PRs 3133, 3166, 3144. Left: AC1: no table that maps each of the four candidate signals (heartbeat lag, B170 event classes, retired-list age, invariant alert) to a surface or marks it uncovered; AC2 for those. Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
+
+Owner decision 2026-12-23: the integrity events get alert rules: `CasBlobMissing` and `CasIntegrityEvent`. `CASRefCheckpointNotAdvanced` and `CASRefRollbackBestEffortDropFailed` get none, because ordinary store failures raise them.
+
+2026-12-23: the alert rules for a missing blob and for integrity events are in commit `839006765b2f` of https://github.com/Altinity/ClickHouse/pull/3188. The scenario `CasBlobMissing` fired in 7 s and cleared after 600 s. Set Done after merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

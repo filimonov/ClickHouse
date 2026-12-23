@@ -4,7 +4,7 @@ title: Reduce peak memory while writing a GC shard run
 status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -77,6 +77,8 @@ First recorded: 2026-08-21 (e811b3d68f4, by 'CAS-035')
 2031-triage CAS-035: label added; LIST half is CAS-29.1.
 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): open. Evidence: `DB::WriteBufferFromOwnString out` (`Gc/CasBlobInDegree.cpp:522`) then `const String run_bytes = out.str();` (`:1160`) copied for checksum and `putDeterministicArtifact` (`:1164-1166`). Left: Bind by reference; pin bytes/checksum in a gtest; native bound is separate. Priority high -> medium: the main defect is fixed or has a workaround.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (99e27d1a0f56). The fold moves a finished shard run instead of copying it. The peak was measured in the release build only. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

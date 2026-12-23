@@ -1,10 +1,10 @@
 ---
 id: CAS-29.8
 title: Verify per-namespace reference cleanup under catalog churn
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-21 18:34'
+updated_date: '2026-12-23 00:24'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -69,9 +69,9 @@ Proceed only if the measurement subtask shows etag-only refusals dominate.
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 A written adjudication answers whether the fold seal or this life's coverage depends on the rest of the cut, reviewed to no MAJOR
-- [ ] #2 A CREATE of an unrelated table between fold and cleanup no longer refuses the pass
-- [ ] #3 A changed row or life of the cleaned namespace refuses that namespace only; a moved `gc/state` owner or seq refuses everything
-- [ ] #4 On the ca-s3 lane, refusals whose row and life were unchanged are zero
+- [x] #2 A CREATE of an unrelated table between fold and cleanup no longer refuses the pass
+- [x] #3 A changed row or life of the cleaned namespace refuses that namespace only; a moved `gc/state` owner or seq refuses everything
+- [x] #4 On the ca-s3 lane, refusals whose row and life were unchanged are zero
 <!-- AC:END -->
 
 ## Definition of Done
@@ -126,3 +126,9 @@ Owner questions: 1. Does the documented release ARM cas-s3 progress plus determi
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-29.8
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. ASan `cas s3` 2/2, run 50918964485: 298 cleanup phases, 110,615 objects deleted, 0 stopped passes. The 13 namespace skips were all for a changed row or life.
+<!-- SECTION:FINAL_SUMMARY:END -->

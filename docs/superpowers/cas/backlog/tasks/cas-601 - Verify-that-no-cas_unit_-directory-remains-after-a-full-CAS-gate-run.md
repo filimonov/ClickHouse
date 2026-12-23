@@ -4,6 +4,7 @@ title: Verify that no cas_unit_* directory remains after a full CAS gate run
 status: To Do
 assignee: []
 created_date: '2026-11-30 23:09'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -40,3 +41,9 @@ ordinal: 706000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b67610b4303b). Release: 0 directories left. ASan: 46 left, from death-test children that end without destructors. Keep open for ASan. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
+<!-- SECTION:NOTES:END -->

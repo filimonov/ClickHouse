@@ -4,7 +4,7 @@ title: Measure idle CAS log overhead without a CAS disk
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 00:22'
 labels:
   - 'user-impact:none'
   - 'area:observability'
@@ -50,7 +50,7 @@ ordinal: 287000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On a server with no CAS disk, a measurement shows whether the two logs create tables, threads or periodic flush work
+- [x] #1 On a server with no CAS disk, a measurement shows whether the two logs create tables, threads or periodic flush work
 - [ ] #2 Any non-zero cost is removed or recorded as its own task
 <!-- AC:END -->
 
@@ -66,6 +66,14 @@ ordinal: 287000
 
 <!-- SECTION:NOTES:BEGIN -->
 First recorded: 2026-08-04 (f08734d17df, by 'cas-log-zero-overhead-verify')
+
+Measured 2026-12-23 on `antalya-26.8` at `65159a3eefb0`, release build: two idle servers without a CAS disk, same config with and without `<cas_log>` and `<cas_gc_log>` (`flush_interval_milliseconds` 7500), two runs of 35 s each.
+- Tables: none. `system.cas_log` and `system.cas_gc_log` do not exist until the first row.
+- Threads: 2 more (`SystemLogFlush`, one per log): 175 against 173.
+- Heap: about 9.5 MB more (`jemalloc.allocated` 136.4-136.5 MB against 126.9-127.0 MB). The likely source is the queue reserve, `reserved_size_rows` 8192 for each log (`SystemLogBase.cpp`, `queue.reserve`).
+- Periodic work: each thread wakes once per flush interval, 4 context switches in 35 s. No difference in CPU: 97-99 ticks in both.
+
+Criterion 2 is open: keep this cost, as for every other configured system log, or lower `reserved_size_rows` for the two logs in the default config.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

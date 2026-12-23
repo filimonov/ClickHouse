@@ -1,10 +1,10 @@
 ---
 id: CAS-219
-title: "Keep bounded CAS information logs from soak runs"
-status: To Do
+title: Keep bounded CAS information logs from soak runs
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:soak'
@@ -52,8 +52,8 @@ ordinal: 277000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The dump contains Information-level rows from the CAS loggers inside the scenario window, capped by a row limit
-- [ ] #2 The cap and window are recorded in the dump's `manifest.txt`
+- [x] #1 The dump contains Information-level rows from the CAS loggers inside the scenario window, capped by a row limit
+- [x] #2 The cap and window are recorded in the dump's `manifest.txt`
 <!-- AC:END -->
 
 ## Definition of Done
@@ -92,3 +92,9 @@ Links: CAS-96 is required for automatically windowed scenario acceptance. The sh
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-219
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. `predown_dump.sh` writes the `Information` rows of the CAS loggers inside the window, at most 20000 per node; the window and the cap are in `manifest.txt`. Checked on `ch1` during S40.
+<!-- SECTION:FINAL_SUMMARY:END -->

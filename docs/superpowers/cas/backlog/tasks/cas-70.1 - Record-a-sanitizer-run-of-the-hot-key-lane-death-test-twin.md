@@ -1,10 +1,10 @@
 ---
 id: CAS-70.1
-title: "Record the sanitizer evidence for the hot-key death test"
-status: To Do
+title: Record the sanitizer evidence for the hot-key death test
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 00:50'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -55,8 +55,8 @@ ordinal: 85000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A link to a CI unit-test report, or a local ASan log, shows the death test and the `CASHotKeys.*` suite passing
-- [ ] #2 The phase A plan's status table is updated to reference that evidence
+- [x] #1 A link to a CI unit-test report, or a local ASan log, shows the death test and the `CASHotKeys.*` suite passing
+- [x] #2 The phase A plan's status table is updated to reference that evidence
 <!-- AC:END -->
 
 ## Definition of Done
@@ -97,3 +97,9 @@ Links: Child of CAS-70, whose section also identifies this archive. No prerequis
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-70.1
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, The hot-key lane plan quotes the ASan log of 2026-11-11 with the death test and the lane suite.
+<!-- SECTION:FINAL_SUMMARY:END -->

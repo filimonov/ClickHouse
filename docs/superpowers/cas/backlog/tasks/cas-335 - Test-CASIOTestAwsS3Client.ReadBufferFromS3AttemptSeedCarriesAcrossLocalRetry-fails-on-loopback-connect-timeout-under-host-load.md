@@ -4,7 +4,7 @@ title: Remove the S3 client test’s loopback timing flake
 status: To Do
 assignee: []
 created_date: '2026-10-01 02:34'
-updated_date: '2026-11-22 01:01'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - ci
@@ -47,7 +47,7 @@ Observed 2026-10-01 on the CAS-30 branch gate (gc-request-cuts worktree, HEAD bc
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The test passes 20/20 under an artificial load (stress -c 8) or its timing dependency is removed
+- [x] #1 The test passes 20/20 under an artificial load (stress -c 8) or its timing dependency is removed
 <!-- AC:END -->
 
 ## Definition of Done
@@ -57,6 +57,12 @@ Observed 2026-10-01 on the CAS-30 branch gate (gc-request-cuts worktree, HEAD bc
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (24906279baa5). The test passed 20 of 20 runs with 8 busy loops on the host. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

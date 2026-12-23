@@ -1,10 +1,10 @@
 ---
 id: CAS-5
 title: Verify fresh blob publication after a deletion intent
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-08-30'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
   - 'area:observability'
@@ -67,9 +67,9 @@ Adding an event is not a protocol step: the HEAD-before-PUT sequence is unchange
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A test links the observed deletion intent to an acknowledged fresh `cas_log` `blob_put`; decide whether to include the new etag
-- [ ] #2 S16 deterministically observes intent and asserts acknowledged fresh publication in its condemned-reuse phase
-- [ ] #3 No `CasEventType` member remains without an emitter or an explicit removal
+- [x] #1 A test links the observed deletion intent to an acknowledged fresh `cas_log` `blob_put`; decide whether to include the new etag
+- [x] #2 S16 deterministically observes intent and asserts acknowledged fresh publication in its condemned-reuse phase
+- [x] #3 No `CasEventType` member remains without an emitter or an explicit removal
 <!-- AC:END -->
 
 ## Definition of Done
@@ -109,3 +109,9 @@ Owner questions: 1. Is the required audit identity the observed old token plus a
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-5
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `utils/ca-soak` in the `cas-gc-rebuild` worktree, not committed yet. S16 condemns blobs, inserts them again and links each observed deletion intent to its acknowledged publication: 4 of 4 in the run 20261223T035548. Decision: the row gets no new etag field.
+<!-- SECTION:FINAL_SUMMARY:END -->

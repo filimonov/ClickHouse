@@ -1,10 +1,10 @@
 ---
 id: CAS-204
 title: Add three test-writing rules to the CAS agent guide
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-07-30'
-updated_date: '2026-11-22 01:00'
+updated_date: '2026-12-23 00:50'
 labels:
   - 'user-impact:none'
   - 'area:docs'
@@ -54,7 +54,7 @@ ordinal: 261000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `AGENTS.md` §5 or §3 states each rule in one line with its example
+- [x] #1 `AGENTS.md` §5 or §3 states each rule in one line with its example
 <!-- AC:END -->
 
 ## Definition of Done
@@ -93,3 +93,9 @@ Links: No dependencies or unblockers. Complements CAS-195's separation of debug-
 Full notes: docs/superpowers/cas/reports/2026-11-22-backlog-deep-study.md, section CAS-204
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+2026-12-23, `AGENTS.md` section 3 has the three rules, each with a test as example.
+<!-- SECTION:FINAL_SUMMARY:END -->

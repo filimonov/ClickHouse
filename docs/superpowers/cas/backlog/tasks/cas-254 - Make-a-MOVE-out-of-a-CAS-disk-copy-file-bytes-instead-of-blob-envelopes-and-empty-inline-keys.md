@@ -4,7 +4,7 @@ title: Copy file contents when moving parts off a CAS disk
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -82,6 +82,8 @@ First recorded: 2026-08-04 (f08734d17df, by 'mixed-ca-tiered-topology')
 PR #2415 (draft) changes exactly this path: `DiskObjectStorage::copyFileImpl` reads inline entries via `readInlineDataToString` and passes the blob payload offset from `IMetadataStorage::getObjectPayloadOffset`. Its test covers BACKUP only; AC #1-#2 (MOVE and TTL move) still need their own test.
 
 2031-triage CAS-020: the MOVE/TTL-move half of the audit's same-endpoint server-side copy finding (`getStorageObjects` returns the envelope key without the payload offset; inline files return an empty key). BACKUP half is CAS-300; the audit ranks it #2 in 'Where to start'.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`5dea0a6b57cc`). The tests move data from CAS to plain S3 and back, and by TTL. They failed on a server with the native copy fix removed, which proves criterion 3. Set Done after merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

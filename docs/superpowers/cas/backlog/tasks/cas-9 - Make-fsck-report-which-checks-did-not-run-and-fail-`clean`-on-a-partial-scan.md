@@ -4,7 +4,7 @@ title: Show which fsck checks ran
 status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-18 14:30'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:low'
   - 'area:fsck'
@@ -64,7 +64,7 @@ Provenance: BACKLOG/operability-and-introspection.md#fsck-clean-verdict-has-no-c
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 `clean` returns false and `cas-fsck` exits nonzero when the scan is partial; preserve this behavior
-- [ ] #2 `FsckReport` carries a per-family checked marker, rendered on the summary line and the SQL row next to the counters it qualifies
+- [x] #2 `FsckReport` carries a per-family checked marker, rendered on the summary line and the SQL row next to the counters it qualifies
 - [ ] #3 A scoped run's summary line says it is scoped
 - [ ] #4 Tests cover a partial scan, a pool without unreferenced blobs, and a scoped scan
 <!-- AC:END -->
@@ -83,6 +83,8 @@ Provenance: BACKLOG/operability-and-introspection.md#fsck-clean-verdict-has-no-c
 First recorded: 2026-08-04 (f08734d17df, by 'fsck-partial-degrade-false-consistency')
 
 2026-12-18: PR 3123 (https://github.com/Altinity/ClickHouse/pull/3123, "Give SYSTEM CAS FSCK a typed verdict, a stop and metrics") merged into `antalya-26.8` as merge commit `5f80481dbc1b`. `SYSTEM CAS FSCK` returns one typed row (`status`, `first_failure_reason`, `is_partial`, `checks_failed` and the per-class counts), can be stopped, and publishes `CASFsck*` metrics. Not checked against this task: whether the row names each check that ran (its acceptance criteria one by one).
+
+Owner decision 2026-12-23: `NULL` in a counter that was not measured is the per-family marker of criterion 2. A finding from an incomplete scan keeps its number, and `is_partial` is set. Left: the scoped flag on the summary line and its test.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

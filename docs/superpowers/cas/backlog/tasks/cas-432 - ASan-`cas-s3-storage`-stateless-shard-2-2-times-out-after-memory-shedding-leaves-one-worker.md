@@ -1,11 +1,10 @@
 ---
 id: CAS-432
-title: >-
-  Make ASan CAS stateless shards finish within the CI timeout
+title: Make ASan CAS stateless shards finish within the CI timeout
 status: To Do
 assignee: []
 created_date: '2026-11-04 23:11'
-updated_date: '2026-11-22 00:57'
+updated_date: '2026-12-23 00:24'
 labels:
   - 'user-impact:none'
   - 'area:ci'
@@ -51,7 +50,7 @@ ordinal: 535000
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 The ASan `cas s3 storage` shards finish inside the job timeout on two consecutive pull-request runs
-- [ ] #2 The peak server memory of the lane is measured (system.asynchronous_metric_log or the runner's memory line) and recorded in the task
+- [x] #2 The peak server memory of the lane is measured (system.asynchronous_metric_log or the runner's memory line) and recorded in the task
 - [ ] #3 If a batch or limit change is made, the job config change is in the same pull request as the measurement
 <!-- AC:END -->
 
@@ -101,6 +100,8 @@ ordinal: 535000
 2026-11-13: RCA on PR https://github.com/Altinity/ClickHouse/pull/2831 @a3967637843, run 43379266824 (report tmp/prbundle/wave1/ci2/sanitizer-rca.md): ASan ranked causes. (1) Shard 2/2 ran on a slow machine: median 6.69 s per test against 3.94 s on shard 1/2 (a WasmEdge MSan shard on the same machine type shows the same gap); at shard 1/2 speed it would finish in about 137 min; this explains about all of the 24 min it was short. (2) CAS costs 1.28x against the non-CAS twin on the fast runner, concentrated in MergeTree tests; three shards would remove the dependence on the runner. (3) Server resident memory climbs 14 to 31 GiB over the passed shard. Corrections: the 127-130 GB and 63 GB figures are docker --memory values (2x host RAM); hosts have 61-63 GiB (ASan runners) and 30.6-31.3 GiB (TSan, MSan); every job sets up zram swap at 200 percent of RAM; the last shed line leaves one worker, not two.
 
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. `3478d29a671` moves the ASan `cas s3 storage` shards to the larger runner. Run 44084349150 on `44fc40023c1`: both shards green (135 and 163 min). One run only; AC1 needs a second consecutive green run.
+
+2026-12-23, checked at 65159a3eefb0. Still open. Since 2026-12-15, 12 of 211 finished ASan shard jobs hit the 210 min limit; the last is run 50959944261, shard 2/2, 2026-12-22, at test 7017 of 7101. Runners: 7 `static-builder`, 3 `dedicated.64g`, 2 `hetzner`. Memory is not the cause: host peak 40 to 51 GB of about 61 GB. It needs a fix or a decision for slow runners, see CAS-587.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

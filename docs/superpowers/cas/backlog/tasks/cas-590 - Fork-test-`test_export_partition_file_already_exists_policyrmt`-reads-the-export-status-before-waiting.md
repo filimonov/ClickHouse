@@ -1,9 +1,12 @@
 ---
 id: CAS-590
-title: Wait for export status in `test_export_partition_file_already_exists_policy[rmt]`
+title: >-
+  Wait for export status in
+  `test_export_partition_file_already_exists_policy[rmt]`
 status: To Do
 assignee: []
 created_date: '2026-11-29 21:59'
+updated_date: '2026-12-23 04:26'
 labels:
   - 'user-impact:none'
 dependencies: []
@@ -33,6 +36,12 @@ ordinal: 695000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`3c5f9020c4ca`). The test waits for `COMPLETED`. Criterion 2 needs a CI run with both kinds of source tables.
+<!-- SECTION:NOTES:END -->
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-514
-title: "Reject unsafe Ceph RGW stores or document the risk"
+title: Reject unsafe Ceph RGW stores or document the risk
 status: To Do
 assignee: []
 created_date: '2026-11-22 10:34'
-updated_date: '2026-11-22 10:34'
+updated_date: '2026-12-23 00:12'
 labels:
   - 'user-impact:medium'
   - bug
@@ -47,6 +47,12 @@ ordinal: 619000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Owner decision 2026-12-23: Ceph RGW is documented as unsupported.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

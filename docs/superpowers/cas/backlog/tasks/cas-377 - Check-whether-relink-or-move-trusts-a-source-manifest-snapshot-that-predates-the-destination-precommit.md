@@ -1,10 +1,10 @@
 ---
 id: CAS-377
 title: Check whether source blobs stay protected during relink or move
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-10-12 11:51'
-updated_date: '2026-11-22 10:07'
+updated_date: '2026-12-23 00:10'
 labels:
   - 'user-impact:none'
   - 'area:replication'
@@ -50,7 +50,7 @@ ordinal: 471000
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 verdict with the interleaving or the excluding happens-before; task filed if reachable
+- [x] #1 verdict with the interleaving or the excluding happens-before; task filed if reachable
 <!-- AC:END -->
 
 ## Definition of Done
@@ -60,6 +60,12 @@ ordinal: 471000
 - [ ] #3 Docs updated where user-visible (docs/en/antalya/cas) and the spec if the on-S3 format is touched (frozen since 26.6.4: new version + compatibility path)
 - [ ] #4 No fallback paths added; failures propagate
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23, checked at 65159a3eefb0. Not reachable on 26.8: after the destination precommit is durable, the copy confirms that the source ref still names the same manifest, and is refused otherwise (`republishRef`, `confirmCopySources`, the relink confirm). 26.6 lacks the check for local copies and was excluded by the 2026-11-22 freeze.
+<!-- SECTION:NOTES:END -->
 
 ## Comments
 

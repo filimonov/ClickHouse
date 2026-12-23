@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-12-22 12:13'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -92,6 +92,8 @@ Provenance: BACKLOG/ref-protocol.md#cas-txn-commit-inside-noexcept-aftercommit. 
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: `MergeTreeTransaction.cpp:57,372-375` `retryMetadataStore`; test `05053_transaction_metadata_store_retry.sh` (tag `no-object-storage`, so no CAS run). AC2: post-repoint `abandon` is caught and logged, `ContentAddressedTransaction.cpp:838-850` (PR 3053, `2023c1ddba78`). Left: AC3: no test forces a transient CAS refusal during `COMMIT`; none for the contained abandon. Priority critical -> medium: the main defect is fixed or has a workaround.
 
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (6ae8fc3fd9a1, dfcedd11af43). Test `06190_cas_transaction_commit_metadata_retry`: the retried write reaches the manifest and the rows stay visible. Criterion 3 in part: the failure is injected above the disk, the disk itself refuses nothing. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

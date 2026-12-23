@@ -4,7 +4,7 @@ title: Stop a failed INSERT from losing rows through a covering merge
 status: To Do
 assignee: []
 created_date: '2026-12-22 14:45'
-updated_date: '2026-12-22 14:45'
+updated_date: '2026-12-22 15:45'
 labels:
   - 'area:write-path'
   - 'type:bug'
@@ -56,4 +56,6 @@ Related: CAS-393 (deduplication half), CAS-417, CAS-395, CAS-545. Source: extern
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
+
+2026-12-22: the docs statement quoted in the description is the text of antalya-26.8. The docs rework branch (docs/antalya-26.8/cas-docs-rework, cb4a2e605a14) already describes the merge case and the deduplicated retry in operations/health.md#failed-insert-mergetree; only architecture/part-lifecycle.md still needs the correction. See docs/superpowers/specs/2026-12-22-cas-docs-fixes-design.md.
 <!-- SECTION:NOTES:END -->

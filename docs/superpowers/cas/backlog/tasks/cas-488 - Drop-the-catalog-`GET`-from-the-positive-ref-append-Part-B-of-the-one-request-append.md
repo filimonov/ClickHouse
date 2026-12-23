@@ -4,7 +4,7 @@ title: Pin the catalog-read contract after a remount
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-11-22 00:58'
+updated_date: '2026-12-23 02:34'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -62,6 +62,8 @@ ordinal: 593000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-11-17: Merged 2026-11-17 as 0aa837e942e into antalya-26.8 (https://github.com/Altinity/ClickHouse/pull/2831). Partly delivered; the task stays open. Delivered in PR 2831 by `d0e2d1a80bd` and `c821aece830`, except the named test: the own-DROP refusal is pinned by another test name; add a catalog-count assertion to a remount refusal test, then close.
+
+2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (4cbc68ece4ed). Both criteria are covered by gtests. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
