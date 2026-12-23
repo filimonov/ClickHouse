@@ -148,3 +148,9 @@ services:
       # Host port 9001 can be occupied by a stray RustFS process; 9002 avoids the collision.
       # The smoke only uses HTTP (8123/8124); the native port is exposed for convenience.
       - "9002:9000"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+      start_period: 5s

@@ -52,8 +52,8 @@ class FsckUnavailable(RuntimeError):
     an unavailable probe."""
 
 
-#: Summary counts for which `cas-fsck` itself exits nonzero (`stale_edge` included: it is a hard finding
-#: whenever it is seen). A partial scan with any of these set is a failure, not a skip.
+#: Summary counts that make a partial scan a failure, not a skip. `kFsckHardFindings` in `CasFsck.h` is the full
+#: list of hard findings, and `CommandFsck::executeImpl` decides the exit code.
 _FINDING_COUNTS = ("dangling", "chain_broken", "corrupted_runs", "lifeless_keys", "stale_edge")
 
 
@@ -213,8 +213,8 @@ def stale_edge_verdict(fsck_result: dict, *, detail: bool) -> tuple:
     pool, so the matching `-1` can never fold: its in-degree is pinned above zero for good and the
     incremental GC will never reclaim it. It looks exactly like an `AwaitingGc` backlog, which is the
     label that used to hide it — so the soak asserts it, and `cas-fsck` itself does NOT: `CommandFsck`
-    throws (nonzero exit) on `dangling`, `chain_broken`, `corrupted_runs`
-    and `lifeless_keys`, but not on this class, which means the harness's existing `exit_code != 0` gate
+    throws (nonzero exit) on any hard finding except this class,
+    which means the harness's existing `exit_code != 0` gate
     does not cover it at all. `stale_edge` is the ONLY `clean()` term left out of that set, and this
     function is the compensating half that licenses leaving it out.
 
@@ -347,7 +347,7 @@ def run_fsck(container: str, disk: str = "ca_ro", detail: bool = True,
     """Run `clickhouse disks --disk <disk> --query "cas-fsck [--detail]"` in the container.
 
     Uses the read-only disk (``ca_ro`` by default) so the mutating capability probe is
-    skipped.  ``cas-fsck`` exits nonzero when ``dangling > 0`` (invariant INV-NO-LOSS).
+    skipped.  ``cas-fsck`` exits nonzero on any hard finding except stale references.
 
     Returns a dict with:
     - all fields from the summary line (``reachable``, ``dangling``, ``unreachable``, …)

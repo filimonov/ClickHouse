@@ -21,6 +21,20 @@ SKIPPED = "skipped"
 _RANK = {PASS: 0, SKIPPED: 1, INCONCLUSIVE: 2, FAIL: 3}
 
 
+EXIT_FAIL = 1
+# 2 is what `argparse` and an unknown scenario name exit with.
+EXIT_INCONCLUSIVE = 3
+
+
+def exit_code(statuses) -> int:
+    """Process exit status of a run with these card statuses. `inconclusive` is not a success; a run whose
+    cards were all skipped exits with 0."""
+    statuses = set(statuses)
+    if FAIL in statuses:
+        return EXIT_FAIL
+    return EXIT_INCONCLUSIVE if INCONCLUSIVE in statuses else 0
+
+
 @dataclass
 class Verdict:
     name: str
@@ -71,6 +85,7 @@ class ScenarioResult:
     anomalies: list = field(default_factory=list)
     timings: dict = field(default_factory=dict)
     status: str = INCONCLUSIVE
+    add_inconclusive: bool = False  # a required step did not run: the status is at best inconclusive
     started_utc: str = ""
     ended_utc: str = ""
     error: str = ""
@@ -84,7 +99,10 @@ class ScenarioResult:
         self.anomalies.append(text)
 
     def finalize(self, explicit_status: str | None = None) -> None:
-        self.status = explicit_status or worst_status(self.verdicts)
+        status = explicit_status or worst_status(self.verdicts)
+        if self.add_inconclusive and _RANK[status] < _RANK[INCONCLUSIVE]:
+            status = INCONCLUSIVE
+        self.status = status
 
     # --- serialization -----------------------------------------------------------
     def to_json(self) -> dict:

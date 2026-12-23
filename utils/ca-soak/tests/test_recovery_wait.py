@@ -96,7 +96,7 @@ def test_pool_consistent_returns_once_transient_dangling_clears():
         {"dangling": 0, "exit_code": 0, "reachable": 6530, "unreachable": 4400},     # clean #1
         {"dangling": 0, "exit_code": 0, "reachable": 6530, "unreachable": 4400},     # clean #2 (stable)
     ])
-    out = wait_for_pool_consistent(lambda: next(seq), timeout_s=180, stable=2, interval_s=3.0,
+    out = wait_for_pool_consistent(lambda: next(seq), stage="test", timeout_s=180, stable=2, interval_s=3.0,
                                    sleep_fn=clock.sleep, monotonic_fn=clock.monotonic)
     assert out["dangling"] == 0 and out["exit_code"] == 0
 
@@ -107,7 +107,7 @@ def test_pool_consistent_persistent_never_clean_raises():
     with pytest.raises(CheckpointFailure) as ei:
         wait_for_pool_consistent(
             lambda: {"dangling": 10, "exit_code": 36, "reachable": 6512, "unreachable": 4599},
-            timeout_s=20, stable=2, interval_s=3.0, sleep_fn=clock.sleep, monotonic_fn=clock.monotonic)
+            stage="test", timeout_s=20, stable=2, interval_s=3.0, sleep_fn=clock.sleep, monotonic_fn=clock.monotonic)
     assert "never reached a self-consistent state" in str(ei.value)
     assert "NEVER cleared once" in str(ei.value)
     assert "REAL crash-recovery" in str(ei.value)
@@ -128,7 +128,7 @@ def test_pool_consistent_flapping_clean_does_not_raise():
             return {"dangling": 4, "exit_code": 36, "reachable": 6500, "unreachable": 4600}
         return {"dangling": 0, "exit_code": 0, "reachable": 6530, "unreachable": 4400}
 
-    out = wait_for_pool_consistent(flapping, timeout_s=20, stable=2, interval_s=3.0,
+    out = wait_for_pool_consistent(flapping, stage="test", timeout_s=20, stable=2, interval_s=3.0,
                                    sleep_fn=clock.sleep, monotonic_fn=clock.monotonic)
     # Returned (no raise) with the last CLEAN reading.
     assert out["dangling"] == 0 and out["exit_code"] == 0

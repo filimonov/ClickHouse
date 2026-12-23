@@ -14,22 +14,12 @@ from soak import fsck as fsck_mod
 from soak.cluster import QueryError
 from . import gc as gc_mod
 
-# Env-overridable so a scenario can fsck an ISOLATED compose stack (distinct docker-compose project,
-# e.g. S41's `ca-s41`) rather than the default `ca-soak` project. Default is the standard project.
-DEFAULT_FSCK_CONTAINER = os.environ.get("CA_SOAK_FSCK_CONTAINER", _names.ch(1))
-
-
 def fsck_container() -> str:
-    """Resolve the fsck container AT CALL TIME, not at import.
-
-    `DEFAULT_FSCK_CONTAINER` above is read once when this module is imported, and was then used as a
-    DEFAULT ARGUMENT in the functions below — which binds it once more, at definition. A variant that
-    publishes different container names therefore could not be honoured by exporting the env var
-    later: `reset_cluster` sets `CA_SOAK_FSCK_CONTAINER` for the s41 variant, and every fsck call
-    still went to `ca-soak-ch1-1`, which does not exist in the `ca-s41` project. S41 then produced 43
-    green verdicts and failed on `no dangling after S41 inserts`, whose fsck summary came back
-    "unavailable (timeout or parse failure)" (2026-09-01)."""
+    """The fsck container, read from the environment at call time: `reset_cluster` exports
+    `CA_SOAK_FSCK_CONTAINER` after this module is imported."""
     return os.environ.get("CA_SOAK_FSCK_CONTAINER", _names.ch(1))
+
+
 DEFAULT_FSCK_DISK = "ca_ro"
 
 
@@ -121,12 +111,69 @@ def _cluster_counts(cluster, table_filter: str | None = None) -> dict:
             "backlog": repl + mut + mrg}
 
 
+def _inventory_query(node, query: str, log_fn) -> str:
+    """One read for the table inventory. A failure raises: it never means that a table is absent."""
+    try:
+        return node.query(query)
+    except QueryError as e:
+        if not (e.is_readonly or e.is_node_down):
+            raise
+        log_fn(f"quiesce: table inventory on {node.container} transient ({e.code}); retrying once")
+        time.sleep(2)
+        return node.query(query)
+
+
+def _total_replicas(node, table: str, log_fn, *, timeout_s: float = 60.0) -> int:
+    """`total_replicas` of `table`. It reads 0 while a restarted replica has not reconnected to Keeper."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        total = int(_inventory_query(
+            node, f"SELECT total_replicas FROM system.replicas WHERE database = currentDatabase() "
+                  f"AND table = '{table}'", log_fn))
+        if total or time.monotonic() >= deadline:
+            return total
+        time.sleep(2)
+
+
+def _hosted_tables(cluster, tables, log_fn) -> dict:
+    """{table: (nodes that have it, engine is replicated)} for the tables in each node's current database.
+
+    Raises when a table is on no node, or when a replicated table is on fewer nodes than its
+    `total_replicas`: a replica registered in Keeper has lost its table."""
+    if not tables:
+        return {}
+    names = ", ".join(f"'{t}'" for t in tables)
+    engines = []
+    for node in cluster.nodes():
+        out = _inventory_query(
+            node, f"SELECT name, engine FROM system.tables WHERE database = currentDatabase() "
+                  f"AND name IN ({names}) FORMAT TabSeparated", log_fn)
+        engines.append((node, dict(line.split("\t") for line in out.splitlines())))
+
+    hosted = {}
+    for t in tables:
+        hosts = [node for node, found in engines if t in found]
+        if not hosts:
+            raise RuntimeError(f"quiesce: table {t} exists on no node")
+        replicated = any(found[t].startswith("Replicated") for _, found in engines if t in found)
+        absent = [node.container for node, found in engines if t not in found]
+        if replicated and absent:
+            total = _total_replicas(hosts[0], t, log_fn)
+            if total != len(hosts):
+                raise RuntimeError(f"quiesce: replicated table {t} has total_replicas={total} but is on "
+                                   f"{len(hosts)} node(s); it is missing on {', '.join(absent)}")
+        if absent:
+            log_fn(f"quiesce: table {t} is not on {', '.join(absent)}; skipping it there")
+        hosted[t] = (hosts, replicated)
+    return hosted
+
+
 def quiesce_cluster(cluster, tables, *, table_filter: str | None = None, optimize: bool = True,
                     sync_timeout_s: float = 1200.0, drain_timeout_s: float = 1800.0,
                     no_progress_grace_s: float = 180.0, log_fn=print) -> int:
     """Drain the cluster to quiescence and return the server `now()` captured after convergence.
 
-    Steps: `SYSTEM SYNC REPLICA` each table on each node (read-only-retry tolerant), drain the
+    Steps: `SYSTEM SYNC REPLICA` each replicated table on each node that has it (read-only-retry tolerant), drain the
     replication queue / mutations / merges (merge-aware: a flat backlog with active merges is
     progressing, not hung), optionally `OPTIMIZE ... FINAL` + `MATERIALIZE TTL` the listed tables,
     then drain again. A queue entry carrying a real `last_exception` fails fast.
@@ -135,8 +182,12 @@ def quiesce_cluster(cluster, tables, *, table_filter: str | None = None, optimiz
     `tables` list (only those touched) and a `table_filter` to scope the backlog counts.
     """
     settings = {"receive_timeout": int(sync_timeout_s), "max_execution_time": int(sync_timeout_s)}
+    hosted = _hosted_tables(cluster, tables, log_fn)
     for node in cluster.nodes():
         for t in tables:
+            hosts, replicated = hosted[t]
+            if node not in hosts or not replicated:
+                continue
             try:
                 node.command(f"SYSTEM SYNC REPLICA {t}", timeout=sync_timeout_s, settings=settings)
             except QueryError as e:
@@ -185,6 +236,8 @@ def quiesce_cluster(cluster, tables, *, table_filter: str | None = None, optimiz
     if optimize:
         for node in cluster.nodes():
             for t in tables:
+                if node not in hosted[t][0]:
+                    continue
                 try:
                     node.command(f"OPTIMIZE TABLE {t} FINAL", timeout=sync_timeout_s, settings=settings)
                 except QueryError as e:

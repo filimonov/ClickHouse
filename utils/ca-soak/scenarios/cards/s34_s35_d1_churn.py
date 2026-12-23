@@ -226,7 +226,7 @@ class S34(Scenario):
         cmd = (f"find {observe.POOL_DIR}/roots -maxdepth 1 -type d 2>/dev/null | wc -l")
         try:
             pp = subprocess.run(
-                ["docker", "exec", observe.RUSTFS_CONTAINER, "sh", "-c", cmd],
+                ["docker", "exec", observe.rustfs_container(), "sh", "-c", cmd],
                 capture_output=True, text=True, timeout=60)
         except Exception:
             return None

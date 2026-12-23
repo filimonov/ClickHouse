@@ -100,6 +100,12 @@ services:
     ports:
       - "8124:8123"
       - "9002:9000"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+      start_period: 5s
 
 volumes:
   keeper1_data:

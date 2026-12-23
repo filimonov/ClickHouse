@@ -29,7 +29,7 @@ from soak import harness_failures, preserve
 from soak import metrics as metrics_mod
 from soak.cluster import Node
 from soak.fsck import run_fsck, stale_edge_verdict, FsckTimeout, FsckUnavailable
-from soak.stand import Stand, CA_SOAK_DIR
+from soak.stand import Stand, CA_SOAK_DIR, container
 
 DISK = "ca"
 
@@ -212,7 +212,7 @@ def run_profile(args):
         log(f"start: {json.dumps(env)}")
 
         stand.up()
-        nodes = {n: Node("127.0.0.1", stand.ports[n][0]) for n in (1, 2)}
+        nodes = {n: Node("127.0.0.1", stand.ports[n][0], container=container(args.project, f"ch{n}")) for n in (1, 2)}
         server_tz = nodes[1].query("SELECT timezone()").strip()
         run_start = time.time()
         end_epoch = run_start + duration

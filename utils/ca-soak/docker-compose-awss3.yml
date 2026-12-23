@@ -1,6 +1,6 @@
 # Real-AWS variant of the CA soak cluster (release-gate: real-S3 GC validation).
 # Same two-replica + one-keeper topology as docker-compose.yml, but the CA pool lives in a LIVE
-# AWS S3 bucket (test-altinity-support-team, us-east-1) instead of local RustFS — so there is no
+# AWS S3 bucket (named in storage_conf_awss3_*.xml) instead of local RustFS — so there is no
 # rustfs1/createbucket service, and the credentials are injected from the GIT-IGNORED
 # configs/aws.env (use_environment_credentials in storage_conf_awss3_*.xml). No secrets are
 # baked into any committed file.
@@ -10,7 +10,7 @@
 #   2. docker compose -f docker-compose-awss3.yml up -d
 #   3. Fresh-run cleanup (the bucket persists between runs, unlike `down -v` on RustFS); each
 #      run uses a UNIQUE prefix (bump the date/rN suffix in storage_conf_awss3_*.xml):
-#        aws s3 rm --recursive s3://test-altinity-support-team/ca_live_20260703_r3/
+#        aws s3 rm --recursive s3://<bucket>/<run prefix>/
 #
 # NOTE: the CA capability probe runs on mount and is itself the FIRST validation step here — it
 # demands the store enforce conditional ops (wrong-token DELETE must fail with 412). If AWS
@@ -91,6 +91,12 @@ services:
     ports:
       - "8124:8123"
       - "9002:9000"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+      start_period: 5s
 
 volumes:
   keeper1_data:

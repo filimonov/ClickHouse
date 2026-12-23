@@ -378,3 +378,9 @@ services:
     ports:
       - "8132:8123"
       - "${CA_SOAK_CH10_NATIVE_PORT:-9010}:9000"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+      start_period: 5s

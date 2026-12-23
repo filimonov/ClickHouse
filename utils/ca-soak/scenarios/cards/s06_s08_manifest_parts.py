@@ -382,7 +382,7 @@ class S07(Scenario):
                 f"puts 16 MiB inline: the cap needs a lowering failpoint (see the S07 backlog note)."))
 
     RETIRED_REASON = (
-        "retired: the manifest caps cannot be reached by a user (SQL, settings, operator actions); two of the six are covered by unit tests, the other four by backlog task CAS-509: CASPartWriteTxn.ManifestCapEncodedBytesJustUnderStagesSuccessfully, CASPartWriteTxn.ManifestCapEncodedBytesOverThrowsBeforeBodyWrite, CASPartWriteTxn.StageManifestRejectsOversizedEntryRecordBeforeBodyWrite, CASPartManifestFormat.EncodeEnforcesEntryRecordLineCap, CASPartManifestFormat.EncodeEnforcesDescriptorLineCap")
+        "retired: the manifest caps cannot be reached by a user (SQL, settings, operator actions); unit tests cover the caps on encoded bytes, record line length and manifest ordinal: CASPartWriteTxn.StageManifestOrdinalCap, CASPartWriteTxn.ManifestCapEncodedBytesJustUnderStagesSuccessfully, CASPartWriteTxn.ManifestCapEncodedBytesOverThrowsBeforeBodyWrite, CASPartWriteTxn.StageManifestRejectsOversizedEntryRecordBeforeBodyWrite, CASPartManifestFormat.EncodeEnforcesEntryRecordLineCap, CASPartManifestFormat.EncodeEnforcesDescriptorLineCap")
 
     def run(self, ctx, result):
         result.add(Verdict.skipped("manifest cap fail-closed", self.RETIRED_REASON))

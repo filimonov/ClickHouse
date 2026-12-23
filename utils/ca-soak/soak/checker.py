@@ -1,8 +1,11 @@
+import os
+import statistics
 import time
 
 from soak.fsck import FsckTimeout, FsckUnavailable
 
 from soak.cluster import QueryError, retry_on_transport, is_transport_error
+from soak.signals import is_benign_probe_gap
 
 
 class CheckpointFailure(Exception):
@@ -105,33 +108,68 @@ def gc_fixpoint_reached(history: list, stable: int = 2) -> bool:
     [80] -> False (not enough history).
 
     This is the predicate the live GC-drive path (`poll_unreachable_to_stable`) uses: the incremental
-    GC's fixpoint is the STABLE count, which legitimately has residual M-F-debris (B140) — per CA spec
-    §8 the incremental GC cannot reclaim displaced-before-expansion-tree blobs, and the Full-GC
-    mark-sweep (milestone M-F) is the documented backstop that drains the residual to 0. Stabilization
-    is therefore the correct fixpoint of the currently-implemented GC; the residual is logged as
-    M-F-debris (NOT data loss — `dangling==0` holds)."""
+    GC's fixpoint is the STABLE count, which may be above 0."""
     if len(history) <= stable:
         return False
     tail = history[-stable:]
     return len(set(tail)) == 1
 
 
+#: Slowdown factor of the server build under test (ASan, TSan, MSan); 1 for a release build.
+SANITIZER_MULTIPLIER_ENV = "CA_SOAK_SANITIZER_MULTIPLIER"
+#: Limit of the part of the fixpoint bound that grows with the measured round duration.
+_MEASURED_BOUND_CAP_S = 7200.0
+
+
+def sanitizer_multiplier() -> float:
+    value = float(os.environ.get(SANITIZER_MULTIPLIER_ENV, "1"))
+    if not value >= 1:
+        raise ValueError(f"{SANITIZER_MULTIPLIER_ENV} must be >= 1, got {value}")
+    return value
+
+
+def median_gc_round_s(cluster, *, disk: str = "ca", sample: int = 20) -> float | None:
+    """Median duration of the latest successful scheduled GC rounds on all nodes, or None when there are none.
+
+    A node that is down or has no GC log table yet gives no samples; any other query error raises."""
+    durations = []
+    for node in cluster.nodes():
+        try:
+            node.command("SYSTEM FLUSH LOGS", timeout=120)
+            out = node.query(
+                "SELECT duration_microseconds FROM system.cas_gc_log "
+                "WHERE event_type = 'RoundFinish' AND status = 'Ok' AND trigger = 'Scheduled' "
+                f"AND disk_name = '{disk}' ORDER BY event_time_microseconds DESC LIMIT {int(sample)}", timeout=120)
+        except Exception as e:
+            if not is_benign_probe_gap(e, allow_missing_table=True):
+                raise
+            continue
+        durations += [int(line) / 1e6 for line in out.split()]
+    return statistics.median(durations) if durations else None
+
+
 def fixpoint_timeout_s(initial_unreachable: int, *, gc_interval_s: float, floor_s: float = 300.0,
-                       reclaim_per_round_guess: float = 50.0) -> float:
+                       reclaim_per_round_guess: float = 50.0, round_s: float | None = None,
+                       multiplier: float = 1.0) -> float:
     """Compute a backlog-scaled bound for draining `initial_unreachable` orphans to 0 via the
     SERVERS' background GC, which makes ONE reclaim round per `gc_interval_s` (only the lease holder
     progresses in a multi-mounter pool — `CasGcScheduler::loop`). A large post-TRUNCATE backlog
     therefore needs many rounds: ~initial/reclaim_per_round_guess rounds * gc_interval_s seconds,
     times a slack factor, with a generous floor so small backlogs still get plenty of time.
 
-    There is NO core retire-grace throttle (candidates are derived statelessly per round). The ONLY
-    pacing knob is the GC interval, so the bound is interval-and-backlog-based, not grace-based.
+    There is NO core retire-grace throttle (candidates are derived statelessly per round).
+
+    The scheduler waits `gc_interval_s` between rounds, so a round costs the interval plus its own
+    duration `round_s`. The part that grows with `round_s` stops at `_MEASURED_BOUND_CAP_S`.
+    `multiplier` scales the whole result, floor included.
 
     Examples (gc_interval_s=2, floor 300): backlog 100 -> 300 (floor); backlog 5000 ->
     5 * (5000/50) * 2 = 1000s."""
     rounds_needed = max(1.0, initial_unreachable / max(1.0, reclaim_per_round_guess))
-    scaled = 5.0 * rounds_needed * gc_interval_s
-    return max(floor_s, scaled)
+    bound = max(floor_s, 5.0 * rounds_needed * gc_interval_s)
+    if round_s is not None:
+        bound = max(bound, min(_MEASURED_BOUND_CAP_S, 5.0 * rounds_needed * (gc_interval_s + round_s)))
+    return bound * multiplier
 
 
 def scaled_admin_timeout_s(pool_objects: int, *, floor_s: float = 600.0, per_million_s: float = 600.0,
@@ -285,13 +323,7 @@ def poll_unreachable_to_stable(unreachable_fn, *, timeout_s: float, interval_s: 
     `unreachable_stable_band`) for `stable` consecutive polls — then RETURN the residual unreachable
     count.
 
-    The incremental, journal-driven GC's fixpoint is NOT unreachable==0: per the CA spec §8 it cannot
-    reclaim "debris"/"drift" — e.g. blobs orphaned by a tree that is added-and-displaced within one
-    fold window, so its child-blob edges are never recorded (the gtest `CASGCLeak.
-    DisplacedUnexpandedTreeBlobsLeak` documents this). The Full-GC mark-sweep (milestone M-F, NOT yet
-    implemented, tracked as B140) is the documented backstop that drains this residual to 0. So the
-    correct fixpoint of the CURRENTLY-IMPLEMENTED GC is the stable residual. This residual is NOT
-    data loss: every ref-reachable object still exists (`dangling==0`, INV-NO-LOSS holds).
+    The incremental GC's fixpoint may be above unreachable==0.
 
     Stability criterion (per `.superpowers/sdd/task3-soak-diag-report.md`, which diagnosed a false
     checkpoint failure here): the ORIGINAL criterion required `stable` bit-for-bit IDENTICAL
@@ -537,17 +569,13 @@ def query_aggregates(node, table: str) -> dict:
 
 def drive_gc_to_fixpoint(cluster, unreachable_fn, timeout_s: int | None = None,
                          pool_bytes_fn=None, drain_interval_s: float = 60.0,
-                         sleep_fn=time.sleep, monotonic_fn=time.monotonic, log_fn=print) -> int:
+                         sleep_fn=time.sleep, monotonic_fn=time.monotonic, log_fn=print,
+                         round_seconds_fn=None) -> int:
     """Wait until the INCREMENTAL GC reaches ITS fixpoint — `fsck.unreachable` STOPS CHANGING
     MEANINGFULLY (settles into a band) for K consecutive polls — and RETURN the residual unreachable
     count.
 
-    The incremental, journal-driven GC's fixpoint legitimately has residual M-F-debris (B140): per
-    CA spec §8 it cannot reclaim blobs orphaned by a displaced-before-expansion tree; the Full-GC
-    mark-sweep (milestone M-F, NOT yet implemented) is the documented backstop that drains the
-    residual to 0. So we wait for the count to SETTLE, not for 0 — targeting 0 here would assert an
-    unimplemented feature. The residual is NOT data loss (`dangling==0`, INV-NO-LOSS holds); the
-    checkpoint LOGS it as M-F-debris.
+    So we wait for the count to SETTLE, not for 0.
 
     The SERVERS' background `CasGcScheduler` makes one reclaim round per `gc_interval_s` (only the
     lease holder progresses), so a large post-TRUNCATE backlog of a few thousand orphans takes many
@@ -572,7 +600,7 @@ def drive_gc_to_fixpoint(cluster, unreachable_fn, timeout_s: int | None = None,
        requiring bit-for-bit equality, tolerating the residual fold-level noise that persists even
        after the physical drain is complete.
 
-    Returns the residual unreachable count (0 once M-F lands). `sleep_fn`/`monotonic_fn` are
+    Returns the residual unreachable count. `sleep_fn`/`monotonic_fn` are
     injectable so the loop is pure-testable."""
     interval = getattr(cluster, "gc_interval_s", 2)
     # Measure the backlog once up front so the bound scales to it. A zero reading is already a
@@ -596,7 +624,11 @@ def drive_gc_to_fixpoint(cluster, unreachable_fn, timeout_s: int | None = None,
             log_fn=log_fn)
 
     if timeout_s is None:
-        timeout_s = fixpoint_timeout_s(initial, gc_interval_s=interval)
+        round_s = round_seconds_fn() if round_seconds_fn is not None else None
+        multiplier = sanitizer_multiplier()
+        timeout_s = fixpoint_timeout_s(initial, gc_interval_s=interval, round_s=round_s, multiplier=multiplier)
+        log_fn(f"GC fixpoint bound {timeout_s:.0f}s: backlog={initial} median_round_s={round_s} "
+               f"sanitizer_multiplier={multiplier:g}")
     return poll_unreachable_to_stable(unreachable_fn, timeout_s=timeout_s, interval_s=interval + 1,
                                       drain_history=drain_history, sleep_fn=sleep_fn,
                                       monotonic_fn=monotonic_fn)

@@ -37,16 +37,12 @@ from soak.cluster import QueryError, is_transport_error
 # compose stack (a distinct docker-compose project) without disturbing the default `ca-soak` project
 # — e.g. S41's `ca-s41` stack. Defaults are the standard `ca-soak` project, so nothing changes for
 # the normal path. `CA_SOAK_CH_CONTAINERS` is a comma-separated list.
-RUSTFS_CONTAINER = os.environ.get("CA_SOAK_RUSTFS_CONTAINER", _names.rustfs())
 POOL_DIR = os.environ.get("CA_SOAK_POOL_DIR", "/data/test/soak_pool")
 
 
 def rustfs_container() -> str:
-    """Resolve the RustFS container AT CALL TIME. The module-level constant above is read once when
-    this module is imported, so a variant that publishes different container names — `reset_cluster`
-    exports `CA_SOAK_RUSTFS_CONTAINER` for s41 — could never be honoured through it. Same defect as
-    `lifecycle.fsck_container`; found by sweeping for module-level `os.environ.get` rather than by
-    reading the file that failed."""
+    """The RustFS container, read from the environment at call time: `reset_cluster` exports
+    `CA_SOAK_RUSTFS_CONTAINER` after this module is imported."""
     return os.environ.get("CA_SOAK_RUSTFS_CONTAINER", _names.rustfs())
 
 
@@ -54,8 +50,11 @@ def pool_dir() -> str:
     """Resolve the pool directory at call time, for the reason given in `rustfs_container`."""
     return os.environ.get("CA_SOAK_POOL_DIR", "/data/test/soak_pool")
 
-CH_CONTAINERS = tuple(
-    c for c in os.environ.get("CA_SOAK_CH_CONTAINERS", f"{_names.ch(1)},{_names.ch(2)}").split(",") if c)
+
+def ch_containers() -> tuple:
+    names = os.environ.get("CA_SOAK_CH_CONTAINERS", f"{_names.ch(1)},{_names.ch(2)}")
+    return tuple(c for c in names.split(",") if c)
+
 
 GC_LOG = "system.cas_gc_log"
 CA_LOG = "system.cas_log"
@@ -431,8 +430,8 @@ def container_sample(container: str) -> dict:
     return out
 
 
-def container_samples(containers=CH_CONTAINERS) -> list:
-    return [container_sample(c) for c in containers]
+def container_samples(containers=None) -> list:
+    return [container_sample(c) for c in (ch_containers() if containers is None else containers)]
 
 
 # ---------------------------------------------------------------------------
@@ -663,10 +662,29 @@ def ca_event_total(cluster, event_type: str, since_event_time: str | None = None
     return sum(c["by_event_type"].get(event_type, 0) for c in ca_event_counts_all(cluster, since_event_time)["per_node"].values())
 
 
+# Default of `cas_manifest_sweep_list_budget_keys` and of `cas_manifest_sweep_delete_budget_keys`.
+_SWEEP_PAGE_KEYS = 1000
+_SWEEP_CANDIDATE_KEYS = 100
+
+
+def gc_orphan_sweep_traversals(cluster, since_event_time: str | None = None) -> int:
+    """How many orphan manifest sweep traversals ended on any node since `since_event_time`. The server does not
+    publish the end of a traversal, so this counts the pages that listed fewer keys than the page size and deleted
+    fewer manifests than the candidate budget. An empty or a full last page is not counted."""
+    return _gc_phase_total(cluster, "countIf(phase = 'DeleteOrphanManifests' "
+                           f"AND phase_metrics['manifest_keys_listed'] BETWEEN 1 AND {_SWEEP_PAGE_KEYS - 1} "
+                           f"AND phase_metrics['orphan_manifests_deleted'] < {_SWEEP_CANDIDATE_KEYS})", since_event_time)
+
+
 def gc_phase_metric_total(cluster, key: str, since_event_time: str | None = None) -> int:
     """Sum of one `phase_metrics` key over the `PhaseFinish` rows of `system.cas_gc_log` on every node since
-    `since_event_time` (a phase that does not write the key adds zero). A broken query raises; only a node
-    that is down or has no log table yet contributes nothing."""
+    `since_event_time`. A key that no phase publishes gives zero too, so check the name in `cas_gc_log.md`."""
+    return _gc_phase_total(cluster, f"sum(phase_metrics['{key}'])", since_event_time)
+
+
+def _gc_phase_total(cluster, expression: str, since_event_time: str | None) -> int:
+    """The sum over all nodes of an aggregate over the `PhaseFinish` rows of `system.cas_gc_log`. A broken query
+    raises; only a node that is down or has no log table yet contributes nothing."""
     where = "event_type = 'PhaseFinish'"
     if since_event_time:
         where += f" AND event_time >= '{since_event_time}'"
@@ -674,7 +692,7 @@ def gc_phase_metric_total(cluster, key: str, since_event_time: str | None = None
     for node in cluster.nodes():
         try:
             node.command("SYSTEM FLUSH LOGS")
-            txt = node.query(f"SELECT sum(phase_metrics['{key}']) FROM {GC_LOG} WHERE {where} FORMAT TabSeparated")
+            txt = node.query(f"SELECT {expression} FROM {GC_LOG} WHERE {where} FORMAT TabSeparated")
         except Exception as e:
             if not _is_benign_probe_gap(e):
                 raise
@@ -810,6 +828,75 @@ def _identity_from_key(key: str) -> dict:
     return out
 
 
+_MANIFEST_KEY = re.compile(
+    r"cas/manifests/(?P<ns>.+)/(?P<epoch>[0-9a-f]{16})-(?P<seq>[0-9a-f]{16})/(?P<ordinal>[0-9]{6})\.[a-z0-9]+$")
+
+
+def parse_manifest_key(key: str) -> dict | None:
+    """The namespace and the `manifest_id` of a manifest key, as `Layout::parseManifestKey` reads them."""
+    m = _MANIFEST_KEY.search(key)
+    if not m:
+        return None
+    return {"namespace": m["ns"],
+            "manifest_id": f"{int(m['epoch'], 16)}:{int(m['seq'], 16)}:{int(m['ordinal'])}"}
+
+
+def manifest_history(node, namespace: str, manifest_id: str, limit: int = 200) -> list:
+    """CA-log rows of one manifest and of the part write that made it, ordered in time. A node that is down
+    or has no log table yet gives []."""
+    cols = ("event_time_microseconds", "event_type", "status", "reason", "namespace", "ref_name",
+            "manifest_id", "build_id", "ref_log_id", "error")
+    named = f"namespace = '{namespace}' AND manifest_id = '{manifest_id}'"
+    try:
+        txt = node.query(
+            f"SELECT {', '.join(cols)} FROM {CA_LOG} WHERE ({named}) OR build_id IN "
+            f"(SELECT build_id FROM {CA_LOG} WHERE {named} AND build_id != '') "
+            f"ORDER BY event_time_microseconds LIMIT {limit} FORMAT TabSeparated")
+    except Exception as e:
+        if not _is_benign_probe_gap(e):
+            raise
+        return []
+    return [dict(zip(cols, line.split("\t"))) for line in txt.splitlines() if line.count("\t") == len(cols) - 1]
+
+
+def sweep_deleted_manifests(cluster, since_event_time: str | None) -> list:
+    """(namespace, manifest_id) of the manifest bodies the orphan sweep deleted, on any node. Only the
+    sweep's `ManifestDelete` rows carry an `object_key`. A node that is down adds nothing."""
+    where = "event_type = 'ManifestDelete' AND status = 'Ok' AND object_key != ''"
+    if since_event_time:
+        where += f" AND event_time >= '{since_event_time}'"
+    found = set()
+    for node in cluster.nodes():
+        try:
+            node.command("SYSTEM FLUSH LOGS")
+            txt = node.query(f"SELECT DISTINCT namespace, manifest_id FROM {CA_LOG} WHERE {where} "
+                             f"FORMAT TabSeparated")
+        except Exception as e:
+            if not _is_benign_probe_gap(e):
+                raise
+            continue
+        found.update(tuple(line.split("\t")) for line in txt.splitlines() if line.count("\t") == 1)
+    return sorted(found)
+
+
+def classify_manifest_history(rows: list) -> str:
+    """What the log says about the body of an unreachable manifest:
+
+    - `no-history`: no rows, so nothing is known;
+    - `never-referenced`: the build is logged, but no log row names a reference to the manifest. A killed
+      server loses the rows it had not flushed;
+    - `removal-folded`: GC folded the removal of its last reference, so GC should have deleted the body;
+    - `referenced`: a ref-log record named it and GC has not folded a removal."""
+    if not rows:
+        return "no-history"
+    done = {r["event_type"] for r in rows if r["status"] == "Ok"}
+    if "ManifestRelease" in done:
+        return "removal-folded"
+    if done & {"PrecommitAdd", "RefPublish", "RefRepoint", "ManifestActivate"}:
+        return "referenced"
+    return "never-referenced"
+
+
 def dump_object_forensics(ctx, cluster, fsck_detail_res: dict, *, dangling_cap: int = 100,
                           unreachable_cap: int = 40) -> dict:
     """When a checkpoint finds suspicious objects, persist (a) the classified fsck detail keys and
@@ -832,13 +919,16 @@ def dump_object_forensics(ctx, cluster, fsck_detail_res: dict, *, dangling_cap: 
         json.dumps({k: v[:1000] for k, v in by_class.items()}, indent=2))
 
     dangling = [r for r in detail if r.get("class") == "dangling"][:dangling_cap]
-    unreachable = [r for r in detail if r.get("class") == "unreachable"][:unreachable_cap]
+    # Manifests first: a large blob residual must not push them past the cap.
+    unreachable = sorted((r for r in detail if r.get("class") == "unreachable"),
+                         key=lambda r: classify_pool_path(r.get("key", "")) != "_manifests")[:unreachable_cap]
     suspects = [("dangling", r) for r in dangling] + [("unreachable", r) for r in unreachable]
     if not suspects:
         return {"traced": 0, "reason": "no dangling/unreachable objects"}
 
     nodes = list(cluster.nodes())
     traces = []
+    manifest_classes = {}
     for klass, r in suspects:
         ident = _identity_from_key(r.get("key", ""))
         rows = []
@@ -846,16 +936,20 @@ def dump_object_forensics(ctx, cluster, fsck_detail_res: dict, *, dangling_cap: 
             for n in nodes:
                 rows += [dict(node=n.container, **row) for row in
                          object_lifetime(n, object_hash=ident["object_hash"], object_version=ident["object_version"])]
-            rows.sort(key=lambda x: x.get("event_time_microseconds", ""))
+        manifest = parse_manifest_key(r.get("key", ""))
+        if manifest:
+            for n in nodes:
+                rows += [dict(node=n.container, **row)
+                         for row in manifest_history(n, manifest["namespace"], manifest["manifest_id"])]
+            ident.update(manifest)
+        rows.sort(key=lambda x: x.get("event_time_microseconds", ""))
         trace = {"class": klass, "key": r.get("key"), "size": r.get("size"),
                  "identity": ident, "lifetime": rows}
-        if not ident["object_hash"] and not ident["object_version"]:
-            # Manifest keys (post-relocation layout) carry no queryable id — make the gap visible
-            # in the dump instead of silently emitting an empty-looking trace.
-            trace["note"] = ("manifest key carries no queryable id (post-relocation layout); "
-                              "see fsck detail + ca log by namespace")
+        if manifest:
+            trace["manifest_class"] = classify_manifest_history(rows)
+            manifest_classes[trace["manifest_class"]] = manifest_classes.get(trace["manifest_class"], 0) + 1
         traces.append(trace)
     (fdir / "object_lifetimes.json").write_text(json.dumps(traces, indent=2, default=str))
     summary = {"traced": len(traces), "dangling": len(dangling), "unreachable_sampled": len(unreachable),
-               "dir": "forensics/"}
+               "manifest_classes": manifest_classes, "dir": "forensics/"}
     return summary

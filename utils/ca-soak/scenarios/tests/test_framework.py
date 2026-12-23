@@ -145,6 +145,11 @@ class _FakeQuiesceNode:
     def scalar(self, *args, **kwargs):
         return "1700000000"
 
+    def query(self, query, **kwargs):
+        if "total_replicas" in query:
+            return "2"
+        return "t\tReplicatedMergeTree"
+
 
 def test_quiesce_cluster_tolerates_transient_errored_entry(monkeypatch):
     # A replication_queue entry that briefly carries a last_exception (e.g. a connection reset

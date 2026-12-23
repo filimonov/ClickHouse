@@ -54,6 +54,7 @@ WINDOW=""
 [ -n "$FROM_TS" ] && WINDOW="$WINDOW AND event_time >= '$FROM_TS'"
 [ -n "$TO_TS" ]   && WINDOW="$WINDOW AND event_time <= '$TO_TS'"
 NODES="${PREDOWN_NODES:-ch1:8123 ch2:8124}"
+INFO_LOG_ROWS=20000
 MANIFEST_ROWS=""
 FAILED=0
 
@@ -176,6 +177,18 @@ for spec in $NODES; do
         LIMIT 200
         FORMAT TSVWithNames" "$dir/text_log_error_shapes.tsv"
 
+    # (f) Information-level rows of the CAS loggers: the reasons GC and the mount give for a decision appear
+    #     only there. The newest rows win the cap. The GC scheduler's logger is `<disk path>::ContentAddressedGC`.
+    q "$port" "
+        SELECT event_time_microseconds, logger_name, query_id, thread_id, message
+        FROM system.text_log
+        WHERE level = 'Information' ${WINDOW}
+          AND (logger_name LIKE 'Cas%' OR logger_name LIKE '%ContentAddressed%'
+               OR logger_name IN ('CachedPartFolderAccess', 'CatalogLifecycleReconciler'))
+        ORDER BY event_time_microseconds DESC
+        LIMIT ${INFO_LOG_ROWS}
+        FORMAT TSVWithNames" "$dir/text_log_cas_information.tsv"
+
     # Manifest, one row per file. The status distinguishes three things that are NOT the same, and
     # conflating them is the exact defect this whole dump exists to prevent:
     #   ok            — the query ran and returned rows;
@@ -186,6 +199,7 @@ for spec in $NODES; do
     {
         echo "# predown dump  node=${node}  label=${LABEL}  taken=$(date -Iseconds)"
         echo "# window: from='${FROM_TS:-(none)}' to='${TO_TS:-(none)}'  focus='${FOCUS:-(none)}'"
+        echo "# text_log_cas_information.tsv: newest rows inside the window, row cap ${INFO_LOG_ROWS}"
         for f in "$dir"/*.tsv; do
             [ -e "$f" ] || continue
             lines=$(wc -l < "$f")

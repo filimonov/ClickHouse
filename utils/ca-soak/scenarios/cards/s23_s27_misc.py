@@ -97,6 +97,8 @@ class S23(Scenario):
         result.observations["per_variant"] = per_variant
 
     def _idle_window(self, ctx, result, label):
+        from ..framework import cluster_boot
+
         cl = ctx.cluster
         p = ctx.params
         idle_minutes = int(p["idle_minutes"])
@@ -130,6 +132,7 @@ class S23(Scenario):
                                          phase_fn=lambda: "idle_gc", log_fn=ctx.log)
         counters = _common.counters_window(ctx)
         per_minute = []
+        idle_from = cl.node1.scalar("SELECT toString(now())").strip()
         smp.start()
         try:
             for minute in range(idle_minutes):
@@ -156,6 +159,8 @@ class S23(Scenario):
                                    default=0)
         finally:
             smp.stop()
+        idle_to = cl.node1.scalar("SELECT toString(now())").strip()
+        result.observations["idle_window"] = {"from": idle_from, "to": idle_to}
         result.observations["per_minute_idle_gc"] = per_minute
 
         delta = counters().get("_total", {})
@@ -255,6 +260,11 @@ class S23(Scenario):
         # tables list still drives forced GC to fixpoint + a final fsck and runs the common
         # assertions (quiesce_cluster([]) drains cluster-wide and skips per-table SYNC — which is
         # exactly right for an empty pool).
+        # After the last measurement, so the dump's own work is not counted as idle cost.
+        cluster_boot.predown_dump(
+            f"S23_{label}_idle_{ctx.timestamp}", from_ts=idle_from, to_ts=idle_to, log_fn=ctx.log,
+            nodes=" ".join(f"ch{i}:{n.port}" for i, n in enumerate(cl.nodes(), 1)))
+
         end = _common.standard_end(ctx, result, [])
         dangling = (end or {}).get("fsck_final", {}).get("dangling")
         result.add(Verdict.check(

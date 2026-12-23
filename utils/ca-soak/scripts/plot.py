@@ -2,7 +2,7 @@
 """Render the CA soak metrics curve from the Phase-3 sqlite sink (`soak.db`).
 
 The KEY curve the 24h soak proves is REFERENCED (logical) vs PHYSICAL pool size over time, with the
-fsck `unreachable` (M-F debris, B140) overlaid:
+fsck `unreachable` (objects no live reference holds) overlaid:
 
   * referenced/logical bytes  -- what the table LOGICALLY holds, summed across BOTH replicas'
     `system.parts` (bytes_on_disk). Over a shared CA pool this is the referenced footprint; the gap
@@ -10,7 +10,7 @@ fsck `unreachable` (M-F debris, B140) overlaid:
   * physical pool bytes        -- `pool_bytes`, the true on-RustFS object footprint (S3 LIST). May be
     None if the LIST probe was unavailable (curve still meaningful from the rest).
   * fsck unreachable           -- orphan blobs the incremental GC structurally cannot reclaim
-    (B140 M-F debris); should stay BOUNDED, not grow without limit.
+    on its own; should stay BOUNDED, not grow without limit.
   * fsck dangling              -- referenced-but-missing objects; must be 0 (INV-NO-LOSS).
 
 Renders a PNG with matplotlib if importable; otherwise DEGRADES to a TSV the user can plot with any
@@ -108,7 +108,7 @@ def render_png(series, out_path: str) -> bool:
     ut = [(x, y) for x, y in zip(t, unreachable) if y is not None]
     if ut:
         ax2.plot([x for x, _ in ut], [y for _, y in ut],
-                 label="fsck unreachable (M-F debris, B140)", color="tab:orange")
+                 label="fsck unreachable", color="tab:orange")
     dt = [(x, y) for x, y in zip(t, dangling) if y is not None]
     if dt:
         ax2.plot([x for x, _ in dt], [y for _, y in dt],

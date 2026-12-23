@@ -27,7 +27,7 @@ import time
 
 from soak.chaos import Fault, FaultTarget, FaultAction, apply_fault
 from soak.cluster import retry_on_transport
-from ..framework import cluster_boot, observe, sampler as sampler_mod, sql
+from ..framework import cluster_boot, gc as gc_mod, observe, sampler as sampler_mod, sql
 from ..framework.base import Scenario, register
 from ..framework.report import Verdict
 from . import _common
@@ -184,6 +184,72 @@ _S13_PRECOMMIT_EVENTS = ("PrecommitAdd", "PrecommitRemove")
 _S13_GC_EVENTS = ("BlobDeleteSchedule", "BlobDelete", "MountFence")
 
 
+# A kill between a manifest `PUT` and its precommit leaves a body that only the orphan manifest sweep reclaims.
+_S13_SWEEP_TRAVERSALS = 3
+_S13_SWEPT_SAMPLE = 100
+
+
+def _traverse_orphan_sweep(ctx, cl, *, since, timeout_s):
+    """Drive GC rounds until `_S13_SWEEP_TRAVERSALS` orphan manifest sweep traversals have completed since
+    server time `since`. Returns how many did. Several, because a traversal retains the dead writer's
+    manifests until a round has folded the seal that closes its epoch."""
+    done = 0
+    rounds = 0
+    deadline = time.monotonic() + timeout_s
+    while done < _S13_SWEEP_TRAVERSALS and time.monotonic() < deadline:
+        gc_mod.gc_drive_round(cl, log_fn=ctx.log, node_index=rounds % len(cl.nodes()))
+        rounds += 1
+        time.sleep(2)
+        # Counted by time, not as a difference of totals: a node that is down adds zero to a total, so
+        # its older traversals would look new once it is back.
+        done = observe.gc_orphan_sweep_traversals(cl, since)
+    return done
+
+
+def _sweep_traversal_verdict(traversals):
+    name = "orphan manifest sweep traversed the pool after the kills"
+    expected = f">= {_S13_SWEEP_TRAVERSALS} completed traversals"
+    if traversals >= _S13_SWEEP_TRAVERSALS:
+        return Verdict.check(name, expected, traversals, True)
+    return Verdict.inconclusive(name, expected, f"{traversals} within the time budget")
+
+
+def _excuse_unswept_manifests(result, cl, *, since):
+    """A manifest the sweep has not had the chance to reclaim is not yet a leak. Call it after the end
+    checkpoint: its forced GC can finish the traversals."""
+    if observe.gc_orphan_sweep_traversals(cl, since) >= _S13_SWEEP_TRAVERSALS:
+        return
+    parts = result.observations.get("residual_classification") or {}
+    if set(parts.get("leak") or {}) != {"_manifests"}:
+        return
+    if (result.observations.get("fsck_final") or {}).get("dangling"):
+        return
+    for v in result.verdicts:
+        if v.name == "no unbounded leftovers" and v.status == "fail":
+            v.status = "inconclusive"
+            v.note = f"only manifests remain and the sweep did not finish its traversals; {v.note}"
+
+
+def _record_swept_manifests(ctx, result, cl, *, since):
+    """Records which manifest bodies the orphan sweep deleted and what the log says about each. A
+    `removal-folded` one was GC's own delete that got lost, which the sweep would otherwise hide."""
+    swept = observe.sweep_deleted_manifests(cl, since)
+    classes = {}
+    removal_folded = []
+    for namespace, manifest_id in swept[:_S13_SWEPT_SAMPLE]:
+        rows = [row for n in cl.nodes() for row in observe.manifest_history(n, namespace, manifest_id)]
+        klass = observe.classify_manifest_history(rows)
+        classes[klass] = classes.get(klass, 0) + 1
+        if klass == "removal-folded":
+            removal_folded.append(f"{namespace} {manifest_id}")
+    result.observations["sweep_deleted_manifests"] = {
+        "total": len(swept), "classified": min(len(swept), _S13_SWEPT_SAMPLE), "classes": classes,
+        "removal_folded": removal_folded}
+    if removal_folded:
+        result.note_anomaly(f"the orphan sweep deleted {len(removal_folded)} manifest(s) whose removal GC had "
+                            f"already folded: {removal_folded[:5]}")
+
+
 def _make_s13_table(node, name):
     sql.create_ca_table(node, name, columns="id UInt64, payload String, bucket UInt32",
                         order_by="id", partition_by="bucket % 8", wide=True)
@@ -232,6 +298,12 @@ class S13(Scenario):
                      "an insert runs in a background thread and the writer is killed mid-insert."),
         }
         ctx.log(f"S13: {n_tables} tables, {kill_rounds} kill rounds, {rows} rows x {payload} B/insert")
+
+        # The default sweep interval is longer than the run.
+        cluster_boot.render_tuned_config({"cas_orphan_manifest_sweep_interval_sec": "0"})
+        swap_rc = cluster_boot.compose_run("tuned", "up", "-d", "ch1", "ch2", log_fn=ctx.log)
+        if swap_rc != 0 or not cluster_boot.wait_healthy(cl, timeout_s=heal_timeout_s, log_fn=ctx.log):
+            raise RuntimeError(f"S13: the servers did not come back healthy under the tuned config (rc={swap_rc})")
 
         for n in cl.nodes():
             for t in tables:
@@ -426,7 +498,12 @@ class S13(Scenario):
         # --- quiesce + common hard assertions (fsck dangling==0, GC no Failed rows, ...) --------
         # peak memory is informative under chaos (restarts reset counters); record it.
         _common.record_peak_memory(result, smp, label="peak MemoryResident during chaos")
+        sweep_from = cl.node1.scalar("SELECT toString(now())").strip()
+        traversals = _traverse_orphan_sweep(ctx, cl, since=sweep_from, timeout_s=heal_timeout_s)
+        result.add(_sweep_traversal_verdict(traversals))
         _common.standard_end(ctx, result, tables, abandons=self.abandons)
+        _excuse_unswept_manifests(result, cl, since=sweep_from)
+        _record_swept_manifests(ctx, result, cl, since=ctx.extra.get("since_event_time"))
 
         # --- bounded-residual handling: classify, do not crash ---------------------------------
         # standard_end ran forced GC to fixpoint and a final detailed fsck. A nonzero residual after

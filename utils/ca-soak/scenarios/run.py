@@ -17,7 +17,7 @@ import traceback
 from soak.cluster import Cluster
 
 from .framework import base, cluster_boot, history
-from .framework.report import ScenarioResult, FAIL, INCONCLUSIVE, PASS
+from .framework.report import ScenarioResult, FAIL, INCONCLUSIVE, PASS, exit_code
 from .framework.runctx import RunContext
 from .framework import report as report_mod
 
@@ -170,8 +170,7 @@ def main(argv=None):
     print("\n=== SUITE SUMMARY ===")
     for r in results:
         print(f"  {r.scenario:5s} {r.status.upper():13s} {r.title}")
-    n_fail = sum(1 for r in results if r.status == FAIL)
-    return 1 if n_fail else 0
+    return exit_code(r.status for r in results)
 
 
 if __name__ == "__main__":

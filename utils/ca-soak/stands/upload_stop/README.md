@@ -31,7 +31,7 @@ Every server also has a local disk `local1` and two storage policies: `pol_move`
 `perform_ttl_move_on_insert = 0` on the cold volume; used by S57) and `pol_local` (`local1` only; the sending replica of S58).
 
 S49 and S50 check that the server runs the requested staging backend, so run them once per backend.
-The last line of output is `RESULT <card> PASS|FAIL|INCONCLUSIVE`; the exit status is 1 on FAIL.
+The last line of output is `RESULT <card> PASS|FAIL|INCONCLUSIVE`; the exit status is 0 on PASS, 1 on FAIL and 3 on INCONCLUSIVE.
 
 | Option | Default | Meaning |
 |---|---|---|

@@ -9,6 +9,7 @@ ch2 :8124 by default; configurable via constructor or env) plus a `docker_exec` 
 
 from soak import names as _names
 import os
+import errno
 import socket
 import subprocess
 import time
@@ -228,6 +229,9 @@ def _node_cfg(i: int, field: str, default):
     return default
 
 
+# Enough for the statement and the table, short enough to leave the inserted values out.
+_OPERATION_LABEL_CHARS = 80
+
 _DEFAULTS = {
     "node1_host": "localhost", "node1_port": 8123, "node1_container": _names.ch(1),
     "node2_host": "localhost", "node2_port": 8124, "node2_container": _names.ch(2),
@@ -238,6 +242,17 @@ _DEFAULTS = {
     # gc_grace_sec here.
     "gc_interval_s": 2,
 }
+
+
+def describe_transport_error(exc: OSError) -> str:
+    """The replica, operation and errno of an `OSError`, then the exception itself.
+
+    `Node.query` records the replica and the operation; an `OSError` raised elsewhere shows `unknown`."""
+    cause = exc.reason if isinstance(exc, urllib.error.URLError) and isinstance(exc.reason, BaseException) else exc
+    number = getattr(cause, "errno", None)
+    errno_text = "none" if number is None else f"{errno.errorcode.get(number, '?')}({number})"
+    return (f"replica={getattr(exc, 'soak_node', 'unknown')} errno={errno_text} "
+            f"operation={getattr(exc, 'soak_operation', 'unknown')!r} {type(cause).__name__}: {exc}")
 
 
 class Node:
@@ -283,6 +298,11 @@ class Node:
             except Exception:
                 pass
             raise QueryError(self, e.code, body, sql) from e
+        except OSError as e:
+            # The exception type stays as it is: retry and reroute classify by it.
+            e.soak_node = f"{self.host}:{self.port}"
+            e.soak_operation = " ".join(sql.split())[:_OPERATION_LABEL_CHARS]
+            raise
 
     def command(self, sql: str, timeout: float | None = None, settings: dict | None = None) -> None:
         """Execute a statement expected to return no rows (DDL/DML)."""

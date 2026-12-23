@@ -26,6 +26,7 @@ growth that filled the host disk to 100% in ~1.7h (B204).
 from soak import names as _names
 import os
 import subprocess
+import sys
 
 # Pool data directory inside the RustFS container. Mirror of configs/storage_conf.xml:
 # the `ca` disk endpoint is http://rustfs1:11121/test/soak_pool/ -> bucket "test",
@@ -42,6 +43,10 @@ def pool_dir() -> str:
     """Overridable through `CA_SOAK_POOL_DIR`, so a stand that relocates the pool is measured, not
     silently reported as unmeasurable."""
     return os.environ.get("CA_SOAK_POOL_DIR", _POOL_DIR)
+
+
+def _log_probe_failure(cause: str) -> None:
+    print(f"[soak.pool] pool_size probe failed: {cause}", file=sys.stderr, flush=True)
 
 
 def pool_size(timeout_s: float = 30.0) -> tuple:
@@ -71,8 +76,14 @@ def pool_size(timeout_s: float = 30.0) -> tuple:
         first_line = p.stdout.strip().splitlines()[0] if p.stdout.strip() else ""
         parts = first_line.split()
         if not parts:
+            # Exit code 124 is the in-container `timeout` stopping `du`.
+            _log_probe_failure(f"empty stdout (returncode={p.returncode} stderr={p.stderr.strip()[-200:]!r})")
             return (None, None)
         pool_bytes = int(parts[0])
         return (None, pool_bytes)
-    except Exception:
+    except subprocess.TimeoutExpired as e:
+        _log_probe_failure(f"`docker exec` timed out after {e.timeout:.0f}s")
+        return (None, None)
+    except Exception as e:
+        _log_probe_failure(f"{type(e).__name__}: {e}")
         return (None, None)

@@ -80,6 +80,7 @@ services:
       - ./configs/ca_gc_log.xml:/etc/clickhouse-server/config.d/ca_gc_log.xml:ro
       - ./configs/ca_event_log.xml:/etc/clickhouse-server/config.d/ca_event_log.xml:ro
       - ./configs/ca_server_settings.xml:/etc/clickhouse-server/config.d/ca_server_settings.xml:ro
+      - ./configs/profiling.xml:/etc/clickhouse-server/users.d/profiling.xml:ro
       # B165: persist server logs to the host so they survive `docker compose down -v` (the soak #7
       # OOM destroyed all in-container logs). run_24h.sh creates+chmods logs/ch1 before `up`.
       - ./logs/ch1:/var/log/clickhouse-server
@@ -121,9 +122,16 @@ services:
       - ./configs/ca_gc_log.xml:/etc/clickhouse-server/config.d/ca_gc_log.xml:ro
       - ./configs/ca_event_log.xml:/etc/clickhouse-server/config.d/ca_event_log.xml:ro
       - ./configs/ca_server_settings.xml:/etc/clickhouse-server/config.d/ca_server_settings.xml:ro
+      - ./configs/profiling.xml:/etc/clickhouse-server/users.d/profiling.xml:ro
       - ./logs/ch2:/var/log/clickhouse-server
     ports:
       - "8124:8123"
       # Host port 9001 can be occupied by a stray RustFS process; 9002 avoids the collision.
       # The smoke only uses HTTP (8123/8124); the native port is exposed for convenience.
       - "9002:9000"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8123/ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 45
+      start_period: 5s

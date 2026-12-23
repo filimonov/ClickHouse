@@ -11,9 +11,8 @@ known-bug regression guard that the existing S01-S27 set does not exercise:
 - S30: repeated create/drop namespace churn (checklist #6 — namespace registration is MONOTONE;
   `dropNamespace` clears refs/files but never removes the namespace from the GC registry, leaving a
   permanent GC fanout).
-- S31: `cas-gc-dryrun` completeness under `gc_shards>1` (checklist #9 — `previewDeletes` previews
-  `zeroInDegree` only for target shard 0, so the dry-run subset oracle can be blind to deletable
-  candidates in other shards).
+- S31: `cas-gc-dryrun` completeness under `gc_shards>1` (checklist #9): after a mass drop, the dry-run
+  count must be at least the post-drop fsck `pending_gc` count across all shards.
 - S32: TTL expiry reclaim (core path with no existing card).
 - S33: concurrent explicit GC leaders — reclaim-leak regression guard for BACKLOG
   "GC-CONCURRENT-LEADER-LEAK".
@@ -471,7 +470,7 @@ class S30(Scenario):
         import subprocess
         cmd = (f"find {observe.POOL_DIR}/roots -maxdepth 1 -type d 2>/dev/null | wc -l")
         try:
-            pp = subprocess.run(["docker", "exec", observe.RUSTFS_CONTAINER, "sh", "-c", cmd],
+            pp = subprocess.run(["docker", "exec", observe.rustfs_container(), "sh", "-c", cmd],
                                 capture_output=True, text=True, timeout=60)
         except Exception:
             return None
@@ -514,10 +513,10 @@ class S31(Scenario):
             "payload_bytes": payload, "compose_variant": "gc_shards2"}
         result.add(Verdict(
             "scale used",
-            "checklist #9 — previewDeletes previews zeroInDegree only for target shard 0",
+            "checklist #9 — dry-run count >= post-drop fsck pending_gc count across all shards",
             f"{ntables} tables x {parts} parts (many unique blobs, gc_shards=2) (scale={ctx.scale})",
             "pass",
-            "dev/ci are scaled down; only --scale full guarantees coverage of both target shards"))
+            "dev/ci are scaled down"))
 
         # Build many UNIQUE blobs so the content hash-routes across both target shards 0 and 1.
         for n in cl.nodes():
@@ -554,8 +553,6 @@ class S31(Scenario):
             ctx.log(f"S31: post-drop fsck failed: {e}")
 
         # --- capture the dry-run PREVIEW set BEFORE GC actually deletes ----------------------
-        # cas-gc-dryrun previews zeroInDegree only for target shard 0 (checklist #9), so under
-        # gc_shards>1 it can be BLIND to deletable candidates routed to shard >= 1.
         try:
             dry = lifecycle.dryrun()
             dry_count = int(dry.get("blobs_previewed", 0))
@@ -571,7 +568,7 @@ class S31(Scenario):
             dry_keys = set()
             result.add(Verdict.inconclusive(
                 "cas-gc-dryrun completeness under gc_shards>1",
-                "dryrun preview == set GC actually deletes",
+                "dry-run count >= post-drop fsck pending_gc count across all shards",
                 f"cas-gc-dryrun failed: {e}"))
 
         # --- now drive GC to fixpoint and measure what GC actually DELETES -------------------
@@ -597,14 +594,9 @@ class S31(Scenario):
         result.observations["blobs_reclaimed_by_gc"] = blobs_reclaimed
 
         # --- dryrun completeness under gc_shards>1 ------------------------------------------
-        # `previewDeletes` is a SINGLE-ROUND, point-in-time preview (zero-in-degree + condemned rows
-        # in the currently-adopted fold seal, ALL shards). Comparing it
-        # against the CUMULATIVE multi-round deleted_total is unsound: right after a mass DROP most
-        # blobs are still unreachable/awaiting-gc and only condemned by LATER folds, so
-        # preview < cumulative is EXPECTED (2026-07-18 S31 RCA; the old "previews only shard 0"
-        # narrative was a misdiagnosis — preview == same-instant fsck pending_gc across BOTH
-        # shards). The sound completeness contract compares the preview to the SAME-INSTANT fsck
-        # pending classes captured right after the dryrun.
+        # `previewDeletes` is a single-round preview of all shards, so the cumulative `deleted_total` of the
+        # drain is no oracle for it: later folds condemn more. The oracle is the post-drop fsck `pending_gc`
+        # count. The two are separate samples, both taken before the forced drain.
         pending_now = None
         fsck_post_drop = result.observations.get("fsck_after_drop")
         if isinstance(fsck_post_drop, dict):
@@ -612,28 +604,27 @@ class S31(Scenario):
         if dry_count is None or pending_now is None:
             result.add(Verdict.inconclusive(
                 "cas-gc-dryrun completeness under gc_shards>1",
-                "dryrun preview covers the same-instant condemned set across all shards",
+                "dry-run count >= post-drop fsck pending_gc count across all shards",
                 f"missing a comparable count (dry_count={dry_count}, pending_gc={pending_now})"))
         else:
             complete = dry_count >= int(pending_now)
             result.add(Verdict.check(
                 "cas-gc-dryrun completeness under gc_shards>1",
-                "dryrun preview count >= same-instant fsck pending_gc (all shards)",
+                "dry-run count >= post-drop fsck pending_gc count across all shards",
                 f"dryrun previewed {dry_count}; fsck pending_gc {pending_now} "
                 f"(cumulative multi-round reclaim ~{deleted_total or blobs_reclaimed} is "
                 f"informational, not the oracle)",
                 complete,
                 "" if complete else
-                "dryrun previewed fewer candidates than the same-instant condemned set — a real "
-                "coverage gap (all shards should be enumerated); investigate previewDeletes"))
+                "dry run previewed fewer candidates than post-drop fsck counted as pending_gc; "
+                "investigate previewDeletes"))
 
         # No live tables remain. standard_end runs the common fixpoint + fsck/dryrun + event audit.
         end31 = _common.standard_end(ctx, result, [], table_filter="table LIKE 's31_%'")
 
         # --- safety: GC must still drain reclaimable content to 0 (no leak) ------------------
         # B1/B2: assert on the CONVERGED end-checkpoint residual (not the mid-run snapshot above)
-        # and only RECLAIMABLE prefixes (blobs/_manifests). This proves the ACTUAL delete path
-        # covers all shards even if the dryrun subset oracle is blind to shard>=1.
+        # and only RECLAIMABLE prefixes (blobs/_manifests). This checks that the delete path covers all shards.
         assertions_mod.assert_reclaimable_drained(
             result, "GC drains reclaimable to 0 under gc_shards>1",
             end31.get("residual_unreachable"),

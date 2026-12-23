@@ -157,7 +157,7 @@ def test_pool_consistent_gate_does_not_count_a_partial_read_as_clean():
     # when the partial path got its own honest message (see the SCAN-COST test below); the intent -- never
     # return successfully on a partial scan -- is unchanged and is what this pins.
     with pytest.raises(CheckpointFailure, match="SCAN-COST problem"):
-        wait_for_pool_consistent(lambda: dict(partial_clean), timeout_s=30, stable=2,
+        wait_for_pool_consistent(lambda: dict(partial_clean), stage="test", timeout_s=30, stable=2,
                                  sleep_fn=sleep, monotonic_fn=monotonic)
 
 
@@ -167,7 +167,7 @@ def test_pool_consistent_gate_still_returns_on_complete_clean_reads():
 
     clean = {"dangling": 0, "exit_code": 0, "reachable": 5, "unreachable": 0}
     clock = {"t": 0.0}
-    got = wait_for_pool_consistent(lambda: dict(clean), timeout_s=30, stable=2,
+    got = wait_for_pool_consistent(lambda: dict(clean), stage="test", timeout_s=30, stable=2,
                                    sleep_fn=lambda _s: clock.__setitem__("t", clock["t"] + 1),
                                    monotonic_fn=lambda: clock["t"])
     assert got["reachable"] == 5
@@ -197,7 +197,7 @@ def test_a_partial_only_window_does_not_claim_persistent_dangling():
     clock = {"t": 0.0}
 
     with pytest.raises(CheckpointFailure) as ei:
-        wait_for_pool_consistent(lambda: dict(partial_only), timeout_s=30, stable=2,
+        wait_for_pool_consistent(lambda: dict(partial_only), stage="test", timeout_s=30, stable=2,
                                  sleep_fn=lambda _s: clock.__setitem__("t", clock["t"] + 10),
                                  monotonic_fn=lambda: clock["t"])
 
@@ -215,7 +215,7 @@ def test_a_real_persistent_dangling_still_says_so():
     clock = {"t": 0.0}
 
     with pytest.raises(CheckpointFailure) as ei:
-        wait_for_pool_consistent(lambda: dict(really_dangling), timeout_s=30, stable=2,
+        wait_for_pool_consistent(lambda: dict(really_dangling), stage="test", timeout_s=30, stable=2,
                                  sleep_fn=lambda _s: clock.__setitem__("t", clock["t"] + 10),
                                  monotonic_fn=lambda: clock["t"])
     assert "PERSISTENT dangling=7" in str(ei.value)

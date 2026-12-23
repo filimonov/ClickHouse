@@ -20,10 +20,15 @@ _TABLE = "w3_recreated"
 
 
 class _Node:
-    def __init__(self, container, fail_sync=None):
+    def __init__(self, container, fail_sync=None, engine="ReplicatedMergeTree", missing=False,
+                 total_replicas=2, fail_query=None):
         self.container = container
         self.sent = []
         self._fail_sync = fail_sync
+        self._engine = engine
+        self._missing = missing
+        self._total_replicas = total_replicas
+        self._fail_query = fail_query
 
     def __repr__(self):
         return self.container
@@ -40,6 +45,13 @@ class _Node:
         return "0"
 
     def query(self, query, **kwargs):
+        if self._fail_query is not None:
+            raise self._fail_query(self, query)
+        if "total_replicas" in query:
+            return str(self._total_replicas)
+        if "system.tables" in query:
+            declared = query.split("name IN (")[1].split(")")[0].replace("'", "").split(", ")
+            return "" if self._missing else "\n".join(f"{name}\t{self._engine}" for name in declared)
         return "0"
 
 
@@ -129,9 +141,46 @@ def test_s43_has_one_standard_end_call_and_it_declares_nothing():
     assert standard_end_calls(funcs["run"]) == []
 
 
-def test_quiesce_missing_declared_table_still_raises():
-    cl = _Cluster(node2=_Node("ch2", fail_sync=_query_error(60, "t does not exist")))
-    with pytest.raises(QueryError, match="Code: 60"):
+def _quiet_cluster(monkeypatch):
+    monkeypatch.setattr(lifecycle, "_cluster_counts",
+                        lambda *a, **kw: {"repl": 0, "mut": 0, "merges": 0, "errored": 0, "backlog": 0})
+    monkeypatch.setattr(lifecycle.time, "sleep", lambda s: None)
+
+
+def test_quiesce_table_on_no_node_raises():
+    cl = _Cluster(node1=_Node("ch1", missing=True), node2=_Node("ch2", missing=True))
+    with pytest.raises(RuntimeError, match="table t exists on no node"):
+        lifecycle.quiesce_cluster(cl, ["t"])
+
+
+def test_quiesce_lost_replica_raises():
+    cl = _Cluster(node2=_Node("ch2", missing=True))
+    with pytest.raises(RuntimeError, match="table t has total_replicas=2 .* missing on ch2"):
+        lifecycle.quiesce_cluster(cl, ["t"])
+
+
+def test_quiesce_single_replica_table_syncs_only_its_host(monkeypatch):
+    _quiet_cluster(monkeypatch)
+    cl = _Cluster(node1=_Node("ch1", total_replicas=1), node2=_Node("ch2", missing=True))
+    logged = []
+    lifecycle.quiesce_cluster(cl, ["t"], log_fn=logged.append)
+    assert "SYSTEM SYNC REPLICA t" in cl.node1.sent
+    assert cl.node2.sent == []
+    assert any("not on ch2" in line for line in logged)
+
+
+def test_quiesce_plain_merge_tree_is_optimized_on_its_host_without_sync(monkeypatch):
+    _quiet_cluster(monkeypatch)
+    cl = _Cluster(node1=_Node("ch1", engine="MergeTree"), node2=_Node("ch2", missing=True))
+    lifecycle.quiesce_cluster(cl, ["t"])
+    assert cl.node1.sent == ["OPTIMIZE TABLE t FINAL"]
+    assert cl.node2.sent == []
+
+
+def test_quiesce_failed_inventory_query_is_not_an_absent_table(monkeypatch):
+    _quiet_cluster(monkeypatch)
+    cl = _Cluster(node2=_Node("ch2", fail_query=_query_error(62, "syntax error")))
+    with pytest.raises(QueryError, match="Code: 62"):
         lifecycle.quiesce_cluster(cl, ["t"])
 
 

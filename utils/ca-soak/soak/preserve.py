@@ -8,14 +8,14 @@
 
 import json
 import os
+import subprocess
 import urllib.parse
 import urllib.request
 
 SYSTEM_LOG_HOURS = 2
 SYSTEM_LOG_ROWS = 2_000_000
 SYSTEM_LOG_TABLES = ("cas_log", "cas_gc_log")
-CATALOG_URL = "http://rustfs1:11121/test/soak_pool/cas/ref_catalog"
-S3_USER = S3_PASSWORD = "clickhouse"
+DISK_CONFIG_KEY = "storage_configuration.disks.ca"
 
 
 def catalog_rows(raw: str) -> list:
@@ -39,14 +39,42 @@ def catalog_tsv(rows: list) -> str:
     return "\n".join(out) + "\n"
 
 
-def read_catalog_text(node, url: str = CATALOG_URL) -> str:
-    """The catalog object's text as one server returns it (trailing newline stripped by `Node.query`)."""
-    return node.query(f"SELECT * FROM s3('{url}', '{S3_USER}', '{S3_PASSWORD}', 'RawBLOB') FORMAT TSVRaw", timeout=300)
+def disk_config_value(container: str, key: str) -> str:
+    """One value of the CAS disk in `container`'s config; empty when the config has no such key."""
+    p = subprocess.run(
+        ["docker", "exec", container, "clickhouse", "extract-from-config", "--try",
+         "--config-file", "/etc/clickhouse-server/config.xml", "--key", f"{DISK_CONFIG_KEY}.{key}"],
+        capture_output=True, text=True, timeout=60)
+    if p.returncode != 0:
+        raise RuntimeError(f"reading `{DISK_CONFIG_KEY}.{key}` in {container} failed: {p.stderr.strip()[:300]}")
+    return p.stdout.strip()
 
 
-def dump_catalog(node, run_dir: str, url: str = CATALOG_URL) -> int:
+def read_catalog_text(node) -> str:
+    """The catalog object's text as one server returns it (trailing newline stripped by `Node.query`).
+
+    The store endpoint and keys are those of the queried server's CAS disk, read in its own container. A disk without keys takes its
+    credentials from the server environment, and so does the query."""
+    endpoint = disk_config_value(node.container, "endpoint")
+    if not endpoint:
+        raise RuntimeError(f"`{DISK_CONFIG_KEY}.endpoint` is empty")
+    url = endpoint.rstrip("/") + "/cas/ref_catalog"
+    user = disk_config_value(node.container, "access_key_id")
+    password = disk_config_value(node.container, "secret_access_key")
+    keys = f"'{user}', '{password}', " if user else ""
+    setting = "" if user else " SETTINGS s3_allow_server_credentials_in_user_queries = 1"
+    try:
+        return node.query(f"SELECT * FROM s3('{url}', {keys}'RawBLOB'){setting} FORMAT TSVRaw", timeout=300)
+    except Exception as e:
+        if not password:
+            raise
+        # The error text can quote the statement.
+        raise RuntimeError(str(e).replace(password, "***")) from None
+
+
+def dump_catalog(node, run_dir: str) -> int:
     """Writes `ref_catalog.raw` and `ref_catalog.tsv`; returns the number of rows."""
-    raw = read_catalog_text(node, url)
+    raw = read_catalog_text(node)
     with open(os.path.join(run_dir, "ref_catalog.raw"), "w") as f:
         f.write(raw + "\n")
     rows = catalog_rows(raw)

@@ -9,10 +9,7 @@ manifest that no longer exists — such a blob's in-degree is pinned above zero 
 can never reclaim it; `cas-fsck` itself does not exit nonzero on this, so the checkpoint is the only
 gate), and the GC dry-run preview is a subset of the fsck `unreachable`
 set (GC never plans to delete a reachable object). The residual fsck `unreachable` after the
-incremental GC reaches its fixpoint is TRACKED, not failed on: it is the known M-F Full-GC debris
-(B140) — per CA spec §8 the incremental GC cannot reclaim blobs orphaned by a
-displaced-before-expansion tree; the Full-GC mark-sweep (milestone M-F, not yet implemented) is the
-documented backstop that drains it to 0.
+incremental GC reaches its fixpoint is TRACKED; only the final converge checkpoint bounds it.
 
 Concurrency model:
   * INSERT and OPTIMIZE ops run CONCURRENTLY across `--workers` threads.
@@ -58,6 +55,7 @@ from soak.cluster import (
     retry_on_transport,
     is_transport_error,
     classify_retry_error,
+    describe_transport_error,
 )
 from soak.ledger import generate_ledger, Op, OpType
 from soak.model import Model
@@ -71,6 +69,7 @@ from soak.checker import (
     query_aggregates,
     compare_aggregates,
     drive_gc_to_fixpoint,
+    median_gc_round_s,
 )
 from soak.fsck import run_fsck, run_dryrun, DryRunFailed, FsckTimeout, FsckPartialScan, FsckUnavailable, stale_edge_verdict, measured
 from soak.signals import (
@@ -666,16 +665,13 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     if pruned:
         log(f"model.prune_expired: reclaimed {pruned} TTL-expired rows (live={exp['count']})")
 
-    # Drive the INCREMENTAL GC to ITS fixpoint (unreachable STOPS DECREASING). The residual is the
-    # known M-F-debris (B140): per CA spec §8 the incremental GC cannot reclaim blobs orphaned by a
-    # displaced-before-expansion tree; the Full-GC mark-sweep (milestone M-F, not yet implemented) is
-    # the documented backstop that drains it to 0. We TRACK the residual, not fail on it.
+    # Drive the INCREMENTAL GC to ITS fixpoint (unreachable STOPS DECREASING). We TRACK the residual.
     # The fixpoint POLL only needs the `unreachable` COUNT, so it uses the cheap SUMMARY fsck
     # (`detail=False`): the `--detail` per-object listing scans+classifies every blob and over a large
     # pool costs tens of seconds PER call, which the multi-poll fixpoint loop would multiply into many
     # minutes. The single authoritative `--detail` fsck below (needed for the unreachable-key set the
     # dryrun-subset check consumes) pays that cost exactly once.
-    # Each per-poll summary fsck is bounded at 180s; FsckTimeout in any poll surfaces as a logged
+    # FsckTimeout in any per-poll summary fsck surfaces as a logged
     # best-effort skip of the fixpoint loop — the soak must not wedge here (B146/B154).
     # Per .superpowers/sdd/task3-soak-diag-report.md: wait for the PHYSICAL pool (`pool_size`'s B204
     # `du -sb` probe) to stop shrinking BEFORE sampling `unreachable` for stability — the server's
@@ -690,6 +686,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
             _poll_unreachable,
             pool_bytes_fn=lambda: pool_size()[1],
             drain_interval_s=METRICS_INTERVAL_S,
+            round_seconds_fn=lambda: median_gc_round_s(cluster),
             log_fn=log,
         )
     except (FsckTimeout, FsckUnavailable) as _e:
@@ -705,7 +702,7 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # unreachable>0 (need the key set for the subset check). When BOTH are 0 — the clean common case —
     # the dryrun MUST be empty (nothing is reclaimable), which we assert directly below WITHOUT the
     # expensive detail scan. This keeps every clean checkpoint cheap.
-    # Both fsck calls are bounded: 180s for the cheap summary, 600s for the expensive `--detail` scan.
+    # Both fsck calls are bounded: `FSCK_SUMMARY_TIMEOUT_S` for the cheap summary, 600s for `--detail`.
     # If even the summary fsck times out here (B146/B154), we log a LOUD warning and skip this
     # checkpoint's fsck asserts entirely — a slow fsck must never wedge or fail the soak.
     try:
@@ -756,14 +753,14 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # `wait_for_pool_consistent` FAILS LOUDLY (CheckpointFailure) if `dangling>0` PERSISTS past the
     # bound, which IS a real crash-recovery / durability finding. Phase 1 has no backend faults, so a
     # single read is authoritative and a `dangling>0` there fails immediately.
-    # Each `run_fsck` inside `wait_for_pool_consistent` is bounded at 180s per call; FsckTimeout
+    # Each `run_fsck` inside `wait_for_pool_consistent` is bounded at `FSCK_SUMMARY_TIMEOUT_S`; FsckTimeout
     # propagates up from the lambda and is caught here — treated as fsck unavailable for this round.
     if not _detail_fsck_skipped and f.get("dangling") != 0:
         if phase == 2:
             try:
                 f = wait_for_pool_consistent(
-                    lambda: run_fsck(fsck_container(), timeout_s=FSCK_SUMMARY_TIMEOUT_S)
-                )
+                    lambda: run_fsck(fsck_container(), timeout_s=FSCK_SUMMARY_TIMEOUT_S),
+                    stage="checkpoint dangling re-check")
                 _fsck_is_detail = True   # run_fsck defaults to detail=True
             except (FsckTimeout, FsckUnavailable) as _e:
                 log(f"WARNING [B146/B154] wait_for_pool_consistent fsck did not complete ({_e}); "
@@ -778,9 +775,8 @@ def checkpoint(driver, cluster, model, phase, *, strict_unreachable=False):
     # exists. Such a blob's in-degree is pinned above zero forever, so the incremental GC will never
     # reclaim it -- and until the class existed it was reported as an `AwaitingGc` "expected, no action
     # needed" backlog, which is what hid it. `cas-fsck` does NOT exit nonzero on it -- `CommandFsck.cpp`
-    # throws on `dangling`, `chain_broken`, `corrupted_runs` and
-    # `lifeless_keys`, and `stale_edge` is the ONE `clean()` term deliberately left out (it is
-    # detail-mode-only) -- so the `exit_code` gate above does not cover this and THIS assert is the
+    # throws on any hard finding except this class: `stale_edge` is the ONE `clean()` term deliberately
+    # left out (it is detail-mode-only) -- so the `exit_code` gate above does not cover this and THIS assert is the
     # compensating half that licenses the exclusion.
     #
     # Asserted off the `--detail` result, never the summary: the cross-check is detail-gated in
@@ -993,6 +989,8 @@ def capture_phase_summary(cluster, label, *, since_ts, coverage, conn=None, ts=N
 # A slow gate is far better than a skipped one, so the budget is 600 s and every skip is recorded in
 # `SKIPPED_FSCK_GATES` and reported at the end of the run.
 FSCK_SUMMARY_TIMEOUT_S = 600
+# Time the pool is given to settle; `wait_for_pool_consistent` adds its first scans on top.
+FSCK_SETTLE_TIMEOUT_S = 180
 
 SKIPPED_FSCK_GATES = []
 
@@ -1074,10 +1072,16 @@ def wait_for_healthy(cluster, *, timeout_s: float = 600.0, settle_s: float = 2.0
         sleep_fn(1.0)
 
 
-def wait_for_pool_consistent(fsck_fn, *, timeout_s: float = 180.0, stable: int = 2,
-                             interval_s: float = 3.0, sleep_fn=time.sleep, monotonic_fn=time.monotonic):
+def wait_for_pool_consistent(fsck_fn, *, stage: str, timeout_s: float = FSCK_SETTLE_TIMEOUT_S,
+                             stable: int = 2, interval_s: float = 3.0, sleep_fn=time.sleep,
+                             monotonic_fn=time.monotonic):
     """Poll `fsck_fn()` (a fresh `run_fsck` result) until the CA pool is SELF-CONSISTENT -- fsck
     `dangling==0` AND `exit_code==0` for `stable` consecutive reads -- then return the last fsck dict.
+
+    `stage` names the caller in the warning and the failure messages.
+
+    `timeout_s` is the time given to the pool to settle. The first `stable` scans are added on top of it,
+    so slow scans cannot use it up. Later scans are not added: a `dangling` that outlasts it still fails.
 
     Rationale (B144): a fault that kills/restarts the RustFS OBJECT STORE leaves a transient
     post-restart window where recently-written objects are not yet visible/durable through a FRESH
@@ -1091,14 +1095,14 @@ def wait_for_pool_consistent(fsck_fn, *, timeout_s: float = 180.0, stable: int =
     its hard dryrun-subset assert.
 
     B152/B185 — the AUTHORITATIVE no-loss gate is the aggregate oracle (`compare_aggregates`, model vs
-    BOTH replicas), asserted SEPARATELY and BEFORE this structural gate. This fsck gate is secondary.
+    BOTH replicas), asserted SEPARATELY from this structural gate. This fsck gate is secondary.
     Two distinct timeout outcomes, which the old code conflated (it called a `dangling==0` timeout a
     "PERSISTENT dangling" durability finding, the B152 message bug):
       - FLAPPING-CLEAN: the pool DID reach `dangling==0` at least once but kept flapping in/out of the
         transient post-restart fsck-incoherence window (B141/B144/B145) without holding `stable`
         consecutive clean reads within the bound. Under aggressive load this window can stay open >the
-        bound. This is a SETTLING/recovery-time artifact, NOT data loss (the oracle already proved no
-        loss) -- warn loudly and return the clean reading instead of false-failing the soak (B185).
+        bound. This is a SETTLING artifact, NOT data loss -- warn loudly and return the clean reading
+        instead of false-failing the soak (B185).
       - PERSISTENT NEVER-CLEAN: `dangling>0` on EVERY read, never once clearing -- a REAL
         pool-structure / crash-recovery / object-store-durability finding; FAIL LOUDLY.
 
@@ -1107,8 +1111,13 @@ def wait_for_pool_consistent(fsck_fn, *, timeout_s: float = 180.0, stable: int =
     consecutive_clean = 0
     last = None
     last_clean = None
+    scans = 0
     while True:
+        started = monotonic_fn()
         last = fsck_fn()
+        if scans < stable:
+            deadline += monotonic_fn() - started
+        scans += 1
         # A PARTIAL read never counts as clean. Its `dangling == 0` is a lower bound over the prefix the
         # scan reached before its deadline, not a statement about the pool, so treating it as a coherent
         # cut would fabricate exactly the consistency proof this gate exists to establish. (Live risk
@@ -1124,13 +1133,8 @@ def wait_for_pool_consistent(fsck_fn, *, timeout_s: float = 180.0, stable: int =
             return last
         if monotonic_fn() > deadline:
             if last_clean is not None:
-                # FLAPPING-CLEAN (B152/B185): reached dangling==0 but did not hold it `stable` reads.
-                # The oracle is authoritative for loss and already passed; this is a settling artifact.
-                log(f"WARNING [B152/B185] CA pool reached fsck dangling==0 but did not HOLD it for "
-                    f"{stable} consecutive reads within {timeout_s:.0f}s after a fault window -- it "
-                    f"flapped in/out of the transient post-restart incoherence window (B141/B144/B145). "
-                    f"The aggregate oracle already proved no loss, so this is a SETTLING artifact, not a "
-                    f"durability finding -- continuing on the last clean reading "
+                log(f"WARNING [B152/B185] {stage}: CA pool reached fsck dangling==0 but did not HOLD it for "
+                    f"{stable} consecutive reads within {timeout_s:.0f}s plus the first {stable} scans -- continuing on the last clean reading "
                     f"(reachable={last_clean.get('reachable')} unreachable={last_clean.get('unreachable')}).")
                 return last_clean
             if last.get("partial"):
@@ -1140,14 +1144,14 @@ def wait_for_pool_consistent(fsck_fn, *, timeout_s: float = 180.0, stable: int =
                 # happen. Seen for real on 2026-07-26 when `partial=True` was wired into this waiter: it
                 # reported "PERSISTENT dangling" while dangling was 0 and reachable was 0.
                 raise CheckpointFailure(
-                    f"CA pool consistency could not be ESTABLISHED within {timeout_s:.0f}s: every fsck in "
+                    f"{stage}: CA pool consistency could not be ESTABLISHED within {timeout_s:.0f}s plus the first {stable} scans: every fsck in "
                     f"the window returned PARTIAL (reason: {last.get('reason', 'unstated')}), so the scan "
                     f"never produced a verdict. This is a SCAN-COST problem, not a durability finding -- "
                     f"`dangling` was {last.get('dangling')} over the subset actually walked. Raise the fsck "
                     f"budget or reduce pool size before reading anything into this.")
             raise CheckpointFailure(
-                f"CA pool never reached a self-consistent state (fsck dangling==0) within {timeout_s:.0f}s "
-                f"after a fault window -- PERSISTENT dangling={last.get('dangling')} "
+                f"{stage}: CA pool never reached a self-consistent state (fsck dangling==0) within "
+                f"{timeout_s:.0f}s plus the first {stable} scans -- PERSISTENT dangling={last.get('dangling')} "
                 f"(exit_code={last.get('exit_code')}) NEVER cleared once. The aggregate oracle "
                 f"(compare_aggregates) is the authoritative no-loss gate and is asserted separately; a "
                 f"persistent dangling>0 here is a REAL crash-recovery / object-store durability finding "
@@ -1156,7 +1160,7 @@ def wait_for_pool_consistent(fsck_fn, *, timeout_s: float = 180.0, stable: int =
         sleep_fn(interval_s)
 
 
-def settle_fsck_for_dump(fsck_fn, *, timeout_s: float = 180.0, stable: int = 2, interval_s: float = 3.0,
+def settle_fsck_for_dump(fsck_fn, *, timeout_s: float = FSCK_SETTLE_TIMEOUT_S, stable: int = 2, interval_s: float = 3.0,
                          sleep_fn=time.sleep, monotonic_fn=time.monotonic):
     """Produce an fsck verdict for the FAILURE-DUMP path that does NOT false-positive a transient
     `dangling` (B141/B144/B145). The dump runs while the pool may still be CHURNING (workers were
@@ -1175,7 +1179,7 @@ def settle_fsck_for_dump(fsck_fn, *, timeout_s: float = 180.0, stable: int = 2, 
     A `dangling==0` after settling is a confirmed-clean pool; a persistent one is the only hard
     dangling claim this path makes. Injectable clock so the settle is pure-testable."""
     try:
-        f = wait_for_pool_consistent(fsck_fn, timeout_s=timeout_s, stable=stable,
+        f = wait_for_pool_consistent(fsck_fn, stage="failure dump", timeout_s=timeout_s, stable=stable,
                                      interval_s=interval_s, sleep_fn=sleep_fn, monotonic_fn=monotonic_fn)
         return f, "settled"
     except CheckpointFailure:
@@ -1564,7 +1568,7 @@ def run_phase3(args, hooks=None):
     final converge+restart). A background MetricsTicker records a per-minute curve into --metrics and
     enforces the --max-pool-gb budget by throttling (never dropping) inserts. Checkpoints fire at
     every stage boundary and use the SAME hard asserts as phase 1/2 (dangling==0 HEAD-confirmed,
-    counts==model both replicas, dryrun⊆unreachable; residual unreachable tracked as B140 debris).
+    counts==model both replicas, dryrun⊆unreachable; residual unreachable is tracked).
 
     `hooks` is set by a profile run (`soak.profile`): it adds its fault track to the schedule, replaces the
     fault applier, and is told when a checkpoint starts and ends so a concurrent workload can pause."""
@@ -1677,9 +1681,10 @@ def run_phase3(args, hooks=None):
                 hooks.checkpoint_enter(label)
             wait_for_healthy(cluster)
             # Entry gate only needs dangling/exit_code -> cheap summary fsck (detail=False).
-            # Each poll is bounded at 180s; FsckTimeout degrades to a logged skip (B146/B154).
+            # FsckTimeout degrades to a logged skip (B146/B154).
             try:
-                wait_for_pool_consistent(lambda: run_fsck(fsck_container(), detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S))
+                wait_for_pool_consistent(lambda: run_fsck(fsck_container(), detail=False, timeout_s=FSCK_SUMMARY_TIMEOUT_S),
+                                         stage=f"{label} entry gate")
             except (FsckTimeout, FsckUnavailable) as _e:
                 log(f"WARNING [B146/B154] {label}: entry-gate fsck did not complete ({_e}); "
                     f"proceeding to checkpoint without pool-consistent gate — soak continues")
@@ -1821,6 +1826,7 @@ def run_phase3(args, hooks=None):
             kind = "WORKLOAD FAILURE"
         else:
             kind = "TRANSPORT FAILURE"
+        detail = describe_transport_error(e) if kind == "TRANSPORT FAILURE" else str(e)
         driver.drain_silent()
         try:
             now = int(cluster.node1.scalar("SELECT toUnixTimestamp(now())"))
@@ -1841,9 +1847,9 @@ def run_phase3(args, hooks=None):
         payload = write_failure(
             args.failure_json, seed=args.seed, base_time=base_time, op_id=op_id, phase=3,
             model_expected=exp, n1=n1, n2=n2, fsck=f, fsck_status=fsck_status, last_op=last_op_d,
-            error=f"{kind}: {e}", until_op=args.until_op,
+            error=f"{kind}: {detail}", until_op=args.until_op,
             chaos_seed=args.chaos_seed, last_fault=_last_fault_dict(chaos))
-        print(f"{kind}: {e}", file=sys.stderr)
+        print(f"{kind}: {detail}", file=sys.stderr)
         print(json.dumps(payload, indent=2, default=str), file=sys.stderr)
         driver.executor.shutdown(wait=False, cancel_futures=True)
         sys.exit(1)
@@ -2087,9 +2093,10 @@ def main(argv=None):
                 # as HEAD-absent (dangling) and the GC/fsck views are incoherent. Wait for the pool to
                 # reach a coherent cut (fsck dangling==0) BEFORE the hard dryrun-subset assert; a
                 # PERSISTENT dangling>0 past the bound is escalated as a REAL durability finding.
-                # Each poll is bounded at 180s; FsckTimeout degrades to a logged skip (B146/B154).
+                # FsckTimeout degrades to a logged skip (B146/B154).
                 try:
-                    wait_for_pool_consistent(lambda: run_fsck(fsck_container(), timeout_s=FSCK_SUMMARY_TIMEOUT_S))
+                    wait_for_pool_consistent(lambda: run_fsck(fsck_container(), timeout_s=FSCK_SUMMARY_TIMEOUT_S),
+                                             stage=f"{label} entry gate")
                 except (FsckTimeout, FsckUnavailable) as _e:
                     log(f"WARNING [B146/B154] {label}: entry-gate fsck did not complete ({_e}); "
                         f"proceeding to checkpoint without pool-consistent gate — soak continues")
@@ -2169,6 +2176,10 @@ def main(argv=None):
             kind = "WORKLOAD FAILURE"
         else:
             kind = "TRANSPORT FAILURE"
+        detail = describe_transport_error(e) if kind == "TRANSPORT FAILURE" else str(e)
+        if kind == "TRANSPORT FAILURE" and not phase2:
+            detail += (" (phase 1 does not wait for HTTP health before a checkpoint: it injects no faults, "
+                       "so an unreachable replica is a finding)")
         driver.drain_silent()
         # Best-effort: capture the current cluster + fsck state for the report.
         try:
@@ -2189,9 +2200,9 @@ def main(argv=None):
         payload = write_failure(
             args.failure_json, seed=args.seed, base_time=base_time, op_id=op_id, phase=args.phase,
             model_expected=exp, n1=n1, n2=n2, fsck=f, fsck_status=fsck_status, last_op=last_op_d,
-            error=f"{kind}: {e}", until_op=args.until_op,
+            error=f"{kind}: {detail}", until_op=args.until_op,
             chaos_seed=args.chaos_seed, last_fault=_last_fault_dict(chaos))
-        print(f"{kind}: {e}", file=sys.stderr)
+        print(f"{kind}: {detail}", file=sys.stderr)
         print(json.dumps(payload, indent=2, default=str), file=sys.stderr)
         driver.executor.shutdown(wait=False, cancel_futures=True)
         sys.exit(1)

@@ -12,6 +12,7 @@ seconds to ~2 min; ci/full are larger. Every card states the actual scale in its
 a Verdict naming the scale, so a green dev run is never mistaken for a green spec-scale run.
 """
 
+import sys
 import time
 
 from ..framework import assertions as assertions_mod, gc as gc_mod, lifecycle, observe, sql
@@ -44,6 +45,91 @@ def _event_total(ca_events, event_type):
     for c in ca_events.get("per_node", {}).values():
         total += int(c.get("by_event_type", {}).get(event_type, 0) or 0)
     return total
+
+
+def _blob_rows(cluster, where):
+    """(`blob_hash`, `build_id`) pairs of the `Ok` rows of `system.cas_log` matching `where`, on every node."""
+    pairs = set()
+    for node in cluster.nodes():
+        node.command("SYSTEM FLUSH LOGS")
+        txt = node.query(f"SELECT blob_hash, build_id FROM {observe.CA_LOG} WHERE status = 'Ok' AND {where} "
+                         f"FORMAT TabSeparated")
+        pairs.update(tuple(line.split("\t")) for line in txt.splitlines() if line)
+    return pairs
+
+
+def _start_gc_everywhere(cluster, log_fn, *, raise_on_failure):
+    """`SYSTEM CAS GC START` on every node, even when one of them refuses."""
+    failures = []
+    for n in cluster.nodes():
+        try:
+            n.command("SYSTEM CAS GC START ca")
+        except Exception as e:
+            failures.append(f"{n.container}: {e}")
+            log_fn(f"SYSTEM CAS GC START failed on {failures[-1]}")
+    if failures and raise_on_failure:
+        raise RuntimeError(f"GC is still stopped: {'; '.join(failures)}")
+
+
+def _reinsert_over_intent(ctx, result, *, rows, payload, condemn_timeout_s=240.0):
+    """Condemn a fixture's blobs with manual GC rounds, insert the same content again, and require an
+    acknowledged `BlobWrite` with reason `IntentPresent` for each blob whose intent the writer observed.
+
+    Periodic GC is stopped on every node, so no round can delete the body or the intent between the last
+    manual round and the insert. Returns the table name."""
+    cl = ctx.cluster
+    table = "s16_intent"
+    # Content no other table holds: a shared blob stays referenced and is never condemned.
+    gen = (f"SELECT 1000000000 + number AS id, repeat(toString(1000 + number % 241), {payload}) AS payload "
+           f"FROM numbers({rows})")
+
+    def _condemned():
+        return {blob for blob, _ in _blob_rows(cl, "event_type = 'BlobCondemn'")}
+
+    try:
+        for n in cl.nodes():
+            n.command("SYSTEM CAS GC STOP ca")
+            _make_table(n, table)
+
+        written_before = {blob for blob, _ in _blob_rows(cl, "event_type = 'BlobWrite'")}
+        sql.insert_values(cl.node1, table, gen, timeout=600)
+        fixture = {blob for blob, _ in _blob_rows(cl, "event_type = 'BlobWrite'")} - written_before
+        oracle = cl.node1.query(sql.table_checksum_query(table)).strip()
+        # `DROP ... SYNC` releases the part refs before it returns; `TRUNCATE` leaves that to the cleanup thread.
+        for n in cl.nodes():
+            n.command(f"DROP TABLE {table} SYNC", timeout=300)
+
+        condemned = set()
+        rounds = 0
+        deadline = time.monotonic() + condemn_timeout_s
+        while not condemned and time.monotonic() < deadline:
+            # One node at a time: only the lease holder makes progress, and rounds never overlap.
+            gc_mod.gc_drive_round(cl, log_fn=ctx.log, node_index=rounds % len(cl.nodes()))
+            rounds += 1
+            condemned = fixture & _condemned()
+            if not condemned:
+                time.sleep(2)
+
+        for n in cl.nodes():
+            _make_table(n, table)
+        sql.insert_values(cl.node1, table, gen, timeout=600)
+        observed = {p for p in _blob_rows(cl, "event_type = 'BlobIntentObserve'") if p[0] in condemned}
+        published = _blob_rows(cl, "event_type = 'BlobWrite' AND reason = 'IntentPresent'")
+        checksum = cl.node1.query(sql.table_checksum_query(table)).strip()
+    finally:
+        _start_gc_everywhere(cl, ctx.log, raise_on_failure=sys.exc_info()[0] is None)
+
+    result.observations["reinsert_over_intent"] = {
+        "fixture_blobs": len(fixture), "condemned": len(condemned), "gc_rounds": rounds,
+        "observed": len(observed), "published": len(observed & published)}
+    result.add(Verdict.check(
+        "deletion intent observed and followed by a fresh publication",
+        "every observed intent has an acknowledged `BlobWrite` (reason `IntentPresent`) of the same build",
+        f"condemned={len(condemned)} observed={len(observed)} published={len(observed & published)}",
+        bool(observed) and observed <= published))
+    result.add(Verdict.check(
+        "content correct after the re-insert over an intent", oracle, checksum, checksum == oracle))
+    return table
 
 
 # ---------------------------------------------------------------------------
@@ -153,7 +239,7 @@ class S15(Scenario):
         cmd = ("find /data/test/soak_pool/gc -path '*blob_target*' -type d 2>/dev/null")
         try:
             p = subprocess.run(
-                ["docker", "exec", observe.RUSTFS_CONTAINER, "sh", "-c", cmd],
+                ["docker", "exec", observe.rustfs_container(), "sh", "-c", cmd],
                 capture_output=True, text=True, timeout=120)
         except Exception as e:
             return {"error": str(e)}
@@ -420,7 +506,8 @@ class S16(Scenario):
 
         _common.assert_replicas_agree(result, cl, sql.table_checksum_query(table),
                                       name="S16 replica agreement")
-        _common.standard_end(ctx, result, [table])
+        intent_table = _reinsert_over_intent(ctx, result, rows=rows, payload=payload)
+        _common.standard_end(ctx, result, [table, intent_table])
 
 
 # ---------------------------------------------------------------------------

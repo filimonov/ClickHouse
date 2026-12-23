@@ -127,6 +127,7 @@ def main():
         sys.path.insert(0, str(CA))
         from scenarios.framework import cluster_boot, history
         from scenarios.framework import base, runctx
+        from scenarios.framework.report import exit_code
         cluster_boot._VARIANT_NODES["scn3"] = 3
 
         def _no_compose(*args, **kw):
@@ -147,7 +148,7 @@ def main():
         res = runmod.run_one(cls, seed=a.seed, duration_s=runmod.parse_duration(a.duration), scale=a.scale,
                              overrides=overrides, no_reset=True, variant_override=None, log=print)
         print(f"RESULT {res.scenario} {res.status.upper()}")
-        rc = 0 if res.status != "fail" else 1
+        rc = exit_code([res.status])
     finally:
         archive_logs(tag, nodes)
         if not a.keep:

@@ -318,7 +318,7 @@ Expected:
 
 ### S07: manifest cap fail-closed (retired)
 
-Retired: the caps cannot be reached by a user (SQL, settings, operator actions); the card returns a skipped verdict and the caps are covered by unit tests (`gtest_cas_part_write.cpp`, `gtest_cas_part_manifest_format.cpp`).
+Retired: the caps cannot be reached by a user (SQL, settings, operator actions); the card returns a skipped verdict. Unit tests cover the caps on encoded bytes, record line length and manifest ordinal (`gtest_cas_part_write.cpp`, `gtest_cas_part_manifest_format.cpp`). The caps on entry count, one inline entry and the inline total have no dedicated manifest cap test.
 
 Purpose: prove that manifest limits fail before a visible owner transition exists.
 

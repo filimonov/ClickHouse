@@ -152,9 +152,10 @@ def compose_run(variant, *args, timeout=600, log_fn=print) -> int:
     return _run(compose_cmd(variant, *args), timeout=timeout, log_fn=log_fn)
 
 
-def _run(argv, timeout=600, log_fn=print):
+def _run(argv, timeout=600, log_fn=print, env=None):
     log_fn(f"$ {' '.join(argv)}")
-    p = subprocess.run(argv, cwd=str(CA_SOAK_DIR), capture_output=True, text=True, timeout=timeout)
+    p = subprocess.run(argv, cwd=str(CA_SOAK_DIR), capture_output=True, text=True, timeout=timeout,
+                       env={**os.environ, **env} if env else None)
     if p.returncode != 0:
         log_fn(f"  rc={p.returncode} stderr={p.stderr.strip()[:400]}")
     return p.returncode
@@ -285,10 +286,13 @@ def check_host_headroom(log_fn=print, *, min_disk_gb=80, min_free_ram_gb=8) -> l
     return concerns
 
 
-def predown_dump(label: str, *, log_fn=print, timeout=120) -> int:
+def predown_dump(label: str, *, log_fn=print, timeout=120, from_ts: str | None = None,
+                 to_ts: str | None = None, nodes: str | None = None) -> int:
     """Dump the servers' system tables to `logs/predown/<node>/<label>/` before a teardown.
 
-    See `scripts/predown_dump.sh` for what it captures and why. BEST-EFFORT, and that now includes
+    See `scripts/predown_dump.sh` for what it captures and why. `from_ts` and `to_ts` limit the
+    time-based extracts to an `event_time` window; `nodes` is the script's `PREDOWN_NODES` list
+    (`name:http_port`, space separated). BEST-EFFORT, and that now includes
     the TIMEOUT: `subprocess.run` raises `TimeoutExpired`, which this used to let escape, so a
     diagnostic step could abort the scenario it exists to serve. That is not hypothetical — on
     2026-08-31 a scenario left the object store saturated, this dump then exceeded its timeout while
@@ -300,8 +304,13 @@ def predown_dump(label: str, *, log_fn=print, timeout=120) -> int:
     The default is 120s rather than 600s for the same reason: this runs before EVERY scenario, and a
     dump that needs ten minutes is reporting a sick cluster, not producing useful evidence."""
     script = str((CA_SOAK_DIR / "scripts" / "predown_dump.sh").resolve())
+    argv = [script, label]
+    if from_ts:
+        argv += ["--from", from_ts]
+    if to_ts:
+        argv += ["--to", to_ts]
     try:
-        rc = _run([script, label], timeout=timeout, log_fn=log_fn)
+        rc = _run(argv, timeout=timeout, log_fn=log_fn, env={"PREDOWN_NODES": nodes} if nodes else None)
     except subprocess.TimeoutExpired:
         log_fn(f"predown_dump: exceeded {timeout}s and was abandoned (best-effort); "
                f"the cluster is likely saturated — the teardown below proceeds regardless")

@@ -31,6 +31,19 @@ def _dock(*args):
     subprocess.run(["docker", *args], capture_output=True, check=True)
 
 
+def _wait_for_replicas(node, count, timeout_s=60.0):
+    """Wait until `count` replicas of the table are registered and active; raise after `timeout_s`."""
+    deadline = time.time() + timeout_s
+    while True:
+        state = node.query("SELECT total_replicas, active_replicas FROM system.replicas "
+                           f"WHERE database = currentDatabase() AND table = '{_TABLE}'").split()
+        if state == [str(count), str(count)]:
+            return
+        if time.time() > deadline:
+            raise RuntimeError(f"S40: {_TABLE} has (total, active) replicas {state}, expected {count}")
+        time.sleep(1)
+
+
 @register
 class S40(Scenario):
     name = "S40"
@@ -56,7 +69,10 @@ class S40(Scenario):
         node = ctx.cluster.node1
         payload = "x" * int(p["payload_bytes"])
 
-        sql.create_ca_table(node, _TABLE, columns="id UInt64, payload String", order_by="id")
+        # The fault kills server 2, so it must hold a replica of the table.
+        for n in ctx.cluster.nodes():
+            sql.create_ca_table(n, _TABLE, columns="id UInt64, payload String", order_by="id")
+        _wait_for_replicas(node, len(ctx.cluster.nodes()))
 
         acked = set()
         acked_lock = threading.Lock()

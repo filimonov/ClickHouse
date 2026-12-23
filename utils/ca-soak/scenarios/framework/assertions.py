@@ -308,12 +308,16 @@ def assert_no_leftovers(result, fsck: dict, abandons: bool = False, residual_aft
             f"dangling={dangling_n}", False,
             "dangling is data loss and is never excused by a retention posture"))]
 
+    # From the object forensics, which sample the suspects.
+    manifest_classes = (result.observations.get("forensics") or {}).get("manifest_classes") or {}
     if leak_n > 0:
         v = result.add(Verdict.check(
             "no unbounded leftovers", "no leak of any class",
             f"{leak_n} orphan object(s) (leak_by_class={parts['leak_by_class']}, "
             f"pipeline={parts['pipeline']})", False,
-            "uncondemned orphan objects remain after forced GC — a real GC leak"))
+            "uncondemned orphan objects remain after forced GC — a real GC leak"
+            + (f"; sampled manifests by log history: {manifest_classes}" if manifest_classes else "")
+            + (" (`never-referenced`: no log row names a reference)" if "never-referenced" in manifest_classes else "")))
         result.note_anomaly(
             f"forced GC left {leak_n} orphan object(s): {parts['leak_by_class']}. If explicit GC was "
             f"driven concurrently with background GC (or on both replicas), this is likely the known "

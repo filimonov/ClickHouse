@@ -29,7 +29,8 @@ import time
 
 from scenarios.framework import gc as gc_mod
 from scenarios.framework import observe
-from scenarios.framework.observe import RUSTFS_CONTAINER, POOL_DIR
+from scenarios.framework.lifecycle import fsck_container
+from scenarios.framework.observe import rustfs_container, POOL_DIR
 from soak.cluster import Cluster
 from soak.fsck import run_fsck
 
@@ -42,7 +43,7 @@ def dead_incarnation_ids():
     filesystem walk (same shape used to find the original 40)."""
     cmd = (f"cd {POOL_DIR} 2>/dev/null && "
            "find . -path '*_files/format_version.txt*' -type f 2>/dev/null")
-    rc = subprocess.run(["docker", "exec", RUSTFS_CONTAINER, "sh", "-c", cmd],
+    rc = subprocess.run(["docker", "exec", rustfs_container(), "sh", "-c", cmd],
                          capture_output=True, text=True, timeout=30)
     ids = []
     for line in rc.stdout.splitlines():
@@ -120,7 +121,7 @@ def main():
         shape = observe.pool_shape()
         fsck = None
         try:
-            fsck = run_fsck("ca-soak-ch1-1", disk="ca_ro", detail=True)
+            fsck = run_fsck(fsck_container(), disk="ca_ro", detail=True)
         except Exception as e:
             print(f"[discriminate] step3 fsck raised: {e}")
         ids_after = dead_incarnation_ids()

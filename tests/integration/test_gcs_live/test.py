@@ -1290,6 +1290,18 @@ def test_batch_delete_log_pattern_matches_literal_prefix_via_grep_in_log(tmp_pat
     assert missing == ""
 
 
+def test_generation_domain_ignores_tokens_of_non_object_events():
+    """A part-build event stores a build id, not a generation, in `token`, with `object_kind = 'none'`."""
+
+    class BuildEventProbeNode:
+        def query(self, query):
+            if "object_kind != 'none'" in query:
+                return '"1756800000000000"\n'
+            return '"1756800000000000"\n"0f8e2c9a7b1d4e6f8a9b0c1d2e3f4a5b"\n'
+
+    assert _cas_generation_domain(BuildEventProbeNode(), "probe-disk") == (True, True)
+
+
 def test_generation_evidence_does_not_cross_the_test_frame_boundary():
     """CAS generations stay inside traceback-hidden helpers; callers receive redacted evidence."""
 
