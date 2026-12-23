@@ -4,7 +4,7 @@ title: Keep one damaged namespace from stopping all pool cleanup
 status: To Do
 assignee: []
 created_date: '2026-07-03'
-updated_date: '2026-12-23 00:01'
+updated_date: '2026-12-23 12:50'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -94,6 +94,8 @@ Provenance: utils/ca-soak/scenarios/BACKLOG.md#GC-WEDGE-REMOVAL-FOLD-2026-07-10.
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Suppression still pool-wide: `CasGc.cpp:5163-5206` `suppress_destructive = suppressed_by_intake \ | \ | parent_unconfirmed`. AC2 mostly met: `system.cas_gc_log` `namespaces_held`, `is_deletion_suppressed` (`cas_gc_log.md:69-70`), `cas_log` `NamespaceFoldHold` rows with namespace and attempts (`cas_log.md:127`). AC1 (design note, family matrix) and AC3 (test) absent. Left: Design decision (task says needs owner decision), test per destructive family.
 
 Related: CAS-660, a failed listing of deletion intents fails every GC round, so nothing is deleted in the pool.
+
+2026-12-23, external fault-injection report, finding 44: the ref log objects and `_ckpt` of one table were deleted through the S3 API. As reported, every later GC round logged `destructive work SUPPRESSED` and deleted nothing in the pool: no blobs of dropped tables, no log cleanup, no janitor work. Rounds still reported success, and no SQL statement clears the state. Not reproduced here. Deleting pool objects outside CAS is unsupported, so this is evidence for the pool-wide effect, not a new requirement. The missing alert is a separate task.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
