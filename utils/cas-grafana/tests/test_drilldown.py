@@ -42,10 +42,10 @@ class GcRows(unittest.TestCase):
 
     def test_phase_table_reads_profile_events_map(self):
         sql = panel(drilldown.gc_rows(), "Phases: duration and requests per phase")["targets"][0]["query"]
-        for k in ("ProfileEvents['DiskS3DeleteObjects']", "phase_metrics['candidate_head_reads_ahead']",
-                  "phase_metrics['candidate_head_reads_inline']", "quantile(0.99)(duration_microseconds)"):
+        for k in ("ProfileEvents['DiskS3DeleteObjects']", "phase_metrics['candidate_head_takes']",
+                  "phase_metrics['spare_head_reads_inline']", "quantile(0.99)(duration_microseconds)"):
             self.assertIn(k, sql)
-        for k in ("_issued", "delete_requests"):
+        for k in ("_requests_issued", "delete_requests"):
             self.assertNotIn(k, sql)
         self.assertNotIn("ProfileEvents['S3ListObjects']", sql)
 
@@ -118,15 +118,19 @@ class ObjectRows(unittest.TestCase):
 
 
 class PublishedPhaseKeys(unittest.TestCase):
-    """`cas_gc_log` writes only the keys its doc table lists; any other key reads as absent, i.e. zero or NULL."""
+    """`cas_gc_log` writes only the keys of `gcPublishedPhaseKeys`; any other key reads as absent, i.e. zero or NULL."""
 
     def test_every_phase_key_the_boards_read_is_published(self):
         import json
         import re
         from casgrafana import overview
-        doc = os.path.join(checks.source_root(ROOT), "docs/en/operations/system-tables/cas_gc_log.md")
-        with open(doc) as f:
-            published = set(re.findall(r"^\| `[A-Za-z]+` \| `([a-z_0-9]+)`", f.read(), re.M))
+        header = os.path.join(checks.source_root(ROOT), checks.CAS_DISK_SOURCES, "Gc/CasGcPhaseNames.h")
+        with open(header) as f:
+            text = f.read()
+        constants = dict(re.findall(r'const char \* ([a-z_0-9]+) = "([a-z_0-9]+)"', text))
+        body = text[text.index("gcPublishedPhaseKeys(GcPhase phase)"):]
+        body = body[:body.index("\n}\n")]
+        published = {constants[name] for name in re.findall(r"\b[a-z_0-9]+\b", body) if name in constants}
         self.assertIn("ref_logs_applied", published)
         text = json.dumps([drilldown.build(), overview.build()])
         used = set(re.findall(r"phase_metrics(?:\[|, )'([a-z_0-9]+)'", text.replace("\\'", "'")))

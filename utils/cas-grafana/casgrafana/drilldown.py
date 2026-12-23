@@ -45,9 +45,9 @@ WHERE {PHASE_WHERE} AND event_date >= today() - 7
 # Requests a GC round issues: reads started ahead plus reads made inline, as the phases count them in `phase_metrics`,
 # and the `DiskS3DeleteObjects` of the phase rows.
 GET_FAMILIES = ("ref_log", "checkpoint", "manifest")
-HEAD_FAMILIES = ("candidate_head", "pending_head")
+HEAD_KEYS = ("candidate_head_takes", "pending_head_reads_issued", "spare_head_reads_ahead", "spare_head_reads_inline")
 ROUND_REQUESTS_GET = " + ".join(pm_round(f + s) for f in GET_FAMILIES for s in ("_reads_ahead", "_reads_inline"))
-ROUND_REQUESTS_HEAD = " + ".join(pm_round(f + s) for f in HEAD_FAMILIES for s in ("_reads_ahead", "_reads_inline"))
+ROUND_REQUESTS_HEAD = " + ".join(pm_round(k) for k in HEAD_KEYS)
 ROUND_REQUESTS_DELETE = "sumIf(ProfileEvents['DiskS3DeleteObjects'], event_type = 'PhaseFinish')"
 ROUND_REQUESTS = {"GET": ROUND_REQUESTS_GET, "HEAD": ROUND_REQUESTS_HEAD, "DELETE requests": ROUND_REQUESTS_DELETE}
 
@@ -261,18 +261,18 @@ GROUP BY t, phase ORDER BY t
 {SETTINGS}""", unit="s", stack=True, draw="bars", interval="30m", w=12)
     phases_table = P.table(
         "Phases: duration and requests per phase",
-        "Per phase over the selected range. GET and HEAD are the reads the phase counts in `phase_metrics`, started ahead plus made inline: ref-log, checkpoint and manifest reads, and candidate and pending blob HEADs. DELETE requests are `DiskS3DeleteObjects` of the phase rows. PUT and LIST requests are not counted per phase; see S3: who makes requests for the totals.",
+        "Per phase over the selected range. GET and HEAD are the reads the phase counts in `phase_metrics`, started ahead plus made inline: ref-log, checkpoint and manifest reads, and HEADs of candidate, pending and spared blobs. DELETE requests are `DiskS3DeleteObjects` of the phase rows. PUT and LIST requests are not counted per phase; see S3: who makes requests for the totals.",
         f"""SELECT toString(phase) AS "Phase", count() AS "Rounds",
        round(quantile(0.5)(duration_microseconds) / 1e6, 2) AS "p50 s", round(quantile(0.99)(duration_microseconds) / 1e6, 2) AS "p99 s",
        sum({" + ".join(f"phase_metrics['{f}{s}']" for f in GET_FAMILIES for s in ("_reads_ahead", "_reads_inline"))}) AS "GET issued",
-       sum({" + ".join(f"phase_metrics['{f}{s}']" for f in HEAD_FAMILIES for s in ("_reads_ahead", "_reads_inline"))}) AS "HEAD issued",
+       sum({" + ".join(f"phase_metrics['{k}']" for k in HEAD_KEYS)}) AS "HEAD issued",
        sum(ProfileEvents['DiskS3DeleteObjects']) AS "DELETE requests"
 FROM clusterAllReplicas('$cluster', system.cas_gc_log)
 WHERE disk_name IN ($disk) AND hostName() IN ($host) AND event_type = 'PhaseFinish' AND $timeFilter
 GROUP BY phase ORDER BY "p99 s" DESC
 {SETTINGS}""", table="cas_gc_log", w=12)
     cost = P.raw_ts("Requests issued per round, by verb",
-                    "Requests each round issued: GET = ref-log, checkpoint and manifest reads and HEAD = candidate and pending blob HEADs, each started ahead plus made inline, from `phase_metrics`; DELETE requests = `DiskS3DeleteObjects` of the phase rows. PUT and LIST requests are not counted per round. A round is far more expensive than one insert, driven by GET and HEAD verification, not PUT.",
+                    "Requests each round issued: GET = ref-log, checkpoint and manifest reads and HEAD = HEADs of candidate, pending and spared blobs, each started ahead plus made inline, from `phase_metrics`; DELETE requests = `DiskS3DeleteObjects` of the phase rows. PUT and LIST requests are not counted per round. A round is far more expensive than one insert, driven by GET and HEAD verification, not PUT.",
                     per_round_cols_sql(ROUND_REQUESTS), unit="short")
     per_object = P.raw_ts("Requests issued per deleted object",
                           "GET and HEAD requests from `phase_metrics` plus DELETE requests from `DiskS3DeleteObjects` of the phase rows of a round, divided by blobs condemned + scheduled + deleted of the same round.",
@@ -477,7 +477,7 @@ FROM clusterAllReplicas('$cluster', system.part_log)
 WHERE hostName() IN ($host) AND event_type != 'NewPart' AND $timeFilter
 GROUP BY event_type ORDER BY "Parts" DESC
 {SETTINGS}""", table="part_log", w=12)
-    per_round = P.table("Requests issued per GC round", "From `cas_gc_log` `PhaseFinish` rows of rounds in the range: average per round of the requests the phases count in `phase_metrics` (GET = ref-log, checkpoint and manifest reads and HEAD = candidate and pending blob HEADs, each started ahead plus made inline; DELETE requests = `DiskS3DeleteObjects` of the phase rows). PUT and LIST requests are not counted per round.",
+    per_round = P.table("Requests issued per GC round", "From `cas_gc_log` `PhaseFinish` rows of rounds in the range: average per round of the requests the phases count in `phase_metrics` (GET = ref-log, checkpoint and manifest reads and HEAD = HEADs of candidate, pending and spared blobs, each started ahead plus made inline; DELETE requests = `DiskS3DeleteObjects` of the phase rows). PUT and LIST requests are not counted per round.",
                         f"""SELECT count() AS "Rounds", round(avg(get_n)) AS "GET/round", round(avg(head_n)) AS "HEAD/round", round(avg(del_n)) AS "DELETE requests/round"
 FROM (SELECT {ROUND_REQUESTS_GET} AS get_n, {ROUND_REQUESTS_HEAD} AS head_n, {ROUND_REQUESTS_DELETE} AS del_n
       FROM clusterAllReplicas('$cluster', system.cas_gc_log)
