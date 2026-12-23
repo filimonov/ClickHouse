@@ -4,7 +4,7 @@ title: Decide whether generation upgrades need a rolling mode
 status: To Do
 assignee: []
 created_date: '2026-11-15 14:38'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-23 11:35'
 labels:
   - 'user-impact:medium'
   - 'area:formats'
@@ -24,6 +24,7 @@ labels:
   - 'difficulty:low'
   - 'estimate:half-day'
   - 'ga-20261122:major'
+milestone: m-9
 dependencies:
   - CAS-487
 priority: medium

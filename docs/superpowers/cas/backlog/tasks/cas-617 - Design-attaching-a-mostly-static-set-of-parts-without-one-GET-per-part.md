@@ -4,6 +4,7 @@ title: Design attaching a mostly static set of parts without one GET per part
 status: To Do
 assignee: []
 created_date: '2026-12-07 19:50'
+updated_date: '2026-12-23 11:35'
 labels:
   - 'area:read-path'
   - 'area:formats'
@@ -15,6 +16,7 @@ labels:
   - 'needs:measurement'
   - 'origin:customer-question'
   - 'user-impact:medium'
+milestone: m-9
 dependencies:
   - CAS-16
 references:

@@ -4,7 +4,7 @@ title: Measure whether a single ref-log sequence is still worth a format change
 status: To Do
 assignee: []
 created_date: '2026-10-13 20:55'
-updated_date: '2026-11-22 00:59'
+updated_date: '2026-12-23 11:35'
 labels:
   - 'user-impact:low'
   - 'area:ref-ledger'
@@ -27,6 +27,7 @@ labels:
   - 'complexity:epic'
   - 'difficulty:high'
   - 'estimate:more'
+milestone: m-9
 dependencies: []
 priority: medium
 type: enhancement

@@ -4,7 +4,7 @@ title: Reduce GC scans of old reference logs (spec B1)
 status: To Do
 assignee: []
 created_date: '2026-07-29'
-updated_date: '2026-11-23 12:53'
+updated_date: '2026-12-23 11:28'
 labels:
   - 'user-impact:high'
   - 'area:gc'
@@ -105,6 +105,8 @@ First recorded: 2026-07-29 (539584ac324, by 'GC-DEFER-DECISION-LIST-COST')
 CAS-487 changes the intake probe: with generation 3 a cursor can be a tombstone, so the probe `refLogKey(life, last_folded + 1)` is wrong. The intake needs the `_ckpt` read plus a probe per life (2 requests per life, 3 cold), not exactly K `GET`s (AC #1). The note "ids are dense from the cursor to `_ckpt.committed_through`" no longer holds.
 
 2026-11-17: PR 2831 (https://github.com/Altinity/ClickHouse/pull/2831, merged as 0aa837e942e) commit 67f518e7b8f: the intake now reads to the first absent key with a per-round time slice.
+
+2026-12-23: CAS-661 proposes another source of the chain ends: each server reports its ref-log tails in the mount lease. It replaces the per-table probe for live servers, not the other consumers of the listing.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

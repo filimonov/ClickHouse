@@ -4,7 +4,7 @@ title: Specify a safe format upgrade for a CAS pool
 status: To Do
 assignee: []
 created_date: '2026-07-13'
-updated_date: '2026-11-22 10:33'
+updated_date: '2026-12-23 11:35'
 labels:
   - 'user-impact:medium'
   - 'area:formats'
@@ -27,6 +27,7 @@ labels:
   - 'difficulty:high'
   - 'estimate:1w'
   - 'ga-20261122:major'
+milestone: m-9
 dependencies: []
 references:
   - >-

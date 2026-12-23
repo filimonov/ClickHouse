@@ -4,6 +4,7 @@ title: Study splitting the shared ref catalog by server
 status: To Do
 assignee: []
 created_date: '2026-11-26 22:11'
+updated_date: '2026-12-23 11:30'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -15,6 +16,7 @@ labels:
   - 'needs:decision'
   - 'complexity:large'
   - 'risk:high'
+milestone: m-9
 dependencies: []
 ordinal: 645000
 ---
@@ -55,3 +57,27 @@ ordinal: 645000
 - [ ] #4 State the format and migration plan: coexistence of old and new members in one pool, upgrade order, downgrade behavior
 - [ ] #5 Written recommendation: adopt, reject, or adopt a cheaper step first (see the group-commit study), with the measured numbers
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-12-23, reasons to split and a first study of the races (read at `e7c452ad3d1f`, not modelled).
+
+Reasons: less contention and no hot key; simpler removal of an old server; the layout matches how people think about servers in a pool. Related proposal: ref-log tails in the mount lease (CAS-661).
+
+Loss of the atomic snapshot looks acceptable for the fold:
+- Only the GC leader erases a `Removing` row (`drainCompletedRemoving`). It does so before the round's catalog read and after the terminal record is folded in the adopted state.
+- So between two catalog reads rows with owners can appear but cannot vanish. The union of the catalogs covers every life that existed at the first read. Take the first read as the start of the round.
+- A life created later gets a blob either from a source that the round covers, or after the deletion intent is visible.
+
+The greater risk is an incomplete list of servers:
+- `NamespaceJanitor` treats a life id as dead when the catalog does not name it, and the key `cas/ns/stream/<life_id>/` does not name the server. One missed catalog makes live tables look dead and their ref logs are deleted.
+- `catalog_cut_proved_empty` would accept a pool with one missed server as empty.
+- A server's catalog must not disappear before GC has folded all its rows. Only GC should remove it, as the last step.
+
+Possible rules:
+- A small registry of server roots. A server adds itself before it creates its catalog. GC reads the registry first, then the catalogs. `LIST` is not the source.
+- The server root in the ref-log key of new tables, so that a cleanup mistake stays inside one server. Old keys stay where they are; the catalog row says which form a life uses.
+
+The model must cover: registry, catalogs read one after another, `CREATE` and `DROP`, a copy between servers, a leader change, removal of a server, and the tails of CAS-661. Each rule gets a switch that turns it off and must then give a counterexample. `CaRefCatalogCore.tla` has one namespace name and one catalog, so it does not cover this.
+<!-- SECTION:NOTES:END -->
