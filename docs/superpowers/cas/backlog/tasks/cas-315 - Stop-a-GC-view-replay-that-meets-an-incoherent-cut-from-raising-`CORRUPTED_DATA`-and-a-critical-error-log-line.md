@@ -1,10 +1,10 @@
 ---
 id: CAS-315
 title: Avoid false corruption alarms during GC view replay
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-09-26 14:47'
-updated_date: '2026-12-23 09:18'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:low'
   - 'area:gc'
@@ -86,6 +86,8 @@ Provenance: utils/ca-soak/scenarios/BACKLOG.md:2978 (Investigations closed 2026-
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: Sweep half superseded: the sweep now walks immutable objects (`Gc/CasOrphanManifestSweep.cpp:600` `activeManifestKeys`), not a replay. Chain walk decides before it throws: `Pool/CasRefProtocol.cpp:928-936` returns `BaseMoved` if `_ckpt` moved. Writer-side throw stays (`CasRefProtocol.cpp:341`). No gtest for AC1; the generic `catch (const Exception &)` at `CasOrphanManifestSweep.cpp:622` still skips on any exception. Left: Test or written argument (AC3) for the fsck, preview and seed paths. Priority high -> medium: the main defect is fixed or has a workaround.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (4cbc68ece4ed). Keep open after the merge: a handled restart in `readCheckpointSnapshotBase` still counts `CORRUPTED_DATA` in `system.errors` and logs a critical line. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`. The task stays open for the part named in the note above.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

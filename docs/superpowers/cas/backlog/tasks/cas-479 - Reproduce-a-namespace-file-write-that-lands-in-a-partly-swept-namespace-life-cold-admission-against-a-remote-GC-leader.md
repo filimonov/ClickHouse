@@ -1,10 +1,10 @@
 ---
 id: CAS-479
 title: Test cold admission during a partial remote sweep
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-11-13 04:38'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -57,6 +57,8 @@ ordinal: 584000
 2026-11-13: related, same re-review (needs verification 2, predates wave 1): a reader of namespace files that hits a resident runtime which cannot recover (its checkpoint was swept) gets CORRUPTED_DATA until eviction, a remount, or a writer's namespaceLife call detaches the runtime; the reader path (namespaceFilesLifeIfReadable) has no catalog check of its own. Decide together with the partly swept case.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (4cbc68ece4ed). A reader over a resident runtime is not covered. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`. The task stays open for the part named in the note above.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

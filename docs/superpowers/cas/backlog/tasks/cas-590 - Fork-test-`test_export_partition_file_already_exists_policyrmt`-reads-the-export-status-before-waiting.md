@@ -3,10 +3,10 @@ id: CAS-590
 title: >-
   Wait for export status in
   `test_export_partition_file_already_exists_policy[rmt]`
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-29 21:59'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
 dependencies: []
@@ -29,6 +29,12 @@ ordinal: 695000
 - The test passed under ASan and in CI. See `tmp/final-review-merge-stop/bisect` in `cas-pr1` and `GATES-2-report.md`.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [x] #1 Wait for `COMPLETED` before asserting the export status.
+- [x] #2 The test passes for both replicated and non-replicated sources.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 CAS* gtest gate green (utils/cas-gate); LOGICAL_ERROR expectations are death tests
@@ -41,10 +47,6 @@ ordinal: 695000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`3c5f9020c4ca`). The test waits for `COMPLETED`. Criterion 2 needs a CI run with both kinds of source tables.
-<!-- SECTION:NOTES:END -->
 
-## Acceptance Criteria
-<!-- AC:BEGIN -->
-- [ ] #1 Wait for `COMPLETED` before asserting the export status.
-- [ ] #2 The test passes for both replicated and non-replicated sources.
-<!-- AC:END -->
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`. The CI run of that pull request passed `test_lifecycle.py` for both `mt` and `rmt` sources, including `test_export_partition_file_already_exists_policy`.
+<!-- SECTION:NOTES:END -->

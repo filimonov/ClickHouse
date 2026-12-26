@@ -1,10 +1,10 @@
 ---
 id: CAS-135
 title: Attribute GC worker requests to their phases
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:medium'
   - 'area:observability'
@@ -113,6 +113,8 @@ Blocks CAS-289.3 (CAS Grafana dashboard v2): see docs/superpowers/specs/2026-09-
 Owner decision 2026-12-23: a worker request counts in the phase where it runs, as the comment of `GcPhaseTimer` says; round totals include it. This settles criterion 2. Left: the test of criterion 1.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`2503a1cc5d85`). The gtest compares the request counts of `gc_read_concurrency` 1 and above 1. Set Done after merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-1.2
 title: 'Show whether local garbage collection is running, stopped, or disabled'
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-23 09:18'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -86,6 +86,8 @@ Blocks CAS-289.3 (CAS Grafana dashboard v2): see docs/superpowers/specs/2026-09-
 Expose the state through system.metrics (CurrentMetrics), not asynchronous metrics: the transition is exact and cheap (user decision 2026-09-30, same reasoning as CAS-289.4).
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b49b9be28731, fe5cbde73d5f). The server warns about disabled or stopped GC on a live disk. The state is in `system.cas_gc`, not in `system.cas_mounts`. A disabled GC has no asynchronous metric, so criterion 2 is open. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`. The task stays open for the part named in the note above.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

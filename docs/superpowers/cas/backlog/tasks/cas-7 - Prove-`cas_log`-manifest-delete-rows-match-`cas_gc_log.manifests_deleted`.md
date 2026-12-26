@@ -1,10 +1,10 @@
 ---
 id: CAS-7
 title: Test manifest-delete audit counts
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-08-31'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:observability'
@@ -80,6 +80,8 @@ Provenance: BACKLOG/operability-and-introspection.md#ca-event-log-loses-manifest
 First recorded: 2026-08-31 (d6986f799f4, by 'ca-event-log-loses-gc-manifest-deletes')
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`db6e362e80ef`). The burst test compares the `manifest_delete` rows of owner removal with `manifests_deleted`; it failed on a server with the counter mutated, as wanted. Set Done after merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

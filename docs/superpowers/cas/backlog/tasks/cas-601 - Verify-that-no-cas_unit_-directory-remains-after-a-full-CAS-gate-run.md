@@ -1,10 +1,10 @@
 ---
 id: CAS-601
 title: Verify that no cas_unit_* directory remains after a full CAS gate run
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-11-30 23:09'
-updated_date: '2026-12-23 09:18'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:testing'
@@ -46,4 +46,6 @@ ordinal: 706000
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b67610b4303b). Release: 0 directories left. ASan: 46 left, from death-test children that end without destructors. Keep open for ASan. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`. The task stays open for the part named in the note above.
 <!-- SECTION:NOTES:END -->

@@ -1,10 +1,10 @@
 ---
 id: CAS-509
 title: Test the hard limits on CAS part manifests
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-20 08:28'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - cas
@@ -103,6 +103,8 @@ Merged from CAS-313 (2026-11-30):
 No dated notes in CAS-313. It was filed 2026-09-26 as an S07 follow-up and marked a duplicate of this task in the 2026-11-22 deep study (size S, estimate 3-5 h, certainty high). Open owner question from this task's deep study: may the fixture seed the private counter through a friend test accessor, or must it stage all 999,999 bodies in a dedicated slow lane? CAS-313 proposed the accessor.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (96a9378a5c36). Criterion 1 is met. The text for criterion 2 is in the uncommitted `utils/ca-soak` changes. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

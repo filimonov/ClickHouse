@@ -1,10 +1,10 @@
 ---
 id: CAS-29.11
 title: 'Verify GC outcome counters beyond the old 5,000-entry cap'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-09-26'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:gc'
@@ -112,6 +112,8 @@ Source: utils/ca-soak/scenarios/BACKLOG.md:3510 (uncommitted). Related owners: C
 2026-12-21 audit of critical and high tasks against `87a4515908ab` (`antalya-26.8` plus PR 3167): partly done. Evidence: AC1: `ContentAddressedSettings.cpp:72` retired key, `:242-253` warning and fallback to `cas_gc_round_intent_create_budget`; documented in `configuration.md:498`, `operations/migration.md:388`. AC3: `configuration.md:317-346, 534-536`. AC2 not found: no gtest compares outcome counters with decisions past 5000 entries. Left: One test for AC2 (counters equal decisions beyond the old cap). Priority high -> low: what is left is a measurement, a stand run, a test or diagnostics.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (2503a1cc5d85). A gtest checks the counters beyond 5000 deletes. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

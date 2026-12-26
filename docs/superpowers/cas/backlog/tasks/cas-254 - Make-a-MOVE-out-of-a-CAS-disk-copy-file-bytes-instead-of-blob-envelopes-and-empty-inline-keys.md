@@ -1,10 +1,10 @@
 ---
 id: CAS-254
 title: Copy file contents when moving parts off a CAS disk
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -84,6 +84,8 @@ PR #2415 (draft) changes exactly this path: `DiskObjectStorage::copyFileImpl` re
 2031-triage CAS-020: the MOVE/TTL-move half of the audit's same-endpoint server-side copy finding (`getStorageObjects` returns the envelope key without the payload offset; inline files return an empty key). BACKUP half is CAS-300; the audit ranks it #2 in 'Where to start'.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (`5dea0a6b57cc`). The tests move data from CAS to plain S3 and back, and by TTL. They failed on a server with the native copy fix removed, which proves criterion 3. Set Done after merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-529
 title: Check writes through committed projection transactions
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-11-23 22:17'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:medium'
   - cas
@@ -53,4 +53,6 @@ PR 3142 merged 2026-12-21 (`04d1413e6eea`). Left after its review: after a succe
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (5f3e26da3d52, de4e298f43f5, 2746b4139aa6). Use of a CAS transaction after its commit throws `LOGICAL_ERROR`. Two reviewers traced the callers and found no legal path to it. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->

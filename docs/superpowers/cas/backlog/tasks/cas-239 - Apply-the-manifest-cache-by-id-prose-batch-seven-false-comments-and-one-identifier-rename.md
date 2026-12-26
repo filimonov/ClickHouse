@@ -1,10 +1,10 @@
 ---
 id: CAS-239
 title: Correct manifest cache comments and names
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-09-03'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:low'
   - 'area:read-path'
@@ -83,6 +83,8 @@ section; each point is a literal edit. Sites at HEAD (unchanged on both branches
 First recorded: 2026-09-03 (77905eeca69, by 'manifest-cache-by-id-prose-batch')
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (1974849231d3). Both criteria are met. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

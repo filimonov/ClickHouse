@@ -1,10 +1,10 @@
 ---
 id: CAS-267
 title: Resolve the unused envelope size argument
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:formats'
@@ -75,6 +75,8 @@ First recorded: 2026-08-21 (b03f1c765f8, by 'blob-envelope-never-read-back')
 Owner decision 2026-12-23: no envelope sampling in `cas-fsck`; `cas-inspect` is the diagnostic. This settles criterion 2. Left: remove the parameter.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (74811794e084). The unused parameter is removed. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

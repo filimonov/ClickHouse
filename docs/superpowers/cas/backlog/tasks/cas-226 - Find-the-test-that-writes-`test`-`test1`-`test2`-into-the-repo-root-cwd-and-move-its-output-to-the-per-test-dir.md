@@ -1,10 +1,10 @@
 ---
 id: CAS-226
 title: Find the test that leaves files in the repository root
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-07-15'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:ci'
@@ -69,6 +69,8 @@ ordinal: 284000
 First recorded: 2026-07-15 (eddc07464bb, by 'GATE-DEBRIS')
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (3e1f48e9b6b5, c4ea50f9fa2c, dfcedd11af43). `gtest_filecache` writes to a temporary directory; a local stateless run stops when files shadow test tables. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-350
 title: Test the remount handover before the ref append gate
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-08 16:33'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:ref-ledger'
@@ -65,6 +65,8 @@ ordinal: 444000
 AC #3 checked against PR 15 (fix/antalya-26.6/cas-remove-remount-machine): the window survives, narrower. `flushRefBatch` re-checks `superseded_by_reacquire` and two statements later reads `live_epoch_fn()` with no lock held. The reacquire sets the flag in `CloseOldEpoch` and publishes E' in `StartRenewer`, several store round trips later, so the leader must be preempted between those two statements for the whole sequence. The fix sketch (read the epoch, then re-check the flag) closes it: the flag store happens-before the epoch store on the renewal thread. Not fixed in PR 15.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (4cbc68ece4ed). Criterion 1 is covered by a gtest. Criteria 2 and 3 no longer apply: the event and the reacquire path are gone. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

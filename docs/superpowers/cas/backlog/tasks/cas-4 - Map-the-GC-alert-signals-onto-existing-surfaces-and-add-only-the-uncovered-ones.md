@@ -1,10 +1,10 @@
 ---
 id: CAS-4
 title: Document usable garbage collection alerts and fill signal gaps
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-08-04'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:high'
   - 'area:observability'
@@ -90,6 +90,8 @@ First recorded: 2026-08-04 (f08734d17df, by 'gc-observability-field-list')
 Owner decision 2026-12-23: the integrity events get alert rules: `CasBlobMissing` and `CasIntegrityEvent`. `CASRefCheckpointNotAdvanced` and `CASRefRollbackBestEffortDropFailed` get none, because ordinary store failures raise them.
 
 2026-12-23: the alert rules for a missing blob and for integrity events are in commit `839006765b2f` of https://github.com/Altinity/ClickHouse/pull/3188. The scenario `CasBlobMissing` fired in 7 s and cleared after 600 s. Set Done after merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

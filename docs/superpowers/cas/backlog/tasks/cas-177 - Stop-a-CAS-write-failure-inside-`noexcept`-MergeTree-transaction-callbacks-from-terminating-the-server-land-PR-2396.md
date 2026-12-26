@@ -1,11 +1,11 @@
 ---
 id: CAS-177
 title: Handle cleanup failures after a durable CAS repoint
-status: In Progress
+status: Done
 assignee:
   - '@filimonov'
 created_date: '2026-09-16'
-updated_date: '2026-12-23 02:34'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:medium'
   - 'area:write-path'
@@ -94,6 +94,8 @@ Provenance: BACKLOG/ref-protocol.md#cas-txn-commit-inside-noexcept-aftercommit. 
 2026-12-22: linked to the umbrella task CAS-654 (CAS disk transaction interface, hard to break across release lines).
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (6ae8fc3fd9a1, dfcedd11af43). Test `06190_cas_transaction_commit_metadata_retry`: the retried write reaches the manifest and the rows stay visible. Criterion 3 in part: the failure is injected above the disk, the disk itself refuses nothing. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

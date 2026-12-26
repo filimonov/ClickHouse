@@ -1,10 +1,10 @@
 ---
 id: CAS-130
 title: Remove internal plan tags from source comments
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-08-22'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - 'area:upstream'
@@ -79,6 +79,8 @@ Split off: the 18 comment blocks in ten files (S3Defines.h, PocoHTTPClient.h/.cp
 2026-12-01: the split-off task CAS-611 is archived (its commit was removed at review); the eighteen blocks it named are back in this task. Lesson for the next attempt: remove the tags only, do not rewrite the claims in the same commit.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (b881e3d9bb3a, c1eecb53981b, 2746b4139aa6). No `B<number>`, `M-W` or `D-W1` tag is left in comments under `src` and `programs`. The sweep took three commits, not one. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-180
 title: Protect rollback from allocation failures
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-08-24'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:medium'
   - 'area:read-path'
@@ -77,6 +77,8 @@ First recorded: 2026-08-24 (45efac389eb, by 'noexcept-ref-drop-allocates')
 2026-12-01, stabilization batch 3: not taken as a small fix. dropRefBestEffort has only test callers, the live path is already guarded, and criterion 1 has no injection seam: the task needs a rewrite. Evidence: tmp/stab/batch-03/SPEC.md.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (1ea46b087076, 47da52496173). `dropRefBestEffort` is gone. A memory limit after the publication does not lose the outcome and does not stop the rollback: `CASCommitRollback.AMemoryLimitAfterThePublicationStillRollsBackTheRef` fails when any one of the three changes is reverted. It is skipped in sanitizer builds. The criterion names `eraseView`; its wording needs the owner. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

@@ -1,10 +1,10 @@
 ---
 id: CAS-335
 title: Remove the S3 client test’s loopback timing flake
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-01 02:34'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:none'
   - ci
@@ -62,6 +62,8 @@ Observed 2026-10-01 on the CAS-30 branch gate (gc-request-cuts worktree, HEAD bc
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (24906279baa5). The test passed 20 of 20 runs with 8 busy loops on the host. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan. Set Done after the merge.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`.
 <!-- SECTION:NOTES:END -->
 
 ## Comments

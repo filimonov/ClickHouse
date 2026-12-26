@@ -1,10 +1,10 @@
 ---
 id: CAS-141
 title: Repair undecodable GC state and explain the refusal
-status: In Progress
+status: To Do
 assignee: []
 created_date: '2026-08-21'
-updated_date: '2026-12-23 09:17'
+updated_date: '2026-12-26 13:28'
 labels:
   - 'user-impact:medium'
   - 'area:gc'
@@ -91,6 +91,8 @@ ordinal: 183000
 2026-12-22: CAS-659 covers the case where the store refuses to return gc/state: DROP TABLE hangs and REBUILD FORCE fails.
 
 2026-12-23: code is on the local branch `fix/antalya-26.8/cas-backlog-tails` (8c0ec2ef0daf). Criteria 1, 2 and 4 are met. Criterion 3 in part: the rebuild logs the decode error, but its report row does not name it. The `CAS*` unit gate is green on 88cdde0aa2f3, release and ASan.
+
+2026-12-26: the code is in `antalya-26.8` since 2026-12-24: PR 3188 (https://github.com/Altinity/ClickHouse/pull/3188), merge commit `a92b39a03c1f`. The task stays open for the part named in the note above.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
